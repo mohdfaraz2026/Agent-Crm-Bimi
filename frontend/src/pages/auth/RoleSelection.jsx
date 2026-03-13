@@ -68,13 +68,13 @@ const RoleSelection = () => {
     };
 
     const portalRoles = [
-        {
-            role: ROLES.SUPER_ADMIN,
-            title: 'Super Admin',
-            description: 'Full system control, managing configurations, audits, and high-level platform oversight.',
-            icon: ShieldAlert,
-            color: '#4f46e5', // Indigo 600
-        },
+        // {
+        //     role: ROLES.SUPER_ADMIN,
+        //     title: 'Super Admin',
+        //     description: 'Full system control, managing configurations, audits, and high-level platform oversight.',
+        //     icon: ShieldAlert,
+        //     color: '#4f46e5', // Indigo 600
+        // },
         {
             role: ROLES.ADMIN,
             title: 'Admin',
@@ -130,7 +130,7 @@ const RoleSelection = () => {
                 </div>
 
                 {/* Roles Grid */}
-                <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 w-full">
+                <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 w-full">
                     {portalRoles.map((item) => (
                         <RoleCard
                             key={item.role}

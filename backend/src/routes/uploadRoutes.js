@@ -15,7 +15,7 @@ router.post(
     // roleMiddleware(roles.ALL_ADMINS), // Allow all admins or just super admin? Let's allow all admins for now or strictly super admin as per settings requirement.
     // Since settings are usually super admin, let's keep it restricted if this is ONLY for settings. 
     // But generic upload might be used elsewhere. Let's use authMiddleware only for now, or match settings role.
-    roleMiddleware(roles.SUPER_ADMIN_ONLY),
+    roleMiddleware(roles.ALL_ADMINS),
     upload.single('file'),
     (req, res) => {
         if (!req.file) {

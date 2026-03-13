@@ -258,6 +258,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/admin/mail-signatures", icon: FiFileText, label: "Mail Signatures" },
+          { path: "/settings", icon: FiSettings, label: "Settings" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
           { path: "/change-password", icon: FiLock, label: "Change Password" },
           { icon: FiLogOut, label: "Logout", onClick: handleLogoutConfirm },

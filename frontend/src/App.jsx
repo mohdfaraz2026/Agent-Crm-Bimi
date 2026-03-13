@@ -796,7 +796,7 @@ function AppContent() {
         <Route
           path="settings"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <Settings />
             </ProtectedRoute>
           }
