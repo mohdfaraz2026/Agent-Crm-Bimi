@@ -1,0 +1,869 @@
+import React from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Provider } from "react-redux";
+import store from "./store";
+import ProtectedRoute from "./components/route/ProtectedRoute";
+import DashboardLayout from "./components/layout/DashboardLayout";
+import { ROLES } from "./utils/constants";
+import { ToastProvider, useToast } from "./components/ui/toast";
+
+// Auth Pages
+import Login from "./pages/auth/Login";
+import RegisterAgent from "./pages/auth/RegisterAgent";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
+import SetupPassword from "./pages/auth/SetupPassword";
+import VerifyOTP from "./pages/auth/VerifyOTP";
+import RoleSelection from "./pages/auth/RoleSelection";
+import StudentSetupPassword from "./pages/auth/student/StudentSetupPassword";
+import StudentForgotPassword from "./pages/auth/student/StudentForgotPassword";
+import StudentVerifyOTP from "./pages/auth/student/StudentVerifyOTP";
+import StudentResetPassword from "./pages/auth/student/StudentResetPassword";
+import PartnerApplicationForm from "./pages/public/PartnerApplicationForm";
+import PartnerApplicationFormBackup from "../../delete/frontend/PartnerApplicationFormBackup";
+import ApplicationStatus from "./pages/public/ApplicationStatus";
+import AgentRegistrationSuccess from './pages/public/AgentRegistrationSuccess';
+import AcceptStaffInvitation from "./pages/auth/AcceptStaffInvitation";
+
+// Dashboard Pages
+import Dashboard from "./pages/Dashboard";
+import AdminDashboard from "./pages/dashboard/AdminDashboard";
+import AgentDashboard from "./pages/dashboard/AgentDashboard";
+import StudentDashboard from "./pages/dashboard/StudentDashboard";
+import StudentApplications from "./pages/dashboard/StudentApplications"; // New import
+import RoleBasedProfile from "./pages/RoleBasedProfile";
+import ChangePassword from "./pages/auth/ChangePassword";
+
+// Admin Pages
+import AdminList from "./pages/admins/AdminList";
+import AdminDetailView from "./pages/admins/AdminDetailView";
+import StaffList from "./pages/admin/StaffList";
+import StaffForm from "./pages/admin/StaffForm";
+import RolesList from "./pages/admin/RolesList";
+import RoleForm from "./pages/admin/RoleForm";
+import StagesManagement from "./pages/application-stages/StagesManagement";
+import DepartmentManagement from "./pages/application-stages/DepartmentManagement";
+import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
+
+// Agent Pages
+import AgentList from "./pages/agents/AgentList";
+
+import AgentDetailView from "./pages/agents/AgentDetailView";
+import Settings from './pages/admin/Settings';
+import MailSignatures from './pages/admin/MailSignatures';
+import PendingAgents from "./pages/agents/PendingAgents";
+import AdminCreateAgent from "./pages/agents/AdminCreateAgent";
+import AgentBrochures from "./pages/agent/AgentBrochures";
+import AgentStaffList from "./pages/agent/AgentStaffList";
+import CounsellorList from "./pages/counsellors/CounsellorList";
+import CounsellorDetailView from "./pages/counsellors/CounsellorDetailView";
+import PendingCounsellors from "./pages/counsellors/PendingCounsellors";
+import AdminCreateCounsellor from "./pages/counsellors/AdminCreateCounsellor";
+
+// University Pages
+import UniversityList from "./pages/universities/UniversityList";
+import UniversityForm from "./pages/universities/UniversityForm";
+import UniversityDetails from "./pages/universities/UniversityDetails";
+
+// Course Pages
+import CourseList from "./pages/courses/CourseList";
+import CourseForm from "./pages/courses/CourseForm";
+import CourseDetails from "./pages/courses/CourseDetails";
+
+// Student Pages
+import StudentList from "./pages/students/StudentList";
+import CreateStudent from "./pages/students/CreateStudent";
+import StudentForm from "./pages/students/StudentForm";
+import StudentDetails from "./pages/students/StudentDetails";
+
+// Public Pages
+import StudentTestForm from "./pages/students/StudentTestForm";
+import PublicStudentRegistration from "./pages/public/PublicStudentRegistration";
+import RegistrationSuccess from "./pages/public/RegistrationSuccess";
+
+// Guards
+import RequireReferral from "./components/guards/RequireReferral";
+
+// Application Pages
+import ApplicationList from "./pages/applications/ApplicationList";
+import ApplicationForm from "./pages/applications/ApplicationForm";
+import AppliedStudents from "./pages/applications/AppliedStudents";
+import PendingStudents from "./pages/applications/PendingStudents";
+
+import StudentApplicationsList from "./pages/applications/StudentApplicationsList";
+import ApplicationDetail from "./pages/applications/ApplicationDetail";
+import AllApplicationsList from "./pages/applications/AllApplicationsList";
+
+// Commission Pages
+import CommissionList from "./pages/commissions/CommissionList";
+import CommissionForm from "./pages/commissions/CommissionForm";
+import AgentCommissions from "./pages/agent/AgentCommissions";
+
+// Payout Pages
+import PendingPayout from "./pages/payouts/PendingPayout";
+import PaidPayout from "./pages/payouts/PaidPayout";
+
+// Audit Log Pages
+import AuditLogList from "./pages/audit-logs/AuditLogList";
+
+// Brochure Pages
+import BrochureCategoryType from "./pages/brochure/BrochureCategoryType";
+import BrochureUniversityDetail from "./pages/brochure/BrochureUniversityDetail";
+import LeafLetType from "./pages/leaflet/LeafLetType";
+import LeafletDetails from "./pages/leaflet/LeafletDetails";
+import CustomUniversities from "./pages/custom-programs/CustomUniversities";
+import CustomCategories from "./pages/custom-programs/CustomCategories";
+import CustomSpecializations from "./pages/custom-programs/CustomSpecializations";
+import CustomPrograms from "./pages/custom-programs/CustomPrograms";
+
+
+// Search & Apply
+import SearchAndApply from "./pages/SearchAndApply";
+
+// Other Pages
+import Profile from "./pages/Profile";
+import Unauthorized from "./pages/Unauthorized";
+import NotFound from "./pages/NotFound";
+
+import { useDispatch, useSelector } from "react-redux";
+import { fetchSettings, selectSettings } from "./store/slices/settingsSlice";
+import { useEffect } from "react";
+
+
+// Network Error Management Component
+const NetworkErrorManager = () => {
+  const toast = useToast();
+  const lastErrorToastRef = React.useRef(0);
+  const lastStatusRef = React.useRef(navigator.onLine ? 'online' : 'offline');
+  const lastNotifyTimeRef = React.useRef(0);
+
+  useEffect(() => {
+    // 1. Handle Axios/API Network Errors
+    const handleApiError = (event) => {
+      const now = Date.now();
+      // Debounce: Only show one network error every 10 seconds
+      if (now - lastErrorToastRef.current < 10000) return;
+
+      const { message } = event.detail || {};
+      toast.error(message || 'Server Connection Failed. Please try again later.');
+      lastErrorToastRef.current = now;
+    };
+
+    // 2. Handle Browser Online/Offline Status with throttling
+    const notifyStatus = (status, type, message) => {
+      const now = Date.now();
+
+      // Notify if status changes OR if 10 seconds passed since last notification of same status
+      if (status !== lastStatusRef.current || (now - lastNotifyTimeRef.current >= 10000)) {
+        if (type === 'success') toast.success(message, 4000);
+        else toast.warning(message, 6000);
+
+        lastStatusRef.current = status;
+        lastNotifyTimeRef.current = now;
+      }
+    };
+
+    const handleOnline = () => {
+      notifyStatus('online', 'success', 'Back online! Connection restored.');
+    };
+
+    const handleOffline = () => {
+      notifyStatus('offline', 'warning', 'You are currently offline. Some features may not work.');
+    };
+
+    window.addEventListener('app:network-error', handleApiError);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('app:network-error', handleApiError);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [toast]);
+
+  return null; // Side-effect only component
+};
+
+function AppContent() {
+  const dispatch = useDispatch();
+  const settings = useSelector(selectSettings);
+
+  useEffect(() => {
+    dispatch(fetchSettings());
+  }, [dispatch]);
+
+  // Apply dynamic theme colors from settings
+  useEffect(() => {
+    if (settings?.theme_body_bg) {
+      document.documentElement.style.setProperty('--color-body-bg', settings.theme_body_bg);
+    }
+    if (settings?.theme_sidebar_bg) {
+      document.documentElement.style.setProperty('--color-sidebar-bg', settings.theme_sidebar_bg);
+    }
+    if (settings?.theme_sidebar_text) {
+      document.documentElement.style.setProperty('--color-sidebar-text', settings.theme_sidebar_text);
+      document.documentElement.style.setProperty('--color-sidebar-icon', settings.theme_sidebar_text); // Sync icon to text
+    }
+    if (settings?.theme_sidebar_active_bg) {
+      document.documentElement.style.setProperty('--color-sidebar-active-bg', settings.theme_sidebar_active_bg);
+    }
+    if (settings?.theme_sidebar_hover_bg) {
+      document.documentElement.style.setProperty('--color-sidebar-hover-bg', settings.theme_sidebar_hover_bg);
+      document.documentElement.style.setProperty('--color-sidebar-sub-hover-bg', settings.theme_sidebar_hover_bg);
+    }
+    if (settings?.theme_sidebar_sub_active_bg) {
+      document.documentElement.style.setProperty('--color-sidebar-sub-active-bg', settings.theme_sidebar_sub_active_bg);
+    }
+    if (settings?.theme_sidebar_hover_text) {
+      document.documentElement.style.setProperty('--color-sidebar-hover-text', settings.theme_sidebar_hover_text);
+      document.documentElement.style.setProperty('--color-sidebar-hover-icon', settings.theme_sidebar_hover_text);
+    }
+    if (settings?.theme_sidebar_active_text) {
+      document.documentElement.style.setProperty('--color-sidebar-active-text', settings.theme_sidebar_active_text);
+      document.documentElement.style.setProperty('--color-sidebar-active-icon', settings.theme_sidebar_active_text);
+      document.documentElement.style.setProperty('--color-sidebar-sub-active-text', settings.theme_sidebar_active_text);
+    }
+  }, [
+    settings?.theme_body_bg,
+    settings?.theme_sidebar_bg,
+    settings?.theme_sidebar_text,
+    settings?.theme_sidebar_active_bg,
+    settings?.theme_sidebar_hover_bg,
+    settings?.theme_sidebar_sub_active_bg,
+    settings?.theme_sidebar_hover_text,
+    settings?.theme_sidebar_active_text
+  ]);
+
+  return (
+    <Routes>
+      {/* Public Routes */}
+      <Route path="/" element={<RoleSelection />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register/agent" element={<RegisterAgent />} />
+      <Route path="/agent-register" element={<PartnerApplicationForm />} />
+      <Route path="/application-success" element={<AgentRegistrationSuccess />} />
+      <Route path="/application-status" element={<ApplicationStatus />} />
+      <Route path="/setup-password" element={<SetupPassword />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/verify-otp" element={<VerifyOTP />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/staff/accept-invitation/:token" element={<AcceptStaffInvitation />} />
+
+      {/* Student Specific Auth Routes */}
+      <Route path="/student/setup-password" element={<StudentSetupPassword />} />
+      <Route path="/student/forgot-password" element={<StudentForgotPassword />} />
+      <Route path="/student/verify-otp" element={<StudentVerifyOTP />} />
+      <Route path="/student/reset-password" element={<StudentResetPassword />} />
+
+      <Route path="/unauthorized" element={<Unauthorized />} />
+
+      {/* Public Student Registration Routes - Requires Valid Referral */}
+      <Route path="/student-registration" element={
+        <RequireReferral>
+          <PublicStudentRegistration />
+        </RequireReferral>
+      } />
+      <Route path="/registration-success" element={<RegistrationSuccess />} />
+
+      {/* 404 Page */}
+      <Route path="/404" element={<NotFound />} />
+
+      {/* TEMP Route for testing (old form) */}
+      <Route path="/student-test" element={<StudentTestForm />} />
+
+
+
+
+
+
+      {/* Protected Routes - Layout only, no path to avoid conflict with root landing page */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        {/* Individual Protected Routes */}
+        <Route
+          path="dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Admins */}
+        <Route
+          path="admins"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <AdminList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admins/view/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdminDetailView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="email-scheduler"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdminEmailSender />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Staff Management */}
+        <Route
+          path="staff"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <StaffList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="staff/new"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <StaffForm />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Roles & Permissions */}
+        <Route
+          path="roles-permissions"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <RolesList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="roles-permissions/new"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <RoleForm />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Agents */}
+        <Route
+          path="agents"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agents/view/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentDetailView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agents/pending"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <PendingAgents />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agents/create"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdminCreateAgent />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agents/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentDetailView />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Counsellors */}
+        <Route
+          path="counsellors"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CounsellorList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="counsellors/view/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CounsellorDetailView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="counsellors/pending"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <PendingCounsellors />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="counsellors/create"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdminCreateCounsellor />
+            </ProtectedRoute>
+          }
+        />
+
+
+        {/* Universities */}
+        <Route
+          path="universities"
+          element={
+            <ProtectedRoute>
+              <UniversityList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="universities/new"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <UniversityForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="universities/:id"
+          element={
+            <ProtectedRoute>
+              <UniversityDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="universities/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <UniversityForm />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Courses */}
+        <Route
+          path="courses"
+          element={
+            <ProtectedRoute>
+              <CourseList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="courses/new"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CourseForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="courses/:id"
+          element={
+            <ProtectedRoute>
+              <CourseDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="courses/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CourseForm />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Students */}
+        <Route
+          path="students"
+          element={
+            <ProtectedRoute>
+              <StudentList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="students/create"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <StudentForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="students/new"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <StudentForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="students/:id"
+          element={
+            <ProtectedRoute>
+              <StudentDetails />
+            </ProtectedRoute>
+          }
+        />
+
+
+        {/* Agent Applications */}
+        <Route
+          path="agent-application"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <ApplicationList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="applications/new"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}
+            >
+              <ApplicationForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="applied-students"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <AppliedStudents />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="pending-students"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <PendingStudents />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="applications/:id/edit"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <ApplicationForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="student-applications/:studentId"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <StudentApplicationsList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="applications/department/:departmentId"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}
+            >
+              <AllApplicationsList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="applications"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}
+            >
+              <AllApplicationsList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="applications/:id"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.STUDENT]}
+            >
+              <ApplicationDetail />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Commissions */}
+        <Route
+          path="commissions"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CommissionList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="commissions/new"
+          element={<Navigate to="/commissions" replace />}
+        />
+        <Route
+          path="commissions/:id/edit"
+          element={<Navigate to="/commissions" replace />}
+        />
+
+        {/* Payouts */}
+        <Route
+          path="payouts/pending"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+              <PendingPayout />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="payouts/paid"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+              <PaidPayout />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Audit Logs */}
+        <Route
+          path="audit-logs"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <AuditLogList />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Brochures */}
+        <Route
+          path="brochure/category-type"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <BrochureCategoryType />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="brochure/university/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+              <BrochureUniversityDetail />
+            </ProtectedRoute>
+          }
+        />
+        {/* Leaflets */}
+        <Route
+          path="leaflets"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <LeafLetType />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="leaflets/university/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+              <LeafletDetails />
+            </ProtectedRoute>
+          }
+        />
+        {/* Keep old routes as redirects */}
+        <Route path="brochure/types" element={<Navigate to="/brochure/category-type" replace />} />
+        <Route path="brochure/categories" element={<Navigate to="/brochure/category-type" replace />} />
+        {/* University and Program route removed - now handled in master page */}
+        {/* Brochure Detail route removed - now handled in master page */}
+        <Route
+          path="/application-stages"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+              <StagesManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/application-department"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <DepartmentManagement />
+            </ProtectedRoute>
+          }
+        />
+        {/* Redirect old stages path */}
+        <Route path="stages" element={<Navigate to="/application-stages" replace />} />
+
+        {/* Custom Programs Refactored */}
+        <Route
+          path="/custom-programs/universities"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CustomUniversities />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/custom-programs/categories"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CustomCategories />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/custom-programs/specializations"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CustomSpecializations />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/custom-programs/programs"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CustomPrograms />
+            </ProtectedRoute>
+          }
+        />
+        {/* Legacy redirect */}
+        <Route path="/custom-programs" element={<Navigate to="/custom-programs/programs" replace />} />
+
+        {/* Search & Apply */}
+        <Route
+          path="search-and-apply"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.STUDENT]}>
+              <SearchAndApply />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Profile & Settings */}
+        <Route path="profile" element={
+          <ProtectedRoute>
+            <RoleBasedProfile />
+          </ProtectedRoute>
+        } />
+        <Route path="change-password" element={
+          <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.COUNSELLOR, ROLES.STUDENT]}>
+            <ChangePassword />
+          </ProtectedRoute>
+        } />
+        <Route
+          path="settings"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <Settings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/mail-signatures"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <MailSignatures />
+            </ProtectedRoute>
+          }
+        />
+        {/* Agent Specific Routes */}
+        <Route
+          path="agent/brochures"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF]}
+            >
+              <AgentBrochures />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agent/commissions"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF]}>
+              <AgentCommissions />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agent/staff"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+              <AgentStaffList />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Student Specific Routes */}
+        <Route
+          path="my-applications"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
+              <StudentApplications />
+            </ProtectedRoute>
+          }
+        />
+      </Route>
+
+      {/* 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}
+
+function App() {
+  return (
+    <Provider store={store}>
+      <ToastProvider>
+        <NetworkErrorManager />
+        <BrowserRouter>
+          <AppContent />
+        </BrowserRouter>
+      </ToastProvider>
+    </Provider>
+  );
+}
+
+export default App;

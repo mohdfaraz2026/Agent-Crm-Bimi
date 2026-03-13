@@ -1,0 +1,8 @@
+plans/
+delete/*
+history/*
+.agent/*
+fullday.md
+update_applications.py
+old-sidebar.txt
+.github/workflows/upload.yml

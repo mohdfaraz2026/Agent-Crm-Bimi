@@ -1,0 +1,1203 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import {
+    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone
+} from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
+import applicationService from '../../services/applicationService';
+import { departmentService } from '../../services/departmentService';
+import { useToast } from '../../components/ui/toast';
+import { ROLES } from '../../utils/constants';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../../components/ui/alert-dialog';
+import './StudentApplicationsList.css'; // Reusing styles where applicable
+
+const PAYMENT_STATUSES = ['unpaid', 'paid', 'cancelled'];
+
+/* ────────────────────────────────────────────── */
+/*  Status Update Modal                           */
+/* ────────────────────────────────────────────── */
+const StatusModal = ({ isOpen, onClose, currentStatus, onSave, loading }) => {
+    const [selected, setSelected] = useState(currentStatus);
+
+    useEffect(() => { setSelected(currentStatus); }, [currentStatus]);
+
+    if (!isOpen) return null;
+
+    const colors = {
+        unpaid: { bg: 'bg-amber-50', border: 'border-amber-300', text: 'text-amber-700', ring: 'ring-amber-400' },
+        paid: { bg: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-700', ring: 'ring-emerald-400' },
+        cancelled: { bg: 'bg-red-50', border: 'border-red-300', text: 'text-red-700', ring: 'ring-red-400' },
+    };
+
+    return (
+        <div className="sal-modal-overlay" onClick={onClose}>
+            <div className="sal-modal" onClick={e => e.stopPropagation()}>
+                <div className="sal-modal-header">
+                    <DollarSign size={20} />
+                    <h3>Update Payment Status</h3>
+                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                </div>
+                <div className="sal-modal-body">
+                    <div className="sal-status-options">
+                        {PAYMENT_STATUSES.map(s => {
+                            const c = colors[s];
+                            return (
+                                <button key={s}
+                                    className={`sal-status-option ${c.bg} ${c.border} ${c.text} ${selected === s ? `ring-2 ${c.ring} shadow-md` : 'opacity-75'}`}
+                                    onClick={() => setSelected(s)}>
+                                    {selected === s && <CheckCircle2 size={16} />}
+                                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+                <div className="sal-modal-footer">
+                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                    <button onClick={() => onSave(selected)} className="sal-btn-primary" disabled={loading || selected === currentStatus}>
+                        {loading ? 'Saving...' : 'Save'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Stage Update Modal (Dynamic from DB)          */
+/* ────────────────────────────────────────────── */
+const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSave, loading }) => {
+    const [stages, setStages] = useState([]);
+    const [loadingStages, setLoadingStages] = useState(false);
+    const [selectedStageId, setSelectedStageId] = useState(currentStageRef || '');
+    const [selectedSubStageId, setSelectedSubStageId] = useState(currentSubStageRef || '');
+    const [lockNotice, setLockNotice] = useState('');
+
+    useEffect(() => {
+        setSelectedStageId(currentStageRef || '');
+        setSelectedSubStageId(currentSubStageRef || '');
+    }, [currentStageRef, currentSubStageRef]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        setLoadingStages(true);
+        import('../../services/stageService').then(({ stageService }) => {
+            stageService.getStagesWithSubStages()
+                .then(res => setStages(res.data || []))
+                .catch(() => setStages([]))
+                .finally(() => setLoadingStages(false));
+        });
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const selectedStage = stages.find(s => s._id === selectedStageId);
+    const hasSubStages = selectedStage && selectedStage.subStages && selectedStage.subStages.length > 0;
+
+    // ── Sequential lock helpers ──
+    const currentSavedIndex = stages.findIndex(s =>
+        s._id === (currentStageRef?._id || currentStageRef) ||
+        s._id?.toString() === (currentStageRef?._id?.toString() || currentStageRef?.toString())
+    );
+    const currentSavedStage = stages[currentSavedIndex];
+    const currentSavedSubStages = currentSavedStage?.subStages || [];
+    const savedSubStageId = currentSubStageRef?._id?.toString() || currentSubStageRef?.toString();
+    const savedSubStageIndex = currentSavedSubStages.findIndex(ss => ss._id?.toString() === savedSubStageId);
+    const allCurrentSubStagesDone =
+        currentSavedSubStages.length === 0 ||
+        savedSubStageIndex === currentSavedSubStages.length - 1;
+    const maxAllowedIndex = currentSavedIndex < 0
+        ? 0
+        : allCurrentSubStagesDone ? currentSavedIndex + 1 : currentSavedIndex;
+    const isStageDisabled = (i) => i > maxAllowedIndex;
+
+    const selectedStageIndex = stages.findIndex(s => s._id === selectedStageId);
+    const isSelectingCurrentStage = selectedStageIndex === currentSavedIndex;
+    const maxAllowedSubIndex = isSelectingCurrentStage ? savedSubStageIndex + 1 : Infinity;
+    const isSubStageDisabled = (si) => isSelectingCurrentStage && si > maxAllowedSubIndex;
+
+    const canSave = !!selectedStageId;
+
+    const handleLockedStageClick = () => {
+        setLockNotice('Complete all sub-stages of the current stage before moving to the next one.');
+        setTimeout(() => setLockNotice(''), 3500);
+    };
+
+    const handleLockedSubClick = () => {
+        setLockNotice('Complete the previous sub-stage first before selecting this one.');
+        setTimeout(() => setLockNotice(''), 3500);
+    };
+
+    return (
+        <div className="sal-modal-overlay" onClick={onClose}>
+            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}
+                style={{ maxWidth: '520px' }}>
+                <div className="sal-modal-header">
+                    <Clock size={20} />
+                    <h3>Update Application Stage</h3>
+                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                </div>
+                <div className="sal-modal-body">
+                    {loadingStages ? (
+                        <div style={{ textAlign: 'center', padding: '2rem', color: '#6b7280' }}>
+                            <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.5rem' }} />
+                            <p>Loading stages...</p>
+                        </div>
+                    ) : stages.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>
+                            <p>No stages configured. Please add stages in Application Lifecycle settings.</p>
+                        </div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            {/* Stage Selection */}
+                            <div>
+                                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
+                                    Select Stage
+                                </label>
+                                <div className="sal-stage-grid">
+                                    {stages.map((s, i) => {
+                                        const disabled = isStageDisabled(i);
+                                        const isSelected = selectedStageId === s._id;
+                                        return (
+                                            <button key={s._id}
+                                                className={`sal-stage-option ${isSelected ? 'sal-stage-active' : ''}`}
+                                                onClick={() => {
+                                                    if (disabled) { handleLockedStageClick(); return; }
+                                                    setSelectedStageId(s._id);
+                                                    setSelectedSubStageId('');
+                                                }}
+                                                type="button">
+                                                <span className="sal-stage-num">#{i + 1}</span>
+                                                <span className="sal-stage-label">{s.name}</span>
+                                                {s.subStages && s.subStages.length > 0 && (
+                                                    <span style={{ fontSize: '0.65rem', color: isSelected ? 'rgba(255,255,255,0.8)' : '#9ca3af', marginLeft: 'auto' }}>
+                                                        {s.subStages.length} sub
+                                                    </span>
+                                                )}
+                                                {isSelected && <CheckCircle2 size={14} className="sal-stage-check" />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Lock notice */}
+                            {lockNotice && (
+                                <div style={{
+                                    padding: '0.6rem 0.85rem', borderRadius: '0.5rem',
+                                    background: '#fef3c7', border: '1px solid #fcd34d',
+                                    color: '#92400e', fontSize: '0.78rem', fontWeight: 500,
+                                    display: 'flex', alignItems: 'center', gap: '0.4rem'
+                                }}>
+                                    ⚠️ {lockNotice}
+                                </div>
+                            )}
+                            {/* Sub-stage Selection (appears only if selected stage has sub-stages) */}
+                            {hasSubStages && selectedStage && (
+                                <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
+                                    <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
+                                        Select Sub-Stage <span style={{ color: '#9ca3af', fontWeight: 400, fontSize: '0.7rem' }}>(optional)</span>
+                                        <span style={{ color: '#9ca3af', fontWeight: 400, textTransform: 'none', fontSize: '0.7rem', marginLeft: '0.5rem' }}>
+                                            (inside: {selectedStage.name})
+                                        </span>
+                                    </label>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                        {selectedStage.subStages.map((sub, si) => {
+                                            const subDisabled = isSubStageDisabled(si);
+                                            const isSelectedSub = selectedSubStageId === sub._id;
+                                            return (
+                                                <button key={sub._id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (subDisabled) { handleLockedSubClick(); return; }
+                                                        setSelectedSubStageId(sub._id);
+                                                    }}
+                                                    style={{
+                                                        display: 'flex', alignItems: 'center', gap: '0.75rem',
+                                                        padding: '0.6rem 1rem', borderRadius: '0.5rem', border: '1.5px solid',
+                                                        borderColor: isSelectedSub ? '#2563eb' : '#e5e7eb',
+                                                        background: isSelectedSub ? '#eff6ff' : 'white',
+                                                        color: isSelectedSub ? '#1d4ed8' : '#374151',
+                                                        fontWeight: isSelectedSub ? 600 : 400,
+                                                        cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s'
+                                                    }}>
+                                                    <span style={{
+                                                        width: '20px', height: '20px', borderRadius: '4px',
+                                                        background: selectedSubStageId === sub._id ? '#2563eb' : '#f3f4f6',
+                                                        color: selectedSubStageId === sub._id ? 'white' : '#6b7280',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        fontSize: '0.65rem', fontWeight: 700, flexShrink: 0
+                                                    }}>
+                                                        {si + 1}
+                                                    </span>
+                                                    <span style={{ fontSize: '0.875rem' }}>{sub.name}</span>
+                                                    {selectedSubStageId === sub._id && <CheckCircle2 size={16} style={{ marginLeft: 'auto', color: '#2563eb' }} />}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+                <div className="sal-modal-footer">
+                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                    <button
+                        onClick={() => onSave(selectedStageId, selectedSubStageId || null)}
+                        className="sal-btn-primary"
+                        disabled={loading || !canSave}>
+                        {loading ? 'Saving...' : 'Save Stage'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Send Mail Modal                               */
+/* ────────────────────────────────────────────── */
+const DEFAULT_GREETING = 'Dear Sir/Madam';
+const DEFAULT_MESSAGE = `Greetings from Britannica Overseas Education,
+Hope you are doing well. Kindly pursue the applicant information attached and eligibility of the applicant to issue offer letter. Feel free to contact us for further information. Expecting to listen from you at the earliest.`;
+const DEFAULT_FOOTER = `With Best Regards,
+
+Aman Ahlawat
+Director
+Britannica Overseas Education
+
+Ramada Dua Sentral Plaza, Jalan Tun Sambanthan, 50470, Kuala Lumpur, Malaysia
+B-16, GF, Mayfield Garden, Sector-50, Gurgaon, Haryana, India
+
+Hand Phone: +60-104306704, +91-9870406867
+WeChat, Kakao Talk: +60-104306704
+Facebook page: https://www.facebook.com/educationmalaysia.in`;
+
+// Added import at the top of the file in the next step, assuming it's done or we'll add it along with the component updates.
+const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading }) => {
+    const [form, setForm] = useState({
+        sentTo: '', cc: '', greeting: DEFAULT_GREETING, messageBody: DEFAULT_MESSAGE, footer: DEFAULT_FOOTER
+    });
+    const [selectedDocs, setSelectedDocs] = useState([]);
+    const [mailSignatures, setMailSignatures] = useState([]);
+    const [selectedSignatureId, setSelectedSignatureId] = useState('');
+    const [isLoadingSignatures, setIsLoadingSignatures] = useState(false);
+
+    // Fetch signatures when modal opens
+    useEffect(() => {
+        if (isOpen) {
+            fetchSignatures();
+        }
+    }, [isOpen]);
+
+    const fetchSignatures = async () => {
+        try {
+            setIsLoadingSignatures(true);
+            // Dynamic import or assume it's imported at the top (will fix imports in a separate call)
+            const { default: mailSignatureService } = await import('../../services/mailSignatureService');
+            const response = await mailSignatureService.getSignatures();
+            const fetchedSigs = response.data || [];
+            setMailSignatures(fetchedSigs);
+
+            // Find active signature
+            const activeSig = fetchedSigs.find(s => s.isActive);
+            if (activeSig) {
+                setSelectedSignatureId(activeSig._id);
+                // We'll update the form footer in the other useEffect
+            }
+        } catch (error) {
+            console.error('Failed to fetch mail signatures:', error);
+        } finally {
+            setIsLoadingSignatures(false);
+        }
+    };
+
+    useEffect(() => {
+        if (isOpen && application) {
+            setForm(prev => ({
+                ...prev,
+                sentTo: application.universityEmail || '',
+                cc: application.universityCC || '',
+                greeting: DEFAULT_GREETING,
+                messageBody: DEFAULT_MESSAGE,
+                // footer is handled separately now based on signature selection
+            }));
+            setSelectedDocs([]);
+        }
+    }, [isOpen, application, student]);
+
+    // Handle Signature Selection Change
+    useEffect(() => {
+        if (!isOpen) return;
+
+        if (selectedSignatureId === 'default' || !selectedSignatureId) {
+            setForm(prev => ({ ...prev, footer: DEFAULT_FOOTER }));
+            return;
+        }
+
+        const sig = mailSignatures.find(s => s._id === selectedSignatureId);
+        if (sig && sig.signatureContent) {
+            setForm(prev => ({ ...prev, footer: sig.signatureContent }));
+        }
+    }, [selectedSignatureId, mailSignatures, isOpen]);
+
+    if (!isOpen) return null;
+
+    // Extract student documents — handle both string paths AND object {path, originalName}
+    const studentDocs = student?.documents || {};
+    const docEntries = Object.entries(studentDocs).filter(([key, val]) => {
+        if (!val) return false;
+        if (typeof val === 'string') return val.length > 0;       // plain string path
+        if (typeof val === 'object' && val.path) return true;      // object with path
+        return false;
+    });
+
+    const getDocName = (key, val) => {
+        if (typeof val === 'object' && val.originalName) return val.originalName;
+        // Format key as readable name: marksheet_10 → Marksheet 10
+        return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    };
+
+    const toggleDoc = (key) => {
+        setSelectedDocs(prev =>
+            prev.includes(key) ? prev.filter(d => d !== key) : [...prev, key]
+        );
+    };
+
+    const selectAllDocs = () => {
+        if (selectedDocs.length === docEntries.length) {
+            setSelectedDocs([]);
+        } else {
+            setSelectedDocs(docEntries.map(([key]) => key));
+        }
+    };
+
+    const handleSubmit = () => {
+        onSend({
+            sentTo: form.sentTo,
+            cc: form.cc,
+            greeting: form.greeting,
+            messageBody: form.messageBody,
+            footer: form.footer,
+            attachedDocumentKeys: selectedDocs
+        });
+    };
+
+    return (
+        <div className="sal-modal-overlay" onClick={onClose}>
+            <div className="sal-modal sal-modal-large" onClick={e => e.stopPropagation()}
+                style={{ maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+                <div className="sal-modal-header sal-mail-header">
+                    <Mail size={20} />
+                    <h3>Send Application Email</h3>
+                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                </div>
+                <div className="sal-modal-body sal-mail-body" style={{ overflowY: 'auto', flex: 1 }}>
+                    <div className="sal-mail-grid">
+                        <div className="sal-mail-field">
+                            <label>Send To *</label>
+                            <input type="email" value={form.sentTo}
+                                onChange={e => setForm({ ...form, sentTo: e.target.value })}
+                                placeholder="recipient@email.com" />
+                        </div>
+                        <div className="sal-mail-field">
+                            <label>CC</label>
+                            <input type="text" value={form.cc}
+                                onChange={e => setForm({ ...form, cc: e.target.value })}
+                                placeholder="cc@email.com" />
+                        </div>
+                    </div>
+                    <div className="sal-mail-field">
+                        <label>Greeting</label>
+                        <input type="text" value={form.greeting}
+                            onChange={e => setForm({ ...form, greeting: e.target.value })}
+                            placeholder="Dear Sir/Madam" />
+                    </div>
+                    <div className="sal-mail-field sal-mail-full">
+                        <label>Message Body *</label>
+                        <textarea rows={4} value={form.messageBody}
+                            onChange={e => setForm({ ...form, messageBody: e.target.value })}
+                            placeholder="Type your message here..." />
+                    </div>
+
+                    {/* Auto-injected Info */}
+                    <div style={{
+                        padding: '0.5rem 0.8rem', background: '#eff6ff', border: '1px solid #bfdbfe',
+                        borderRadius: '0.375rem', fontSize: '0.72rem', color: '#1e40af', lineHeight: '1.4'
+                    }}>
+                        <strong>ℹ️ Auto-included:</strong> Program details, Student personal info, Address & Education summary tables.
+                    </div>
+
+                    {/* Signature Selection */}
+                    <div className="sal-mail-field sal-mail-full">
+                        <label>Select Template Signature</label>
+                        <select
+                            value={selectedSignatureId}
+                            onChange={(e) => setSelectedSignatureId(e.target.value)}
+                            disabled={isLoadingSignatures}
+                            style={{
+                                width: '100%', padding: '0.5rem 0.75rem',
+                                border: '1px solid #e2e8f0', borderRadius: '0.375rem',
+                                fontSize: '0.875rem', color: '#374151',
+                                backgroundColor: isLoadingSignatures ? '#f3f4f6' : 'white'
+                            }}
+                        >
+                            <option value="default">Default System Signature</option>
+                            {mailSignatures.map(sig => (
+                                <option key={sig._id} value={sig._id}>
+                                    {sig.name}
+                                </option>
+                            ))}
+                        </select>
+                        {isLoadingSignatures && <p style={{ fontSize: '0.7rem', color: '#6b7280', marginTop: '4px' }}>Loading signatures...</p>}
+                    </div>
+
+                    {/* Document Attachments */}
+                    <div className="sal-mail-docs" style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                            <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.85rem' }}>
+                                <FileText size={16} /> Attach Documents
+                                <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 400 }}>
+                                    ({docEntries.length} available)
+                                </span>
+                            </h4>
+                            {docEntries.length > 0 && (
+                                <button onClick={selectAllDocs}
+                                    style={{
+                                        background: 'none', border: '1px solid #d1d5db', borderRadius: '0.25rem',
+                                        padding: '0.2rem 0.5rem', fontSize: '0.72rem', cursor: 'pointer', color: '#4b5563'
+                                    }}>
+                                    {selectedDocs.length === docEntries.length ? 'Deselect All' : 'Select All'}
+                                </button>
+                            )}
+                        </div>
+                        {docEntries.length > 0 ? (
+                            <>
+                                <div className="sal-doc-list">
+                                    {docEntries.map(([key, val]) => (
+                                        <label key={key} className={`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`}>
+                                            <input type="checkbox" checked={selectedDocs.includes(key)}
+                                                onChange={() => toggleDoc(key)} />
+                                            <span>{getDocName(key, val)}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                                {selectedDocs.length > 0 && (
+                                    <p style={{ fontSize: '0.72rem', color: '#059669', margin: '0.35rem 0 0' }}>
+                                        ✓ {selectedDocs.length} document(s) will be attached to the email
+                                    </p>
+                                )}
+                            </>
+                        ) : (
+                            <p style={{ fontSize: '0.8rem', color: '#9ca3af', margin: '0.25rem 0 0' }}>No documents uploaded for this student</p>
+                        )}
+                    </div>
+                </div>
+                <div className="sal-modal-footer">
+                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className="sal-btn-send"
+                        disabled={loading || !form.sentTo || !form.messageBody}>
+                        {loading ? 'Sending...' : <><Send size={16} /> Send Email</>}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Payment Modal                                  */
+/* ────────────────────────────────────────────── */
+const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
+    const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+    const [files, setFiles] = useState([]);
+    const [notes, setNotes] = useState('');
+
+    useEffect(() => {
+        if (isOpen) {
+            setPaymentDate(new Date().toISOString().split('T')[0]);
+            setFiles([]);
+            setNotes('');
+        }
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const handleFileChange = (e) => {
+        const selected = Array.from(e.target.files);
+        if (files.length + selected.length > 5) {
+            alert('Maximum 5 files allowed');
+            return;
+        }
+        setFiles(prev => [...prev, ...selected]);
+    };
+
+    const removeFile = (index) => {
+        setFiles(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const handleSubmit = () => {
+        const formData = new FormData();
+        formData.append('paymentDate', paymentDate);
+        if (notes) formData.append('notes', notes);
+        files.forEach(f => formData.append('paymentProof', f));
+        onSave(formData);
+    };
+
+    const formatSize = (bytes) => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    return (
+        <div className="sal-modal-overlay" onClick={onClose}>
+            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
+                <div className="sal-modal-header" style={{ background: 'linear-gradient(135deg, #059669, #10b981)', color: 'white', border: 'none' }}>
+                    <FileText size={20} />
+                    <h3>Upload Invoice</h3>
+                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                </div>
+                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    {/* Payment Date */}
+                    <div className="sal-mail-field">
+                        <label>Invoice Date *</label>
+                        <input type="date" value={paymentDate}
+                            onChange={e => setPaymentDate(e.target.value)}
+                            style={{ padding: '0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '0.375rem', fontSize: '0.875rem' }} />
+                    </div>
+
+                    {/* Notes */}
+                    <div className="sal-mail-field">
+                        <label>Notes</label>
+                        <input type="text" value={notes}
+                            onChange={e => setNotes(e.target.value)}
+                            placeholder="e.g. Invoice #1234, Bank transfer"
+                            style={{ padding: '0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '0.375rem', fontSize: '0.875rem' }} />
+                    </div>
+
+                    {/* File Upload */}
+                    <div className="sal-mail-docs">
+                        <h4><Upload size={16} /> Invoice Proof (Photo / PDF)</h4>
+                        <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
+                        <label style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                            padding: '1rem', border: '2px dashed #d1d5db', borderRadius: '0.5rem',
+                            cursor: 'pointer', color: '#6b7280', fontSize: '0.85rem',
+                            transition: 'all 0.15s', background: 'white'
+                        }}>
+                            <Upload size={18} />
+                            <span>Click to upload files</span>
+                            <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf"
+                                onChange={handleFileChange} style={{ display: 'none' }} />
+                        </label>
+
+                        {/* File list */}
+                        {files.length > 0 && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                                {files.map((f, i) => (
+                                    <div key={i} style={{
+                                        display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                        padding: '0.4rem 0.6rem', background: '#ecfdf5', border: '1px solid #a7f3d0',
+                                        borderRadius: '0.375rem', fontSize: '0.8rem'
+                                    }}>
+                                        <FileText size={14} style={{ color: '#059669', flexShrink: 0 }} />
+                                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                                        <span style={{ color: '#6b7280', fontSize: '0.72rem', flexShrink: 0 }}>{formatSize(f.size)}</span>
+                                        <button onClick={() => removeFile(i)} style={{
+                                            background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: '0.15rem'
+                                        }}><X size={14} /></button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+                <div className="sal-modal-footer">
+                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className="sal-btn-primary"
+                        style={{ background: 'linear-gradient(135deg, #059669, #10b981)' }}
+                        disabled={loading || !paymentDate}>
+                        {loading ? 'Saving...' : 'Upload Validation'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+const AllApplicationsList = () => {
+    const navigate = useNavigate();
+    const { departmentId } = useParams();
+    const { success, error: showError } = useToast();
+    const { user } = useSelector((state) => state.auth);
+
+    const [applications, setApplications] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [pagination, setPagination] = useState({ page: 1, limit: 20, totalItems: 0 });
+    const [searchTerm, setSearchTerm] = useState('');
+    const [department, setDepartment] = useState(null);
+
+    // Fetch department details if departmentId changes
+    useEffect(() => {
+        if (departmentId) {
+            // Assuming departmentService is available or needs to be imported
+            departmentService.getAllDepartments()
+                .then(res => {
+                    if (res.success) {
+                        const currentDept = res.data.find(d => d._id === departmentId);
+                        setDepartment(currentDept);
+                    }
+                })
+                .catch(err => console.error('Error fetching department:', err));
+        } else {
+            setDepartment(null);
+        }
+    }, [departmentId]);
+    // Delete State
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [appToDelete, setAppToDelete] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+
+    // Modal & Action states
+    const [actionLoading, setActionLoading] = useState(false);
+    const [statusModal, setStatusModal] = useState({ open: false, appId: null, current: '' });
+    const [stageModal, setStageModal] = useState({ open: false, appId: null, stageRef: null, subStageRef: null });
+    const [mailModal, setMailModal] = useState({ open: false, appId: null, app: null, student: null });
+    const [payModal, setPayModal] = useState({ open: false, appId: null });
+
+    // ── Status Update ──
+    const handleStatusSave = async (newStatus) => {
+        try {
+            setActionLoading(true);
+            await applicationService.updateStatus(statusModal.appId, newStatus);
+            success('Payment status updated');
+            setStatusModal({ open: false, appId: null, current: '' });
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to update status');
+        } finally { setActionLoading(false); }
+    };
+
+    // ── Stage Update ──
+    const handleStageSave = async (stageId, subStageId) => {
+        try {
+            setActionLoading(true);
+            await applicationService.updateStage(stageModal.appId, stageId, subStageId);
+            success('Stage updated');
+            setStageModal({ open: false, appId: null, stageRef: null, subStageRef: null });
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to update stage');
+        } finally { setActionLoading(false); }
+    };
+
+    // ── Send Mail ──
+    const handleSendMail = async (mailData) => {
+        try {
+            setActionLoading(true);
+            await applicationService.sendMail(mailModal.appId, mailData);
+            success('Email sent successfully');
+            setMailModal({ open: false, appId: null, app: null, student: null });
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to send email');
+        } finally { setActionLoading(false); }
+    };
+
+    // ── Payment ──
+    const handlePayment = async (formData) => {
+        try {
+            setActionLoading(true);
+            await applicationService.updatePayment(payModal.appId, formData);
+            success('Payment recorded successfully');
+            setPayModal({ open: false, appId: null });
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to record payment');
+        } finally { setActionLoading(false); }
+    };
+
+    // Filters
+    const [filters, setFilters] = useState({
+        stage: '',
+        paymentStatus: ''
+    });
+
+
+
+    const fetchApplications = useCallback(async (page = 1) => {
+        try {
+            setLoading(true);
+            const params = {
+                page,
+                limit: pagination.limit,
+                ...(departmentId && { departmentId }),
+                ...(filters.stage && { stage: filters.stage }),
+                ...(filters.paymentStatus && { paymentStatus: filters.paymentStatus })
+            };
+
+            const response = await applicationService.getApplications(params);
+
+            setApplications(response.data || []);
+            if (response.pagination) {
+                setPagination(prev => ({
+                    ...prev,
+                    ...response.pagination,
+                    totalItems: response.pagination.total || 0,
+                    page
+                }));
+            }
+        } catch (err) {
+            console.error('Error fetching applications:', err);
+            showError(err.response?.data?.message || 'Failed to fetch applications');
+        } finally {
+            setLoading(false);
+        }
+    }, [filters, pagination.limit, departmentId, showError]);
+
+    useEffect(() => {
+        fetchApplications(1);
+    }, [filters, departmentId, fetchApplications]);
+
+    const handlePageChange = (newPage) => {
+        if (newPage >= 1 && newPage <= Math.ceil(pagination.totalItems / pagination.limit)) {
+            fetchApplications(newPage);
+        }
+    };
+
+    const handleDeleteClick = (app) => {
+        setAppToDelete(app);
+        setDeleteModalOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        if (!appToDelete) return;
+
+        setIsDeleting(true);
+        try {
+            await applicationService.deleteApplication(appToDelete._id);
+            success('Application deleted successfully');
+            setDeleteModalOpen(false);
+            setAppToDelete(null);
+            // Refresh current page
+            fetchApplications(pagination.page);
+        } catch (err) {
+            console.error('Error deleting application:', err);
+            showError(err.response?.data?.message || 'Failed to delete application');
+        } finally {
+            setIsDeleting(false);
+        }
+    };
+
+    // Client-side search matching for the text input
+    // (Since backend API doesn't support built-in text search for this endpoint, we filter the current page)
+    const filteredApplications = applications.filter(app => {
+        if (!searchTerm) return true;
+        const s = searchTerm.toLowerCase();
+        const studentName = `${app.studentId?.firstName || ''} ${app.studentId?.lastName || ''}`.toLowerCase();
+
+        return (
+            app.applicationNo?.toLowerCase().includes(s) ||
+            app.programSnapshot?.programName?.toLowerCase().includes(s) ||
+            app.programSnapshot?.universityName?.toLowerCase().includes(s) ||
+            studentName.includes(s)
+        );
+    });
+
+    const StatusBadge = ({ status, onClick }) => {
+        const styles = {
+            unpaid: 'sal-badge-amber', paid: 'sal-badge-emerald', cancelled: 'sal-badge-red'
+        };
+        const canEdit = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR;
+        return (
+            <button
+                className={`sal-badge ${canEdit ? 'sal-badge-clickable' : ''} ${styles[status] || 'sal-badge-gray'}`}
+                onClick={canEdit ? onClick : undefined}
+                disabled={!canEdit}
+            >
+                {status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown'}
+            </button>
+        );
+    };
+
+    const StageBadge = ({ stage, stageRef, subStageRef, onClick, disabled }) => {
+        const canEdit = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR;
+        const isDisabled = !canEdit || disabled;
+
+        // Prefer populated refs for display; fall back to combined string stage
+        const stageName = stageRef?.name || (stage && stage.includes('→') ? stage.split('→')[0].trim() : stage);
+        const subStageName = subStageRef?.name || (stage && stage.includes('→') ? stage.split('→')[1]?.trim() : null);
+
+        return (
+            <button
+                className={`sal-badge ${!isDisabled ? 'sal-badge-clickable' : ''} sal-badge-indigo`}
+                onClick={!isDisabled ? onClick : undefined}
+                disabled={isDisabled}
+                style={{ opacity: disabled ? 0.6 : 1, cursor: disabled ? 'not-allowed' : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', lineHeight: 1.3 }}
+            >
+                <span>{stageName || 'N/A'}</span>
+                {subStageName && (
+                    <span style={{ fontSize: '0.65rem', opacity: 0.75, fontWeight: 500 }}>{subStageName}</span>
+                )}
+            </button>
+        );
+    };
+
+    const SentBadge = ({ isSent }) => (
+        <span className={`sal-badge ${isSent ? 'sal-badge-emerald' : 'sal-badge-gray'}`}>
+            {isSent ? '✓ Sent' : 'Not Sent'}
+        </span>
+    );
+
+    const totalPages = Math.ceil(pagination.totalItems / pagination.limit) || 1;
+
+    return (
+        <div className="p-6">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Dashboard', link: '/dashboard' },
+                    { label: 'Applications' }
+                ]}
+            />
+
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-gray-900">
+                    {department ? `${department.name} Applications` : "All Applications"}
+                </h1>
+                <p className="text-gray-600 mt-1">
+                    {department ? `Manage applications currently in the ${department.name} department` : "Manage all student applications"}
+                </p>
+            </div>
+
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
+                <div className="relative flex-1 max-w-md w-full">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                        type="text"
+                        placeholder="Search App #, Program, Student..."
+                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                    {searchTerm && (
+                        <button
+                            onClick={() => setSearchTerm('')}
+                            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        >
+                            <X size={14} />
+                        </button>
+                    )}
+                </div>
+
+                <div className="flex gap-3 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+
+                    <select
+                        value={filters.paymentStatus}
+                        onChange={e => setFilters({ ...filters, paymentStatus: e.target.value })}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm bg-white min-w-[140px]"
+                    >
+                        <option value="">All Payment Status</option>
+                        {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+                    </select>
+
+                    <button
+                        onClick={() => fetchApplications(pagination.page)}
+                        disabled={loading}
+                        className="p-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 flex-shrink-0"
+                        title="Refresh"
+                    >
+                        <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                {loading && applications.length === 0 ? (
+                    <div className="p-12 text-center text-gray-500 flex flex-col items-center">
+                        <RefreshCw size={32} className="animate-spin text-primary-500 mb-4" />
+                        <p>Loading applications...</p>
+                    </div>
+                ) : filteredApplications.length > 0 ? (
+                    <>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse">
+                                <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-100 text-gray-600 text-xs uppercase tracking-wider">
+                                        <th className="py-3 px-4 font-semibold">App #</th>
+                                        <th className="py-3 px-4 font-semibold">Student</th>
+                                        <th className="py-3 px-4 font-semibold">Program</th>
+                                        <th className="py-3 px-4 font-semibold">Status</th>
+                                        <th className="py-3 px-4 font-semibold">Stage</th>
+                                        <th className="py-3 px-4 font-semibold">Payment Date</th>
+                                        <th className="py-3 px-4 font-semibold text-center">Invoice</th>
+                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Send Mail</th>}
+                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Sent</th>}
+                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Action</th>}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100 text-sm">
+                                    {filteredApplications.map((app, index) => (
+                                        <tr key={app._id} className="hover:bg-gray-50/50 transition-colors">
+                                            <td className="py-3 px-4">
+                                                <div className="font-semibold text-gray-500 mb-1 text-xs">
+                                                    #{(pagination.page - 1) * pagination.limit + index + 1}
+                                                </div>
+                                                <div className="font-medium text-primary-600">
+                                                    {app.applicationNo || 'N/A'}
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                {app.studentId?.uniqueId && (
+                                                    <div className="text-xs font-bold text-primary-600 uppercase tracking-tight mb-0.5">
+                                                        <Link to={`/students/${app.studentId?._id}`} className="hover:underline">
+                                                            {app.studentId?.uniqueId}
+                                                        </Link>
+                                                    </div>
+                                                )}
+                                                <div className="font-medium text-gray-900 leading-tight">
+                                                    {app.studentId?.firstName} {app.studentId?.lastName}
+                                                </div>
+                                                <div className="flex flex-col gap-0.5 mt-1">
+                                                    <div className="text-sm text-gray-600 flex items-center gap-1">
+                                                        <Mail size={12} className="text-gray-400" />
+                                                        <a href={`mailto:${app.studentId?.email}`} className="hover:text-primary-600 truncate max-w-[180px]">
+                                                            {app.studentId?.email}
+                                                        </a>
+                                                    </div>
+                                                    {app.studentId?.phone && (
+                                                        <div className="text-xs text-gray-900 flex items-center gap-1 font-medium">
+                                                            <Phone size={12} className="text-gray-400" />
+                                                            <a href={`tel:${app.studentId?.phone}`} className="hover:text-primary-600">
+                                                                {app.studentId?.phone}
+                                                            </a>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4 max-w-[250px]">
+                                                <div className="font-medium text-gray-900 truncate" title={app.programSnapshot?.programName}>
+                                                    {app.programSnapshot?.programName || 'N/A'}
+                                                </div>
+                                                <div className="text-xs text-gray-500 truncate" title={app.programSnapshot?.universityName}>
+                                                    {app.programSnapshot?.universityName || ''}
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <StatusBadge
+                                                    status={app.paymentStatus}
+                                                    onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })}
+                                                />
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <StageBadge
+                                                    stage={app.stage}
+                                                    stageRef={app.stageRef}
+                                                    subStageRef={app.subStageRef}
+                                                    onClick={app.paymentStatus !== 'cancelled' ? () => setStageModal({ open: true, appId: app._id, stageRef: app.stageRef?._id || app.stageRef || null, subStageRef: app.subStageRef?._id || app.subStageRef || null }) : undefined}
+                                                    disabled={app.paymentStatus === 'cancelled'}
+                                                />
+                                            </td>
+                                            <td className="py-3 px-4 text-gray-500 text-xs">
+                                                {app.paymentDate ? new Date(app.paymentDate).toLocaleDateString('en-IN', {
+                                                    day: '2-digit', month: 'short', year: 'numeric'
+                                                }) : '—'}
+                                            </td>
+                                            <td className="py-3 px-4 text-center">
+                                                <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', justifyContent: 'center' }}>
+                                                    {app.paymentStatus === 'paid' && (
+                                                        <span className="sal-badge sal-badge-emerald" style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
+                                                    )}
+                                                    <button className="sal-mail-btn" style={{
+                                                        background: app.paymentStatus === 'cancelled' ? '#f3f4f6' : '#ecfdf5',
+                                                        color: app.paymentStatus === 'cancelled' ? '#9ca3af' : '#059669',
+                                                        borderColor: app.paymentStatus === 'cancelled' ? '#e5e7eb' : '#a7f3d0',
+                                                        cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer'
+                                                    }}
+                                                        onClick={() => setPayModal({ open: true, appId: app._id })}
+                                                        disabled={app.paymentStatus === 'cancelled'}
+                                                    >
+                                                        <Upload size={15} /> Upload
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                                <>
+                                                    <td className="py-3 px-4 text-center">
+                                                        <button className="sal-mail-btn"
+                                                            style={{
+                                                                cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
+                                                                opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1
+                                                            }}
+                                                            onClick={() => setMailModal({ open: true, appId: app._id, app, student: app.studentId })}
+                                                            disabled={app.paymentStatus === 'cancelled'}
+                                                        >
+                                                            <Mail size={15} /> Send
+                                                        </button>
+                                                    </td>
+                                                    <td className="py-3 px-4 text-center">
+                                                        <SentBadge isSent={app.isSent} />
+                                                    </td>
+                                                </>
+                                            )}
+                                            {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                                <td className="py-3 px-4 text-center">
+                                                    <div className="flex items-center justify-center gap-2">
+                                                        <button
+                                                            onClick={() => navigate(`/applications/${app._id}`)}
+                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                                                            title="View Application"
+                                                        >
+                                                            <Eye size={18} />
+                                                        </button>
+                                                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
+                                                            <button
+                                                                onClick={() => handleDeleteClick(app)}
+                                                                className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                                title="Delete Application"
+                                                            >
+                                                                <Trash2 size={18} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination Controls */}
+                        {pagination.totalItems > 0 && (
+                            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                                <div className="text-sm text-gray-600">
+                                    Showing <span className="font-semibold text-gray-900">{((pagination.page - 1) * pagination.limit) + 1}</span> to <span className="font-semibold text-gray-900">{Math.min(pagination.page * pagination.limit, pagination.totalItems)}</span> of <span className="font-semibold text-gray-900">{pagination.totalItems}</span> applications
+                                </div>
+
+                                <div className="flex space-x-2">
+                                    <button
+                                        onClick={() => handlePageChange(pagination.page - 1)}
+                                        disabled={pagination.page <= 1 || loading}
+                                        className={`p-1.5 rounded-lg border ${pagination.page <= 1 ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-gray-300 text-gray-600 hover:bg-white bg-white shadow-sm'}`}
+                                    >
+                                        <ChevronLeft size={18} />
+                                    </button>
+
+                                    <div className="flex items-center space-x-1 px-2">
+                                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                                            // Logic to show pages around current page
+                                            let pageNum;
+                                            if (totalPages <= 5) pageNum = i + 1;
+                                            else if (pagination.page <= 3) pageNum = i + 1;
+                                            else if (pagination.page >= totalPages - 2) pageNum = totalPages - 4 + i;
+                                            else pageNum = pagination.page - 2 + i;
+
+                                            return (
+                                                <button
+                                                    key={pageNum}
+                                                    onClick={() => handlePageChange(pageNum)}
+                                                    disabled={loading}
+                                                    className={`w-8 h-8 rounded-lg text-sm font-medium ${pagination.page === pageNum ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-200'}`}
+                                                >
+                                                    {pageNum}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <button
+                                        onClick={() => handlePageChange(pagination.page + 1)}
+                                        disabled={pagination.page >= totalPages || loading}
+                                        className={`p-1.5 rounded-lg border ${pagination.page >= totalPages ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-gray-300 text-gray-600 hover:bg-white bg-white shadow-sm'}`}
+                                    >
+                                        <ChevronRight size={18} />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <div className="p-16 text-center bg-white">
+                        <div className="text-gray-300 text-6xl mb-6 flex justify-center">
+                            <FileText size={64} />
+                        </div>
+                        <h3 className="text-2xl font-bold text-gray-800 mb-2">No Applications Found</h3>
+                        <p className="text-gray-500 font-medium">
+                            {searchTerm || filters.stage || filters.paymentStatus
+                                ? 'No applications match your current filters.'
+                                : 'There are no applications submitted yet.'}
+                        </p>
+                        {(searchTerm || filters.stage || filters.paymentStatus) && (
+                            <button
+                                onClick={() => { setSearchTerm(''); setFilters({ stage: '', paymentStatus: '' }); }}
+                                className="mt-4 px-4 py-2 bg-primary-50 text-primary-600 font-medium rounded-lg hover:bg-primary-100 transition-colors"
+                            >
+                                Clear Filters
+                            </button>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            {/* ── Modals ── */}
+            <StatusModal isOpen={statusModal.open}
+                onClose={() => setStatusModal({ open: false, appId: null, current: '' })}
+                currentStatus={statusModal.current}
+                onSave={handleStatusSave} loading={actionLoading} />
+
+            <StageModal isOpen={stageModal.open}
+                onClose={() => setStageModal({ open: false, appId: null, stageRef: null, subStageRef: null })}
+                currentStageRef={stageModal.stageRef}
+                currentSubStageRef={stageModal.subStageRef}
+                onSave={handleStageSave} loading={actionLoading} />
+
+            <PaymentModal isOpen={payModal.open}
+                onClose={() => setPayModal({ open: false, appId: null })}
+                onSave={handlePayment} loading={actionLoading} />
+
+            <SendMailModal isOpen={mailModal.open}
+                onClose={() => setMailModal({ open: false, appId: null, app: null, student: null })}
+                application={mailModal.app} student={mailModal.student}
+                onSend={handleSendMail} loading={actionLoading} />
+
+            {/* Delete Confirmation Dialog */}
+            <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Application</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to delete the application <strong>{appToDelete?.applicationNo}</strong>? This action cannot be undone.
+                            <br /><br />
+                            <span className="text-red-500 font-medium text-xs">Note: Paid applications cannot be deleted.</span>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmDelete}
+                            disabled={isDeleting}
+                            className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+                        >
+                            {isDeleting ? 'Deleting...' : 'Delete Application'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+};
+
+export default AllApplicationsList;

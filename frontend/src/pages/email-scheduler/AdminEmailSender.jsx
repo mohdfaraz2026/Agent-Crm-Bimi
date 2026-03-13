@@ -1,0 +1,819 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Mail, Users, History, AlertCircle, CheckCircle, Info, ChevronRight, ChevronDown, List, Eye, Timer, Download, FileText, Trash2, Pause, Play } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import AgentFilters from '../../components/email/AgentFilters';
+import ChunkManager from '../../components/email/ChunkManager';
+import AgentTable from '../../components/email/AgentTable';
+import EmailSchedulerService from '../../services/emailSchedulerService';
+import { useToast } from '../../components/ui/toast';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../../components/ui/alert-dialog';
+import { Lock, Unlock } from 'lucide-react';
+
+const AdminEmailSender = () => {
+    const toast = useToast();
+    const [loading, setLoading] = useState(false);
+    const [agents, setAgents] = useState([]);
+    const [selectedIds, setSelectedIds] = useState([]);
+    const [chunks, setChunks] = useState([]);
+    const [activeTab, setActiveTab] = useState('sender');
+    const [schedules, setSchedules] = useState([]);
+    const [chunkSize, setChunkSize] = useState(50); 
+    const [filters, setFilters] = useState({ alphabet: '', state: '', country: 'India' });
+    const [expandedChunks, setExpandedChunks] = useState([]);
+    const [deleteConfirm, setDeleteConfirm] = useState(null);
+
+    const performSearch = useCallback(async (searchFilters) => {
+        setLoading(true);
+        try {
+            const data = await EmailSchedulerService.filterAgents(searchFilters);
+            setAgents(data.agents);
+            setSelectedIds(data.agents.map(a => a._id));
+            setChunks([]);
+        } catch (error) {
+            console.error('Search failed', error);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            performSearch(filters);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [filters, performSearch]);
+
+    const handleFilterChange = (newFilters) => {
+        setFilters(newFilters);
+    };
+
+    const handleToggleSelect = (id) => {
+        setSelectedIds(prev => 
+            prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+        );
+    };
+
+    const handleSelectAll = () => {
+        if (selectedIds.length === agents.length) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(agents.map(a => a._id));
+        }
+    };
+
+    const handleGenerateChunks = async () => {
+        if (selectedIds.length === 0) {
+            toast.error('Please select at least one agent from the list.');
+            return;
+        }
+        setLoading(true);
+        try {
+            const data = await EmailSchedulerService.generateChunks({ agentIds: selectedIds, chunkSize });
+            setChunks(data.chunks);
+            toast.success(`Generated ${data.chunkCount} groups.`);
+        } catch (error) {
+            toast.error('Failed to generate groups');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSchedule = async (scheduleData) => {
+        setLoading(true);
+        try {
+            const response = await EmailSchedulerService.scheduleEmails(scheduleData);
+            toast.success('All groups scheduled successfully!');
+            
+            // Add the new populated schedules to the local history state immediately
+            if (response.schedules) {
+                setSchedules(prev => [...response.schedules, ...prev]);
+            }
+            
+            setChunks([]);
+            setSelectedIds([]);
+            setActiveTab('pending');
+        } catch (error) {
+            console.error('Schedule error detail:', error);
+            toast.error('Failed to schedule groups. Please check backend logs.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchHistory = async () => {
+        try {
+            const data = await EmailSchedulerService.getSchedules();
+            setSchedules(data.schedules);
+        } catch (error) {
+            console.error('History fetch error:', error);
+        }
+    };
+
+    useEffect(() => {
+        fetchHistory();
+        const interval = setInterval(fetchHistory, 30000); // Polling every 30s
+        return () => clearInterval(interval);
+    }, []);
+
+    const toggleExpand = (id) => {
+        setExpandedChunks(prev => 
+            prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+        );
+    };
+
+    const handleDelete = (id) => {
+        const schedule = schedules.find(s => s._id === id);
+        if (schedule) {
+            setDeleteConfirm(schedule);
+        }
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteConfirm) return;
+        const id = deleteConfirm._id;
+        
+        try {
+            await EmailSchedulerService.deleteSchedule(id);
+            setSchedules(prev => prev.filter(s => s._id !== id));
+            toast.success("Schedule deleted successfully.");
+            setDeleteConfirm(null);
+        } catch (error) {
+            toast.error("Failed to delete schedule.");
+        }
+    };
+
+    const handleTogglePause = async (id) => {
+        try {
+            const data = await EmailSchedulerService.togglePause(id);
+            setSchedules(prev => prev.map(s => s._id === id ? { ...s, status: data.schedule.status } : s));
+            toast.success(data.message);
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Failed to toggle pause status");
+        }
+    };
+
+    const getGroupInfo = (item) => {
+        if (!item) return { first: null, next: null };
+        
+        const itemId = item._id?.toString();
+        const itemGroupId = item.groupId?.toString();
+        const idToMatch = itemGroupId || itemId;
+        
+        // Find all records belonging to this campaign group
+        const groupSchedules = schedules.filter(s => {
+            const sId = s._id?.toString();
+            const sGroupId = s.groupId?.toString();
+            return sId === idToMatch || sGroupId === idToMatch;
+        });
+        
+        if (groupSchedules.length === 0) return { first: item.scheduledTime, next: null };
+        
+        const sorted = [...groupSchedules].sort((a, b) => new Date(a.scheduledTime) - new Date(b.scheduledTime));
+        const first = sorted[0].scheduledTime;
+        
+        // Find the soonest future/pending occurrence in this group
+        const futureRun = sorted.find(s => s.status === 'pending' || s.status === 'processing');
+        
+        return { 
+            first, 
+            next: futureRun ? futureRun.scheduledTime : null,
+            isCurrentPending: futureRun && futureRun._id === item._id
+        };
+    };
+
+    const generatePDFReport = (item) => {
+        const doc = new jsPDF();
+        
+        // Header
+        doc.setFontSize(20);
+        doc.setTextColor(79, 70, 229); // Indigo 600
+        doc.text("Campaign Execution Report", 14, 22);
+        
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 30);
+        
+        // Campaign Info
+        doc.setDrawColor(229, 231, 235);
+        doc.line(14, 35, 196, 35);
+        
+        doc.setFontSize(12);
+        doc.setTextColor(0);
+        doc.text("Campaign Details", 14, 45);
+        
+        const subjectLines = doc.splitTextToSize(`Subject: ${item.emailSubject}`, 180);
+        doc.text(subjectLines, 14, 52);
+        
+        let infoY = 52 + (subjectLines.length * 5) + 3;
+        doc.text(`Status: ${item.status.toUpperCase()}`, 14, infoY);
+        doc.text(`Scheduled Time: ${new Date(item.scheduledTime).toLocaleString()}`, 14, infoY + 5);
+        doc.text(`Processed At: ${item.processedAt ? new Date(item.processedAt).toLocaleString() : 'N/A'}`, 14, infoY + 10);
+        
+        const summaryLines = doc.splitTextToSize(`Summary: ${item.errorLog || "No detailed logs"}`, 180);
+        doc.text(summaryLines, 14, infoY + 18);
+        
+        // Recipients Table
+        doc.setFontSize(12);
+        let tableHeaderY = infoY + 18 + (summaryLines.length * 5) + 8;
+        doc.text("Recipients List", 14, tableHeaderY);
+        
+        // Recipients Header
+        let y = tableHeaderY + 10;
+        doc.setFontSize(10);
+        doc.setTextColor(80);
+        doc.text("S.N.", 10, y);
+        doc.text("Agent Details (UID & Name)", 25, y);
+        doc.text("Contact (Email & Phone)", 85, y);
+        doc.text("Location (Country & State)", 135, y);
+        doc.text("Status", 180, y);
+        
+        y += 5;
+        doc.setDrawColor(200);
+        doc.line(10, y, 200, y);
+        y += 7;
+        
+        doc.setTextColor(0);
+        item.agents.forEach((agent, index) => {
+            if (y > 270) {
+                doc.addPage();
+                y = 20;
+            }
+            
+            const isObj = agent && typeof agent === 'object';
+            const name = isObj ? (agent.fullName || `${agent.firstName} ${agent.lastName}`) : "Unknown/Deleted";
+            const company = isObj ? (agent.companyName || "") : "";
+            const email = isObj ? agent.email : (typeof agent === 'string' ? agent : "N/A");
+            const phone = isObj ? (agent.phone || "") : "";
+            const country = isObj ? (agent.country || "") : "";
+            const state = isObj ? (agent.state || "") : "";
+            const uid = isObj ? (agent.uniqueId || "N/A") : "N/A";
+            
+            // Get status from results array if exists
+            let status = "N/A";
+            if (item.results && item.results.length > 0) {
+                const res = item.results.find(r => (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent));
+                if (res) status = res.status === 'pass' ? 'PASS' : (res.status === 'fail' ? 'FAILED' : 'SKIP');
+            } else if (item.status === 'sent') {
+                status = 'PASS'; // Fallback for old records
+            }
+
+            doc.setFontSize(9);
+            doc.text((index + 1).toString(), 10, y);
+            
+            // Agent Column - Stacked layout
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(9);
+            doc.text(`${uid}`, 25, y); // UID on top
+            
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8);
+            doc.text(name, 25, y + 4); // Name below UID
+            
+            doc.setTextColor(100);
+            doc.setFontSize(7);
+            doc.text(company, 25, y + 8); // Company below name
+            
+            // Contact Column
+            doc.setTextColor(0);
+            doc.setFontSize(8);
+            doc.text(email, 85, y);
+            doc.setTextColor(100);
+            doc.setFontSize(7);
+            doc.text(phone, 85, y + 4);
+            
+            // Location Column
+            doc.setTextColor(0);
+            doc.setFontSize(8);
+            doc.text(`${country}`, 135, y);
+            doc.setTextColor(100);
+            doc.setFontSize(7);
+            doc.text(`${state}`, 135, y + 4);
+            
+            // Status Column
+            if (status === 'PASS') doc.setTextColor(0, 128, 0);
+            else if (status === 'FAILED') doc.setTextColor(255, 0, 0);
+            else doc.setTextColor(0, 0, 255);
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "bold");
+            doc.text(status, 180, y);
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(0);
+            
+            y += 14;
+        });
+        
+        try {
+            const blobUrl = doc.output("bloburl");
+            window.open(blobUrl, "_blank");
+            toast.success("Report preview opened in new tab.");
+        } catch (pdfError) {
+            console.error("PDF Preview error:", pdfError);
+            doc.save(`Campaign_Report_${item._id.substring(0,8)}.pdf`);
+            toast.success("Preview blocked, report downloaded instead.");
+        }
+    };
+
+    const renderSchedulesTable = (filteredSchedules, isRepeatedTab = false) => (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[1000px]">
+                <thead className="bg-gray-50 border-b">
+                    <tr>
+                        <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase w-10"></th>
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-12 text-center whitespace-nowrap">S.N.</th>
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase min-w-[200px]">Subject</th>
+                        {isRepeatedTab && <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">First Scheduled</th>}
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">{isRepeatedTab ? 'Occurrence Date' : 'Scheduled Time'}</th>
+                        {isRepeatedTab && <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-purple-600 whitespace-nowrap">Next Scheduled</th>}
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-24 text-center whitespace-nowrap">Status</th>
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap">Email Status</th>
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-28 text-center whitespace-nowrap">Report</th>
+                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 text-right whitespace-nowrap">Actions</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                    {filteredSchedules.map((item, index) => {
+                        const groupInfo = isRepeatedTab ? getGroupInfo(item) : null;
+                        
+                        return (
+                            <React.Fragment key={item._id}>
+                                <tr 
+                                    className="hover:bg-gray-50 transition-colors cursor-pointer"
+                                    onClick={() => toggleExpand(item._id)}
+                                >
+                                <td className="px-6 py-4">
+                                    {expandedChunks.includes(item._id) ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
+                                </td>
+                                <td className="px-6 py-4 text-sm font-bold text-gray-400">
+                                    {index + 1}
+                                </td>
+                                <td className="px-6 py-4">
+                                    <div className="font-bold text-gray-900 text-sm max-w-[300px] truncate" title={item.emailSubject}>
+                                        {item.emailSubject}
+                                    </div>
+                                    <div className="flex items-center space-x-3 text-[11px] text-gray-500 mt-1">
+                                        <div className="flex items-center">
+                                            <Users className="w-3 h-3 mr-1" />
+                                            {item.agents.length} Agents
+                                        </div>
+                                        {item.repeatDays > 0 && (
+                                            <div className="flex items-center text-purple-600 font-bold">
+                                                <History className="w-3 h-3 mr-1" />
+                                                Every {item.repeatDays} days
+                                            </div>
+                                        )}
+                                    </div>
+                                </td>
+                                {isRepeatedTab && (
+                                    <td className="px-6 py-4 text-sm text-gray-600 font-medium">
+                                        {new Date(groupInfo.first).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                                    </td>
+                                )}
+                                <td className="px-6 py-4 text-sm text-gray-600 font-medium">
+                                    {new Date(item.scheduledTime).toLocaleString('en-IN')}
+                                </td>
+                                {isRepeatedTab && (
+                                    <td className="px-6 py-4">
+                                        {groupInfo?.next ? (
+                                            <div className="flex flex-col">
+                                                <div className="text-sm font-medium text-gray-700">
+                                                    {new Date(groupInfo.next).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                                                </div>
+                                                <div className="mt-1 flex items-center gap-1">
+                                                    <Timer size={10} className={groupInfo.isCurrentPending ? 'text-indigo-400' : 'text-purple-400'} />
+                                                    <span className={`text-[10px] font-black uppercase ${groupInfo.isCurrentPending ? 'text-indigo-600' : 'text-purple-600'}`}>
+                                                        {(() => {
+                                                            const diff = new Date(groupInfo.next) - new Date();
+                                                            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                                                            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                                                            const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                                                            
+                                                            if (days > 0) return `In ${days}d ${hours}h`;
+                                                            if (hours > 0) return `In ${hours}h ${mins}m`;
+                                                            if (mins > 0) return `In ${mins}m`;
+                                                            return "Starting now";
+                                                        })()}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="flex flex-col">
+                                                <span className="text-[10px] text-gray-400 font-medium italic">None found</span>
+                                                {parseInt(item.repeatDays) > 0 && item.status === 'sent' && (
+                                                    <span className="text-[9px] text-amber-500 font-black animate-pulse uppercase mt-1">Syncing cycle...</span>
+                                                )}
+                                            </div>
+                                        )}
+                                    </td>
+                                )}
+                                 <td className="px-6 py-4">
+                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
+                                        item.status === 'sent' ? 'bg-green-100 text-green-700' :
+                                        item.status === 'processing' ? 'bg-blue-100 text-blue-700 animate-pulse' :
+                                        item.status === 'failed' ? 'bg-red-100 text-red-700' :
+                                        item.status === 'paused' ? 'bg-amber-100 text-amber-700' :
+                                        'bg-yellow-100 text-yellow-700'
+                                    }`}>
+                                        {item.status}
+                                    </span>
+                                </td>
+                                <td className="px-6 py-4">
+                                    <div className="flex flex-col space-y-1">
+                                        {item.status === 'pending' || item.status === 'paused' ? (
+                                            <div className="text-sm text-gray-400 italic font-medium">Awaiting execution...</div>
+                                        ) : (
+                                            (item.errorLog || "").split(', ').filter(s => s.includes(':')).map((stat, idx) => {
+                                                const [label, count] = stat.split(': ');
+                                                let colorClass = "text-gray-500";
+                                                if (label === 'Success') colorClass = "text-green-600 font-bold";
+                                                if (label === 'Errors') colorClass = "text-red-500 font-bold";
+                                                if (label === 'Skipped') colorClass = "text-blue-500 font-bold";
+                                                
+                                                return (
+                                                    <div key={idx} className={`text-sm ${colorClass}`}>
+                                                        {label}: {count || 0}
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+                                </td>
+                                <td className="px-6 py-4 text-center">
+                                    <button 
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            generatePDFReport(item);
+                                        }}
+                                        className="text-indigo-600 hover:text-indigo-900 flex items-center bg-indigo-50 px-2.5 py-1.5 rounded-md border border-indigo-100 group transition-all mx-auto"
+                                    >
+                                        <FileText className="w-3.5 h-3.5 mr-1" />
+                                        <span className="text-xs font-bold">REPORT</span>
+                                    </button>
+                                </td>
+                                <td className="px-6 py-4">
+                                    <div className="flex items-center justify-end gap-2">
+                                        {(item.status === 'pending' || item.status === 'paused') && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleTogglePause(item._id);
+                                                }}
+                                                className={`p-1.5 rounded-lg transition-colors border border-transparent ${
+                                                    item.status === 'paused' 
+                                                    ? 'text-green-600 hover:bg-green-50 hover:border-green-100' 
+                                                    : 'text-amber-500 hover:bg-amber-50 hover:border-amber-100'
+                                                }`}
+                                                title={item.status === 'paused' ? 'Resume Campaign' : 'Pause Campaign'}
+                                            >
+                                                {item.status === 'paused' ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                                            </button>
+                                        )}
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleDelete(item._id);
+                                            }}
+                                            className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors border border-transparent hover:border-red-100"
+                                            title="Delete Schedule"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {expandedChunks.includes(item._id) && (
+                                <tr>
+                                    <td colSpan={isRepeatedTab ? "10" : "8"} className="px-8 py-6 bg-gray-50/50">
+                                        <div className="space-y-6">
+                                            {/* Critical Execution Logs (Skips/Errors) */}
+                                            {item.results && item.results.some(r => r.status !== 'pass') && (
+                                                <div className="bg-white rounded-xl border border-red-100 shadow-sm overflow-hidden">
+                                                    <div className="bg-red-50 px-4 py-3 border-b border-red-100 flex items-center justify-between">
+                                                        <div className="flex items-center space-x-2">
+                                                            <AlertCircle className="w-4 h-4 text-red-500" />
+                                                            <h4 className="text-sm font-bold text-red-800 uppercase tracking-wider">Critical Execution Logs (Issues)</h4>
+                                                        </div>
+                                                        <span className="text-[10px] font-bold text-red-600 bg-white px-2 py-0.5 rounded-full border border-red-100">
+                                                            {item.results.filter(r => r.status !== 'pass').length} Issues Detected
+                                                        </span>
+                                                    </div>
+                                                    <div className="max-h-[250px] overflow-y-auto">
+                                                        <table className="w-full text-left">
+                                                            <thead className="bg-gray-50 text-xs font-bold text-gray-400 uppercase">
+                                                                <tr>
+                                                                    <th className="px-6 py-3">Agent Details</th>
+                                                                    <th className="px-6 py-3">Status</th>
+                                                                    <th className="px-6 py-3">Reason / Error Message</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody className="divide-y divide-gray-100">
+                                                                {item.results.filter(r => r.status !== 'pass').map((res, ridx) => (
+                                                                    <tr key={ridx} className="hover:bg-red-50/20 transition-colors">
+                                                                        <td className="px-6 py-3">
+                                                                            <div className="text-sm font-bold text-gray-900">{res.agentId?.firstName} {res.agentId?.lastName}</div>
+                                                                            <div className="text-[10px] text-gray-400">{res.agentId?.uniqueId} | {res.agentId?.email}</div>
+                                                                        </td>
+                                                                        <td className="px-6 py-3">
+                                                                            <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                                                                                res.status === 'skip' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'
+                                                                            }`}>
+                                                                                {res.status === 'skip' ? 'Skipped' : 'Failed'}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="px-6 py-3 text-xs text-gray-600 font-medium italic">
+                                                                            {res.error || (res.status === 'skip' ? 'Agent recently emailed (7-day cooldown active)' : 'Technical failure')}
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center space-x-2">
+                                                    <List className="w-4 h-4 text-indigo-600" />
+                                                    <h4 className="text-sm font-bold text-gray-900 uppercase">Full Recipients List</h4>
+                                                </div>
+                                                <div className="flex gap-4">
+                                                    <div className="text-xs font-bold text-green-600 bg-green-50 px-2.5 py-1 rounded-md border border-green-100">Success: {item.errorLog?.match(/Success: (\d+)/)?.[1] || 0}</div>
+                                                    <div className="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded-md border border-red-100">Failed: {item.errorLog?.match(/Errors: (\d+)/)?.[1] || 0}</div>
+                                                    <div className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">Skipped: {item.errorLog?.match(/Skipped: (\d+)/)?.[1] || 0}</div>
+                                                </div>
+                                            </div>
+                                            <div className="overflow-x-auto bg-white rounded-xl border border-gray-200">
+                                                <table className="w-full text-left border-collapse">
+                                                    <thead className="bg-gray-100 border-b">
+                                                        <tr>
+                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-16 text-center whitespace-nowrap">S.N.</th>
+                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Agent Name</th>
+                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Contact</th>
+                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Location</th>
+                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Mail Status</th>
+                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap" colSpan={isRepeatedTab ? "2" : "1"}></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-gray-100">
+                                                        {item.agents.map((agent, i) => {
+                                                            const isObject = agent && typeof agent === 'object';
+                                                            
+                                                            // Determine per-agent status
+                                                            let mailStatus = { label: 'Pending', color: 'text-gray-400' };
+                                                            if (item.results && item.results.length > 0) {
+                                                                const res = item.results.find(r => (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent));
+                                                                if (res) {
+                                                                    if (res.status === 'pass') mailStatus = { label: 'PASS', color: 'text-green-600' };
+                                                                    else if (res.status === 'fail') mailStatus = { label: 'FAILED', color: 'text-red-600' };
+                                                                    else if (res.status === 'skip') mailStatus = { label: 'SKIP', color: 'text-blue-600' };
+                                                                }
+                                                            } else if (item.status === 'sent') {
+                                                                mailStatus = { label: 'PASS', color: 'text-green-600' };
+                                                            }
+
+                                                            return (
+                                                                <tr key={i} className={`hover:bg-indigo-50/30 transition-colors ${!isObject ? 'bg-amber-50/30' : ''}`}>
+                                                                    <td className="px-6 py-5 text-sm text-gray-400 font-bold align-top text-center border-r border-gray-100">
+                                                                        {i + 1}
+                                                                    </td>
+                                                                    <td className="px-6 py-5 align-top">
+                                                                        <div className="flex items-start space-x-3">
+                                                                            {!isObject && <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5" />}
+                                                                            <div>
+                                                                                <div className="flex flex-col gap-1">
+                                                                                    {isObject && <span className="text-xs text-indigo-600 font-bold italic">#{agent.uniqueId}</span>}
+                                                                                    <div className={`text-sm font-bold leading-tight ${!isObject ? 'text-amber-700' : 'text-gray-900 uppercase'}`}>
+                                                                                        {isObject ? `${agent.firstName} ${agent.lastName}` : "Agent Deleted/Missing"}
+                                                                                    </div>
+                                                                                    {isObject && <div className="text-xs text-gray-500 font-medium">{agent.companyName}</div>}
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-6 py-5">
+                                                                        <div className="text-sm font-medium text-gray-700">{isObject ? agent.email : (typeof agent === 'string' ? "ID: " + agent : "Incomplete Data")}</div>
+                                                                        {isObject && <div className="text-xs text-gray-400 mt-0.5">{agent.phone}</div>}
+                                                                    </td>
+                                                                    <td className="px-6 py-5">
+                                                                        <div className="text-sm text-gray-800 font-medium">
+                                                                            {isObject ? agent.country : "N/A"}
+                                                                        </div>
+                                                                        {isObject && <div className="text-xs text-gray-500">{agent.state}</div>}
+                                                                    </td>
+                                                                    <td className="px-6 py-5">
+                                                                        <span className={`text-[11px] font-black italic tracking-widest px-2 py-1 rounded bg-white shadow-sm border ${mailStatus.color.replace('text-', 'border-').replace('600', '200').replace('500', '200')} ${mailStatus.color}`}>
+                                                                            {mailStatus.label}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td className="px-6 py-5"></td>
+                                                                </tr>
+                                                            );
+                                                        })}
+                                                    </tbody>
+                                                </table>
+                                                {item.agents.length === 0 && <div className="text-center text-sm text-gray-400 italic py-10 bg-gray-50/30">No recipient data found for this campaign group.</div>}
+                                            </div>
+                                            {item.status === 'sent' && (
+                                                <div className="pt-2 border-t flex justify-end">
+                                                    <button 
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            generatePDFReport(item);
+                                                        }}
+                                                        className="flex items-center text-[10px] font-bold text-indigo-600 hover:text-indigo-700"
+                                                    >
+                                                        <Eye className="w-3 h-3 mr-1" /> View Final Report
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            )}
+                            </React.Fragment>
+                        );
+                    })}
+                    {filteredSchedules.length === 0 && (
+                        <tr>
+                            <td colSpan="8" className="px-6 py-12 text-center text-gray-400 italic font-medium">No records found matching this category.</td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+
+    return (
+        <div className="p-6 bg-white min-h-screen">
+            <div className="mb-6 flex items-center justify-between border-b pb-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900 flex items-center">
+                        <Mail className="w-6 h-6 mr-2 text-indigo-600" />
+                        Email Scheduler
+                    </h1>
+                    <p className="text-gray-500 text-sm font-medium">Manage and monitor automatic email campaigns.</p>
+                </div>
+            </div>
+
+            <div className="flex border-b mb-6 bg-gray-50/50 p-1 rounded-t-lg">
+                {[
+                    { id: 'sender', name: 'Campaign Builder', icon: List },
+                    { id: 'pending', name: 'Pending Emails', icon: Timer },
+                    { id: 'repeated', name: 'Repeated Mails', icon: History },
+                    { id: 'history', name: 'Execution Logs', icon: History }
+                ].map((tab) => (
+                    <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex items-center px-6 py-2.5 font-bold text-sm transition-all rounded-md ${
+                            activeTab === tab.id 
+                            ? 'bg-white shadow-sm text-indigo-600' 
+                            : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                    >
+                        <tab.icon className="w-4 h-4 mr-2" />
+                        {tab.name}
+                        {tab.id === 'pending' && schedules.filter(s => (s.status === 'pending' || s.status === 'processing')).length > 0 && (
+                            <span className="ml-2 bg-indigo-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
+                                {schedules.filter(s => (s.status === 'pending' || s.status === 'processing')).length}
+                            </span>
+                        )}
+                        {tab.id === 'repeated' && schedules.filter(s => parseInt(s.repeatDays) > 0).length > 0 && (
+                            <span className="ml-2 bg-purple-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
+                                {schedules.filter(s => parseInt(s.repeatDays) > 0).length}
+                            </span>
+                        )}
+                    </button>
+                ))}
+            </div>
+
+            {activeTab === 'sender' && (
+                <div className="space-y-6">
+                    <AgentFilters onChange={handleFilterChange} loading={loading} />
+
+                    <AgentTable 
+                        agents={agents} 
+                        selectedIds={selectedIds} 
+                        onToggleSelect={handleToggleSelect}
+                        onSelectAll={handleSelectAll}
+                    />
+
+                    {selectedIds.length > 0 && chunks.length === 0 && (
+                        <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 flex flex-col md:flex-row items-center justify-between gap-6">
+                            <div className="flex items-center space-x-4">
+                                <Users className="w-6 h-6 text-gray-400" />
+                                <div>
+                                    <h3 className="text-base font-bold text-gray-900">{selectedIds.length} Agents Selected</h3>
+                                    <p className="text-xs text-gray-500 font-medium">Split your campaign into manageable delivery groups.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4 w-full md:w-auto">
+                                <div className="flex flex-col">
+                                    <label className="text-[10px] font-bold uppercase text-gray-400 mb-1 ml-1">Group Size</label>
+                                    <input
+                                        type="number"
+                                        value={chunkSize}
+                                        onChange={(e) => setChunkSize(e.target.value)}
+                                        className="bg-white border border-gray-300 rounded-lg px-3 py-2 w-24 text-sm font-bold"
+                                    />
+                                </div>
+                                <button
+                                    onClick={handleGenerateChunks}
+                                    className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-bold text-sm mt-5"
+                                >
+                                    Generate Groups
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    <ChunkManager chunks={chunks} onSchedule={handleSchedule} loading={loading} />
+                </div>
+            )}
+
+            {activeTab === 'pending' && (
+                <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-bold text-gray-900">Upcoming Email Queues (One-time)</h2>
+                        <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
+                    </div>
+                    {renderSchedulesTable(schedules.filter(s => (s.status === 'pending' || s.status === 'processing')))}
+                </div>
+            )}
+
+            {activeTab === 'repeated' && (
+                <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-bold text-gray-900">Active Recurring Campaigns</h2>
+                        <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
+                    </div>
+                    {renderSchedulesTable(schedules.filter(s => parseInt(s.repeatDays) > 0), true)}
+                </div>
+            )}
+
+            {activeTab === 'history' && (
+                <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-bold text-gray-900">Past Execution Records</h2>
+                        <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
+                    </div>
+                    {renderSchedulesTable(schedules.filter(s => s.status === 'sent' || s.status === 'failed'))}
+                </div>
+            )}
+            {/* Premium Delete Confirmation AlertDialog */}
+            <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
+                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md">
+                    <div className="h-2 w-full bg-red-500" />
+                    <div className="p-6">
+                        <AlertDialogHeader>
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="p-2 rounded-xl bg-red-50 text-red-600">
+                                    <Trash2 size={24} />
+                                </div>
+                                <AlertDialogTitle className="text-xl font-bold text-gray-900">
+                                    Cancel & Delete Schedule?
+                                </AlertDialogTitle>
+                            </div>
+                            <AlertDialogDescription asChild>
+                                <div className="text-gray-600 text-sm leading-relaxed">
+                                    {parseInt(deleteConfirm?.repeatDays) > 0 ? (
+                                        <div className="space-y-3">
+                                            <p>This is a <span className="text-purple-600 font-bold uppercase tracking-wider">Recurring Campaign</span> that repeats every <strong>{deleteConfirm?.repeatDays} days</strong>.</p>
+                                            <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-amber-800 text-xs font-semibold flex items-start gap-2">
+                                                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                                                <span>Deleting this will stop all future automatic deliveries for this group. Historical logs will remain available in the 'History' tab.</span>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p>Are you sure you want to delete this scheduled email campaign? This action will remove it from the processing queue.</p>
+                                    )}
+                                </div>
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="mt-8 gap-3">
+                            <AlertDialogCancel className="flex-1 py-2.5 rounded-xl border-gray-200 text-gray-500 font-bold hover:bg-gray-50 transition-all cursor-pointer">
+                                Keep It
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={confirmDelete}
+                                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold transition-all shadow-lg shadow-red-100 cursor-pointer"
+                            >
+                                Confirm Delete
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </div>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+};
+
+export default AdminEmailSender;

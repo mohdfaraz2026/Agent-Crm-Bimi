@@ -1,0 +1,401 @@
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const { AgentStaff, Agent, User, Student } = require('../models');
+const { sendAgentStaffInvitationEmail, sendAgentStaffWelcomeEmail } = require('../utils/emailService');
+const { generateStaffCode } = require('../utils/staffCodeGenerator');
+
+// ==========================================
+// AGENT: Manage AgentStaff
+// ==========================================
+
+/**
+ * @desc    Invite a new staff member
+ * @route   POST /api/agent-staff/invite
+ * @access  Private (AGENT only)
+ */
+exports.inviteAgentStaff = async (req, res) => {
+    try {
+        const { firstName, lastName, email } = req.body;
+        const agentId = req.userId;
+
+        if (!firstName || !lastName || !email) {
+            return res.status(400).json({ success: false, message: 'Please provide all required fields.' });
+        }
+
+        // Check if email already exists anywhere in the system
+        const emailLower = email.toLowerCase();
+        const existingUser = await User.findOne({ email: emailLower });
+        const existingAgent = await Agent.findOne({ email: emailLower });
+        const existingAgentStaff = await AgentStaff.findOne({ email: emailLower });
+
+        if (existingUser || existingAgent || existingAgentStaff) {
+            return res.status(400).json({ success: false, message: 'Email address is already in use.' });
+        }
+
+        const agent = await Agent.findById(agentId);
+        if (!agent) {
+            return res.status(404).json({ success: false, message: 'Agent not found.' });
+        }
+
+        // Generate invitation token
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+        // Generate staff unique ID
+        const uniqueId = await generateStaffCode();
+
+        // Create staff record
+        const staff = await AgentStaff.create({
+            agent_id: agentId,
+            createdBy: agentId,
+            firstName,
+            lastName,
+            email: emailLower,
+            uniqueId,
+            role: 'AGENT_STAFF',
+            status: 'inactive',
+            invitationToken: hashedToken,
+            invitationTokenExpires: Date.now() + 48 * 60 * 60 * 1000 // 48 hours
+        });
+
+        // Send email
+        const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const inviteLink = `${frontEndUrl}/staff/accept-invitation/${rawToken}`;
+
+        await sendAgentStaffInvitationEmail(staff.email, agent.companyName || agent.fullName, inviteLink);
+
+        res.status(201).json({
+            success: true,
+            message: 'AgentStaff invitation sent successfully.',
+            data: staff
+        });
+
+    } catch (error) {
+        console.error('Error in inviteAgentStaff:', error);
+        res.status(500).json({ success: false, message: 'Server error while inviting staff.', error: error.message });
+    }
+};
+
+/**
+ * @desc    Get all staff for the logged-in agent
+ * @route   GET /api/agent-staff
+ * @access  Private (AGENT only)
+ */
+exports.getAgentStaffList = async (req, res) => {
+    try {
+        // Only return staff not soft-deleted
+        const staffList = await AgentStaff.find({
+            agent_id: req.userId,
+            deletedAt: null
+        }).sort('-createdAt').select('-password');
+
+        // Attach student counts
+        const staffIds = staffList.map(s => s._id);
+
+        const studentCounts = await Student.aggregate([
+            { $match: { addedBy: { $in: staffIds }, addedByRole: 'AGENT_STAFF' } },
+            { $group: { _id: '$addedBy', count: { $sum: 1 } } }
+        ]);
+
+        const countMap = {};
+        studentCounts.forEach(item => {
+            countMap[item._id.toString()] = item.count;
+        });
+
+        const enrichedAgentStaffList = staffList.map(staff => {
+            const obj = staff.toObject();
+            obj.totalStudentsAdded = countMap[staff._id.toString()] || 0;
+            return obj;
+        });
+
+        res.status(200).json({
+            success: true,
+            data: enrichedAgentStaffList
+        });
+
+    } catch (error) {
+        console.error('Error in getAgentStaffList:', error);
+        res.status(500).json({ success: false, message: 'Server error fetching staff list.' });
+    }
+};
+
+/**
+ * @desc    Toggle staff active status (Deactivate/Activate)
+ * @route   PUT /api/agent-staff/:id/status
+ * @access  Private (AGENT only)
+ */
+exports.toggleAgentStaffStatus = async (req, res) => {
+    try {
+        const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
+        const staff = await AgentStaff.findOne({ _id: req.params.id, agent_id: agentId, deletedAt: null });
+
+        if (!staff) {
+            return res.status(404).json({ success: false, message: 'AgentStaff member not found.' });
+        }
+
+        // Cannot toggle status if they haven't accepted invitation yet
+        if (!staff.acceptedAt) {
+            return res.status(400).json({ success: false, message: 'Cannot modify status until staff accepts the invitation.' });
+        }
+
+        staff.status = staff.status === 'active' ? 'inactive' : 'active';
+        await staff.save();
+
+        res.status(200).json({
+            success: true,
+            message: `AgentStaff account is now ${staff.status}.`,
+            data: staff
+        });
+
+    } catch (error) {
+        console.error('Error in toggleAgentStaffStatus:', error);
+        res.status(500).json({ success: false, message: 'Server error modifying staff status.' });
+    }
+};
+
+/**
+ * @desc    Soft delete staff
+ * @route   DELETE /api/agent-staff/:id
+ * @access  Private (AGENT only)
+ */
+exports.deleteAgentStaff = async (req, res) => {
+    try {
+        const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
+        const staff = await AgentStaff.findOne({ _id: req.params.id, agent_id: agentId, deletedAt: null });
+
+        if (!staff) {
+            return res.status(404).json({ success: false, message: 'AgentStaff member not found.' });
+        }
+
+        await AgentStaff.deleteOne({ _id: staff._id });
+
+        res.status(200).json({
+            success: true,
+            message: 'AgentStaff member deleted successfully. Exsting students remain preserved.'
+        });
+
+    } catch (error) {
+        console.error('Error in deleteAgentStaff:', error);
+        res.status(500).json({ success: false, message: 'Server error deleting staff.' });
+    }
+};
+
+
+/**
+ * @desc    Update staff details (Name & Password) by Agent
+ * @route   PUT /api/agent-staff/:id
+ * @access  Private (AGENT only)
+ */
+exports.updateAgentStaff = async (req, res) => {
+    try {
+        const { firstName, lastName, password } = req.body;
+        const agentId = req.userId;
+
+        const staff = await AgentStaff.findOne({ _id: req.params.id, agent_id: agentId, deletedAt: null });
+
+        if (!staff) {
+            return res.status(404).json({ success: false, message: 'AgentStaff member not found.' });
+        }
+
+        if (firstName) staff.firstName = firstName;
+        if (lastName) staff.lastName = lastName;
+
+        if (password) {
+            if (password.length < 8) {
+                return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
+            }
+            staff.password = password;
+        }
+
+        await staff.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Staff updated successfully.',
+            data: {
+                _id: staff._id,
+                firstName: staff.firstName,
+                lastName: staff.lastName,
+                email: staff.email,
+                status: staff.status
+            }
+        });
+
+    } catch (error) {
+        console.error('Error in updateAgentStaff:', error);
+        res.status(500).json({ success: false, message: 'Server error updating staff.' });
+    }
+};
+
+
+// ==========================================
+// PUBLIC: Accept Invitation
+// ==========================================
+
+/**
+ * @desc    Get invitation details via token
+ * @route   GET /api/agent-staff/invitation/:token
+ * @access  Public
+ */
+exports.getInvitationDetails = async (req, res) => {
+    try {
+        const rawToken = req.params.token;
+        const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+        const staff = await AgentStaff.findOne({
+            invitationToken: hashedToken,
+            invitationTokenExpires: { $gt: Date.now() },
+            deletedAt: null
+        }).populate('agent_id', 'companyName fullName');
+
+        if (!staff) {
+            return res.status(400).json({ success: false, message: 'Invalid or expired invitation token.' });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: {
+                email: staff.email,
+                firstName: staff.firstName,
+                lastName: staff.lastName,
+                agentName: staff.agent_id?.companyName || staff.agent_id?.fullName
+            }
+        });
+
+    } catch (error) {
+        console.error('Error in getInvitationDetails:', error);
+        res.status(500).json({ success: false, message: 'Server error.' });
+    }
+};
+
+/**
+ * @desc    Accept invitation and set password
+ * @route   POST /api/agent-staff/accept-invitation
+ * @access  Public
+ */
+exports.acceptInvitation = async (req, res) => {
+    try {
+        const { token, password } = req.body;
+
+        if (!token || !password) {
+            return res.status(400).json({ success: false, message: 'Token and password are required.' });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+        }
+
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+        const staff = await AgentStaff.findOne({
+            invitationToken: hashedToken,
+            invitationTokenExpires: { $gt: Date.now() },
+            deletedAt: null
+        });
+
+        if (!staff) {
+            return res.status(400).json({ success: false, message: 'Invalid or expired invitation token.' });
+        }
+
+        // Set password and activate
+        staff.password = password;
+        staff.status = 'active';
+        staff.acceptedAt = new Date();
+        staff.invitationToken = undefined;
+        staff.invitationTokenExpires = undefined;
+
+        await staff.save();
+
+        // Send welcome email
+        const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const loginLink = `${frontEndUrl}/login?role=AGENT`;
+        await sendAgentStaffWelcomeEmail(staff.email, loginLink);
+
+        res.status(200).json({
+            success: true,
+            message: 'Account activated successfully. You can now log in.'
+        });
+
+    } catch (error) {
+        console.error('Error in acceptInvitation:', error);
+        res.status(500).json({ success: false, message: 'Server error.' });
+    }
+};
+
+
+// ==========================================
+// STAFF: Profile Management
+// ==========================================
+
+/**
+ * @desc    Get staff profile
+ * @route   GET /api/agent-staff/me
+ * @access  Private (AGENT_STAFF only)
+ */
+exports.getAgentStaffProfile = async (req, res) => {
+    try {
+        const staff = await AgentStaff.findById(req.userId)
+            .populate('agent_id', 'companyName fullName email phone countryCode')
+            .select('-password');
+
+        if (!staff) {
+            return res.status(404).json({ success: false, message: 'AgentStaff profile not found.' });
+        }
+
+        // Get count of students added by this staff
+        const studentCount = await Student.countDocuments({ addedBy: req.userId, addedByRole: 'AGENT_STAFF' });
+
+        const staffObj = staff.toObject();
+        staffObj.totalStudentsAdded = studentCount;
+
+        res.status(200).json({
+            success: true,
+            data: staffObj
+        });
+
+    } catch (error) {
+        console.error('Error in getAgentStaffProfile:', error);
+        res.status(500).json({ success: false, message: 'Server error retrieving profile.' });
+    }
+};
+
+/**
+ * @desc    Update staff profile
+ * @route   PUT /api/agent-staff/me
+ * @access  Private (AGENT_STAFF only)
+ */
+exports.updateAgentStaffProfile = async (req, res) => {
+    try {
+        const { firstName, lastName, password } = req.body;
+
+        const staff = await AgentStaff.findById(req.userId);
+        if (!staff) {
+            return res.status(404).json({ success: false, message: 'AgentStaff profile not found.' });
+        }
+
+        if (firstName) staff.firstName = firstName;
+        if (lastName) staff.lastName = lastName;
+
+        if (password && password.length >= 8) {
+            staff.password = password;
+        }
+
+        // explicitly protecting email and agent_id from being updated via this route
+
+        await staff.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Profile updated successfully.',
+            data: {
+                firstName: staff.firstName,
+                lastName: staff.lastName,
+                email: staff.email
+            }
+        });
+
+    } catch (error) {
+        console.error('Error in updateAgentStaffProfile:', error);
+        res.status(500).json({ success: false, message: 'Server error updating profile.' });
+    }
+};

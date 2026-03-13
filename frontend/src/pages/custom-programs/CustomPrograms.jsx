@@ -1,0 +1,644 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import axios from 'axios';
+import { Plus, Pencil, Trash2, X, Check, BookOpen, RefreshCw, Filter } from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
+import apiClient from '../../services/apiClient';
+import { useToast } from '../../components/ui/toast';
+import {
+    AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+    AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+
+const CustomPrograms = () => {
+    const { success, error: showError } = useToast();
+    const [items, setItems] = useState([]);
+    const [localUniversities, setLocalUniversities] = useState([]);
+    const [apiUniversities, setApiUniversities] = useState([]);
+    const [localCategories, setLocalCategories] = useState([]);
+    const [apiCategories, setApiCategories] = useState([]);
+    const [filteredApiCategories, setFilteredApiCategories] = useState([]);
+    const [localSpecializations, setLocalSpecializations] = useState([]);
+    const [apiSpecializations, setApiSpecializations] = useState([]);
+    const [filteredApiSpecializations, setFilteredApiSpecializations] = useState([]);
+
+    const [levels, setLevels] = useState([]);
+    const [loadingData, setLoadingData] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [deleteDialog, setDeleteDialog] = useState({ open: false, id: null, name: '' });
+    const [form, setForm] = useState({
+        country: '',
+        university_id: '', university_type: 'custom',
+        course_category_id: '', category_type: 'custom',
+        specialization_id: '', specialization_type: 'custom',
+        course_name: '', level: '', intake: '', study_mode: 'Full Time',
+        duration: '', application_deadline: '', tuition_fee: '',
+        total_fee: '', total_tuition_fee: '', commission: '', status: 'active'
+    });
+    const [editId, setEditId] = useState(null);
+    const [showForm, setShowForm] = useState(false);
+    const [filters, setFilters] = useState({ country: '', university_id: '', category_id: '', specialization_id: '' });
+
+    // Extract unique countries from universities
+    const uniqueCountries = useMemo(() => {
+        const cSet = new Set();
+        localUniversities.forEach(u => u.country && cSet.add(u.country));
+        apiUniversities.forEach(u => u.country && cSet.add(u.country));
+        return Array.from(cSet).sort();
+    }, [localUniversities, apiUniversities]);
+
+    // Local filtering for table display
+    const filteredItems = useMemo(() => {
+        return items.filter(p => {
+            const matchCountry = !filters.country || p.university_id?.country === filters.country;
+            // university_id is handled by the backend API query parameters. Wait, the API call already uses `filters`. 
+            // Let's modify the API call to avoid mixing client/server filtering oddly, or just do it all client-side here
+            // since we load all active programs anyway for Search. But wait, loadItems uses `filters` state!
+            // Let's check `loadItems` - it passes `filters` directly.
+            return matchCountry;
+        });
+    }, [items, filters.country]);
+
+    // Compute cascaded filter options based on CURRENT loaded `items` (which represents all actual programs)
+    const availableFilterCategories = useMemo(() => {
+        const catMap = new Map();
+        filteredItems.forEach(p => {
+            if (p.course_category_id) catMap.set(p.course_category_id._id || p.course_category_id, p.course_category_id.category_name);
+        });
+        return Array.from(catMap.entries()).map(([id, name]) => ({ id, name }));
+    }, [filteredItems]);
+
+    const availableFilterSpecializations = useMemo(() => {
+        const specMap = new Map();
+        filteredItems.forEach(p => {
+            if (!filters.category_id || (p.course_category_id?._id === filters.category_id || p.course_category_id === filters.category_id)) {
+                if (p.specialization_id) specMap.set(p.specialization_id._id || p.specialization_id, p.specialization_id.specialization_name);
+            }
+        });
+        return Array.from(specMap.entries()).map(([id, name]) => ({ id, name }));
+    }, [filteredItems, filters.category_id]);
+
+    const loadItems = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await apiClient.get('/custom-programs/programs', { params: filters });
+            setItems(res.data?.data || []);
+        } catch (e) {
+            showError('Failed to load programs');
+        } finally {
+            setLoading(false);
+        }
+    }, [filters, showError]);
+
+    const loadData = useCallback(async () => {
+        setLoadingData(true);
+        try {
+            const [uRes, cRes, lRes, apiURes] = await Promise.all([
+                apiClient.get('/custom-programs/universities'),
+                apiClient.get('/custom-programs/categories'),
+                axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/levels', { params: { website: 'MYS' } }),
+                axios.get('https://admin.educationmalaysia.in/api/search-and-apply/universities', { params: { website: 'MYS' } })
+            ]);
+            setLocalUniversities(uRes.data?.data || []);
+            setLocalCategories(cRes.data?.data || []);
+            setLevels(lRes.data?.data || []);
+            setApiUniversities((apiURes.data?.data || []).map(u => ({ _id: u.id, university_name: u.name, country: 'MYS', isExternal: true })));
+
+            // Also fetch categories from external API if applicable
+            const apiCRes = await axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/categories', { params: { website: 'MYS' } });
+            const allApiCats = (apiCRes.data?.data || []).map(c => ({ _id: c.id, category_name: c.name, isExternal: true }));
+            setApiCategories(allApiCats);
+            setFilteredApiCategories(allApiCats);
+
+        } catch (e) { } finally {
+            setLoadingData(false);
+        }
+    }, []);
+
+    const loadSpecializations = useCallback(async (catId, refType, loadCountry, univId) => {
+        if (!catId) {
+            setLocalSpecializations([]);
+            setFilteredApiSpecializations([]);
+            return;
+        }
+        try {
+            if (refType === 'custom') {
+                const res = await apiClient.get('/custom-programs/specializations', { params: { category_id: catId } });
+                setLocalSpecializations(res.data?.data || []);
+                setFilteredApiSpecializations([]);
+            } else {
+                const res = await axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/specializations', {
+                    params: { website: loadCountry || 'MYS', category_id: catId, university_id: univId }
+                });
+                setFilteredApiSpecializations((res.data?.data || []).map(s => ({ _id: s.id, specialization_name: s.name, isExternal: true })));
+                setLocalSpecializations([]);
+            }
+        } catch (e) {
+            setLocalSpecializations([]);
+            setFilteredApiSpecializations([]);
+        }
+    }, []);
+
+    const loadCategoriesForUniversity = useCallback(async (univId, refType, loadCountry) => {
+        if (!univId) {
+            setFilteredApiCategories(apiCategories);
+            return;
+        }
+        if (refType === 'external') {
+            try {
+                const res = await axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/categories', { params: { website: loadCountry || 'MYS', university_id: univId } });
+                setFilteredApiCategories((res.data?.data || []).map(c => ({ _id: c.id, category_name: c.name, isExternal: true })));
+            } catch (e) {
+                setFilteredApiCategories([]);
+            }
+        } else {
+            setFilteredApiCategories([]);
+        }
+    }, [apiCategories]);
+
+    useEffect(() => { loadItems(); }, [loadItems]);
+    useEffect(() => { loadData(); }, [loadData]);
+    useEffect(() => { loadCategoriesForUniversity(form.university_id, form.university_type, form.country); }, [form.university_id, form.university_type, form.country, loadCategoriesForUniversity]);
+    useEffect(() => { loadSpecializations(form.course_category_id, form.category_type, form.country, form.university_id); }, [form.course_category_id, form.category_type, form.country, form.university_id, loadSpecializations]);
+
+    const handleSave = async () => {
+        if (!form.course_name?.trim() || !form.university_id) {
+            return showError('Course name and University are required');
+        }
+        setSaving(true);
+        try {
+            if (editId) {
+                await apiClient.put(`/custom-programs/programs/${editId}`, form);
+                success('Program updated');
+            } else {
+                await apiClient.post('/custom-programs/programs', form);
+                success('Program created');
+            }
+            resetForm();
+            loadItems();
+        } catch (e) {
+            showError(e.response?.data?.message || 'Failed to save program');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const resetForm = () => {
+        setForm({
+            country: '',
+            university_id: '', university_type: 'custom',
+            course_category_id: '', category_type: 'custom',
+            specialization_id: '', specialization_type: 'custom',
+            course_name: '', level: '', intake: '', study_mode: 'Full Time',
+            duration: '', application_deadline: '', tuition_fee: '',
+            total_fee: '', total_tuition_fee: '', commission: '', status: 'active'
+        });
+        setEditId(null);
+        setShowForm(false);
+    };
+
+    const handleEdit = (p) => {
+        setForm({
+            country: p.university_id?.country || '',
+            university_id: p.university_id?._id || p.university_id || '',
+            university_type: p.university_type || 'custom',
+            course_category_id: p.course_category_id?._id || p.course_category_id || '',
+            category_type: p.category_type || 'custom',
+            specialization_id: p.specialization_id?._id || p.specialization_id || '',
+            specialization_type: p.specialization_type || 'custom',
+            course_name: p.course_name,
+            level: p.level || '',
+            intake: p.intake || '',
+            study_mode: p.study_mode || 'Full Time',
+            duration: p.duration || '',
+            application_deadline: p.application_deadline || '',
+            tuition_fee: p.tuition_fee || '',
+            total_fee: p.total_fee || '',
+            total_tuition_fee: p.total_tuition_fee || '',
+            commission: p.commission || '',
+            status: p.status || 'active'
+        });
+        setEditId(p._id);
+        setShowForm(true);
+    };
+
+    const handleDelete = async () => {
+        setSaving(true);
+        try {
+            await apiClient.delete(`/custom-programs/programs/${deleteDialog.id}`);
+            success('Program deleted');
+            setDeleteDialog({ open: false, id: null, name: '' });
+            loadItems();
+        } catch (e) {
+            showError('Failed to delete program');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className="p-4 sm:p-6 max-w-[1400px] mx-auto space-y-6 pb-20">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Dashboard', link: '/dashboard' },
+                    { label: 'Custom Programs' },
+                ]}
+            />
+
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900">Custom Course Programs</h1>
+                    <p className="text-sm text-gray-500 mt-1">Manage all custom courses and their requirements here.</p>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                    <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-2 py-1">
+                        <Filter size={16} className="text-gray-400 ml-1" />
+                        <select
+                            className="bg-transparent text-sm focus:outline-none min-w-[120px]"
+                            value={filters.country}
+                            onChange={e => setFilters(f => ({ ...f, country: e.target.value, university_id: '', category_id: '', specialization_id: '' }))}
+                        >
+                            <option value="">All Countries</option>
+                            {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                        <select
+                            className="bg-transparent text-sm focus:outline-none min-w-[150px] border-l border-gray-200 pl-2"
+                            value={filters.university_id}
+                            onChange={e => setFilters(f => ({ ...f, university_id: e.target.value, category_id: '', specialization_id: '' }))}
+                        >
+                            <option value="">All Universities</option>
+                            <optgroup label="Custom Universities">
+                                {localUniversities
+                                    .filter(u => !filters.country || u.country === filters.country)
+                                    .map(u => <option key={u._id} value={u._id}>{u.university_name}</option>)}
+                            </optgroup>
+                        </select>
+                        <select
+                            className="bg-transparent text-sm focus:outline-none min-w-[150px] border-l border-gray-200 pl-2"
+                            value={filters.category_id}
+                            onChange={e => setFilters(f => ({ ...f, category_id: e.target.value, specialization_id: '' }))}
+                        >
+                            <option value="">All Categories</option>
+                            {availableFilterCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                        <select
+                            className="bg-transparent text-sm focus:outline-none min-w-[150px] border-l border-gray-200 pl-2"
+                            value={filters.specialization_id}
+                            onChange={e => setFilters(f => ({ ...f, specialization_id: e.target.value }))}
+                        >
+                            <option value="">All Specializations</option>
+                            {availableFilterSpecializations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                    </div>
+                    <button
+                        onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}
+                        className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                    >
+                        {showForm ? <X size={18} /> : <Plus size={18} />}
+                        {showForm ? 'Cancel' : 'Add Program'}
+                    </button>
+                </div>
+            </div>
+
+            {showForm && (
+                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
+                    <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
+                        <BookOpen className="text-blue-600" size={20} />
+                        <h2 className="text-lg font-bold text-gray-800">{editId ? 'Edit Program' : 'New Program Entry'}</h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="space-y-4 lg:col-span-3 pb-4 border-b border-gray-50">
+                            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">Base Information</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                                <div>
+                                    <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">Country</label>
+                                    <select
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        value={form.country}
+                                        onChange={e => setForm(f => ({
+                                            ...f, country: e.target.value,
+                                            university_id: '',
+                                            course_category_id: '',
+                                            specialization_id: ''
+                                        }))}
+                                    >
+                                        <option value="">Any Country</option>
+                                        {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">University *</label>
+                                    <select
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        value={form.university_id}
+                                        onChange={e => {
+                                            const val = e.target.value;
+                                            const isExt = e.target.options[e.target.selectedIndex].dataset.type === 'external';
+                                            setForm(f => ({
+                                                ...f,
+                                                university_id: val,
+                                                university_type: isExt ? 'external' : 'custom',
+                                                course_category_id: '',
+                                                specialization_id: ''
+                                            }));
+                                        }}
+                                        disabled={!form.country && uniqueCountries.length > 0}
+                                    >
+                                        <option value="">Select University</option>
+                                        <optgroup label="Custom (Local)">
+                                            {localUniversities
+                                                .filter(u => !form.country || u.country === form.country)
+                                                .map(u => (
+                                                    <option key={u._id} value={u._id} data-type="custom">{u.university_name} ({u.country})</option>
+                                                ))}
+                                        </optgroup>
+                                        <optgroup label="System (External API)">
+                                            {apiUniversities
+                                                .filter(u => !form.country || u.country === form.country)
+                                                .map(u => (
+                                                    <option key={u._id} value={u._id} data-type="external">{u.university_name} (MYS)</option>
+                                                ))}
+                                        </optgroup>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">Course Category</label>
+                                    <select
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        value={form.course_category_id}
+                                        onChange={e => {
+                                            const val = e.target.value;
+                                            const isExt = e.target.options[e.target.selectedIndex].dataset.type === 'external';
+                                            setForm(f => ({
+                                                ...f,
+                                                course_category_id: val,
+                                                category_type: isExt ? 'external' : 'custom',
+                                                specialization_id: '',
+                                                specialization_type: 'custom'
+                                            }));
+                                        }}
+                                        disabled={!form.university_id}
+                                    >
+                                        <option value="">Select Category</option>
+                                        <optgroup label="Custom (Local)">
+                                            {localCategories
+                                                .filter(c => form.university_type === 'custom' || !form.university_id) // show customs mainly for local univesities
+                                                .map(c => (
+                                                    <option key={c._id} value={c._id} data-type="custom">{c.category_name}</option>
+                                                ))}
+                                        </optgroup>
+                                        <optgroup label="System (External)">
+                                            {filteredApiCategories.map(c => (
+                                                <option key={c._id} value={c._id} data-type="external">{c.category_name}</option>
+                                            ))}
+                                        </optgroup>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">Specialization</label>
+                                    <select
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        value={form.specialization_id}
+                                        onChange={e => {
+                                            const val = e.target.value;
+                                            const isExt = e.target.options[e.target.selectedIndex].dataset.type === 'external';
+                                            setForm(f => ({ ...f, specialization_id: val, specialization_type: isExt ? 'external' : 'custom' }));
+                                        }}
+                                        disabled={!form.course_category_id}
+                                    >
+                                        <option value="">Select Specialization</option>
+                                        <optgroup label="Custom (Local)">
+                                            {localSpecializations.map(s => (
+                                                <option key={s._id} value={s._id} data-type="custom">{s.specialization_name}</option>
+                                            ))}
+                                        </optgroup>
+                                        <optgroup label="System (External)">
+                                            {filteredApiSpecializations.map(s => (
+                                                <option key={s._id} value={s._id} data-type="external">{s.specialization_name}</option>
+                                            ))}
+                                        </optgroup>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="md:col-span-2">
+                            <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Course / Program Name *</label>
+                            <input
+                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                value={form.course_name}
+                                onChange={e => setForm(f => ({ ...f, course_name: e.target.value }))}
+                                placeholder="e.g. Bachelor of Science in Information Technology"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Study Level *</label>
+                            <select
+                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                value={form.level}
+                                onChange={e => setForm(f => ({ ...f, level: e.target.value }))}
+                            >
+                                <option value="">Select Level</option>
+                                {levels.map((l, idx) => (
+                                    <option key={idx} value={l.level}>{l.level}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {[
+                            { key: 'intake', label: 'Intake(s)', placeholder: 'e.g. Sept, Jan' },
+                            { key: 'study_mode', label: 'Study Mode', placeholder: 'e.g. Full Time, Part Time' },
+                            { key: 'duration', label: 'Duration', placeholder: 'e.g. 3 Years' },
+                            { key: 'application_deadline', label: 'App Deadline', placeholder: 'e.g. 15 June 2024' },
+                            { key: 'commission', label: 'Commission Note', placeholder: 'e.g. 10% on tuition' },
+                        ].map(({ key, label, placeholder }) => (
+                            <div key={key}>
+                                <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">{label}</label>
+                                <input
+                                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                    value={form[key]}
+                                    onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                                    placeholder={placeholder}
+                                />
+                            </div>
+                        ))}
+
+                        <div className="space-y-4 lg:col-span-3 mt-4 pt-4 border-t border-gray-50">
+                            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">Fees & Financials</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {[
+                                    { key: 'tuition_fee', label: 'Annual Tuition Fee' },
+                                    { key: 'total_tuition_fee', label: 'Total Tuition Fee' },
+                                    { key: 'total_fee', label: 'Approx Total Expenses' },
+                                ].map(({ key, label }) => (
+                                    <div key={key}>
+                                        <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">{label}</label>
+                                        <input
+                                            className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                            value={form[key]}
+                                            onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                                            placeholder="e.g. $15,000 / £12,000"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-between items-center pt-8 border-t border-gray-100">
+                        <div>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={form.status === 'active'}
+                                    onChange={e => setForm(f => ({ ...f, status: e.target.checked ? 'active' : 'inactive' }))}
+                                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                                />
+                                <span className="text-sm font-bold text-gray-700">Active (Visible in Search & Apply)</span>
+                            </label>
+                        </div>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={resetForm}
+                                className="px-6 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 transition-colors"
+                            >
+                                Discard
+                            </button>
+                            <button
+                                onClick={handleSave}
+                                disabled={saving}
+                                className="flex items-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-100"
+                            >
+                                {saving ? <RefreshCw size={18} className="animate-spin" /> : <Check size={18} />}
+                                {saving ? 'Saving...' : (editId ? 'Update Program' : 'Publish Program')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                {loading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                        <RefreshCw size={32} className="animate-spin text-blue-500" />
+                        <p className="text-sm font-medium text-gray-500">Syncing programs...</p>
+                    </div>
+                ) : filteredItems.length === 0 ? (
+                    <div className="py-20 text-center">
+                        <div className="bg-gray-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <BookOpen size={32} className="text-gray-300" />
+                        </div>
+                        <h3 className="text-lg font-bold text-gray-800">No Programs Found</h3>
+                        <p className="text-sm text-gray-500 mt-1">Try adjusting your filters or create a new program.</p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-gray-50/50 border-b border-gray-100 text-gray-600">
+                                <tr>
+                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Program Detail</th>
+                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">University</th>
+                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Category</th>
+                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Intake / Deadlines</th>
+                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Fees</th>
+                                    <th className="px-6 py-5 text-center font-bold uppercase tracking-wider text-[11px]">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {filteredItems.map(p => (
+                                    <tr key={p._id} className="hover:bg-blue-50/30 transition-colors group">
+                                        <td className="px-6 py-5">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                {p.status === 'active' ? (
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-sm shadow-green-200"></span>
+                                                ) : (
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
+                                                )}
+                                                <div className="font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{p.course_name}</div>
+                                            </div>
+                                            <div className="flex items-center gap-2 text-[11px]">
+                                                <span className="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded font-bold">{p.level}</span>
+                                                <span className="text-gray-400">• {p.duration}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-5">
+                                            <div className="text-gray-800 font-bold">{p.university_id?.university_name || '—'}</div>
+                                            <div className="text-xs text-gray-400 mt-0.5">{p.university_id?.country}</div>
+                                        </td>
+                                        <td className="px-6 py-5">
+                                            <div className="text-gray-700 font-medium">{p.specialization_id?.specialization_name || p.course_category_id?.category_name || '—'}</div>
+                                            {p.specialization_id && <div className="text-[10px] text-gray-400">{p.course_category_id?.category_name}</div>}
+                                        </td>
+                                        <td className="px-6 py-5">
+                                            <div className="text-gray-700 font-medium">{p.intake}</div>
+                                            <div className="text-[10px] text-red-500 font-bold mt-0.5">Deadline: {p.application_deadline || 'Open'}</div>
+                                        </td>
+                                        <td className="px-6 py-5">
+                                            <div className="text-gray-900 font-bold">{p.tuition_fee || '—'}</div>
+                                            <div className="text-[10px] text-gray-400">Annually</div>
+                                        </td>
+                                        <td className="px-6 py-5">
+                                            <div className="flex justify-center gap-3">
+                                                <button
+                                                    onClick={() => handleEdit(p)}
+                                                    className="p-2 text-blue-600 hover:bg-blue-100 rounded-xl transition-colors shadow-sm bg-white border border-blue-50"
+                                                >
+                                                    <Pencil size={16} />
+                                                </button>
+                                                <button
+                                                    onClick={() => setDeleteDialog({ open: true, id: p._id, name: p.course_name })}
+                                                    className="p-2 text-red-600 hover:bg-red-100 rounded-xl transition-colors shadow-sm bg-white border border-red-50"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            {/* Delete Dialog */}
+            <AlertDialog
+                open={deleteDialog.open}
+                onOpenChange={(open) => !open && setDeleteDialog({ open: false, id: null, name: '' })}
+            >
+                <AlertDialogContent className="rounded-2xl max-w-md">
+                    <AlertDialogHeader>
+                        <div className="bg-red-50 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 text-red-600">
+                            <Trash2 size={32} />
+                        </div>
+                        <AlertDialogTitle className="text-xl font-bold text-gray-900 text-center">
+                            Delete Program?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-gray-500 text-center mt-2 px-4 leading-relaxed">
+                            Are you sure you want to delete <span className="font-bold text-gray-800">{deleteDialog.name}</span>?
+                            <br /><span className="mt-2 block">This will permanently remove the program from your custom listing.</span>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="grid grid-cols-2 gap-4 mt-8 sm:justify-center">
+                        <AlertDialogCancel
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                        >
+                            Cancel
+                        </AlertDialogCancel>
+                        <button
+                            onClick={handleDelete}
+                            disabled={saving}
+                            className="w-full px-4 py-3 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 disabled:opacity-60 transition-colors shadow-lg shadow-red-100 flex items-center justify-center gap-2"
+                        >
+                            {saving ? <RefreshCw size={16} className="animate-spin" /> : 'Confirm'}
+                        </button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+};
+
+export default CustomPrograms;

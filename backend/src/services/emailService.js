@@ -1,0 +1,818 @@
+const nodemailer = require('nodemailer');
+const logger = require('../utils/logger');
+const Setting = require('../models/Setting');
+
+class EmailService {
+  constructor() {
+    // Lazy initialization - only create transporter when email is being sent
+    // This prevents blocking the server startup if SMTP is misconfigured
+    this.transporter = null;
+    this.createTransporter();
+  }
+
+  createTransporter() {
+    if (!this.transporter) {
+      this.transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: process.env.SMTP_PORT,
+        secure: process.env.SMTP_PORT == 465,
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASSWORD,
+        },
+        // Connection timeout and pool settings to prevent hanging
+        connectionTimeout: 5000, // 5 seconds
+        greetingTimeout: 5000,
+        socketTimeout: 5000,
+        pool: true,
+        maxConnections: 5,
+        maxMessages: 100,
+      });
+
+      // Verify connection on creation (non-blocking)
+      this.transporter.verify((error) => {
+        if (error) {
+          logger.warn('SMTP connection verification failed (non-blocking)', { error: error.message });
+        } else {
+          logger.info('SMTP server is ready to send emails');
+        }
+      });
+    }
+    return this.transporter;
+  }
+
+  /**
+   * Send email with automatic retry on transient failures.
+   * Retries up to MAX_RETRIES times with exponential backoff.
+   */
+  async sendEmail(to, subject, html, attachments = []) {
+    const MAX_RETRIES = 3;
+    const BASE_DELAY_MS = 2000; // 2s, 4s, 8s
+
+    // Transient error codes/messages that are worth retrying
+    const isTransient = (err) => {
+      const msg = (err.message || '').toLowerCase();
+      const code = err.code || '';
+      return (
+        msg.includes('timeout') ||
+        msg.includes('etimedout') ||
+        msg.includes('econnreset') ||
+        msg.includes('econnrefused') ||
+        msg.includes('enotfound') ||
+        msg.includes('socket hang up') ||
+        ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ESOCKET'].includes(code)
+      );
+    };
+
+    const transporter = this.createTransporter();
+    const mailOptions = { from: process.env.EMAIL_FROM, to, subject, html, attachments };
+
+    let lastError;
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const info = await transporter.sendMail(mailOptions);
+        if (attempt > 1) {
+          logger.info('Email sent successfully after retry', { to, subject, attempt, messageId: info.messageId });
+        } else {
+          logger.info('Email sent successfully', { to, subject, messageId: info.messageId });
+        }
+        return info;
+      } catch (error) {
+        lastError = error;
+        const transient = isTransient(error);
+
+        if (!transient || attempt === MAX_RETRIES) {
+          // Permanent error or exhausted retries — give up
+          logger.error('Error sending email (no more retries)', {
+            to, subject, attempt, error: error.message
+          });
+          throw error;
+        }
+
+        const delayMs = BASE_DELAY_MS * Math.pow(2, attempt - 1); // 2s, 4s, 8s
+        logger.warn(`Email transient error, retrying in ${delayMs / 1000}s...`, {
+          to, subject, attempt, error: error.message
+        });
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    }
+    throw lastError;
+  }
+
+
+  /**
+   * Fetch platform settings
+   */
+  async getPlatformSettings() {
+    try {
+      const platformNameSetting = await Setting.findOne({ key: 'platform_name' });
+      const logoSetting = await Setting.findOne({ key: 'logo_light' });
+      return {
+        platformName: platformNameSetting?.value || 'University CRM',
+        logo: logoSetting?.value || null
+      };
+    } catch (error) {
+      logger.error('Error fetching platform settings', { error: error.message });
+      return { platformName: 'University CRM', logo: null };
+    }
+  }
+
+  /**
+   * Wrap content in a common HTML layout
+   */
+  getEmailLayout(content, platformName, title, logo = null, headerColor = '#4F46E5') {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>${title}</title>
+  <style>
+    body { margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    table { border-collapse: collapse; }
+    img { border: 0; display: block; }
+    @media only screen and (max-width: 620px) {
+      .email-card { border-radius: 0 !important; }
+      .email-body { padding: 20px !important; }
+      .email-header { padding: 32px 20px !important; }
+      .summary-table td { display: block !important; border-right: none !important; border-bottom: 1px solid #e5e7eb !important; }
+    }
+  </style>
+</head>
+<body>
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f4f6;min-height:100vh;">
+    <tr>
+      <td align="center" style="padding: 24px 12px;">
+        <!-- Card -->
+        <table class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:820px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,0.12);">
+          <!-- Header -->
+          <tr>
+            <td class="email-header" align="center" style="background: linear-gradient(135deg, ${headerColor} 0%, #312E81 100%); padding:48px 24px;">
+              ${logo ? `<img src="${logo}" alt="${platformName}" style="max-height:60px;max-width:200px;margin:0 auto 16px auto;">` : ''}
+              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${platformName}</h1>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td class="email-body" style="padding:40px 48px;">
+              <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:800;text-align:left;">${title}</h2>
+              <div style="color:#4b5563;font-size:15px;line-height:1.7;">
+                ${content}
+              </div>
+              <hr style="border:none;border-top:1px solid #e5e7eb;margin:40px 0;">
+              <div style="text-align:left;">
+                <p style="font-size:13px;color:#6b7280;margin:0;">Best regards,</p>
+                <p style="font-size:16px;font-weight:800;color:${headerColor};margin:4px 0 0 0;">${platformName} Team</p>
+              </div>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:24px;background:#111827;">
+              <p style="margin:4px 0;font-size:12px;color:#9ca3af;">© ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
+              <p style="margin:4px 0;font-size:11px;color:#6b7280;">This is an automated notification from your account.</p>
+              <p style="margin:8px 0 0 0;font-size:12px;"><a href="${process.env.FRONTEND_URL}" style="color:#818CF8;text-decoration:none;font-weight:700;">Visit our website</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  }
+
+
+  /**
+   * Send agent registration email
+   */
+  async sendAgentRegistrationEmail(agent) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Welcome to ${platformName} - Registration Pending`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Thank you for registering as an agent with <strong>${platformName}</strong>. We have received your registration details:</p>
+      <div style="background-color: #f9fafb; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #e5e7eb;">
+        <p style="margin: 5px 0;"><strong>Company:</strong> ${agent.companyName || agent.company_name || 'N/A'}</p>
+        <p style="margin: 5px 0;"><strong>Email:</strong> ${agent.email}</p>
+      </div>
+      <p>Your registration is currently <strong>pending approval</strong> from our admin team. You will be notified via email once your account has been reviewed.</p>
+      <p>Thank you for your patience and interest in partnering with us!</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Registration Received', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send counsellor registration email
+   */
+  async sendCounsellorRegistrationEmail(counsellor) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Welcome to ${platformName} - Counsellor Registration Pending`;
+    const fullName = `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim() || 'Counsellor';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Thank you for registering as a counsellor with <strong>${platformName}</strong>. We have received your registration details:</p>
+      <div style="background-color: #f9fafb; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #e5e7eb;">
+        <p style="margin: 5px 0;"><strong>Name:</strong> ${fullName}</p>
+        <p style="margin: 5px 0;"><strong>Email:</strong> ${counsellor.email}</p>
+      </div>
+      <p>Your registration is currently <strong>pending approval</strong> from our admin team. You will be notified via email once your account has been reviewed.</p>
+      <p>Thank you for your patience and interest in joining us!</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Registration Received', logo, '#7c3aed');
+    return this.sendEmail(counsellor.email, subject, html, [], '#7c3aed');
+  }
+
+  /**
+   * Send agent approval email
+   */
+  async sendAgentApprovalEmail(agent) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Agent Account Approved - ${platformName}`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your agent account has been <strong>approved</strong>. You are now officially a partner with <strong>${platformName}</strong>.</p>
+      <div style="background-color: #f0fdf4; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #dcfce7;">
+        <p style="margin: 5px 0;"><strong>Company:</strong> ${agent.companyName || agent.company_name || 'N/A'}</p>
+        <p style="margin: 5px 0;"><strong>Email:</strong> ${agent.email}</p>
+      </div>
+      <p>You can now log in and start managing students and applications through your partner portal.</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${process.env.FRONTEND_URL}/login" 
+           style="background-color: #10b981; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2);">
+          Login to Your Portal
+        </a>
+      </div>
+      <p>We look forward to a successful partnership!</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Congratulations!', logo, '#10B981');
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send counsellor approval email
+   */
+  async sendCounsellorApprovalEmail(counsellor) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Counsellor Account Approved - ${platformName}`;
+    const fullName = `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim() || 'Counsellor';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your counsellor account has been <strong>approved</strong>. You are now officially a part of <strong>${platformName}</strong>.</p>
+      <div style="background-color: #f0fdf4; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #dcfce7;">
+        <p style="margin: 5px 0;"><strong>Name:</strong> ${fullName}</p>
+        <p style="margin: 5px 0;"><strong>Email:</strong> ${counsellor.email}</p>
+      </div>
+      <p>You can now log in and start providing academic guidance through your counsellor portal.</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${process.env.FRONTEND_URL}/login" 
+           style="background-color: #7c3aed; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px -1px rgba(124, 58, 237, 0.2);">
+          Login to Your Portal
+        </a>
+      </div>
+      <p>We look forward to working with you!</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Congratulations!', logo, '#7c3aed');
+    return this.sendEmail(counsellor.email, subject, html);
+  }
+
+  /**
+   * Send agent rejection email
+   */
+  async sendAgentRejectionEmail(agent, reason) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Registration Update - ${platformName}`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Applicant';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Thank you for your interest in becoming an agent with <strong>${platformName}</strong>.</p>
+      <p>Unfortunately, after reviewing your application, we are unable to approve your registration at this time.</p>
+      ${reason ? `
+      <div style="background-color: #fef2f2; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #fee2e2;">
+        <p style="margin: 0; color: #b91c1c;"><strong>Reason for decision:</strong><br>${reason}</p>
+      </div>` : ''}
+      <p>If you have any questions or would like to provide additional information for a future re-evaluation, please feel free to contact our support team.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo, '#EF4444');
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send counsellor rejection email
+   */
+  async sendCounsellorRejectionEmail(counsellor, reason) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Registration Update - ${platformName}`;
+    const fullName = `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim() || 'Applicant';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Thank you for your interest in becoming a counsellor with <strong>${platformName}</strong>.</p>
+      <p>Unfortunately, after reviewing your application, we are unable to approve your registration at this time.</p>
+      ${reason ? `
+      <div style="background-color: #fef2f2; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #fee2e2;">
+        <p style="margin: 0; color: #b91c1c;"><strong>Reason for decision:</strong><br>${reason}</p>
+      </div>` : ''}
+      <p>If you have any questions, please feel free to contact our support team.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo, '#EF4444');
+    return this.sendEmail(counsellor.email, subject, html);
+  }
+
+  /**
+   * Send application status update email
+   */
+  async sendApplicationStatusEmail(application, student, user, newStatus) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Application Status Update - ${platformName}`;
+    const statusText = newStatus.toUpperCase().replace(/_/g, ' ');
+
+    const content = `
+      <p>Dear ${user.name || 'User'},</p>
+      <p>There has been an update to an application on <strong>${platformName}</strong>.</p>
+      <div style="background-color: #f9fafb; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #e5e7eb;">
+        <p style="margin: 5px 0;"><strong>Student:</strong> ${student.firstName} ${student.lastName}</p>
+        <p style="margin: 5px 0;"><strong>University:</strong> ${application.university?.name || 'N/A'}</p>
+        <p style="margin: 5px 0;"><strong>Course:</strong> ${application.course?.name || 'N/A'}</p>
+        <p style="margin: 5px 0;"><strong>New Status:</strong> <span style="color: #4f46e5; font-weight: bold;">${statusText}</span></p>
+      </div>
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${process.env.FRONTEND_URL}/applications/${application.id}" 
+           style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+          View Application
+        </a>
+      </div>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo);
+    return this.sendEmail(user.email, subject, html);
+  }
+
+  /**
+   * Send payout approved email
+   */
+  async sendPayoutApprovedEmail(payout, agent, user) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Payout Request Approved - ${platformName}`;
+
+    const content = `
+      <p>Dear ${user.name || 'User'},</p>
+      <p>We are pleased to inform you that your payout request has been <strong>approved</strong>.</p>
+      <div style="background-color: #f0fdf4; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #dcfce7;">
+        <p style="margin: 5px 0;"><strong>Amount:</strong> <span style="font-size: 18px; font-weight: bold; color: #10b981;">$${payout.amount}</span></p>
+        <p style="margin: 5px 0;"><strong>Payout ID:</strong> ${payout.payout_number}</p>
+      </div>
+      <p>The payment will be processed shortly and credited to your registered bank account. Thank you for your continued partnership!</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Payout Approved', logo, '#10B981');
+    return this.sendEmail(user.email, subject, html);
+  }
+
+  /**
+   * Send password reset email
+   */
+  async sendPasswordResetEmail(user, resetToken) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Password Reset Request - ${platformName}`;
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+
+    const content = `
+      <p>Dear ${user.name || 'User'},</p>
+      <p>We received a request to reset the password for your <strong>${platformName}</strong> account.</p>
+      <p>If you made this request, please click the button below to set a new password:</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${resetUrl}" 
+           style="background-color: #4f46e5; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+          Reset My Password
+        </a>
+      </div>
+      <p><strong>Note:</strong> This link will expire in 1 hour. If you did not request this change, you can safely ignore this email.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Password Reset', logo);
+    return this.sendEmail(user.email, subject, html);
+  }
+  /**
+   * Send welcome email with credentials
+   */
+  async sendWelcomeWithCredentials(agent, plainPassword) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Welcome to ${platformName} - Your Login Credentials`;
+    const loginUrl = `${process.env.FRONTEND_URL}/login`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your agent account has been successfully created and approved on <strong>${platformName}</strong>.</p>
+      <p>You can now access your portal using the following credentials:</p>
+      <div style="background-color: #f9fafb; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #e5e7eb;">
+        <p style="margin: 5px 0;"><strong>Login URL:</strong> <a href="${loginUrl}" style="color: #4f46e5;">${loginUrl}</a></p>
+        <p style="margin: 5px 0;"><strong>Email:</strong> ${agent.email}</p>
+        <p style="margin: 5px 0;"><strong>Password:</strong> <code style="background: #eee; padding: 2px 5px; border-radius: 4px;">${plainPassword}</code></p>
+      </div>
+      <p style="color: #ef4444; font-weight: bold;">Important: Please change your password immediately after your first login for security reasons.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Welcome Credentials', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send password setup email (first-time)
+   */
+  async sendPasswordSetupEmail(agent, setupToken) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Agent Account Approved - Set Your Password - ${platformName}`;
+    const setupUrl = `${process.env.FRONTEND_URL}/setup-password?token=${setupToken}`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your agent account has been <strong>approved</strong> by our admin team on <strong>${platformName}</strong>. You are now officially a partner!</p>
+      <p>To access your account, please set your password by clicking the button below:</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${setupUrl}" 
+           style="background-color: #4f46e5; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+          Set Your Password
+        </a>
+      </div>
+      <p><strong>Note:</strong> This link will expire in 24 hours. After setting your password, you can log in to your dashboard.</p>
+      <div style="background-color: #fffbeb; border: 1px solid #fde68a; padding: 15px; border-radius: 8px; margin-top: 20px;">
+        <p style="margin: 0; font-size: 13px; color: #92400e;"><strong>Password Requirements:</strong> Minimum 8 characters, including uppercase, lowercase, numbers, and special characters.</p>
+      </div>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Account Approved', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send password reset OTP
+   */
+  async sendPasswordResetOTP(agent, otp) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Password Reset OTP - ${platformName}`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'User';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>We received a request to reset your password for your <strong>${platformName}</strong> account. Use the OTP below to verify your identity:</p>
+      <div style="background-color: #f3f4f6; padding: 30px; text-align: center; margin: 30px 0; border-radius: 12px; border: 2px dashed #4f46e5;">
+        <h1 style="margin: 0; font-size: 42px; letter-spacing: 12px; color: #4f46e5;">${otp}</h1>
+      </div>
+      <p><strong>Important:</strong> This OTP will expire in 10 minutes. If you did not request a password reset, please secure your account or contact support.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Verification Required', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send password reset success confirmation
+   */
+  async sendPasswordResetSuccess(agent) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Password Reset Successful - ${platformName}`;
+    const loginUrl = `${process.env.FRONTEND_URL}/login`;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'User';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your password for <strong>${platformName}</strong> has been successfully reset. You can now log in with your new password.</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${loginUrl}" 
+           style="background-color: #10b981; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+          Login to Your Account
+        </a>
+      </div>
+      <p>If you did not make this change, please contact our support team immediately as your account security might be compromised.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Password Updated', logo, '#10B981');
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send student welcome email with password setup link
+   */
+  async sendStudentWelcomeEmail(student, setupToken) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Welcome to ${platformName} - Set Your Password`;
+    const setupUrl = `${process.env.FRONTEND_URL}/student/setup-password?token=${setupToken}`;
+    const fullName = `${student.firstName || ''} ${student.lastName || ''}`.trim() || 'Student';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Congratulations! Your registration with <strong>${platformName}</strong> has been successful. Your journey with us begins here.</p>
+      <p>To get started and access your student portal, please set up your account password by clicking the button below:</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${setupUrl}" 
+           style="background-color: #4f46e5; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);">
+          Create Your Password
+        </a>
+      </div>
+      <p><strong>Note:</strong> This link is valid for 24 hours. After it expires, you can use the "Forgot Password" option to request a new link.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Welcome!', logo);
+    return this.sendEmail(student.email, subject, html);
+  }
+
+  /**
+   * Send student password reset OTP
+   */
+  async sendStudentPasswordResetOTP(student, otp) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Password Reset OTP - ${platformName}`;
+    const fullName = student.firstName || 'Student';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>We received a request to reset the password for your <strong>${platformName}</strong> account. Use the 6-digit OTP below to verify your identity:</p>
+      <div style="background-color: #f3f4f6; padding: 30px; text-align: center; margin: 30px 0; border-radius: 12px; border: 2px dashed #4f46e5;">
+        <h1 style="margin: 0; font-size: 42px; letter-spacing: 12px; color: #4f46e5;">${otp}</h1>
+      </div>
+      <p><strong>This OTP will expire in 10 minutes.</strong></p>
+      <p>If you didn't request a password reset, please ignore this email or contact support.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Password Reset', logo);
+    return this.sendEmail(student.email, subject, html);
+  }
+
+  /**
+   * Send student password reset success confirmation
+   */
+  async sendStudentPasswordResetSuccess(student) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Password Reset Successful - ${platformName}`;
+    const loginUrl = `${process.env.FRONTEND_URL}/login`;
+    const fullName = student.firstName || 'Student';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your password for <strong>${platformName}</strong> has been successfully reset. You can now log in with your new password.</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${loginUrl}" 
+           style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+          Login to Your Portal
+        </a>
+      </div>
+      <p>If you didn't make this change, please contact our support team immediately.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Password Updated!', logo, '#10B981');
+    return this.sendEmail(student.email, subject, html);
+  }
+
+  /**
+   * Send verification OTP for partner applications
+   */
+  async sendVerificationOTP(email, otp) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Email Verification Code - ${platformName}`;
+
+    const content = `
+      <p>Hello,</p>
+      <p>Thank you for your interest in the <strong>${platformName}</strong> Partner Program. Please use the following code to verify your email address:</p>
+      <div style="background-color: #f3f4f6; padding: 30px; text-align: center; margin: 30px 0; border-radius: 12px; border: 2px dashed #4f46e5;">
+        <h1 style="margin: 0; font-size: 42px; letter-spacing: 12px; color: #4f46e5;">${otp}</h1>
+      </div>
+      <p><strong>This code will expire in 10 minutes.</strong></p>
+      <p>If you didn't request this, please ignore this email.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Verify Your Email', logo);
+    return this.sendEmail(email, subject, html);
+  }
+
+  /**
+   * Send brochure assignment notification email to agent
+   * @param {Object} agent            - Agent document (firstName, lastName, email)
+   * @param {Array}  universitiesData - Array of { university, brochures[] }
+   *                                    Each item = one UniversityProgram + its Brochure docs
+   */
+  async sendBrochureAssignmentEmail(agent, universitiesData = []) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+    const loginUrl = `${process.env.FRONTEND_URL}/login?role=AGENT`;
+    const backendBase = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace('5173', '5000') || '';
+    const accentColor = '#4F46E5';
+
+    const totalUniversities = universitiesData.length;
+    const totalDocs = universitiesData.reduce((sum, { brochures }) => sum + (brochures?.length || 0), 0);
+
+    // Subject line — dynamic based on count
+    const subjectUniversityPart = totalUniversities === 1
+      ? universitiesData[0].university?.name || 'University'
+      : `${totalUniversities} Universities`;
+    const subject = `Brochure Assignment Notification – ${subjectUniversityPart} | ${platformName}`;
+
+    const assignedOn = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit', month: 'long', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    const fileLink = (doc) => {
+      if (doc.url && doc.url.startsWith('http')) return doc.url;
+      if (doc.fileUrl) return `${backendBase}/uploads${doc.fileUrl}`;
+      return null;
+    };
+
+    // Build one doc row in table format: Sr.No | Date | Title | View | Download
+    const buildDocRow = (doc, idx) => {
+      const link = fileLink(doc);
+      const isExternal = doc.url && doc.url.startsWith('http');
+      const title = doc.title || doc.name || 'Document';
+      const date = doc.createdAt
+        ? new Date(doc.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+        : '—';
+
+      const viewBtn = link
+        ? `<a href="${link}" target="_blank" style="display:inline-block;padding:7px 16px;background:#4F46E5;color:#ffffff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:800;white-space:nowrap;margin-right:8px;box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);">View</a>`
+        : '';
+      const dlBtn = (link && !isExternal)
+        ? `<a href="${link}" target="_blank" style="display:inline-block;padding:7px 16px;background:#10B981;color:#ffffff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2);">Download</a>`
+        : '';
+      const noFile = !link ? `<span style="font-size:12px;color:#94a3b8;font-style:italic;">No file available</span>` : '';
+
+      return `
+        <tr style="border-bottom: 1px solid #f1f5f9;">
+          <td style="padding: 16px 12px; font-size: 13px; font-weight: 800; color: #94a3b8; white-space: nowrap; width: 40px;">${String(idx + 1).padStart(2, '0')}</td>
+          <td style="padding: 16px 10px; font-size: 13px; font-weight: 600; color: #64748b; white-space: nowrap; width: 95px;">${date}</td>
+          <td style="padding: 16px 10px; font-size: 14px; font-weight: 700; color: #1e293b;">${title}</td>
+          <td style="padding: 16px 12px; text-align: right; white-space: nowrap;">${viewBtn}${dlBtn}${noFile}</td>
+        </tr>`;
+    };
+
+    // Build doc-type section: Vibrant header + table of docs
+    const buildDocTypeBlock = (typeName, docs) => `
+      <tr>
+        <td style="padding: 20px 0 10px 20px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #eef2ff;border-radius:12px;overflow:hidden;box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+            <!-- Type header -->
+            <tr>
+              <td colspan="4" style="padding: 12px 18px; background:#7C3AED; color:#ffffff; font-size:13px; font-weight:900; letter-spacing:0.05em; text-transform:uppercase;">
+                ${typeName} <span style="float:right;background:rgba(255,255,255,0.25);padding:2px 10px;border-radius:20px;font-size:11px;">${docs.length} FILE${docs.length !== 1 ? 'S' : ''}</span>
+              </td>
+            </tr>
+            <!-- Table header -->
+            <tr style="background:#f9fafb;">
+              <td style="padding:10px 14px;font-size:11px;font-weight:900;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid #f1f5f9;">SR.</td>
+              <td style="padding:10px 10px;font-size:11px;font-weight:900;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid #f1f5f9;">DATE</td>
+              <td style="padding:10px 10px;font-size:11px;font-weight:900;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid #f1f5f9;">TITLE</td>
+              <td style="padding:10px 14px;font-size:11px;font-weight:900;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid #f1f5f9;text-align:right;">ACTION</td>
+            </tr>
+            <!-- Doc rows -->
+            ${docs.map((doc, idx) => buildDocRow(doc, idx)).join('')}
+          </table>
+        </td>
+      </tr>`;
+
+
+
+    // Build one university block
+    const buildUniversityBlock = ({ university, brochures = [] }) => {
+      const uniName = university?.name || 'University';
+
+      // Group brochures by document_type
+      const grouped = {};
+      brochures.forEach(doc => {
+        const t = doc.document_type || 'General';
+        if (!grouped[t]) grouped[t] = [];
+        grouped[t].push(doc);
+      });
+
+      const docTypeRows = brochures.length === 0
+        ? `<tr><td style="padding:16px 0 16px 20px;font-size:13px;color:#94a3b8;font-style:italic;">No documents found for this university.</td></tr>`
+        : Object.entries(grouped).map(([t, docs]) => buildDocTypeBlock(t, docs)).join('');
+
+      return `
+        <tr>
+          <td style="padding: 16px 0 0 0;">
+            <!-- University header -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F5F7FF; border-left:5px solid #4F46E5; border-radius:4px 12px 12px 4px;">
+              <tr>
+                <td style="padding: 14px 18px; font-size:15px; font-weight:900; color:#1e1b4b;">
+                  🏛️ ${uniName}
+                  <span style="float:right;font-size:12px;font-weight:600;color:#4f46e5;background:#ffffff;padding:2px 10px;border-radius:20px;border:1px solid #eef2ff;">${brochures.length} DOCUMENTS</span>
+                </td>
+              </tr>
+              ${docTypeRows}
+            </table>
+          </td>
+        </tr>`;
+    };
+
+    // ── Group universities by country ─────────────────────────────────────────
+    const byCountry = {};
+    universitiesData.forEach(item => {
+      const key = item.university?.country || 'Other';
+      if (!byCountry[key]) byCountry[key] = [];
+      byCountry[key].push(item);
+    });
+
+    // Build full tree
+    const treeHtml = Object.entries(byCountry).map(([countryName, items]) => `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:36px;">
+        <!-- Country header -->
+        <tr>
+          <td style="padding: 16px 20px; background:#1E3A8A; color:#ffffff; border-radius:12px 12px 0 0; font-size:17px; font-weight:900; letter-spacing:-0.02em; box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.3);">
+            🌏 ${countryName}
+            <span style="float:right;font-size:12px;font-weight:700;background:rgba(255,255,255,0.2);padding:3px 12px;border-radius:20px;">${items.length} UNIVERSITIES</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;padding:4px 20px 24px 20px;background:#ffffff;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              ${items.map(buildUniversityBlock).join('')}
+            </table>
+          </td>
+        </tr>
+      </table>
+    `).join('');
+
+    // ── Summary bar ───────────────────────────────────────────────────────────
+    const summaryBar = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f8fafc;border:2px solid #eef2ff;border-radius:12px;margin:28px 0;">
+        <tr>
+          <td style="padding:16px;font-size:13px;color:#1e3a8a;font-weight:800;border-right:1px solid #eef2ff;">📅 ${assignedOn}</td>
+          <td style="padding:16px;font-size:13px;color:#1e3a8a;font-weight:800;border-right:1px solid #eef2ff;">🌍 ${Object.keys(byCountry).length} COUNTRIES</td>
+          <td style="padding:16px;font-size:13px;color:#1e3a8a;font-weight:800;border-right:1px solid #eef2ff;">🏛️ ${totalUniversities} UNIVERSITIES</td>
+          <td style="padding:16px;font-size:13px;color:#1e3a8a;font-weight:800;">📄 ${totalDocs} DOCUMENTS</td>
+        </tr>
+      </table>`;
+
+    // ── Full email content ────────────────────────────────────────────────────
+    const content = `
+      <p style="font-size:16px;">Dear <strong>${fullName}</strong>,</p>
+      <p>We are delighted to inform you that new brochure materials have been assigned to your account for <strong>${totalUniversities} ${totalUniversities === 1 ? 'university' : 'universities'}</strong>. Please find the details organised below.</p>
+
+      ${summaryBar}
+
+      <p style="font-size:13px;font-weight:900;color:#4F46E5;text-transform:uppercase;letter-spacing:0.1em;margin:32px 0 16px 0;">📂 ASSIGNED BROCHURES</p>
+
+      ${treeHtml}
+
+      <div style="text-align:center;margin:40px 0 16px 0;">
+        <a href="${loginUrl}" style="background: linear-gradient(to right, #4F46E5, #7C3AED); color:#ffffff; padding:16px 40px; text-decoration:none; border-radius:12px; font-weight:800; display:inline-block; font-size:16px; box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4);">
+          LOGIN TO YOUR PORTAL →
+        </a>
+      </div>
+      <p style="text-align:center;font-size:13px;color:#9ca3af;font-weight:600;">Access all your resources and brochures anytime from the partner dashboard.</p>
+    `;
+
+    const emailTitle = totalUniversities === 1
+      ? `Brochure Assignment – ${universitiesData[0].university?.name || 'University'}`
+      : `Brochure Assignment – ${totalUniversities} Universities`;
+
+    const html = this.getEmailLayout(content, platformName, emailTitle, logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send "Application Under Review" email to agent
+   */
+  async sendApplicationUnderReviewEmail(agent, trackingLink) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Application Received - ${platformName}`;
+    const fullName = agent.firstName || 'Partner';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>Your application has been successfully submitted to the <strong>${platformName}</strong> Partner Program. Your application is currently <strong>Under Review</strong> by our team.</p>
+      <p>We will notify you once there is an update on your status. You can track your application anytime using the link below:</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${trackingLink}" 
+           style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+          Track Application Status
+        </a>
+      </div>
+      <p>Or copy and paste this link in your browser:</p>
+      <p style="word-break: break-all; color: #4f46e5; font-size: 14px;">${trackingLink}</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Application Received', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+}
+
+module.exports = new EmailService();

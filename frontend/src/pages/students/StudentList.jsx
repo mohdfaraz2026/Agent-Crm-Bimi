@@ -1,0 +1,690 @@
+import React, { useState, useEffect } from 'react';
+import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle } from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../../components/ui/alert-dialog';
+import { setLoading, setStudents, setError } from '../../store/slices/studentSlice';
+import { updateProfile } from '../../store/slices/authSlice';
+import studentService from '../../services/studentService';
+import agentService from '../../services/agentService';
+import authService from '../../services/authService';
+import { useToast } from '../../components/ui/toast';
+import { ROLES } from '../../utils/constants';
+
+const StudentList = () => {
+    const navigate = useNavigate();
+    const location = useLocation();
+    const dispatch = useDispatch();
+    const toast = useToast();
+    const { user } = useSelector((state) => state.auth);
+    const { students, loading, error } = useSelector((state) => state.student);
+    const queryParams = new URLSearchParams(location.search);
+    const mine = queryParams.get('mine');
+
+    const [searchTerm, setSearchTerm] = useState('');
+    const [filterRole, setFilterRole] = useState('All');
+    const [filterStatus, setFilterStatus] = useState('All');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
+
+    const [showAddModal, setShowAddModal] = useState(false);
+    const [showLinkDialog, setShowLinkDialog] = useState(false);
+    const [generatedLink, setGeneratedLink] = useState('');
+    const [linkCopied, setLinkCopied] = useState(false);
+    const [deleteConfirm, setDeleteConfirm] = useState(null);
+    const [deleteError, setDeleteError] = useState(null);
+    const [pagination, setPagination] = useState({
+        page: 1,
+        limit: 10,
+        totalItems: 0,
+        totalPages: 0,
+    });
+
+    // Fetch students on component mount or when pagination/location changes
+    useEffect(() => {
+        fetchStudentsData();
+    }, [pagination.page, pagination.limit, location.search]);
+
+    // Auto-close delete error after 3 seconds
+    useEffect(() => {
+        if (deleteError) {
+            const timer = setTimeout(() => {
+                setDeleteError(null);
+            }, 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [deleteError]);
+
+    const fetchStudentsData = async () => {
+        try {
+            dispatch(setLoading(true));
+
+            const response = await studentService.getStudents({
+                page: pagination.page,
+                limit: pagination.limit,
+                search: searchTerm,
+                role: filterRole,
+                status: filterStatus,
+                startDate,
+                endDate,
+                mine: mine || undefined
+            });
+
+            dispatch(setStudents({
+                students: response.data || [],
+                pagination: {
+                    page: response.pagination?.page || 1,
+                    limit: response.pagination?.limit || 10,
+                    total: response.pagination?.totalItems || 0
+                }
+            }));
+
+            setPagination({
+                page: response.pagination?.page || 1,
+                limit: response.pagination?.limit || 10,
+                totalItems: response.pagination?.totalItems || 0,
+                totalPages: response.pagination?.totalPages || 0,
+            });
+        } catch (err) {
+            console.error('Error fetching students:', err);
+            dispatch(setError(err.response?.data?.message || 'Failed to fetch students'));
+        }
+    };
+
+
+    // Search and filtering is now handled server-side for performance
+    const filteredStudents = students;
+
+    const handleApplyFilters = () => {
+        setPagination(prev => ({ ...prev, page: 1 }));
+        fetchStudentsData();
+    };
+
+    const clearFilters = () => {
+        setSearchTerm('');
+        setFilterRole('All');
+        setFilterStatus('All');
+        setStartDate('');
+        setEndDate('');
+        setPagination(prev => ({ ...prev, page: 1 }));
+        // Using a slight delay to ensure state updates before fetch, or pass values directly
+        setTimeout(() => fetchStudentsData(), 0);
+    };
+
+    const handleShareLink = async () => {
+        let referralCode = user?.uniqueId;
+
+        // Auto-fetch uniqueId for legacy sessions that haven't re-logged in
+        if (!referralCode) {
+            try {
+                const refreshed = await authService.getCurrentUser();
+                if (refreshed?.user?.uniqueId) {
+                    referralCode = refreshed.user.uniqueId;
+                    dispatch(updateProfile(refreshed.user));
+                }
+            } catch (err) {
+                console.error("Failed to fetch fresh user data", err);
+            }
+        }
+
+        if (!referralCode) {
+            toast.error("Account uniqueId not found. Please log out and log back in.");
+            return;
+        }
+
+        const baseUrl = window.location.origin;
+        const registrationUrl = `${baseUrl}/student-registration?ref=${referralCode}`;
+
+        setGeneratedLink(registrationUrl);
+        setShowAddModal(false);
+        setShowLinkDialog(true);
+        setLinkCopied(false);
+    };
+
+    const handleCopyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(generatedLink);
+            setLinkCopied(true);
+            setTimeout(() => setLinkCopied(false), 2000);
+        } catch (err) {
+            console.error('Failed to copy:', err);
+        }
+    };
+
+    const handleCreateManually = () => {
+        setShowAddModal(false);
+        navigate('/students/create');
+    };
+
+    const handleDelete = async () => {
+        if (!deleteConfirm) return;
+
+        try {
+            await studentService.deleteStudent(deleteConfirm._id);
+            toast.success(`Student deleted successfully`);
+            setDeleteConfirm(null);
+            fetchStudentsData();
+        } catch (err) {
+            const errorMessage = err.response?.data?.message || 'Failed to delete student';
+            setDeleteConfirm(null);
+            setDeleteError(errorMessage);
+            toast.error(errorMessage);
+        }
+    };
+
+    return (
+        <div className="p-6">
+            {/* Header */}
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Dashboard', link: '/dashboard' },
+                    { label: mine === 'true' ? 'My Students' : 'All Students' }
+                ]}
+            />
+
+            <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
+                <div className="mb-0">
+                    <h1 className="text-2xl font-bold text-gray-900">{mine === 'true' ? 'My Students' : 'All Students'}</h1>
+                    <p className="text-gray-600 mt-1">
+                        {mine === 'true'
+                            ? 'Manage students you have added or who are referred by you'
+                            : 'Manage all students in the system'}
+                    </p>
+                </div>
+                <button
+                    className="flex w-full md:w-auto items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100"
+                    onClick={() => setShowAddModal(true)}
+                >
+                    <Plus size={18} />
+                    <span>Add Student</span>
+                </button>
+            </div>
+
+            {/* Filters Section */}
+            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6">
+                <div className="flex flex-col gap-4">
+                    {/* Top Row: 3 filters max */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Search Bar */}
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" size={18} />
+                            <input
+                                type="text"
+                                placeholder="Search by name, email, id, phone..."
+                                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+
+                        {/* Status Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterStatus}
+                                onChange={(e) => setFilterStatus(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">Application Status: All</option>
+                                <option value="Applied">Status: Applied</option>
+                                <option value="Not Applied">Status: Not Applied</option>
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+
+                        {/* Referrer Role Filter */}
+                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                            <div className="relative">
+                                <select
+                                    value={filterRole}
+                                    onChange={(e) => setFilterRole(e.target.value)}
+                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                                >
+                                    <option value="All">Referrer Role: All</option>
+                                    <option value="Agent">Role: Agents</option>
+                                    <option value="Counsellor">Role: Counsellors</option>
+                                    <option value="Admin">Role: Admins</option>
+                                    <option value="Super Admin">Role: Super Admins</option>
+                                </select>
+                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Bottom Row: Dates and Buttons */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                        {/* From Date */}
+                        <div className="md:col-span-3">
+                            <div className="relative">
+                                <input
+                                    type="date"
+                                    placeholder="From Date"
+                                    value={startDate}
+                                    onChange={(e) => setStartDate(e.target.value)}
+                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
+                                />
+                            </div>
+                        </div>
+
+                        {/* To Date */}
+                        <div className="md:col-span-3">
+                            <div className="relative">
+                                <input
+                                    type="date"
+                                    placeholder="To Date"
+                                    value={endDate}
+                                    onChange={(e) => setEndDate(e.target.value)}
+                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Buttons Row */}
+                        <div className="md:col-span-6 flex justify-end gap-3">
+                            <button
+                                onClick={handleApplyFilters}
+                                className="px-6 py-2 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-all text-sm shadow-sm flex items-center gap-2 cursor-pointer"
+                            >
+                                <Search size={16} />
+                                Apply
+                            </button>
+                            <button
+                                onClick={clearFilters}
+                                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-all text-sm cursor-pointer bg-white"
+                            >
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Filter Summary Badge */}
+                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm) && (
+                    <div className="mt-6 flex items-center gap-2">
+                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Active:</span>
+                        <div className="flex flex-wrap gap-2">
+                            {searchTerm && <span className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-bold uppercase">Search: {searchTerm}</span>}
+                            {filterStatus !== 'All' && <span className="px-3 py-1 bg-purple-50 text-purple-600 rounded-full text-[10px] font-bold uppercase">Status: {filterStatus}</span>}
+                            {filterRole !== 'All' && <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-bold uppercase">Role: {filterRole}</span>}
+                            {startDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase">From: {startDate}</span>}
+                            {endDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase">To: {endDate}</span>}
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Add Student Dialog */}
+            <AlertDialog open={showAddModal} onOpenChange={setShowAddModal}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Add New Student</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Choose how you would like to add a new student to the system.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleShareLink}
+                            className="bg-indigo-600 hover:bg-indigo-700"
+                        >
+                            Share Link
+                        </AlertDialogAction>
+                        <AlertDialogAction
+                            onClick={handleCreateManually}
+                            className="bg-green-600 hover:bg-green-700 cursor-pointer"
+                        >
+                            Create Manually
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Share Link Dialog */}
+            <AlertDialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Student Registration Link</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Share this linkwith the student to register. Their registration will be automatically tracked to your account.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="my-4 p-4 bg-gray-100 rounded-lg border border-gray-300">
+                        <p className="text-sm text-gray-700 break-all font-mono">{generatedLink}</p>
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setShowLinkDialog(false)}>Close</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleCopyLink}
+                            className="bg-indigo-600 hover:bg-indigo-700 flex items-center gap-2"
+                        >
+                            {linkCopied ? (
+                                <>
+                                    <Check size={18} />
+                                    Copied!
+                                </>
+                            ) : (
+                                <>
+                                    <Copy size={18} />
+                                    Copy Link
+                                </>
+                            )}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+
+            {/* Loading State */}
+            {
+                loading && (
+                    <div className="bg-white rounded-2xl shadow-md p-8 text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+                        <p className="text-gray-600 mt-4">Loading students...</p>
+                    </div>
+                )
+            }
+
+            {/* Error State */}
+            {
+                error && !loading && (
+                    <div className="bg-red-50 border border-red-200 rounded-2xl p-6 mb-6">
+                        <p className="text-red-700 font-medium">Error: {error}</p>
+                        <button
+                            onClick={fetchStudentsData}
+                            className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 cursor-pointer"
+                        >
+                            Retry
+                        </button>
+                    </div>
+                )
+            }
+
+            {/* Empty State */}
+            {
+                !loading && !error && filteredStudents.length === 0 && (
+                    <div className="bg-white rounded-2xl shadow-md p-12 text-center">
+                        <div className="text-gray-400 text-6xl mb-4">📚</div>
+                        <h3 className="text-xl font-semibold text-gray-700 mb-2">No Students Found</h3>
+                        <p className="text-gray-500 mb-6">
+                            {searchTerm ? 'Try adjusting your search' : 'Get started by adding your first student'}
+                        </p>
+                        {!searchTerm && (
+                            <button
+                                onClick={() => setShowAddModal(true)}
+                                className="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 cursor-pointer"
+                            >
+                                Add First Student
+                            </button>
+                        )}
+                    </div>
+                )
+            }
+
+            {/* Students Table */}
+            {
+                !loading && !error && filteredStudents.length > 0 && (
+                    <div className="bg-white rounded-lg shadow overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200">
+                                <thead className="bg-gray-50">
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No.</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nationality</th>
+                                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                                            <>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recruitment Partner</th>
+                                            </>
+                                        )}
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applications</th>
+                                        {user?.role === ROLES.AGENT && (
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
+                                        )}
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registered On</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredStudents.map((student, index) => (
+                                        <tr key={student._id || student.id} className="hover:bg-gray-50">
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                #{(pagination.page - 1) * pagination.limit + index + 1}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm font-medium text-gray-900">
+                                                    {student.firstName && student.lastName
+                                                        ? `${student.firstName} ${student.lastName}`
+                                                        : student.name || 'N/A'}
+                                                </div>
+                                                {student.uniqueId && (
+                                                    <Link
+                                                        to={`/students/${student._id || student.id}`}
+                                                        className="text-xs font-semibold text-indigo-600 mt-1 hover:text-indigo-900 hover:underline cursor-pointer inline-block"
+                                                    >
+                                                        ID: {student.uniqueId}
+                                                    </Link>
+                                                )}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm text-gray-900">{student.email || 'N/A'}</div>
+                                                <div className="text-xs text-gray-500">{student.mobile || 'N/A'}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                {student.nationality || 'N/A'}
+                                            </td>
+                                            {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                                                <>
+                                                    <td className="px-6 py-4 whitespace-nowrap">
+                                                        <div className="flex flex-col">
+                                                            {student.referrerUniqueId && student.referrerUniqueId !== 'N/A' && (
+                                                                student.referredByRole === 'Agent' ? (
+                                                                    <Link
+                                                                        to={`/agents/view/${student.referrerObjectId || student.referredBy}`}
+                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
+                                                                    >
+                                                                        ID: {student.referrerUniqueId}
+                                                                    </Link>
+                                                                ) : student.referredByRole === 'Counsellor' ? (
+                                                                    <Link
+                                                                        to={`/counsellors/view/${student.referrerObjectId || student.referredBy}`}
+                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
+                                                                    >
+                                                                        ID: {student.referrerUniqueId}
+                                                                    </Link>
+                                                                ) : student.referredByRole === 'Super Admin' || student.referredByRole === 'Admin' ? (
+                                                                    <Link
+                                                                        to={`/admins/view/${student.referrerObjectId || student.referredBy}`}
+                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
+                                                                    >
+                                                                        ID: {student.referrerUniqueId}
+                                                                    </Link>
+                                                                ) : (
+                                                                    <span className="text-xs font-semibold text-indigo-600 mb-1">
+                                                                        ID: {student.referrerUniqueId}
+                                                                    </span>
+                                                                )
+                                                            )}
+                                                            <span className="text-sm font-medium text-gray-900">
+                                                                {student.referredByName || 'N/A'}
+                                                            </span>
+                                                            {/* <span className="text-xs text-gray-400 font-medium">
+                                                                {student.referredByRole !== 'N/A' ? student.referredByRole : 'N/A'}
+                                                            </span> */}
+                                                            {student.referrerEmail && student.referrerEmail !== 'N/A' && (
+                                                                <span className="text-xs text-gray-500">
+                                                                    {student.referrerEmail}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </>
+                                            )}
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex flex-col items-start gap-1.5">
+                                                    <div className="text-xs font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-md">
+                                                        {student.applicationCount || 0} Application
+                                                    </div>
+                                                    {((user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN) &&
+                                                        (student.referredByRole === 'Agent' || student.referredByRole === 'Agent Staff')) ? null : (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                navigate(`/search-and-apply?studentId=${student._id || student.id}`);
+                                                            }}
+                                                            className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold uppercase transition-all"
+                                                            title="Apply for Program"
+                                                        >
+                                                            <PlusCircle size={14} />
+                                                            Apply
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            {user?.role === ROLES.AGENT && (
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    {student.addedByName === 'Self' || student.addedByName === 'Direct/Public' ? (
+                                                        <span className={`text-sm font-semibold px-2.5 py-1 rounded-full ${student.addedByName === 'Direct/Public' ? 'bg-gray-100 text-gray-600' : 'bg-green-50 text-green-600'}`}>
+                                                            {student.addedByName}
+                                                        </span>
+                                                    ) : (
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="text-xs font-bold text-blue-600 font-mono">
+                                                                {student.addedByDetails?.uniqueId || 'N/A'}
+                                                            </span>
+                                                            <span className="text-xs font-bold text-blue-600 text-gray-900">
+                                                                {student.addedByDetails?.name || 'N/A'}
+                                                            </span>
+                                                            <span className="text-xs font-bold text-blue-600 text-gray-500">
+                                                                {student.addedByDetails?.email || ''}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            )}
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                {student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'N/A'}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                                <div className="flex items-center gap-3">
+                                                    <button
+                                                        onClick={() => navigate(`/students/${student._id || student.id}`)}
+                                                        className="text-green-600 hover:text-green-900 transition-colors cursor-pointer"
+                                                        title="View Details"
+                                                    >
+                                                        <Eye size={18} />
+                                                    </button>
+                                                    {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                                        <button
+                                                            onClick={() => setDeleteConfirm(student)}
+                                                            className="text-red-600 hover:text-red-900 transition-colors cursor-pointer"
+                                                            title="Delete"
+                                                        >
+                                                            <Trash2 size={18} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination */}
+                        <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
+                            <div className="flex items-center justify-between">
+                                <div className="text-sm text-gray-700">
+                                    Showing <span className="font-medium">{filteredStudents.length}</span> of <span className="font-medium">{students.length}</span> students
+                                </div>
+                                <div className="flex gap-2">
+                                    <button
+                                        className="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                        disabled={pagination.page === 1}
+                                        onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                                    >
+                                        Previous
+                                    </button>
+                                    <button
+                                        className="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                        disabled={pagination.page >= pagination.totalPages}
+                                        onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+
+            {/* Delete Confirmation AlertDialog */}
+            <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the student{' '}
+                            <strong>
+                                {deleteConfirm?.firstName} {deleteConfirm?.lastName}
+                            </strong>{' '}
+                            and their associated record. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleDelete}
+                            className="bg-red-600 hover:bg-red-700 focus:ring-red-500"
+                        >
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Deletion Error AlertDialog */}
+            <AlertDialog open={!!deleteError} onOpenChange={() => setDeleteError(null)}>
+                <AlertDialogContent className="border-red-100">
+                    <AlertDialogHeader>
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 mb-4">
+                            <AlertTriangle className="h-6 w-6 text-red-600" />
+                        </div>
+                        <AlertDialogTitle className="text-red-600 text-center text-xl font-bold">
+                            Cannot Delete Student
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-gray-600 text-center mt-2 text-base">
+                            {deleteError}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="sm:justify-center mt-6">
+                        <AlertDialogAction
+                            onClick={() => setDeleteError(null)}
+                            className="bg-red-600 hover:bg-red-700 text-white min-w-[120px] rounded-xl py-2.5 font-semibold transition-all shadow-lg shadow-red-100 focus:ring-red-500 cursor-pointer"
+                        >
+                            Close
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div >
+    );
+};
+
+export default StudentList;

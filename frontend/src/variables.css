@@ -1,0 +1,31 @@
+@theme {
+  /* Global Background */
+  --color-body-bg: #F8FAFC;
+
+  /* Sidebar Colors - Professional Dark Theme */
+  --color-sidebar-bg: #0F172A;
+  /* Deep Navy */
+  --color-sidebar-border: #1E293B;
+  /* Slate 800 */
+  --color-sidebar-text: #94A3B8;
+  /* Slate 400 */
+  --color-sidebar-icon: #94A3B8;
+  /* Slate 400 icon */
+
+  --color-sidebar-hover-bg: #1E293B;
+  /* Slate 800 hover */
+  --color-sidebar-hover-text: #FFFFFF;
+  /* Pure White for visibility */
+  --color-sidebar-hover-icon: #FFFFFF;
+
+  --color-sidebar-active-bg: rgba(99, 102, 241, 0.12);
+  /* Subtle Indigo tint */
+  --color-sidebar-active-text: #818CF8;
+  /* Indigo 400 for text */
+  --color-sidebar-active-icon: #818CF8;
+
+  --color-sidebar-sub-text: #94A3B8;
+  --color-sidebar-sub-hover-bg: rgba(255, 255, 255, 0.05);
+  --color-sidebar-sub-active-bg: transparent;
+  --color-sidebar-sub-active-text: #818CF8;
+}

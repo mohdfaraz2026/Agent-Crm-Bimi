@@ -1,0 +1,488 @@
+import React, { useState, useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useSelector } from "react-redux";
+import {
+  FiUsers,
+  FiFileText,
+  FiDollarSign,
+  FiTrendingUp,
+  FiClock,
+  FiPlusCircle,
+  FiActivity,
+  FiGrid
+} from "react-icons/fi";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import Card from "../../components/common/Card";
+import Loading from "../../components/common/Loading";
+import agentService from "../../services/agentService";
+import counsellorService from "../../services/counsellorService";
+import { useToast } from "../../components/ui/toast";
+
+const AgentDashboard = () => {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { user } = useSelector((state) => state.auth);
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState({
+    myStudents: 0,
+    myApplications: 0,
+    totalEarnings: 0,
+    pendingEarnings: 0,
+    approvedEarnings: 0,
+    paidEarnings: 0,
+    applicationsByStatus: {},
+    recentApplications: [],
+    recentStudents: [],
+    applicationTrend: [],
+    staffBreakdown: [],
+    nationalityDistribution: []
+  });
+
+  const [missingDocs, setMissingDocs] = useState([]);
+
+  useEffect(() => {
+    fetchDashboardData();
+    checkMissingDocuments();
+  }, []);
+
+  const checkMissingDocuments = async () => {
+    try {
+      const isCounsellor = user?.role === 'COUNSELLOR' || user?.role === 'COUNSELLOR_STAFF';
+      const service = isCounsellor ? counsellorService : agentService;
+
+      // STAFF should check the parent entity's documents
+      const entityId = (user?.role === 'AGENT_STAFF' || user?.role === 'COUNSELLOR_STAFF')
+        ? (user?.agent_id || user?.counsellor_id)
+        : (user?.id || user?._id);
+
+      if (entityId) {
+        const response = await service[isCounsellor ? 'getCounsellorById' : 'getAgentById'](entityId);
+        const entityData = response.data?.agent || response.agent || response.data?.counsellor || response.counsellor || response.data || response;
+
+        if (entityData) {
+          const mandatoryDocs = isCounsellor
+            ? ['idProof', 'companyLicence', 'counsellorPhoto', 'identityDocument', 'companyRegistration', 'companyPhoto', 'resume']
+            : ['idProof', 'companyLicence', 'agentPhoto', 'identityDocument', 'companyRegistration', 'companyPhoto', 'resume'];
+
+          const uploadedDocs = entityData.documents ? Object.keys(entityData.documents).filter(key => entityData.documents[key]) : [];
+          const missing = mandatoryDocs.filter(doc => !uploadedDocs.includes(doc));
+          setMissingDocs(missing);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to check documents:", error);
+    }
+  };
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      const isCounsellor = user?.role === 'COUNSELLOR' || user?.role === 'COUNSELLOR_STAFF';
+      const service = isCounsellor ? counsellorService : agentService;
+
+      const response = await service.getDashboardStats();
+      if (response.success) {
+        setData(response.data);
+      }
+    } catch (error) {
+      console.error("Dashboard data fetch error:", error);
+      toast.error("Failed to load dashboard metrics");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const statusDistributionData = Object.entries(data.applicationsByStatus || {}).map(([name, value]) => ({
+    name,
+    value,
+    color: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][Math.floor(Math.random() * 9)]
+  }));
+
+  const applicationTrendData = data.applicationTrend?.length > 0 ? data.applicationTrend : [
+    { name: "Jan", applications: 0 },
+    { name: "Feb", applications: 0 },
+    { name: "Mar", applications: 0 },
+    { name: "Apr", applications: 0 },
+    { name: "May", applications: 0 },
+    { name: "Jun", applications: 0 },
+  ];
+
+  const StatCard = ({ icon: Icon, label, value, color, trend, link }) => (
+    <Card className="hover:shadow-md transition-shadow">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-gray-600 mb-1">{label}</p>
+          <h3 className="text-2xl font-bold text-gray-900">
+            {typeof value === 'number' ? value.toLocaleString() : value}
+          </h3>
+          {trend && (
+            <p className="text-sm text-green-600 mt-1">
+              <FiTrendingUp className="inline mr-1" size={14} />
+              {trend}
+            </p>
+          )}
+        </div>
+        <div
+          className={`h-12 w-12 rounded-lg ${color} flex items-center justify-center`}
+        >
+          <Icon size={24} className="text-white" />
+        </div>
+      </div>
+      {link && (
+        <Link
+          to={link}
+          className="text-primary-600 text-sm mt-3 inline-block hover:underline"
+        >
+          View Details →
+        </Link>
+      )}
+    </Card>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Missing Documents Alert */}
+      {missingDocs.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 animate-pulse">
+          <div className="p-2 bg-red-100 rounded-lg text-red-600">
+            <FiActivity className="w-5 h-5" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-sm font-bold text-red-800">Action Required: Missing Documents</h3>
+            <p className="text-xs text-red-600 mt-1">
+              Please upload the following mandatory documents to activate full account features:
+              <span className="font-bold ml-1">
+                {missingDocs.map(d => d.replace(/([A-Z])/g, ' $1').trim().replace(/^./, str => str.toUpperCase())).join(', ')}
+              </span>
+            </p>
+            <Link to="/profile" className="text-xs font-bold text-red-700 underline mt-2 inline-block hover:text-red-900">
+              Go to Profile to Upload →
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-600 mt-1">
+            Welcome back! Here's what's happening today.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={() => navigate('/students/create')}
+            className="btn btn-primary flex items-center gap-2"
+          >
+            <FiPlusCircle /> Add Student
+          </button>
+          <button
+            onClick={() => navigate('/pending-students')}
+            className="btn btn-secondary flex items-center gap-2 border-primary-100"
+          >
+            <FiActivity /> Apply Now
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard
+          icon={FiFileText}
+          label="Applications"
+          value={data.myApplications || 0}
+          color="bg-primary-500"
+          link="/applied-students"
+        />
+        <StatCard
+          icon={FiUsers}
+          label="My Students"
+          value={data.myStudents || 0}
+          color="bg-green-500"
+          link="/students"
+        />
+        <StatCard
+          icon={FiDollarSign}
+          label="Paid Payout"
+          value={`${data.paidPayoutCount || 0} Applications`}
+          color="bg-emerald-500"
+          link="/payouts/paid"
+        />
+        <StatCard
+          icon={FiClock}
+          label="Pending Payout"
+          value={`${data.pendingPayoutCount || 0} Applications`}
+          color="bg-amber-500"
+          link="/payouts/pending"
+        />
+      </div>
+
+      {/* Referral Link Section */}
+      <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-100">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-indigo-600 rounded-xl text-white shadow-lg shadow-indigo-100">
+              <FiPlusCircle size={24} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-gray-900">Your Referral Link</h3>
+              <p className="text-sm text-gray-600">Share this link to register students. They will be automatically tracked to your account.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="px-4 py-2 bg-white border border-indigo-200 rounded-lg text-sm font-mono text-indigo-700 flex-1 md:flex-none truncate max-w-xs md:max-w-md">
+              {`${window.location.origin}/student-registration?ref=${user?.uniqueId || ''}`}
+            </div>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(`${window.location.origin}/student-registration?ref=${user?.uniqueId || ''}`);
+                toast.success("Referral link copied!");
+              }}
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-all shadow-md shadow-indigo-100 flex items-center gap-2 shrink-0 cursor-pointer"
+            >
+              Copy Link
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      {/* Charts */}
+      <div className="space-y-6">
+        {/* Applications Trend - Full Width */}
+        <Card title="Applications Trend">
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <BarChart data={applicationTrendData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" />
+                <YAxis />
+                <Tooltip />
+                <Legend verticalAlign="bottom" height={36} />
+                <Bar dataKey="applications" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        {/* Side-by-Side Pie Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Application Status Distribution */}
+          <Card title="Application Stages Overview">
+            <div className="h-80 relative flex flex-col">
+              <div className="flex-1">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <PieChart>
+                    <Pie
+                      data={statusDistributionData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={true}
+                      label={({ name, percent }) => {
+                        const truncatedName = name.length > 15 ? name.substring(0, 12) + '...' : name;
+                        return `${(percent * 100).toFixed(0)}% ${truncatedName}`;
+                      }}
+                      outerRadius={65}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {statusDistributionData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value, name) => [value, name]} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              {/* Improved Legend for Pie Chart */}
+              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto">
+                {statusDistributionData.map((item, index) => (
+                  <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]">
+                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                    <span className="text-xs text-gray-600 truncate">
+                      {item.name}: {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+
+          {/* Student Distribution (Nationality) */}
+          <Card title="Student Distribution (By Nationality)">
+            <div className="h-80 flex flex-col">
+              <div className="flex-1">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <PieChart>
+                    <Pie
+                      data={data.nationalityDistribution || []}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={true}
+                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}% ${name}`}
+                      outerRadius={65}
+                      fill="#6366f1"
+                      dataKey="value"
+                    >
+                      {(data.nationalityDistribution || []).map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              {/* Legend for Nationality Pie Chart */}
+              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto pb-2">
+                {(data.nationalityDistribution || []).map((item, index) => (
+                  <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
+                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9] }} />
+                    <span className="text-xs text-gray-600 truncate">
+                      {item.name}: {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Recent Students & Applications */}
+      <div className="space-y-6">
+        {/* Recent Students */}
+        <Card
+          title="Recent Students"
+          headerAction={
+            <Link to="/students" className="text-primary-600 hover:underline text-sm font-medium">
+              View All
+            </Link>
+          }
+        >
+          <div className="overflow-x-auto">
+            <table className="table table-sm">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Passport</th>
+                  <th>Nationality</th>
+                  <th>Date</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recentStudents?.length > 0 ? (
+                  data.recentStudents.map((student) => (
+                    <tr key={student._id}>
+                      <td>
+                        <div className="font-semibold">{student.firstName} {student.lastName}</div>
+                        <div className="text-xs text-gray-500">{student.email}</div>
+                      </td>
+                      <td className="text-xs">{student.passportNumber || 'N/A'}</td>
+                      <td>
+                        <span className="badge badge-ghost badge-sm">{student.nationality}</span>
+                      </td>
+                      <td className="text-xs">
+                        {new Date(student.createdAt).toLocaleDateString()}
+                      </td>
+                      <td>
+                        <Link
+                          to={`/students/${student._id}`}
+                          className="btn btn-sm btn-ghost text-primary-600 hover:bg-primary-50 px-2"
+                        >
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="4" className="text-center py-8 text-gray-500 italic">
+                      No recent students found
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        {/* Recent Applications */}
+        <Card
+          title="Recent Applications"
+          headerAction={
+            <Link to="/applied-students" className="text-primary-600 hover:underline text-sm font-medium">
+              View All
+            </Link>
+          }
+        >
+          <div className="overflow-x-auto">
+            <table className="table table-sm">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>University</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recentApplications?.length > 0 ? (
+                  data.recentApplications.map((app) => (
+                    <tr key={app._id}>
+                      <td>
+                        <div className="font-semibold">{app.studentId?.firstName} {app.studentId?.lastName}</div>
+                        <div className="text-xs text-gray-500">{app.studentId?.email}</div>
+                      </td>
+                      <td className="text-xs truncate max-w-[120px]">{app.programSnapshot?.universityName}</td>
+                      <td>
+                        <span className={`badge badge-sm ${app.stage === 'Arrival' ? 'badge-success' :
+                          app.stage === 'Admission' ? 'badge-primary' :
+                            'badge-warning'
+                          }`}>
+                          {app.stage}
+                        </span>
+                      </td>
+                      <td className="text-xs">
+                        {new Date(app.createdAt).toLocaleDateString()}
+                      </td>
+                      <td>
+                        <Link
+                          to={`/applications/${app._id}`}
+                          className="btn btn-sm btn-ghost text-primary-600 hover:bg-primary-50 px-2"
+                        >
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="4" className="text-center py-8 text-gray-500 italic">
+                      No recent applications found
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default AgentDashboard;
