@@ -20,7 +20,6 @@ import StudentForgotPassword from "./pages/auth/student/StudentForgotPassword";
 import StudentVerifyOTP from "./pages/auth/student/StudentVerifyOTP";
 import StudentResetPassword from "./pages/auth/student/StudentResetPassword";
 import PartnerApplicationForm from "./pages/public/PartnerApplicationForm";
-import PartnerApplicationFormBackup from "../../delete/frontend/PartnerApplicationFormBackup";
 import ApplicationStatus from "./pages/public/ApplicationStatus";
 import AgentRegistrationSuccess from './pages/public/AgentRegistrationSuccess';
 import AcceptStaffInvitation from "./pages/auth/AcceptStaffInvitation";

@@ -281,25 +281,24 @@ const PartnerApplicationForm = () => {
 
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col items-center py-10 px-4">
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center py-10 px-4">
             <div className="w-full max-w-4xl">
-                {/* Simplified Header */}
-                <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
-                    <div>
-                        <button onClick={() => navigate('/')} className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-emerald-600 mb-4 transition-colors group">
-                            <ArrowLeft size={16} className="mr-2 group-hover:-translate-x-1 transition-transform" />
-                            Back to Selection
-                        </button>
-                        <h1 className="text-3xl font-bold text-gray-900">Partner Application</h1>
-                        <p className="text-gray-500 mt-1">Join our network and help students achieve their medical dreams.</p>
-                    </div>
+                {/* Header */}
+                <div className="mb-8">
+                    <button onClick={() => navigate('/')} className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-indigo-600 mb-4 transition-colors group">
+                        <ArrowLeft size={16} className="mr-2 group-hover:-translate-x-1 transition-transform" />
+                        Back to Home
+                    </button>
+                    <h1 className="text-3xl font-bold text-gray-900">Partner Application</h1>
+                    <p className="text-gray-500 mt-1">Join our network and help students achieve their dreams worldwide.</p>
                 </div>
 
-
                 {/* Form Card */}
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
+                    {/* Indigo top accent */}
+                    <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-indigo-600 to-violet-600" />
                     <form onSubmit={handleSubmit} className="p-8 md:p-10">
-                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                        <div className="space-y-6">
                             <div className="border-b border-gray-100 pb-4">
                                 <h2 className="text-xl font-bold text-gray-900">Agent Registration</h2>
                                 <p className="text-sm text-gray-500">Please provide the following details to register as an agent.</p>
@@ -309,13 +308,13 @@ const PartnerApplicationForm = () => {
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">First Name *</label>
                                     <input type="text" required value={formData.firstName} onChange={(e) => handleInputChange('firstName', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="John" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="John" />
                                     {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">Last Name *</label>
                                     <input type="text" required value={formData.lastName} onChange={(e) => handleInputChange('lastName', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="Doe" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Doe" />
                                     {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
                                 </div>
                             </div>
@@ -325,15 +324,15 @@ const PartnerApplicationForm = () => {
                                     <label className="text-sm font-semibold text-gray-700">Email Address *</label>
                                     <div className="flex gap-2">
                                         <input type="email" required disabled={isEmailVerified || otpSent} value={formData.email} onChange={(e) => handleInputChange('email', e.target.value)}
-                                            className={`flex-1 px-4 py-3 bg-white border ${isEmailVerified ? 'border-emerald-500 bg-emerald-50' : errors.email ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="john@example.com" />
+                                            className={`flex-1 px-4 py-3 bg-white border ${isEmailVerified ? 'border-emerald-500 bg-emerald-50' : errors.email ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="john@example.com" />
                                         {!isEmailVerified && !otpSent && (
                                             <button type="button" onClick={handleSendOtp} disabled={isSendingOtp || !formData.email}
-                                                className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-bold hover:bg-emerald-700 disabled:bg-gray-300 transition-colors">
+                                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:bg-gray-300 transition-colors">
                                                 {isSendingOtp ? 'Sending...' : 'Verify'}
                                             </button>
                                         )}
                                         {isEmailVerified && (
-                                            <div className="flex items-center text-emerald-600 text-sm font-bold">
+                                            <div className="flex items-center text-indigo-600 text-sm font-bold">
                                                 <CheckCircle2 size={16} className="mr-1" /> Verified
                                             </div>
                                         )}
@@ -346,13 +345,13 @@ const PartnerApplicationForm = () => {
                                         <label className="text-sm font-semibold text-gray-700">Verification Code *</label>
                                         <div className="flex gap-2">
                                             <input type="text" maxLength="6" value={otp} onChange={(e) => setOtp(e.target.value)}
-                                                className="flex-1 px-4 py-3 bg-white border border-emerald-400 rounded-lg focus:ring-2 focus:ring-emerald-500/20 text-gray-900 outline-none" placeholder="123456" />
+                                                className="flex-1 px-4 py-3 bg-white border border-indigo-400 rounded-lg focus:ring-2 focus:ring-indigo-500/20 text-gray-900 outline-none" placeholder="123456" />
                                             <button type="button" onClick={handleVerifyOtp} disabled={isVerifyingOtp || otp.length < 6}
-                                                className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-bold hover:bg-emerald-700 disabled:bg-gray-300">
+                                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:bg-gray-300">
                                                 {isVerifyingOtp ? '...' : 'OK'}
                                             </button>
                                             <button type="button" onClick={() => { setOtpSent(false); setOtp(''); }}
-                                                className="text-[10px] text-gray-500 hover:text-emerald-600 font-bold underline">
+                                                className="text-[10px] text-gray-500 hover:text-indigo-600 font-bold underline">
                                                 Resend
                                             </button>
                                         </div>
@@ -374,7 +373,7 @@ const PartnerApplicationForm = () => {
                                             {countries.length === 0 && <option value="+91">IN (+91)</option>}
                                         </select>
                                         <input type="tel" required value={formData.phone} onChange={(e) => handleInputChange('phone', e.target.value)}
-                                            className={`flex-1 px-4 py-3 bg-white border ${errors.phone ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="00000 00000" />
+                                            className={`flex-1 px-4 py-3 bg-white border ${errors.phone ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="00000 00000" />
                                     </div>
                                     {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                                 </div>
@@ -383,7 +382,7 @@ const PartnerApplicationForm = () => {
                             <div className="space-y-1.5">
                                 <label className="text-sm font-semibold text-gray-700">Legal Company Name *</label>
                                 <input type="text" required value={formData.companyName} onChange={(e) => handleInputChange('companyName', e.target.value)}
-                                    className={`w-full px-4 py-3 bg-white border ${errors.companyName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="Enter company name" />
+                                    className={`w-full px-4 py-3 bg-white border ${errors.companyName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Enter company name" />
                                 {errors.companyName && <p className="text-red-500 text-xs mt-1">{errors.companyName}</p>}
                             </div>
 
@@ -391,13 +390,13 @@ const PartnerApplicationForm = () => {
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">City *</label>
                                     <input type="text" required value={formData.city} onChange={(e) => handleInputChange('city', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.city ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="City" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.city ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="City" />
                                     {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">State *</label>
                                     <select required value={formData.state} onChange={(e) => handleInputChange('state', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.state ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none`}>
+                                        className={`w-full px-4 py-3 bg-white border ${errors.state ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}>
                                         <option value="">Select State</option>
                                         {states.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
@@ -406,7 +405,7 @@ const PartnerApplicationForm = () => {
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">PIN Code *</label>
                                     <input type="text" required maxLength="6" value={formData.pincode} onChange={(e) => handleInputChange('pincode', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="123456" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="123456" />
                                     {errors.pincode && <p className="text-red-500 text-xs mt-1">{errors.pincode}</p>}
                                 </div>
                             </div>
@@ -414,7 +413,7 @@ const PartnerApplicationForm = () => {
                             <div className="space-y-1.5">
                                 <label className="text-sm font-semibold text-gray-700">Country *</label>
                                 <select required value={formData.country} onChange={(e) => handleInputChange('country', e.target.value)}
-                                    className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none">
+                                    className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none">
                                     <option value="India">India</option>
                                     {countries.map((c, i) => (
                                         <option key={`country-${i}`} value={c.name}>{c.name}</option>
@@ -424,29 +423,31 @@ const PartnerApplicationForm = () => {
 
                             <div className="space-y-3 pt-4 border-t border-gray-100">
                                 <label className="flex items-start cursor-pointer group">
-                                    <input type="checkbox" required checked={formData.termsAccepted} onChange={(e) => handleInputChange('termsAccepted', e.target.checked)} className="mt-1 mr-3 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                                    <input type="checkbox" required checked={formData.termsAccepted} onChange={(e) => handleInputChange('termsAccepted', e.target.checked)} className="mt-1 mr-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                                     <span className="text-sm text-gray-600">
-                                        I agree to the <Link to="/terms" className="text-emerald-600 font-semibold hover:underline">Terms & Conditions</Link> and certify all info is correct.
+                                        I agree to the <Link to="/terms" className="text-indigo-600 font-semibold hover:underline">Terms & Conditions</Link> and certify all info is correct.
                                     </span>
                                 </label>
 
                                 <label className="flex items-start cursor-pointer group">
-                                    <input type="checkbox" required checked={formData.dataConsent} onChange={(e) => handleInputChange('dataConsent', e.target.checked)} className="mt-1 mr-3 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                                    <input type="checkbox" required checked={formData.dataConsent} onChange={(e) => handleInputChange('dataConsent', e.target.checked)} className="mt-1 mr-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                                     <span className="text-sm text-gray-600">
                                         I consent to processing my professional data for evaluation.
                                     </span>
                                 </label>
                             </div>
 
-                            <div className="flex justify-end mt-8">
+                            <div className="flex justify-center md:justify-end mt-8">
                                 <button
                                     type="submit"
                                     disabled={isSubmitting}
-                                    className={`px-10 py-3 rounded-lg font-bold shadow-md transition-all flex items-center gap-2 ${isSubmitting
+                                    className={`px-10 py-3.5 rounded-xl font-bold shadow-md transition-all flex items-center gap-2 ${isSubmitting
                                         ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
-                                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200'
+                                        : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200 hover:-translate-y-0.5 active:translate-y-0'
                                         }`}>
-                                    {isSubmitting ? 'Submitting...' : <><Send size={16} /> Submit Application</>}
+                                    {isSubmitting
+                                        ? <><div className="w-4 h-4 border-2 border-gray-300 border-t-gray-500 rounded-full animate-spin" /> Submitting...</>
+                                        : <><Send size={16} /> Submit Application</>}
                                 </button>
                             </div>
                         </div>
