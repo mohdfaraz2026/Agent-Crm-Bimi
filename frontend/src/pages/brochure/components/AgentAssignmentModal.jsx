@@ -54,7 +54,7 @@ const AgentAssignmentModal = ({ open, onOpenChange, selectedUniversityIds, onAss
             const universityId = selectedUniversityIds[0];
             const response = await apiClient.get(`/agent-university/university/${universityId}/agents`);
             const assignedAgentIds = (response.data.data || []).map(a =>
-                typeof a.agentId === 'object' ? a.agentId._id : a.agentId
+                typeof a.agentId === 'object' ? String(a.agentId._id) : String(a.agentId)
             );
             setSelectedAgentIds(assignedAgentIds);
             setInitiallyAssignedIds(assignedAgentIds);
@@ -68,13 +68,14 @@ const AgentAssignmentModal = ({ open, onOpenChange, selectedUniversityIds, onAss
     };
 
     const toggleAgent = (id) => {
+        const sid = String(id);
         setSelectedAgentIds(prev =>
-            prev.includes(id) ? prev.filter(aid => aid !== id) : [...prev, id]
+            prev.includes(sid) ? prev.filter(aid => aid !== sid) : [...prev, sid]
         );
     };
 
     const handleSelectAll = () => {
-        const filteredAgentIds = filteredAgents.map(a => a._id);
+        const filteredAgentIds = filteredAgents.map(a => String(a._id));
         const allSelected = filteredAgentIds.every(id => selectedAgentIds.includes(id));
 
         if (allSelected) {
@@ -125,11 +126,11 @@ const AgentAssignmentModal = ({ open, onOpenChange, selectedUniversityIds, onAss
 
         if (!matchesSearch) return false;
 
-        const isInitiallyAssigned = initiallyAssignedIds.includes(agent._id);
+        const isInitiallyAssigned = initiallyAssignedIds.includes(String(agent._id));
         return activeTab === 'assigned' ? isInitiallyAssigned : !isInitiallyAssigned;
     });
 
-    const unassignedCount = agents.filter(a => !initiallyAssignedIds.includes(a._id)).length;
+    const unassignedCount = agents.filter(a => !initiallyAssignedIds.includes(String(a._id))).length;
     const assignedCount = initiallyAssignedIds.length;
 
     return (

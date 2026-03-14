@@ -14,6 +14,9 @@ const API_BASE = import.meta.env.VITE_SEARCH_API_URL || 'https://admin.education
 const ALL_COUNTRIES = { label: 'Select Country', value: 'ALL', isCustom: false };
 const MALAYSIA = { label: 'MALAYSIA', value: 'MYS', isCustom: false };
 
+// ── Toggle: set to true to fetch from external API, false for custom programs only
+const ENABLE_EXTERNAL_API = false;
+
 // ── Checkbox Option — with hover row highlight and styled checkbox
 const CheckboxOption = (props) => (
     <components.Option {...props}>
@@ -105,7 +108,7 @@ const joinApiVals = (arr) => arr.filter(o => typeof o.value === 'number' || (typ
 const SearchAndApply = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const urlStudentId = searchParams.get('studentId');
-    const [countries, setCountries] = useState([ALL_COUNTRIES, MALAYSIA]);
+    const [countries, setCountries] = useState([ALL_COUNTRIES]);
     const [universities, setUniversities] = useState([]);
     const [levels, setLevels] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -155,6 +158,21 @@ const SearchAndApply = () => {
     const allUnivIds = useRef('');
     const filterContainerRef = useRef(null);
 
+    // Auto-select university when only 1 is available
+    useEffect(() => {
+        if (universities.length === 1 && selectedUniversities.length === 0) {
+            handleUniversityChange([universities[0]]);
+        }
+    }, [universities]);
+
+    // Auto-select country when only 1 real country is available (excluding "ALL")
+    useEffect(() => {
+        const realCountries = countries.filter(c => c.value !== 'ALL');
+        if (realCountries.length === 1 && selectedCountry.value === 'ALL') {
+            setSelectedCountry(realCountries[0]);
+        }
+    }, [countries]);
+
     // Auto-close dropdowns when clicking outside
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -178,16 +196,16 @@ const SearchAndApply = () => {
         const isCustom = !!selectedCountry.isCustom;
         const isAll = selectedCountry.value === 'ALL';
 
-        const params = { per_page: 15, page: 1 };
-        if (!isAll) params.website = selectedCountry.value;
-        lastParams.current = { ...params };
-
-        if (isCustom && !isAll) {
+        if (!ENABLE_EXTERNAL_API || (isCustom && !isAll)) {
             setPrograms([]);
             setPaginationMeta(null);
             setLoadingPrograms(false);
             return;
         }
+
+        const params = { per_page: 15, page: 1 };
+        if (!isAll) params.website = selectedCountry.value;
+        lastParams.current = { ...params };
 
         try {
             const res = await axios.get(`${API_BASE}/multiple-search-and-apply/programs`, { params });
@@ -240,36 +258,34 @@ const SearchAndApply = () => {
         }
     }, [role]);
 
-    // ── Load universities immediately, then chain levels/cats/specs using all IDs
-    // ── Load countries (background, non-blocking) - runs once on mount or when customUniversities change
+    // ── Load countries (background, non-blocking)
     useEffect(() => {
+        if (!ENABLE_EXTERNAL_API) {
+            // Only show countries derived from custom universities
+            const customCountryList = Array.from(new Set(customUniversities.map(u => u.country))).filter(Boolean);
+            const customCountryOpts = customCountryList.map(c => ({ label: c, value: c, isCustom: true }));
+            setCountries([ALL_COUNTRIES, ...customCountryOpts]);
+            return;
+        }
         axios.get(`${API_BASE}/search-and-apply/countries`)
             .then((r) => {
                 const data = r.data?.data || [];
                 const apiCountries = data.map((c) => ({ label: c.name, value: c.website, isCustom: false }));
-
-                // Merge with custom countries from customUniversities
                 const customCountryList = Array.from(new Set(customUniversities.map(u => u.country))).filter(Boolean);
                 const customCountryOpts = customCountryList.map(c => ({ label: `${c} (Custom)`, value: c, isCustom: true }));
-
-                // Avoid duplicates if a custom country matches an API country
                 const finalCountries = [...apiCountries];
                 customCountryOpts.forEach(cc => {
-                    if (!finalCountries.find(x => x.value === cc.value)) {
-                        finalCountries.push(cc);
-                    }
+                    if (!finalCountries.find(x => x.value === cc.value)) finalCountries.push(cc);
                 });
-
                 setCountries([ALL_COUNTRIES, ...finalCountries]);
             }).catch(() => { });
     }, [customUniversities]);
 
-    // ── Load universities immediately, then chain levels/cats/specs using all IDs
+    // ── Load universities then chain levels/cats/specs
     useEffect(() => {
         const w = selectedCountry.value;
         const isAll = w === 'ALL';
 
-        // Step 2: Load universities first
         setLoadingUniv(true);
         if (isAll) {
             setUniversities([]);
@@ -283,37 +299,22 @@ const SearchAndApply = () => {
             loadAllPrograms();
             return;
         }
-        if (selectedCountry.isCustom) {
-            // Get custom universities for this country
+        if (selectedCountry.isCustom || !ENABLE_EXTERNAL_API) {
             const localUnivs = customUniversities
                 .filter(u => u.country === w)
-                .map(u => ({ label: `${u.university_name} (Custom)`, value: u._id }));
-
+                .map(u => ({ label: `${u.university_name}`, value: u._id }));
             setUniversities(localUnivs);
             allUnivIds.current = '';
-
-            // Extract unique levels, categories, and specializations from custom programs for this country
             const countryPrograms = customPrograms.filter(p => p.university?.country === w);
-
             const uniqueLevels = Array.from(new Set(countryPrograms.map(p => p.level))).filter(Boolean);
             setLevels(uniqueLevels.map(l => ({ label: l, value: l })));
-
             const catMap = new Map();
-            countryPrograms.forEach(p => {
-                if (p.course_category) catMap.set(p.course_category.id, p.course_category.name);
-            });
+            countryPrograms.forEach(p => { if (p.course_category) catMap.set(p.course_category.id, p.course_category.name); });
             setCategories(Array.from(catMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
             const specMap = new Map();
-            countryPrograms.forEach(p => {
-                if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name);
-            });
+            countryPrograms.forEach(p => { if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name); });
             setSpecializations(Array.from(specMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
-            setLoadingUniv(false);
-            setLoadingLevels(false);
-            setLoadingCats(false);
-            setLoadingSpecs(false);
+            setLoadingUniv(false); setLoadingLevels(false); setLoadingCats(false); setLoadingSpecs(false);
             loadAllPrograms();
             return;
         }
@@ -322,44 +323,20 @@ const SearchAndApply = () => {
             .then((r) => {
                 const data = r.data?.data || [];
                 const apiUnivs = data.map((u) => ({ label: u.name, value: u.id }));
-
-                // Merge with custom universities for this country
-                const localUnivs = customUniversities
-                    .filter(u => u.country === w)
-                    .map(u => ({ label: `${u.university_name} (Custom)`, value: u._id }));
-
+                const localUnivs = customUniversities.filter(u => u.country === w).map(u => ({ label: `${u.university_name} (Custom)`, value: u._id }));
                 const opts = [...apiUnivs, ...localUnivs];
                 setUniversities(opts);
-
-                // Build all IDs string for subsequent calls (only API IDs usually work for these API endpoints)
                 const apiIds = apiUnivs.map((o) => o.value).join(',');
                 allUnivIds.current = apiIds;
-
-                // Step 3: Load levels, categories, specializations in parallel using API univ IDs
                 const params = { website: w };
                 if (apiIds) params.university_id = apiIds;
-
-                axios.get(`${API_BASE}/multiple-search-and-apply/levels`, { params })
-                    .then((r) => setLevels((r.data?.data || []).map((x) => ({ label: x.level, value: x.level }))))
-                    .catch(() => { })
-                    .finally(() => setLoadingLevels(false));
-
-                axios.get(`${API_BASE}/multiple-search-and-apply/categories`, { params })
-                    .then((r) => setCategories((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-                    .catch(() => { })
-                    .finally(() => setLoadingCats(false));
-
-                axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params })
-                    .then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-                    .catch(() => { })
-                    .finally(() => setLoadingSpecs(false));
-
+                axios.get(`${API_BASE}/multiple-search-and-apply/levels`, { params }).then((r) => setLevels((r.data?.data || []).map((x) => ({ label: x.level, value: x.level })))).catch(() => {}).finally(() => setLoadingLevels(false));
+                axios.get(`${API_BASE}/multiple-search-and-apply/categories`, { params }).then((r) => setCategories((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingCats(false));
+                axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params }).then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingSpecs(false));
                 setLoadingUniv(false);
                 loadAllPrograms();
             })
-            .catch(() => {
-                setLoadingLevels(false); setLoadingCats(false); setLoadingSpecs(false);
-            })
+            .catch(() => { setLoadingLevels(false); setLoadingCats(false); setLoadingSpecs(false); })
             .finally(() => setLoadingUniv(false));
     }, [loadAllPrograms, selectedCountry, customUniversities, customPrograms]);
 
@@ -376,53 +353,32 @@ const SearchAndApply = () => {
         const params = { website: w };
         if (ids) params.university_id = ids;
 
-        if (selectedCountry.isCustom) {
+        if (selectedCountry.isCustom || !ENABLE_EXTERNAL_API) {
             const univIds = newUnivs.map(u => u.value);
             const univPrograms = customPrograms.filter(p => {
                 if (p.university?.country !== w) return false;
                 if (univIds.length > 0 && !univIds.includes(p.university_id)) return false;
                 return true;
             });
-
             const uniqueLevels = Array.from(new Set(univPrograms.map(p => p.level))).filter(Boolean);
             setLevels(uniqueLevels.map(l => ({ label: l, value: l })));
-
             const catMap = new Map();
-            univPrograms.forEach(p => {
-                if (p.course_category) catMap.set(p.course_category.id, p.course_category.name);
-            });
+            univPrograms.forEach(p => { if (p.course_category) catMap.set(p.course_category.id, p.course_category.name); });
             setCategories(Array.from(catMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
             const specMap = new Map();
-            univPrograms.forEach(p => {
-                if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name);
-            });
+            univPrograms.forEach(p => { if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name); });
             setSpecializations(Array.from(specMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
-            setLoadingLevels(false);
-            setLoadingCats(false);
-            setLoadingSpecs(false);
+            setLoadingLevels(false); setLoadingCats(false); setLoadingSpecs(false);
             return;
         }
 
         setLoadingLevels(true);
-        axios.get(`${API_BASE}/multiple-search-and-apply/levels`, { params })
-            .then((r) => setLevels((r.data?.data || []).map((x) => ({ label: x.level, value: x.level }))))
-            .catch(() => { })
-            .finally(() => setLoadingLevels(false));
-
+        axios.get(`${API_BASE}/multiple-search-and-apply/levels`, { params }).then((r) => setLevels((r.data?.data || []).map((x) => ({ label: x.level, value: x.level })))).catch(() => {}).finally(() => setLoadingLevels(false));
         setLoadingCats(true);
-        axios.get(`${API_BASE}/multiple-search-and-apply/categories`, { params })
-            .then((r) => setCategories((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-            .catch(() => { })
-            .finally(() => setLoadingCats(false));
-
+        axios.get(`${API_BASE}/multiple-search-and-apply/categories`, { params }).then((r) => setCategories((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingCats(false));
         setLoadingSpecs(true);
-        axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params })
-            .then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-            .catch(() => { })
-            .finally(() => setLoadingSpecs(false));
-    }, [selectedCountry]);
+        axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params }).then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingSpecs(false));
+    }, [selectedCountry, customPrograms]);
 
     // ── When Level changes → reload Categories + Specializations
     const handleLevelChange = useCallback((vals) => {
@@ -432,52 +388,34 @@ const SearchAndApply = () => {
         setSelectedSpecializations([]);
 
         const w = selectedCountry.value;
-        // Use selected universities or default to all
         const ids = selectedUniversities.length ? joinVals(selectedUniversities) : allUnivIds.current;
-
         const params = { website: w };
         if (ids) params.university_id = ids;
         if (newLevels.length) params.level = joinVals(newLevels);
 
-        if (selectedCountry.isCustom) {
+        if (selectedCountry.isCustom || !ENABLE_EXTERNAL_API) {
             const univIds = selectedUniversities.map(u => u.value);
             const levelVals = newLevels.map(l => l.value);
-
             const levelPrograms = customPrograms.filter(p => {
                 if (p.university?.country !== w) return false;
                 if (univIds.length > 0 && !univIds.includes(p.university_id)) return false;
                 if (levelVals.length > 0 && !levelVals.includes(p.level)) return false;
                 return true;
             });
-
             const catMap = new Map();
-            levelPrograms.forEach(p => {
-                if (p.course_category) catMap.set(p.course_category.id, p.course_category.name);
-            });
+            levelPrograms.forEach(p => { if (p.course_category) catMap.set(p.course_category.id, p.course_category.name); });
             setCategories(Array.from(catMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
             const specMap = new Map();
-            levelPrograms.forEach(p => {
-                if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name);
-            });
+            levelPrograms.forEach(p => { if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name); });
             setSpecializations(Array.from(specMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
-            setLoadingCats(false);
-            setLoadingSpecs(false);
+            setLoadingCats(false); setLoadingSpecs(false);
             return;
         }
 
         setLoadingCats(true);
-        axios.get(`${API_BASE}/multiple-search-and-apply/categories`, { params })
-            .then((r) => setCategories((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-            .catch(() => { })
-            .finally(() => setLoadingCats(false));
-
+        axios.get(`${API_BASE}/multiple-search-and-apply/categories`, { params }).then((r) => setCategories((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingCats(false));
         setLoadingSpecs(true);
-        axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params })
-            .then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-            .catch(() => { })
-            .finally(() => setLoadingSpecs(false));
+        axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params }).then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingSpecs(false));
     }, [selectedUniversities, selectedCountry, customPrograms]);
 
     // ── When Category changes → reload Specializations only
@@ -487,19 +425,16 @@ const SearchAndApply = () => {
         setSelectedSpecializations([]);
 
         const w = selectedCountry.value;
-        // Use selected universities or default to all
         const ids = selectedUniversities.length ? joinVals(selectedUniversities) : allUnivIds.current;
-
         const params = { website: w };
         if (ids) params.university_id = ids;
         if (selectedLevels.length) params.level = joinVals(selectedLevels);
         if (newCats.length) params.course_category_id = joinVals(newCats);
 
-        if (selectedCountry.isCustom) {
+        if (selectedCountry.isCustom || !ENABLE_EXTERNAL_API) {
             const univIds = selectedUniversities.map(u => u.value);
             const levelVals = selectedLevels.map(l => l.value);
             const catVals = newCats.map(c => c.value);
-
             const catPrograms = customPrograms.filter(p => {
                 if (p.university?.country !== w) return false;
                 if (univIds.length > 0 && !univIds.includes(p.university_id)) return false;
@@ -507,22 +442,15 @@ const SearchAndApply = () => {
                 if (catVals.length > 0 && !catVals.includes(p.course_category_id)) return false;
                 return true;
             });
-
             const specMap = new Map();
-            catPrograms.forEach(p => {
-                if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name);
-            });
+            catPrograms.forEach(p => { if (p.course_specialization) specMap.set(p.course_specialization.id, p.course_specialization.name); });
             setSpecializations(Array.from(specMap.entries()).map(([id, name]) => ({ label: name, value: id })));
-
             setLoadingSpecs(false);
             return;
         }
 
         setLoadingSpecs(true);
-        axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params })
-            .then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id }))))
-            .catch(() => { })
-            .finally(() => setLoadingSpecs(false));
+        axios.get(`${API_BASE}/multiple-search-and-apply/specializations`, { params }).then((r) => setSpecializations((r.data?.data || []).map((x) => ({ label: x.name, value: x.id })))).catch(() => {}).finally(() => setLoadingSpecs(false));
     }, [selectedUniversities, selectedLevels, selectedCountry, customPrograms]);
 
     // ── Apply Filter (always reset to page 1)
@@ -533,14 +461,13 @@ const SearchAndApply = () => {
         const isAll = selectedCountry.value === 'ALL';
         const params = { per_page: 15, page: 1 };
         if (!isAll) params.website = selectedCountry.value;
-
         if (selectedUniversities.length) params.university_id = joinApiVals(selectedUniversities);
         if (selectedLevels.length) params.level = joinVals(selectedLevels);
         if (selectedCategories.length) params.course_category_id = joinApiVals(selectedCategories);
         if (selectedSpecializations.length) params.specialization_id = joinApiVals(selectedSpecializations);
         lastParams.current = { ...params };
 
-        if (selectedCountry.isCustom && !isAll) {
+        if (!ENABLE_EXTERNAL_API || (selectedCountry.isCustom && !isAll)) {
             setPrograms([]);
             setPaginationMeta(null);
             setLoadingPrograms(false);
@@ -592,19 +519,17 @@ const SearchAndApply = () => {
         setSelectedUniversities([]); setSelectedLevels([]); setSelectedCategories([]); setSelectedSpecializations([]);
         setError(null); setCurrentPage(1); setPaginationMeta(null);
         lastParams.current = { per_page: 15, page: 1 };
+        setUniversities([]); setLevels([]); setCategories([]); setSpecializations([]);
 
-        setUniversities([]);
-        setLevels([]);
-        setCategories([]);
-        setSpecializations([]);
+        if (!ENABLE_EXTERNAL_API) {
+            setPrograms([]);
+            setLoadingPrograms(false);
+            return;
+        }
 
-        // Reload all programs (no filter)
         setLoadingPrograms(true);
         axios.get(`${API_BASE}/multiple-search-and-apply/programs`, { params: lastParams.current })
-            .then((res) => {
-                setPrograms(res.data?.data || []);
-                setPaginationMeta(res.data?.pagination || null);
-            })
+            .then((res) => { setPrograms(res.data?.data || []); setPaginationMeta(res.data?.pagination || null); })
             .catch(() => setError('Failed to load programs.'))
             .finally(() => setLoadingPrograms(false));
     };
