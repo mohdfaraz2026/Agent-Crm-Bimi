@@ -1,11 +1,19 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { brochureService } from "../../services/brochureService";
 import {
-    FiGlobe, FiLayers, FiFileText, FiFolder, FiChevronLeft, FiCopy, FiInfo, FiExternalLink, FiClock, FiGrid, FiDownload, FiTrash2, FiEdit, FiEye, FiChevronDown
+    FiGlobe, FiLayers, FiFileText, FiFolder, FiChevronLeft, FiCopy, FiInfo, FiExternalLink, FiClock, FiGrid, FiDownload, FiTrash2, FiEdit, FiEye, FiChevronDown, FiPlus, FiFile
 } from "react-icons/fi";
 import { useToast } from "../../components/ui/toast";
 import PageHeader from "../../components/layout/PageHeader";
+import {
+    AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+    AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+import {
+    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "../../components/ui/dialog";
 
 const BrochureUniversityDetail = () => {
     const { id } = useParams();
@@ -16,6 +24,16 @@ const BrochureUniversityDetail = () => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [types, setTypes] = useState([]);
+
+    const { user } = useSelector((s) => s.auth);
+    const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+
+    // Edit/Delete States
+    const [editItem, setEditItem] = useState(null); // { type, id, data }
+    const [editForm, setEditForm] = useState({ title: "", url: "", file: null, name: "", country: "", brochure_type_id: "" });
+    const [deleteItem, setDeleteItem] = useState(null); // { type, id, label }
+    const [showStrongWarning, setShowStrongWarning] = useState(false);
+    const editFileRef = React.useRef(null);
 
     // Global Filter State
     const [allCountries, setAllCountries] = useState([]);
@@ -64,6 +82,56 @@ const BrochureUniversityDetail = () => {
         };
         fetchData();
     }, [id]);
+
+    useEffect(() => {
+        if (editItem?.data) {
+            setEditForm({
+                title: editItem.data.title || "",
+                url: (editItem.data.url && editItem.data.url.startsWith('http')) ? editItem.data.url : "",
+                name: editItem.data.name || "",
+                country: editItem.data.country || "",
+                brochure_type_id: editItem.data.brochure_type_id?._id || editItem.data.brochure_type_id || "",
+                file: null
+            });
+        }
+    }, [editItem]);
+
+    const confirmUpdate = async (e) => {
+        if (e) e.preventDefault();
+        if (!editItem) return;
+        try {
+            if (editItem.type === 'doc') {
+                const fd = new FormData();
+                fd.append('title', editForm.title);
+                if (editForm.file) fd.append('file', editForm.file);
+                if (editForm.url?.trim()) fd.append('url', editForm.url.trim());
+
+                await brochureService.updateBrochure(editItem.id, fd);
+                toast.success('Updated successfully');
+                setEditItem(null);
+
+                // Refresh docs for the current university
+                const docsRes = await brochureService.getBrochuresByUniversity(id);
+                setDocs(docsRes.data || docsRes || []);
+            }
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Update failed');
+        }
+    };
+
+    const confirmDelete = async (strong = false) => {
+        if (!deleteItem) return;
+        try {
+            if (deleteItem.type === "doc") {
+                await brochureService.deleteBrochure(deleteItem.id);
+                setDocs(prev => prev.filter(d => d._id !== deleteItem.id));
+                toast.success("Document deleted");
+            }
+            setDeleteItem(null);
+        } catch (err) {
+            toast.error("Delete failed");
+        }
+    };
 
     const handleApplyFilter = () => {
         if (!filterUni) return;
@@ -323,24 +391,22 @@ const BrochureUniversityDetail = () => {
                                                                     </td>
                                                                     <td className="px-4 py-4">
                                                                         <div className="flex justify-center gap-2 transition-opacity">
-                                                                            <button className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Edit">
+                                                                            <button
+                                                                                onClick={() => setEditItem({ type: "doc", id: doc._id, data: doc })}
+                                                                                className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                                                                                title="Edit"
+                                                                            >
                                                                                 <FiEdit size={14} />
                                                                             </button>
-                                                                            <button
-                                                                                onClick={async () => {
-                                                                                    if (window.confirm("Are you sure?")) {
-                                                                                        try {
-                                                                                            await brochureService.deleteBrochure(doc._id);
-                                                                                            setDocs(prev => prev.filter(d => d._id !== doc._id));
-                                                                                            toast.success("Deleted");
-                                                                                        } catch (err) { toast.error("Delete failed"); }
-                                                                                    }
-                                                                                }}
-                                                                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                                                                                title="Delete"
-                                                                            >
-                                                                                <FiTrash2 size={14} />
-                                                                            </button>
+                                                                            {isAdmin && (
+                                                                                <button
+                                                                                    onClick={() => setDeleteItem({ type: "doc", id: doc._id, label: doc.title || doc.name })}
+                                                                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                                                                                    title="Delete"
+                                                                                >
+                                                                                    <FiTrash2 size={14} />
+                                                                                </button>
+                                                                            )}
                                                                         </div>
                                                                     </td>
                                                                 </tr>
@@ -357,6 +423,103 @@ const BrochureUniversityDetail = () => {
                     )}
                 </main>
             </div>
+
+            {/* ── Edit Modal ── */}
+            <Dialog open={!!editItem} onOpenChange={o => !o && setEditItem(null)}>
+                <DialogContent className="rounded-lg sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle className="text-xl font-bold text-slate-900">Edit {editItem?.type === 'type' ? 'Document Type' : 'Document'}</DialogTitle>
+                        <div className="sr-only">
+                            <DialogDescription>Modify the details of the selected item.</DialogDescription>
+                        </div>
+                    </DialogHeader>
+                    <form onSubmit={confirmUpdate} className="space-y-4 py-4">
+                        {editItem?.type === 'doc' && (
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">Title</label>
+                                    <input
+                                        type="text"
+                                        value={editForm.title}
+                                        onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))}
+                                        className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">
+                                        Replace Physical File <span className="text-slate-300 font-normal lowercase">(leave empty to keep)</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            ref={editFileRef}
+                                            type="file"
+                                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                                            onChange={e => setEditForm(p => ({ ...p, file: e.target.files[0] }))}
+                                            className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                                        />
+                                        <div className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-bold transition-all ${editForm.file ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-slate-50 border-slate-200 text-slate-400'}`}>
+                                            <FiFile size={16} />
+                                            <span className="truncate flex-1">{editForm.file?.name || 'Choose new file...'}</span>
+                                            {editForm.file && <div className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse" />}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">
+                                        External Document URL <span className="text-slate-300 font-normal lowercase">(replaces existing URL if provided)</span>
+                                    </label>
+                                    <input
+                                        type="url"
+                                        value={editForm.url}
+                                        onChange={e => setEditForm(p => ({ ...p, url: e.target.value }))}
+                                        className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all"
+                                        placeholder="https://example.com/document.pdf"
+                                    />
+                                </div>
+                            </div>
+                        )}
+                        <DialogFooter className="gap-2 sm:gap-0 mt-6 pt-4 border-t border-slate-50">
+                            <button
+                                type="button"
+                                onClick={() => setEditItem(null)}
+                                className="px-6 py-2 border border-slate-200 rounded-xl text-xs font-black uppercase tracking-widest text-slate-400 hover:bg-slate-50 transition-all active:scale-95"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="px-6 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-indigo-700 transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-200 active:scale-95"
+                            >
+                                <span>Save Changes</span>
+                            </button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* ── Delete Confirm Dialog ── */}
+            <AlertDialog open={!!deleteItem} onOpenChange={o => { if (!o) { setDeleteItem(null); setShowStrongWarning(false); } }}>
+                <AlertDialogContent className="rounded-2xl max-w-md border-none shadow-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-3 text-rose-600 text-xl font-black">
+                            <div className="p-2 bg-rose-50 rounded-lg"><FiTrash2 size={20} /></div>
+                            <span>Confirm Delete</span>
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="pt-4 text-slate-500 font-medium leading-relaxed">
+                            Are you sure you want to delete <strong className="text-slate-800 font-black">"{deleteItem?.label}"</strong>? This action will permanently remove the record and any associated files.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="mt-8 gap-3 sm:gap-0">
+                        <AlertDialogCancel className="rounded-xl border-slate-200 text-xs font-black uppercase tracking-widest h-11 px-6">Cancel</AlertDialogCancel>
+                        <button
+                            onClick={() => confirmDelete(false)}
+                            className="px-8 py-2.5 bg-rose-600 text-white rounded-xl hover:bg-rose-700 text-xs font-black uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-rose-200 flex items-center justify-center"
+                        >
+                            Delete Now
+                        </button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 };

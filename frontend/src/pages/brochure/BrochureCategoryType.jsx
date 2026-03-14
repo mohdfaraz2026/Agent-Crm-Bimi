@@ -612,7 +612,7 @@ const BrochureMasterManagement = () => {
                             onChange={e => setUploadFields(p => ({ ...p, title: e.target.value }))} className="form-input" />
                         </div>
                         <div>
-                          <label className="form-label">File <span className="text-slate-400 text-[10px] font-normal">(optional if URL provided)</span></label>
+                          <label className="form-label">Physical File Asset <span className="text-slate-400 text-[10px] font-normal">(choose for local upload)</span></label>
                           <div className="relative">
                             <input id="main-file-upload" type="file"
                               accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
@@ -626,7 +626,7 @@ const BrochureMasterManagement = () => {
                         </div>
                       </div>
                       <div>
-                        <label className="form-label">URL <span className="text-slate-400 text-[10px] font-normal">(optional if file uploaded)</span></label>
+                        <label className="form-label">External Document URL <span className="text-slate-400 text-[10px] font-normal">(use for links to external files)</span></label>
                         <input
                           type="url"
                           placeholder="https://example.com/document.pdf"
@@ -1440,7 +1440,7 @@ const BrochureMasterManagement = () => {
                   <input type="text" value={editForm.title} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} className="form-input" />
                 </div>
                 <div>
-                  <label className="form-label">Replace File <span className="text-slate-400 font-normal text-[10px]">(leave empty to keep existing)</span></label>
+                  <label className="form-label">Replace Physical File <span className="text-slate-400 font-normal text-[10px]">(leave empty to keep existing)</span></label>
                   <div className="relative">
                     <input
                       ref={editFileRef}
@@ -1456,7 +1456,7 @@ const BrochureMasterManagement = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="form-label">URL <span className="text-slate-400 font-normal text-[10px]">(optional — replaces existing URL)</span></label>
+                  <label className="form-label">External Document URL <span className="text-slate-400 font-normal text-[10px]">(replaces existing URL if provided)</span></label>
                   <input type="url" value={editForm.url} onChange={e => setEditForm(p => ({ ...p, url: e.target.value }))} className="form-input" placeholder="https://example.com/document.pdf" />
                 </div>
               </div>
