@@ -8,6 +8,7 @@ import {
   FiTrash2, FiEdit, FiEye, FiFile, FiDatabase,
   FiRefreshCw, FiList, FiAlignLeft, FiCheck, FiDownload, FiCopy,
   FiFileText, FiImage, FiFolder, FiUsers, FiSearch,
+  FiActivity, FiInbox, FiUserPlus, FiExternalLink,
 } from "react-icons/fi";
 import PageHeader from "../../components/layout/PageHeader";
 import { useToast } from "../../components/ui/toast";
@@ -17,7 +18,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "../../components/ui/dialog";
 
 
@@ -78,7 +79,8 @@ const BrochureMasterManagement = () => {
 
   // ── Edit / Delete ──
   const [editItem, setEditItem] = useState(null); // { type, id, name, data }
-  const [editForm, setEditForm] = useState({ name: "", title: "" });
+  const [editForm, setEditForm] = useState({ name: '', title: '', file: null, url: '' });
+  const editFileRef = React.useRef(null);
 
   // ── View All Filter ──
   const [countryFilter, setCountryFilter] = useState("");
@@ -94,13 +96,17 @@ const BrochureMasterManagement = () => {
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
   const [assignmentStats, setAssignmentStats] = useState([]);
 
-  // Sync editForm when editItem changes
+
+
   useEffect(() => {
     if (editItem) {
       setEditForm({
-        name: editItem.name || "",
-        title: editItem.data?.title || "",
+        name: editItem.name || '',
+        title: editItem.data?.title || '',
+        file: null,
+        url: (editItem.data?.url && editItem.data.url.startsWith('http')) ? editItem.data.url : '',
       });
+      if (editFileRef.current) editFileRef.current.value = '';
     }
   }, [editItem]);
 
@@ -166,37 +172,58 @@ const BrochureMasterManagement = () => {
     if (e) e.preventDefault();
     if (!editItem) return;
     try {
-      if (editItem.type === "type") {
+      if (editItem.type === 'type') {
         await brochureService.updateBrochureType(editItem.id, { name: editForm.name });
-      } else if (editItem.type === "doc") {
-        await brochureService.updateBrochure(editItem.id, { title: editForm.title });
+      } else if (editItem.type === 'doc') {
+        // Build FormData so file can be sent
+        const fd = new FormData();
+        fd.append('title', editForm.title);
+        if (editForm.file) fd.append('file', editForm.file);
+        if (editForm.url?.trim()) fd.append('url', editForm.url.trim());
+        await brochureService.updateBrochure(editItem.id, fd);
         const upId = editItem.upId;
         if (upId && universityDocs[upId]) {
           await fetchDocsForUniversity(upId, true);
         }
       }
-      toast.success("Updated successfully");
+      toast.success('Updated successfully');
       setEditItem(null);
       await fetchAll();
-    } catch (err) { toast.error(err?.response?.data?.message || "Update failed"); }
+    } catch (err) { toast.error(err?.response?.data?.message || 'Update failed'); }
   };
 
   // Derive country → university grouping from uploaded document metadata (for View All tab)
   const universitiesByCountry = useMemo(() => {
-    const map = {};
+    const map = {}; // country -> Map(uniName -> uniId)
     allDocs.forEach(doc => {
       const country = doc.university_program_id?.country || doc._country;
-      const uni = doc.university_program_id?.name || doc._upName;
-      if (country && uni) {
-        if (!map[country]) map[country] = new Set();
-        map[country].add(uni);
+      const uniName = doc.university_program_id?.name || doc._upName;
+      const uniId = doc.university_program_id?._id || doc.university_program_id?.id || (typeof doc.university_program_id === 'string' ? doc.university_program_id : null);
+      if (country && uniName) {
+        if (!map[country]) map[country] = new Map();
+        if (!map[country].has(uniName)) map[country].set(uniName, uniId);
       }
     });
-    // Convert sets to arrays
+    // Convert maps to arrays of objects
     const result = {};
-    Object.entries(map).forEach(([c, uniSet]) => { result[c] = [...uniSet]; });
+    Object.entries(map).forEach(([c, uniMap]) => {
+      result[c] = Array.from(uniMap.entries()).map(([name, id]) => ({ name, _id: id }));
+    });
     return result;
   }, [allDocs]);
+
+  // ── Auto-expand Hierarchy items ──
+  useEffect(() => {
+    if (activeTab === "hierarchy" && !expandedCountry && !hierarchySearch && countries.length > 0) {
+      const firstCountry = countries[0];
+      setExpandedCountry(firstCountry._id);
+
+      const countryUnis = universitiesByCountry[firstCountry.name] || [];
+      if (countryUnis.length > 0) {
+        setExpandedUniversity(countryUnis[0]._id);
+      }
+    }
+  }, [activeTab, countries, universitiesByCountry, hierarchySearch]);
 
   const docCounts = useMemo(() => {
     const counts = {};
@@ -399,7 +426,7 @@ const BrochureMasterManagement = () => {
   );
 
   return (
-    <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen">
+    <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen w-full max-w-full overflow-x-hidden">
       <PageHeader breadcrumbs={[{ label: "Dashboard", link: "/dashboard" }, { label: "Educational Database" }]} />
 
       {/* ── Header ── */}
@@ -448,7 +475,7 @@ const BrochureMasterManagement = () => {
       {/* TAB 1: FORMS                                       */}
       {/* ═══════════════════════════════════════════════════ */}
       {activeTab === "forms" && (
-        <div className="flex flex-col lg:flex-row gap-5 min-h-[500px]">
+        <div className="flex flex-col lg:flex-row gap-5 min-h-[500px] w-full max-w-full">
           {/* Sidebar */}
           <div className="w-full lg:w-56 flex-shrink-0">
             <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden flex lg:flex-col overflow-x-auto no-scrollbar">
@@ -472,7 +499,7 @@ const BrochureMasterManagement = () => {
                       }`}
                   >
                     <span className={`p-1.5 rounded-lg ${colorMap[item.color]}`}>{item.icon}</span>
-                    <span className="lg:block">{item.label}</span>
+                    <span className="lg:block text-base">{item.label}</span>
                   </button>
                 );
               })}
@@ -480,7 +507,7 @@ const BrochureMasterManagement = () => {
           </div>
 
           {/* Form Panel */}
-          <div className="flex-1 bg-white rounded-lg border border-slate-100 shadow-sm p-6">
+          <div className="flex-1 bg-white rounded-lg border border-slate-100 shadow-sm p-6 min-w-0">
             {/* ── TYPE FORM ── */}
             {activeSidebar === "type" && (
               <FormSection title="Add Brochure Type" icon={<FiLayers />}>
@@ -506,8 +533,8 @@ const BrochureMasterManagement = () => {
                       i + 1, t.name, <CountBadge key="cnt" count={uniqueUnis.size} />,
                       <StatusBadge key="s" status={t.status || "active"} />,
                       <div key="act" className="flex items-center gap-2">
-                        <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={13} /></button>
-                        <button onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name })} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><FiTrash2 size={13} /></button>
+                        <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
+                        <button onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name })} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><FiTrash2 size={16} /></button>
                       </div>
                     ];
                   })}
@@ -644,23 +671,20 @@ const BrochureMasterManagement = () => {
                       {uploadCascade.country ? `No documents found for ${uploadCascade.country}.` : "No documents uploaded yet."}
                     </p>
                   ) : (
-                    <div className="overflow-x-auto rounded-lg border border-slate-100">
-                      <table className="w-full text-sm text-left">
+                    <div className="w-full max-w-full overflow-x-auto rounded-lg border border-slate-100 no-scrollbar">
+                      <table className="w-full text-sm text-left min-w-max">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-100">
                             {["Sr. No.", "Date", "Country", "University", "Brochure Type", "Title", "File", "URL", "Actions"].map(col => (
-                              <th key={col} className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400 whitespace-nowrap">{col}</th>
+                              <th key={col} className="px-4 py-3 text-xs font-black uppercase tracking-widest text-slate-400 whitespace-nowrap">{col}</th>
                             ))}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50">
                           {filteredRecentDocs.map((doc, i) => {
-                            const isExternalUrl = doc.url && doc.url.startsWith('http');
-                            const fileUrl = isExternalUrl
-                              ? doc.url
-                              : doc.fileUrl
-                                ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}`
-                                : null;
+                            const localFile = doc.fileUrl ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}` : null;
+                            const externalUrl = (doc.url && doc.url.startsWith('http')) ? doc.url : null;
+                            const fileUrl = localFile || externalUrl;
                             const country = doc.university_program_id?.country || doc._country || "—";
                             const university = doc.university_program_id?.name || doc._upName || "—";
                             const brochureType = doc.document_type || "—";
@@ -668,23 +692,23 @@ const BrochureMasterManagement = () => {
 
                             return (
                               <tr key={doc._id || i} className="hover:bg-slate-50/60 transition-colors">
-                                <td className="px-4 py-3 text-slate-400 font-bold text-xs">{i + 1}</td>
-                                <td className="px-4 py-3 text-slate-500 font-bold text-xs whitespace-nowrap">{new Date(doc.createdAt).toLocaleDateString('en-GB')}</td>
+                                <td className="px-4 py-3 text-slate-400 font-bold text-sm">{i + 1}</td>
+                                <td className="px-4 py-3 text-slate-500 font-bold text-sm whitespace-nowrap">{new Date(doc.createdAt).toLocaleDateString('en-GB')}</td>
 
                                 {/* Country */}
-                                <td className="px-4 py-3 text-slate-600 font-medium whitespace-nowrap">{country}</td>
+                                <td className="px-4 py-3 text-slate-600 font-semibold text-sm whitespace-nowrap">{country}</td>
 
                                 {/* University */}
-                                <td className="px-4 py-3 text-slate-700 font-semibold whitespace-nowrap">{university}</td>
+                                <td className="px-4 py-3 text-slate-700 font-bold text-base whitespace-nowrap">{university}</td>
 
                                 {/* Brochure Type */}
-                                <td className="px-4 py-3 text-slate-600 font-medium whitespace-nowrap">
+                                <td className="px-4 py-3 text-slate-600 font-semibold text-sm whitespace-nowrap">
                                   {brochureType}
                                 </td>
 
                                 {/* Title */}
                                 <td className="px-4 py-3">
-                                  <span className="text-slate-700 font-medium truncate max-w-[150px]">{doc.title || doc.name || "—"}</span>
+                                  <span className="text-slate-700 font-bold text-sm truncate max-w-[150px]">{doc.title || doc.name || "—"}</span>
                                 </td>
 
                                 {/* File (View, Download) */}
@@ -693,13 +717,13 @@ const BrochureMasterManagement = () => {
                                     {fileUrl ? (
                                       <>
                                         <a href={fileUrl} target="_blank" rel="noopener noreferrer"
-                                          className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm" title="View">
-                                          <FiEye size={12} />
+                                          className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm" title="View">
+                                          <FiEye size={15} />
                                         </a>
-                                        {!isExternalUrl && (
-                                          <a href={fileUrl} download
-                                            className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Download">
-                                            <FiDownload size={12} />
+                                        {localFile && (
+                                          <a href={localFile} download
+                                            className="p-2 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Download">
+                                            <FiDownload size={15} />
                                           </a>
                                         )}
                                       </>
@@ -718,10 +742,10 @@ const BrochureMasterManagement = () => {
                                         navigator.clipboard.writeText(toCopy);
                                         toast.success("URL copied");
                                       }}
-                                      className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all border border-slate-100 text-[10px] font-bold"
+                                      className="flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all border border-slate-100 text-xs font-bold"
                                       title="Copy URL"
                                     >
-                                      <FiCopy size={12} />
+                                      <FiCopy size={14} />
                                       <span>Copy URL</span>
                                     </button>
                                   ) : <span className="text-slate-300 text-xs">—</span>}
@@ -734,17 +758,17 @@ const BrochureMasterManagement = () => {
                                       <>
                                         <button
                                           onClick={() => setEditItem({ type: "doc", id: doc._id, upId: upId, data: doc })}
-                                          className="cursor-pointer p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                                          className="cursor-pointer p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
                                           title="Edit"
                                         >
-                                          <FiEdit size={13} />
+                                          <FiEdit size={16} />
                                         </button>
                                         <button
                                           onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name })}
-                                          className="cursor-pointer p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                          className="cursor-pointer p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
                                           title="Delete"
                                         >
-                                          <FiTrash2 size={13} />
+                                          <FiTrash2 size={16} />
                                         </button>
                                       </>
                                     )}
@@ -770,32 +794,32 @@ const BrochureMasterManagement = () => {
       {activeTab === "viewall" && (
         <div className="space-y-6 pb-20">
           {/* Global Search Filters */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="relative group">
-              <FiGlobe className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={16} />
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center gap-4">
+            <div className="relative flex-1 w-full min-w-0 group">
+              <FiGlobe className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18} />
               <input
                 type="text"
                 placeholder="Filter by Country..."
                 value={countryFilter}
                 onChange={(e) => setCountryFilter(e.target.value)}
-                className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all placeholder:font-medium placeholder:text-slate-400"
+                className="w-full pl-11 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white focus:border-indigo-500 transition-all placeholder:font-semibold placeholder:text-slate-400"
               />
               {countryFilter && (
-                <button onClick={() => setCountryFilter("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-200 rounded text-slate-400 transition-colors"><FiX size={12} /></button>
+                <button onClick={() => setCountryFilter("")} className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-slate-200 rounded-lg text-slate-400 transition-colors"><FiX size={14} /></button>
               )}
             </div>
 
-            <div className="relative group">
-              <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={16} />
+            <div className="relative flex-1 w-full min-w-0 group">
+              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18} />
               <input
                 type="text"
                 placeholder="Search University Name..."
                 value={universityFilter}
                 onChange={(e) => setUniversityFilter(e.target.value)}
-                className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all placeholder:font-medium placeholder:text-slate-400"
+                className="w-full pl-11 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white focus:border-indigo-500 transition-all placeholder:font-semibold placeholder:text-slate-400"
               />
               {universityFilter && (
-                <button onClick={() => setUniversityFilter("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-200 rounded text-slate-400 transition-colors"><FiX size={12} /></button>
+                <button onClick={() => setUniversityFilter("")} className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-slate-200 rounded-lg text-slate-400 transition-colors"><FiX size={14} /></button>
               )}
             </div>
           </div>
@@ -806,29 +830,24 @@ const BrochureMasterManagement = () => {
               {Object.keys(universitiesByCountry)
                 .filter(countryName => countryName.toLowerCase().includes(countryFilter.toLowerCase()))
                 .map((countryName) => {
-                  const unis = (universitiesByCountry[countryName] || []).filter(uniName =>
-                    uniName.toLowerCase().includes(universityFilter.toLowerCase())
+                  const unis = (universitiesByCountry[countryName] || []).filter(uni =>
+                    uni.name.toLowerCase().includes(universityFilter.toLowerCase())
                   );
 
                   if (universityFilter && unis.length === 0) return null;
 
                   return (
-                    <div key={countryName} className="bg-white rounded-2xl border border-slate-200 shadow-sm transition-all hover:shadow-md overflow-hidden">
+                    <div key={countryName} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all overflow-hidden group/country">
                       {/* Country Header */}
-                      <div className="px-5 py-4 bg-slate-50/50 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
+                      <div className="px-6 py-5 bg-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative">
+                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-600"></div>
+                        <div className="flex items-center gap-5">
                           {isAdmin && isViewAllAgentAssign && (
                             <input
                               type="checkbox"
                               className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                               onChange={(e) => {
-                                const countryUnis = unis.map(uName => {
-                                  const d = allDocs.find(d =>
-                                    (d.university_program_id?.country || d._country) === countryName &&
-                                    (d.university_program_id?.name || d._upName) === uName
-                                  );
-                                  return d?.university_program_id?._id || d?.university_program_id?.id || (typeof d?.university_program_id === 'string' ? d.university_program_id : null);
-                                }).filter(Boolean);
+                                const countryUnis = unis.map(u => u._id).filter(Boolean);
 
                                 if (e.target.checked) {
                                   setSelectedUnis(prev => [...new Set([...prev, ...countryUnis])]);
@@ -836,30 +855,27 @@ const BrochureMasterManagement = () => {
                                   setSelectedUnis(prev => prev.filter(id => !countryUnis.includes(id)));
                                 }
                               }}
-                              checked={unis.length > 0 && unis.every(uName => {
-                                const d = allDocs.find(d =>
-                                  (d.university_program_id?.country || d._country) === countryName &&
-                                  (d.university_program_id?.name || d._upName) === uName
-                                );
-                                const id = d?.university_program_id?._id || d?.university_program_id?.id || (typeof d?.university_program_id === 'string' ? d.university_program_id : null);
-                                return id && selectedUnis.includes(id);
-                              })}
+                              checked={unis.length > 0 && unis.every(u => selectedUnis.includes(u._id))}
                             />
                           )}
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-100 flex items-center justify-center shrink-0">
-                              <FiGlobe size={16} />
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-slate-50 text-indigo-600 rounded-2xl flex items-center justify-center border border-slate-100 group-hover/country:bg-indigo-600 group-hover/country:text-white transition-all duration-300">
+                              <FiGlobe size={20} />
                             </div>
                             <div className="min-w-0">
-                              <span className="font-bold text-slate-800 text-base sm:text-lg tracking-tight block truncate">{countryName}</span>
-                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Region</p>
+                              <span className="font-bold text-slate-900 text-base sm:text-lg tracking-tight block truncate uppercase">{countryName}</span>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-[0.2em]">Regional Hub</span>
+                                <div className="w-1 h-1 rounded-full bg-slate-300"></div>
+                                <span className="text-[9px] font-bold text-indigo-600 uppercase tracking-[0.2em]">{unis.length} Institutions</span>
+                              </div>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3 self-start sm:self-auto">
-                          <div className="px-3 py-1 bg-indigo-50 border border-indigo-100 rounded-full flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse"></span>
-                            <span className="text-[10px] font-black text-indigo-700 uppercase tracking-wider">{unis.length} Universities</span>
+                        <div className="flex items-center gap-3">
+                          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-100 italic">
+                            <FiActivity size={10} className="animate-pulse" />
+                            <span className="text-[10px] font-bold uppercase tracking-widest">Active Region</span>
                           </div>
                         </div>
                       </div>
@@ -868,38 +884,41 @@ const BrochureMasterManagement = () => {
                       {/* Universities List — unis are string names derived from doc metadata */}
                       <div className="divide-y divide-slate-100">
                         {unis.length === 0 ? (
-                          <div className="px-6 py-10 text-center">
-                            <p className="text-slate-400 text-xs font-bold uppercase tracking-[0.2em] italic">No Matching Institutions</p>
+                          <div className="px-8 py-16 text-center bg-slate-50/30 rounded-2xl border-2 border-dashed border-slate-100 mx-6 my-4">
+                            <FiInbox className="mx-auto text-slate-200 mb-3" size={32} />
+                            <p className="text-slate-400 text-[10px] font-black uppercase tracking-[0.25em]">No Institutions Found</p>
+                            <p className="text-slate-300 text-[9px] font-bold mt-1">Try refining your filtered search</p>
                           </div>
                         ) : (
-                          unis.map((uniName) => {
+                          unis.map((uni) => {
+                            const uniName = uni.name;
+                            const uniUpId = uni._id;
                             const uniDocs = allDocs.filter(d =>
                               (d.university_program_id?.country || d._country) === countryName &&
                               (d.university_program_id?.name || d._upName) === uniName
                             );
-                            const uniUpId = uniDocs[0]?.university_program_id?._id || uniDocs[0]?.university_program_id?.id || (typeof uniDocs[0]?.university_program_id === 'string' ? uniDocs[0].university_program_id : null);
                             return (
-                              <div key={uniName} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between hover:bg-slate-50 transition-all group gap-4">
-                                <div className="flex items-center gap-4 flex-1 min-w-0">
+                              <div key={uniName + (uniUpId || '')} className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between hover:bg-slate-50/80 transition-all group/uni gap-5 relative border-l-4 border-l-transparent hover:border-l-indigo-600">
+                                <div className="flex items-center gap-5 flex-1 min-w-0">
                                   {isAdmin && isViewAllAgentAssign && uniUpId && (
                                     <input
                                       type="checkbox"
-                                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                      className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shadow-sm"
                                       checked={selectedUnis.includes(uniUpId)}
                                       onChange={() => toggleUniSelection(uniUpId)}
                                     />
                                   )}
                                   <div className="min-w-0 flex-1">
-                                    <p className="font-bold text-slate-700 truncate text-sm sm:text-base group-hover:text-indigo-600 transition-colors leading-snug">{uniName}</p>
+                                    <p className="font-bold text-slate-800 truncate text-[15px] sm:text-base group-hover/uni:text-indigo-600 transition-colors leading-tight">{uniName}</p>
                                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-indigo-50 rounded border border-indigo-100">
-                                        <FiFileText size={10} className="text-indigo-500" />
-                                        <span className="text-[9px] font-bold uppercase tracking-widest text-indigo-600">{uniDocs.length} Assets</span>
+                                      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded border border-slate-200 shadow-sm">
+                                        <FiFileText size={10} className="text-slate-400" />
+                                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">{uniDocs.length} Assets</span>
                                       </div>
                                       {uniUpId && assignmentStats.find(s => s._id === uniUpId) && (
-                                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-green-50 rounded border border-green-100">
-                                          <FiUsers size={10} className="text-green-500" />
-                                          <span className="text-[9px] font-bold uppercase tracking-widest text-green-600">
+                                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-50 rounded border border-emerald-100 shadow-sm">
+                                          <FiUsers size={10} className="text-emerald-500" />
+                                          <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">
                                             {assignmentStats.find(s => s._id === uniUpId)?.count || 0} Agents
                                           </span>
                                         </div>
@@ -907,7 +926,7 @@ const BrochureMasterManagement = () => {
                                     </div>
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-3">
                                   {uniUpId && (
                                     <>
                                       {isAdmin && isViewAllAgentAssign && (
@@ -916,20 +935,20 @@ const BrochureMasterManagement = () => {
                                             setSelectedUnis([uniUpId]);
                                             setAssignmentModalOpen(true);
                                           }}
-                                          className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all border border-indigo-100 flex items-center gap-2"
-                                          title="Assign Agent (Brochures & Commissions)"
+                                          className="p-2.5 bg-white text-slate-600 rounded-xl hover:bg-indigo-600 hover:text-white transition-all border border-slate-200 hover:border-indigo-600 shadow-sm flex items-center gap-2 group/btn"
+                                          title="Assign Agent"
                                         >
-                                          <FiUsers size={14} />
+                                          <FiUserPlus size={14} className="group-hover/btn:scale-110 transition-transform" />
                                           <span className="text-[10px] font-bold uppercase tracking-wider hidden sm:inline">Assign</span>
                                         </button>
                                       )}
                                       <button
                                         onClick={() => navigate(`/brochure/university/${uniUpId}`)}
-                                        className="p-2 bg-white text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all border border-slate-200 hover:border-indigo-600 shadow-sm flex items-center gap-2"
-                                        title="Open Details"
+                                        className="p-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all border border-indigo-600 shadow-md shadow-indigo-100 flex items-center gap-2 group/btn"
+                                        title="Explore Institution"
                                       >
-                                        <FiEye size={14} />
-                                        <span className="text-[9px] font-bold uppercase tracking-widest hidden lg:inline">Explore</span>
+                                        <FiExternalLink size={14} className="group-hover/btn:scale-110 transition-transform" />
+                                        <span className="text-[10px] font-bold uppercase tracking-widest hidden lg:inline">Details</span>
                                       </button>
                                     </>
                                   )}
@@ -955,8 +974,8 @@ const BrochureMasterManagement = () => {
         isHierarchyVisible && activeTab === "hierarchy" && (
           <div className="space-y-4 w-full pb-20">
             {/* Search Filter Strip */}
-            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm flex flex-col sm:flex-row items-center gap-3">
-              <div className="relative flex-1 w-full">
+            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm flex flex-col sm:flex-row items-center gap-3 w-full max-w-full overflow-hidden">
+              <div className="relative flex-1 w-full min-w-0">
                 <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                 <input
                   type="text"
@@ -974,7 +993,7 @@ const BrochureMasterManagement = () => {
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-4 py-2.5 rounded-lg border border-slate-100 italic">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-4 py-2.5 rounded-lg border border-slate-100 italic shrink-0">
                 <FiDatabase className="text-indigo-500" /> Quick Filter Active
               </div>
             </div>
@@ -994,20 +1013,39 @@ const BrochureMasterManagement = () => {
                 return (
                   <div key={country._id} className={`bg-white rounded-lg border transition-all duration-200 overflow-hidden ${isExpanded ? "border-indigo-100 shadow-sm" : "border-slate-100"}`}>
                     {/* Country Row */}
-                    <button
-                      className={`w-full flex items-center justify-between px-6 py-5 transition-all ${isExpanded ? "bg-indigo-50/40 border-b border-blue-100" : "hover:bg-slate-50/80"}`}
-                      onClick={() => { setExpandedCountry(isExpanded ? null : country._id); setExpandedUniversity(null); }}
-                    >
+                    <div className="flex items-center gap-0 w-full">
+                      {isAdmin && isViewAllAgentAssign && (
+                        <div className="pl-6 flex items-center justify-center">
+                          <input
+                            type="checkbox"
+                            className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shadow-sm"
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              const countryUnis = unis.map(u => u._id).filter(Boolean);
+                              if (e.target.checked) {
+                                setSelectedUnis(prev => [...new Set([...prev, ...countryUnis])]);
+                              } else {
+                                setSelectedUnis(prev => prev.filter(id => !countryUnis.includes(id)));
+                              }
+                            }}
+                            checked={unis.length > 0 && unis.every(u => selectedUnis.includes(u._id))}
+                          />
+                        </div>
+                      )}
+                      <button
+                        className={`flex-1 flex items-center justify-between px-6 py-5 transition-all ${isExpanded ? "bg-indigo-50/40 border-b border-blue-100" : "hover:bg-slate-50/80"}`}
+                        onClick={() => { setExpandedCountry(isExpanded ? null : country._id); setExpandedUniversity(null); }}
+                      >
                       <div className="flex items-center gap-5">
-                        <div className={`p-2.5 rounded-lg transition-all duration-300 ${isExpanded ? "bg-indigo-600 text-white shadow-sm" : "bg-white text-indigo-600 shadow-sm border border-indigo-50"}`}>
+                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 ${isExpanded ? "bg-indigo-600 text-white shadow-lg shadow-indigo-200" : "bg-slate-50 text-indigo-600 border border-slate-100"}`}>
                           <FiGlobe size={20} />
                         </div>
                         <div className="text-left">
-                          <span className={`font-bold tracking-tight block transition-colors duration-300 ${isExpanded ? "text-slate-900 text-lg" : "text-slate-800 text-lg"}`}>
+                          <span className={`font-bold tracking-tight block transition-colors duration-300 uppercase ${isExpanded ? "text-slate-900 text-base sm:text-lg" : "text-slate-800 text-base"}`}>
                             {country.name}
                           </span>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className="px-2 py-0.5 bg-slate-50 text-slate-500 text-[9px] font-bold uppercase tracking-wider rounded border border-slate-100">
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                               {unis.length} Institutions
                             </span>
                           </div>
@@ -1017,6 +1055,7 @@ const BrochureMasterManagement = () => {
                         <FiChevronDown size={18} />
                       </div>
                     </button>
+                  </div>
 
                     {/* Universities List */}
                     {isExpanded && (
@@ -1035,7 +1074,7 @@ const BrochureMasterManagement = () => {
                             return (
                               <div key={upId} className={`bg-white rounded-lg border transition-all ${isUniExpanded ? "border-indigo-200 shadow-sm" : "border-slate-100 hover:border-slate-200"}`}>
                                 {/* University Header Row */}
-                                <div className={`flex items-center gap-5 p-5 transition-all ${isUniExpanded ? "bg-indigo-50/40" : ""}`}>
+                                <div className="flex items-center gap-5 p-5 transition-all">
                                   <div className="relative flex items-center justify-center">
                                     <input
                                       type="checkbox"
@@ -1046,34 +1085,32 @@ const BrochureMasterManagement = () => {
                                     />
                                   </div>
 
-                                  <button
-                                    className="flex items-center gap-4 flex-1 text-left group"
-                                    onClick={() => {
-                                      const next = isUniExpanded ? null : upId;
-                                      setExpandedUniversity(next);
-                                      if (next) fetchDocsForUniversity(next);
-                                    }}
-                                  >
-                                    <div className={`p-2.5 rounded-lg transition-all duration-300 ${isUniExpanded ? "bg-indigo-600 text-white shadow-sm" : "bg-indigo-50 text-indigo-500 group-hover:bg-indigo-600 group-hover:text-white"}`}>
-                                      <FiGrid size={18} />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                      <span className={`font-bold text-base block truncate transition-colors duration-300 ${isUniExpanded ? "text-indigo-900" : "text-slate-700"}`}>
-                                        {up.name}
-                                      </span>
-                                      <div className="flex items-center gap-2.5 mt-1">
-                                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 text-slate-500 rounded border border-slate-100 text-[9px] font-bold uppercase tracking-wide">
-                                          <FiLayers size={10} /> {up.brochure_type_id?.name || "Standard"}
-                                        </div>
-                                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded border border-indigo-100 text-[9px] font-bold uppercase tracking-wide">
-                                          <FiFileText size={10} /> {docCounts[upId] || 0} Assets
-                                        </div>
-                                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 text-slate-500 rounded border border-slate-100 text-[9px] font-bold uppercase tracking-wide">
-                                          <FiUsers size={10} /> {up.assignedAgentsCount || 0} Agents
+                                    <div className="flex items-center gap-5 flex-1 text-left min-w-0">
+                                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 shrink-0 ${isUniExpanded ? "bg-indigo-600 text-white shadow-md shadow-indigo-100" : "bg-slate-50 text-slate-400"}`}>
+                                        <FiGrid size={18} />
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <span className={`font-bold text-[15px] sm:text-base block truncate transition-colors duration-300 leading-tight ${isUniExpanded ? "text-indigo-900" : "text-slate-700"}`}>
+                                          {up.name}
+                                        </span>
+                                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white border border-slate-200 rounded-lg shadow-sm">
+                                            <FiLayers size={10} className="text-slate-400" />
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">{up.brochure_type_id?.name || "Standard"}</span>
+                                          </div>
+                                          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-indigo-50 border border-indigo-100 rounded-lg">
+                                            <FiFileText size={10} className="text-indigo-600" />
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">{docCounts[upId] || 0} Assets</span>
+                                          </div>
+                                          {up.assignedAgentsCount > 0 && (
+                                            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-50 border border-emerald-100 rounded-lg">
+                                              <FiUsers size={10} className="text-emerald-600" />
+                                              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">{up.assignedAgentsCount} Agents</span>
+                                            </div>
+                                          )}
                                         </div>
                                       </div>
                                     </div>
-                                  </button>
 
                                   <div className="flex items-center gap-2">
                                     {isAdmin && (
@@ -1083,11 +1120,11 @@ const BrochureMasterManagement = () => {
                                             setSelectedUnis([upId]);
                                             setAssignmentModalOpen(true);
                                           }}
-                                          className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all border border-indigo-100 flex items-center gap-2"
+                                          className="p-2.5 bg-white text-slate-500 rounded-xl hover:bg-indigo-600 hover:text-white transition-all border border-slate-200 hover:border-indigo-600 shadow-sm flex items-center gap-2"
                                           title="Assign Agent"
                                         >
-                                          <FiUsers size={14} />
-                                          <span className="text-[9px] font-bold uppercase tracking-wider hidden lg:inline">Assign</span>
+                                          <FiUserPlus size={14} />
+                                          <span className="text-[10px] font-bold uppercase tracking-wider hidden lg:inline">Assign</span>
                                         </button>
                                         <button
                                           onClick={() => setInlineUpload(showUpload ? null : upId)}
@@ -1104,9 +1141,11 @@ const BrochureMasterManagement = () => {
                                         setExpandedUniversity(next);
                                         if (next) fetchDocsForUniversity(next);
                                       }}
-                                      className={`p-2 rounded-lg transition-all duration-300 border ${isUniExpanded ? "bg-indigo-50 border-indigo-100 text-indigo-600 rotate-180" : "bg-slate-50 border-transparent text-slate-300"}`}
+                                      className={`p-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all border border-indigo-600 shadow-md shadow-indigo-100 flex items-center gap-2 group/btn`}
+                                      title="Explore Institution"
                                     >
-                                      <FiChevronDown size={18} />
+                                      <FiExternalLink size={14} />
+                                      <span className="text-[10px] font-bold uppercase tracking-wider hidden lg:inline">Details</span>
                                     </button>
                                   </div>
                                 </div>
@@ -1214,42 +1253,44 @@ const BrochureMasterManagement = () => {
                                                   </span>
                                                 </div>
 
-                                                <div className="overflow-x-auto rounded-lg border border-slate-100 shadow-sm bg-white">
-                                                  <table className="w-full text-left text-sm">
-                                                    <thead>
-                                                      <tr className="bg-slate-50/50 border-b border-slate-100">
-                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-[9px] w-16">Sr. No.</th>
-                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-[9px] w-32">Date</th>
-                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-[9px]">Title</th>
-                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-[9px] text-center w-32">File (view/dl)</th>
-                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-[9px] text-center w-40">Url</th>
-                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-[9px] text-center w-32">Action</th>
+                                                <div className="w-full max-w-full overflow-x-auto rounded-lg border border-slate-100 shadow-sm bg-white no-scrollbar">
+                                                  <table className="w-full text-left text-sm min-w-max">
+                                                    <thead className="bg-[#fcfdff]">
+                                                      <tr className="border-b border-slate-100">
+                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-xs w-16 whitespace-nowrap">Sr. No.</th>
+                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-xs w-32 whitespace-nowrap">Date</th>
+                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-xs whitespace-nowrap">Title</th>
+                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-xs text-center w-32 whitespace-nowrap">File (view/dl)</th>
+                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-xs text-center w-40 whitespace-nowrap">Url</th>
+                                                        <th className="px-5 py-3 font-black text-slate-400 uppercase tracking-widest text-xs text-center w-32 whitespace-nowrap">Action</th>
                                                       </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-slate-50">
                                                       {typeDocs.map((doc, idx) => {
-                                                        const fileUrl = doc.fileUrl
-                                                          ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}`
-                                                          : null;
+                                                        const localFile = doc.fileUrl ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}` : null;
+                                                        const externalUrl = (doc.url && doc.url.startsWith('http')) ? doc.url : null;
+                                                        const urlToOpen = localFile || externalUrl;
                                                         const date = doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : "—";
 
                                                         return (
                                                           <tr key={doc._id} className="hover:bg-slate-50/50 transition-colors group">
-                                                            <td className="px-5 py-4 font-bold text-slate-400 text-xs">{idx + 1}</td>
-                                                            <td className="px-5 py-4 text-slate-500 font-bold text-xs whitespace-nowrap">{date}</td>
+                                                            <td className="px-5 py-4 font-bold text-slate-400 text-sm">{idx + 1}</td>
+                                                            <td className="px-5 py-4 text-slate-500 font-bold text-sm whitespace-nowrap">{date}</td>
                                                             <td className="px-5 py-4">
-                                                              <span className="font-bold text-slate-700 text-sm line-clamp-1">{doc.title || doc.name}</span>
+                                                              <span className="font-bold text-slate-700 text-base line-clamp-1">{doc.title || doc.name}</span>
                                                             </td>
                                                             <td className="px-5 py-4">
                                                               <div className="flex items-center justify-center gap-2">
-                                                                {fileUrl ? (
+                                                                {urlToOpen ? (
                                                                   <>
-                                                                    <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm" title="View">
-                                                                      <FiEye size={14} />
+                                                                    <a href={urlToOpen} target="_blank" rel="noopener noreferrer" className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm" title="View">
+                                                                      <FiEye size={16} />
                                                                     </a>
-                                                                    <a href={fileUrl} download className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Download">
-                                                                      <FiDownload size={14} />
-                                                                    </a>
+                                                                    {localFile && (
+                                                                      <a href={localFile} download className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Download">
+                                                                        <FiDownload size={16} />
+                                                                      </a>
+                                                                    )}
                                                                   </>
                                                                 ) : (
                                                                   <span className="text-slate-300 text-[10px]">No file</span>
@@ -1264,10 +1305,10 @@ const BrochureMasterManagement = () => {
                                                                       navigator.clipboard.writeText(fileUrl);
                                                                       toast.success("URL copied");
                                                                     }}
-                                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all border border-slate-100 text-[10px] font-bold"
+                                                                    className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all border border-slate-100 text-xs font-bold"
                                                                     title="Copy Link"
                                                                   >
-                                                                    <FiCopy size={13} />
+                                                                    <FiCopy size={15} />
                                                                     <span>Copy URL</span>
                                                                   </button>
                                                                 ) : <span className="text-slate-300 text-xs">—</span>}
@@ -1277,15 +1318,15 @@ const BrochureMasterManagement = () => {
                                                               <div className="flex justify-center gap-2">
                                                                 <button
                                                                   onClick={() => setEditItem({ type: "doc", id: doc._id, upId: upId, data: doc })}
-                                                                  className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                                                                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
                                                                   title="Edit"
                                                                 >
-                                                                  <FiEdit size={14} />
+                                                                  <FiEdit size={16} />
                                                                 </button>
                                                                 {isAdmin && (
                                                                   <button
                                                                     onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name })}
-                                                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                                                                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
                                                                     title="Delete"
                                                                   >
                                                                     <FiTrash2 size={14} />
@@ -1366,10 +1407,10 @@ const BrochureMasterManagement = () => {
       <Dialog open={!!editItem} onOpenChange={o => !o && setEditItem(null)}>
         <DialogContent className="rounded-lg sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FiEdit className="text-indigo-600" />
-              Edit {editItem?.type?.charAt(0).toUpperCase() + editItem?.type?.slice(1)}
-            </DialogTitle>
+            <DialogTitle className="text-xl font-bold text-slate-900">Edit {editItem?.type === 'type' ? 'Document Type' : 'Document'}</DialogTitle>
+            <div className="sr-only">
+              <DialogDescription>Modify the details of the selected item.</DialogDescription>
+            </div>
           </DialogHeader>
           <form onSubmit={confirmUpdate} className="space-y-4 py-4">
             {editItem?.type === "university" ? (
@@ -1392,10 +1433,32 @@ const BrochureMasterManagement = () => {
                   </select>
                 </div>
               </>
-            ) : editItem?.type === "doc" ? (
-              <div>
-                <label className="form-label">Title</label>
-                <input type="text" value={editForm.title} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} className="form-input" />
+            ) : editItem?.type === 'doc' ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="form-label">Title</label>
+                  <input type="text" value={editForm.title} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} className="form-input" />
+                </div>
+                <div>
+                  <label className="form-label">Replace File <span className="text-slate-400 font-normal text-[10px]">(leave empty to keep existing)</span></label>
+                  <div className="relative">
+                    <input
+                      ref={editFileRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                      onChange={e => setEditForm(p => ({ ...p, file: e.target.files[0] }))}
+                      className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                    />
+                    <div className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${editForm.file ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-slate-50 border-slate-200 text-slate-400'}`}>
+                      <FiFile size={14} />
+                      <span className="truncate">{editForm.file?.name || 'Choose new file...'}</span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label className="form-label">URL <span className="text-slate-400 font-normal text-[10px]">(optional — replaces existing URL)</span></label>
+                  <input type="url" value={editForm.url} onChange={e => setEditForm(p => ({ ...p, url: e.target.value }))} className="form-input" placeholder="https://example.com/document.pdf" />
+                </div>
               </div>
             ) : (
               <div>
@@ -1422,20 +1485,18 @@ const BrochureMasterManagement = () => {
             </AlertDialogTitle>
             <AlertDialogDescription className="pt-2">
               {showStrongWarning ? (
-                <div className="space-y-3">
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-lg">
-                    <p className="text-red-700 font-bold text-sm">Action Required: Cascade Deletion</p>
-                    <p className="text-red-600 text-xs mt-1">
-                      <strong>{deleteItem?.label}</strong> contains{" "}
-                      <strong>
-                        {deleteItem?.type === "country" ? deleteItem?.upCount : deleteItem?.docCount}
-                      </strong>{" "}
-                      {deleteItem?.type === "country" ? "university records and associated documents" : "uploaded documents"}
-                      .
-                      <br />
-                      Deleting this {deleteItem?.type} will permanently erase <strong>ALL</strong> of them.
-                    </p>
-                  </div>
+                <div className="p-3 bg-red-50 border border-red-100 rounded-lg space-y-3">
+                  <p className="text-red-700 font-bold text-sm">Action Required: Cascade Deletion</p>
+                  <p className="text-red-600 text-xs mt-1">
+                    <strong>{deleteItem?.label}</strong> contains{" "}
+                    <strong>
+                      {deleteItem?.type === "country" ? deleteItem?.upCount : deleteItem?.docCount}
+                    </strong>{" "}
+                    {deleteItem?.type === "country" ? "university records and associated documents" : "uploaded documents"}
+                    .
+                    <br />
+                    Deleting this {deleteItem?.type} will permanently erase <strong>ALL</strong> of them.
+                  </p>
                   <p className="text-slate-500 text-sm font-semibold">Are you absolutely sure you want to proceed with this deep deletion?</p>
                 </div>
               ) : (
@@ -1489,7 +1550,7 @@ const StatCard = ({ label, value, icon, color }) => {
       <div className={`p-2 rounded-lg ${colors[color]}`}>{icon}</div>
       <div>
         <p className="text-xl font-black text-slate-900 leading-none">{value ?? "—"}</p>
-        <p className="text-[10px] font-bold text-slate-400 uppercase mt-0.5 tracking-widest">{label}</p>
+        <p className="text-xs font-bold text-slate-400 uppercase mt-1 tracking-widest">{label}</p>
       </div>
     </div>
   );
@@ -1542,12 +1603,12 @@ const ViewAllSection = ({ title, count, icon, color, children, hasMore, onLoadMo
 };
 
 const DataTable = ({ columns, rows }) => (
-  <div className="overflow-x-auto rounded-lg border border-slate-100 no-scrollbar">
-    <table className="w-full text-sm text-left">
+  <div className="w-full max-w-full overflow-x-auto rounded-lg border border-slate-100">
+    <table className="w-full text-sm text-left min-w-max">
       <thead>
         <tr className="bg-slate-50 border-b border-slate-100">
           {columns.map(col => (
-            <th key={col} className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400">{col}</th>
+            <th key={col} className="px-4 py-3 text-xs font-black uppercase tracking-widest text-slate-400 whitespace-nowrap">{col}</th>
           ))}
         </tr>
       </thead>
@@ -1557,7 +1618,7 @@ const DataTable = ({ columns, rows }) => (
         ) : rows.map((row, i) => (
           <tr key={i} className="hover:bg-slate-50/60 transition-colors">
             {row.map((cell, j) => (
-              <td key={j} className="px-4 py-3 text-slate-700 font-medium">{cell}</td>
+              <td key={j} className="px-4 py-3 text-slate-700 font-semibold text-sm whitespace-nowrap">{cell}</td>
             ))}
           </tr>
         ))}
@@ -1572,14 +1633,14 @@ const CountBadge = ({ count, label, color = "blue" }) => {
     green: "bg-green-50 text-green-700", slate: "bg-slate-100 text-slate-600",
   };
   return (
-    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${colors[color] || colors.blue}`}>
+    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${colors[color] || colors.blue}`}>
       {count} {label || ""}
     </span>
   );
 };
 
 const StatusBadge = ({ status }) => (
-  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${status === "active" ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>
+  <span className={`px-2 py-1 rounded-full text-xs font-bold ${status === "active" ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>
     {status}
   </span>
 );

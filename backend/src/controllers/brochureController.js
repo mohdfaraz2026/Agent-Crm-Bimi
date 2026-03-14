@@ -128,7 +128,8 @@ class BrochureController {
                 for (const brochure of brochures) {
                     if (brochure.fileUrl) {
                         try {
-                            const absolutePath = path.join(process.cwd(), 'uploads', brochure.fileUrl);
+                            const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
+                            const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
                             if (fs.existsSync(absolutePath)) {
                                 fs.unlinkSync(absolutePath);
                                 const parentDir = path.dirname(absolutePath);
@@ -345,7 +346,8 @@ class BrochureController {
                         for (const b of brochures) {
                             if (b.fileUrl) {
                                 try {
-                                    const absPath = path.join(process.cwd(), 'uploads', b.fileUrl);
+                                    const normalizedPath = b.fileUrl.startsWith('/uploads/') ? b.fileUrl.replace('/uploads/', '/') : b.fileUrl;
+                                    const absPath = path.join(process.cwd(), 'uploads', normalizedPath);
                                     if (fs.existsSync(absPath)) {
                                         fs.unlinkSync(absPath);
                                         const parentDir = path.dirname(absPath);
@@ -580,7 +582,8 @@ class BrochureController {
             for (const brochure of brochures) {
                 if (brochure.fileUrl) {
                     try {
-                        const absolutePath = path.join(process.cwd(), 'uploads', brochure.fileUrl);
+                        const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
+                        const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
                         if (fs.existsSync(absolutePath)) {
                             fs.unlinkSync(absolutePath);
                             const parentDir = path.dirname(absolutePath);
@@ -839,16 +842,14 @@ class BrochureController {
                     const fileUrl = `${storageInfo.relativePath}/${finalFileName}`;
                     brochureData.fileUrl = fileUrl;
                     brochureData.name = finalFileName;
-                    if (!brochureData.url) brochureData.url = fileUrl;
                 } else {
                     brochureData.fileUrl = `/uploads/temp/${req.file.filename}`;
                     brochureData.name = req.file.filename;
-                    if (!brochureData.url) brochureData.url = brochureData.fileUrl;
                 }
             } else if (brochureData.url) {
                 // URL-only upload — no physical file
-                brochureData.fileUrl = brochureData.url;
-                brochureData.name = brochureData.title || 'Document';
+                brochureData.fileUrl = null;
+                brochureData.name = brochureData.title || 'External Link';
             } else {
                 return ResponseHandler.badRequest(res, 'Either a file or a URL is required');
             }
@@ -897,11 +898,11 @@ class BrochureController {
                     const fileUrl = `${storageInfo.relativePath}/${finalFileName}`;
                     updateData.fileUrl = fileUrl;
                     updateData.name = finalFileName;
-                    if (!updateData.url) updateData.url = fileUrl;
 
                     if (existingBrochure.fileUrl && existingBrochure.fileUrl !== fileUrl) {
                         try {
-                            const oldAbsolutePath = path.join(process.cwd(), 'uploads', existingBrochure.fileUrl);
+                            const normalizedOldPath = existingBrochure.fileUrl.startsWith('/uploads/') ? existingBrochure.fileUrl.replace('/uploads/', '/') : existingBrochure.fileUrl;
+                            const oldAbsolutePath = path.join(process.cwd(), 'uploads', normalizedOldPath);
                             if (fs.existsSync(oldAbsolutePath)) fs.unlinkSync(oldAbsolutePath);
                         } catch (err) {
                             logger.error('Error deleting old file during update', { error: err.message });
@@ -910,7 +911,6 @@ class BrochureController {
                 } else {
                     updateData.fileUrl = `/uploads/temp/${req.file.filename}`;
                     updateData.name = req.file.filename;
-                    if (!updateData.url) updateData.url = updateData.fileUrl;
                 }
             }
 
@@ -932,7 +932,8 @@ class BrochureController {
 
             if (brochure.fileUrl) {
                 try {
-                    const absolutePath = path.join(process.cwd(), 'uploads', brochure.fileUrl);
+                    const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
+                    const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
                     if (fs.existsSync(absolutePath)) {
                         fs.unlinkSync(absolutePath);
                         const parentDir = path.dirname(absolutePath);

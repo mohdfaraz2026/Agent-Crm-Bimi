@@ -162,7 +162,10 @@ export const brochureService = {
     },
 
     updateBrochure: async (id, data) => {
-        const response = await apiClient.put(`/brochures/brochures/${id}`, data);
+        const isFormData = data instanceof FormData;
+        const response = await apiClient.put(`/brochures/brochures/${id}`, data, {
+            headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : {},
+        });
         return response.data;
     },
 

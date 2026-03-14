@@ -5,6 +5,7 @@ import {
     DialogHeader,
     DialogTitle,
     DialogFooter,
+    DialogDescription,
 } from "../../../components/ui/dialog";
 import { Search, Check, User, Mail, Shield, X, Users } from 'lucide-react';
 import axios from 'axios';
@@ -141,12 +142,12 @@ const AgentAssignmentModal = ({ open, onOpenChange, selectedUniversityIds, onAss
                         <Users className="h-5 w-5 text-indigo-600" />
                         {isEditMode ? 'Manage Assignments' : 'Assign to Agents'}
                     </DialogTitle>
-                    <p className="text-sm text-gray-500">
+                    <DialogDescription className="text-sm text-gray-500">
                         {isEditMode
                             ? 'Update agent access for this university. Deselecting an agent will revoke their access.'
                             : `Assign ${selectedUniversityIds.length} universities to selected agents.`
                         }
-                    </p>
+                    </DialogDescription>
                 </DialogHeader>
 
                 <div className="px-6 py-2">
