@@ -14,8 +14,8 @@ const API_BASE = import.meta.env.VITE_SEARCH_API_URL || 'https://admin.education
 const ALL_COUNTRIES = { label: 'Select Country', value: 'ALL', isCustom: false };
 const MALAYSIA = { label: 'MALAYSIA', value: 'MYS', isCustom: false };
 
-// ── Toggle: set to true to fetch from external API, false for custom programs only
-const ENABLE_EXTERNAL_API = false;
+// ── Toggle: controlled via .env VITE_ENABLE_EXTERNAL_API (true/false)
+const ENABLE_EXTERNAL_API = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false';
 
 // ── Checkbox Option — with hover row highlight and styled checkbox
 const CheckboxOption = (props) => (

@@ -39,28 +39,33 @@ const CustomUniversities = () => {
 
     const loadCountries = useCallback(async () => {
         try {
-            // Fetch both external API countries and custom countries in parallel
-            const [externalRes, customRes] = await Promise.allSettled([
-                axios.get('https://admin.educationmalaysia.in/api/search-and-apply/countries'),
-                apiClient.get('/custom-programs/countries'),
-            ]);
+            const enableExternalApi = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false';
 
-            const externalNames = externalRes.status === 'fulfilled'
-                ? (externalRes.value.data?.data || []).map(c => c.name).filter(Boolean)
-                : [];
+            const requests = [apiClient.get('/custom-programs/countries')];
+            if (enableExternalApi) {
+                requests.unshift(axios.get('https://admin.educationmalaysia.in/api/search-and-apply/countries'));
+            }
 
-            const customNames = customRes.status === 'fulfilled'
-                ? (customRes.value.data?.data || []).filter(Boolean)
-                : [];
-
-            // Merge & deduplicate (case-insensitive), then sort
-            const merged = [...new Map(
-                [...externalNames, ...customNames]
-                    .filter(n => typeof n === 'string' && n.trim())
-                    .map(n => [n.toLowerCase(), n])
-            ).values()].sort((a, b) => a.localeCompare(b));
-
-            setCountries(merged);
+            if (enableExternalApi) {
+                const [externalRes, customRes] = await Promise.allSettled(requests);
+                const externalNames = externalRes.status === 'fulfilled'
+                    ? (externalRes.value.data?.data || []).map(c => c.name).filter(Boolean)
+                    : [];
+                const customNames = customRes.status === 'fulfilled'
+                    ? (customRes.value.data?.data || []).filter(Boolean)
+                    : [];
+                const merged = [...new Map(
+                    [...externalNames, ...customNames]
+                        .filter(n => typeof n === 'string' && n.trim())
+                        .map(n => [n.toLowerCase(), n])
+                ).values()].sort((a, b) => a.localeCompare(b));
+                setCountries(merged);
+            } else {
+                // Only custom countries
+                const customRes = await apiClient.get('/custom-programs/countries');
+                const customNames = (customRes.data?.data || []).filter(Boolean);
+                setCountries([...customNames].sort((a, b) => a.localeCompare(b)));
+            }
         } catch (e) { }
     }, []);
 
