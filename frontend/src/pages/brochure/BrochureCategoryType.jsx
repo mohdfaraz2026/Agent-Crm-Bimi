@@ -329,7 +329,7 @@ const BrochureMasterManagement = () => {
       const fi = document.getElementById("main-file-upload");
       if (fi) fi.value = "";
       await fetchAll();
-    } catch { toast.error("Upload failed"); }
+    } catch (err) { toast.error(err?.response?.data?.message || "Upload failed"); }
     finally { setUploading(false); }
   };
 
@@ -362,7 +362,7 @@ const BrochureMasterManagement = () => {
       // Force refresh both the global list and university documents
       await fetchAll();
       await fetchDocsForUniversity(upId, true);
-    } catch { toast.error("Upload failed"); }
+    } catch (err) { toast.error(err?.response?.data?.message || "Upload failed"); }
     finally { setUploading(false); }
   };
 

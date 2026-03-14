@@ -738,8 +738,10 @@ class BrochureController {
 
                 // Find-or-create a UniversityProgram for this custom university
                 let existingUP = await UniversityProgram.findOne({
-                    name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') },
-                    country: customUni.country,
+                    $or: [
+                        { externalId: `cu_${customUniId}` },
+                        { name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') }, country: customUni.country }
+                    ]
                 });
                 if (!existingUP) {
                     existingUP = await UniversityProgram.create({
@@ -762,18 +764,23 @@ class BrochureController {
             // --- Phase 4: Virtual API ID Resolution & On-Demand Persistence ---
             if (String(upId).startsWith('vapi_')) {
                 const externalId = upId.replace('vapi_', '');
-                let existingUP = await UniversityProgram.findOne({ externalId });
+                try {
+                    const finalName = (upName || "Unknown University").trim();
+                    const finalCountry = (upCountry || "Unknown Country").trim();
 
-                if (!existingUP) {
-                    try {
-                        const finalName = upName || "Unknown University";
-                        const finalCountry = upCountry || "Unknown Country";
+                    if (!finalName) {
+                        return ResponseHandler.badRequest(res, 'University name is required for virtual persistence');
+                    }
 
-                        if (!finalName) {
-                            return ResponseHandler.badRequest(res, 'University name is required for virtual persistence');
-                        }
+                    // Atomic find-or-create using name/country unique pair AND externalId
+                    existingUP = await UniversityProgram.findOne({
+                        $or: [
+                            { externalId },
+                            { name: { $regex: new RegExp(`^${finalName}$`, 'i') }, country: finalCountry }
+                        ]
+                    });
 
-                        // Atomic persistence using metadata from frontend
+                    if (!existingUP) {
                         existingUP = await UniversityProgram.create({
                             name: finalName,
                             country: finalCountry,
@@ -782,21 +789,33 @@ class BrochureController {
                             brochure_type_id: brochure_type_id || undefined
                         });
                         logger.info(`Persisted virtual API university on-the-fly: ${finalName} (${externalId})`);
-
-                        // Also ensure the country exists in BrochureCountry so it
-                        // remains visible even when API_ENABLED=false.
-                        await BrochureCountry.findOneAndUpdate(
-                            { name: new RegExp(`^${finalCountry.trim()}$`, 'i') },
-                            { $setOnInsert: { name: finalCountry } },
-                            { upsert: true, new: true }
-                        );
-                        logger.info(`Ensured country exists in BrochureCountry: ${finalCountry}`);
-                    } catch (createError) {
-                        if (createError.code === 11000) {
-                            existingUP = await UniversityProgram.findOne({ externalId });
-                        } else {
-                            throw createError;
+                    } else {
+                        // Link existing record to this externalId if not already present
+                        if (!existingUP.externalId) {
+                            existingUP.externalId = externalId;
+                            if (existingUP.source !== 'api') existingUP.source = 'api';
+                            await existingUP.save();
                         }
+                    }
+
+                    // Also ensure the country exists in BrochureCountry so it
+                    // remains visible even when API_ENABLED=false.
+                    await BrochureCountry.findOneAndUpdate(
+                        { name: new RegExp(`^${finalCountry.trim()}$`, 'i') },
+                        { $setOnInsert: { name: finalCountry } },
+                        { upsert: true, new: true }
+                    );
+                    logger.info(`Ensured country exists in BrochureCountry: ${finalCountry}`);
+                } catch (createError) {
+                    if (createError.code === 11000) {
+                        existingUP = await UniversityProgram.findOne({
+                            $or: [
+                                { externalId },
+                                { name: { $regex: new RegExp(`^${(upName || "").trim()}$`, 'i') }, country: (upCountry || "").trim() }
+                            ]
+                        });
+                    } else {
+                        throw createError;
                     }
                 }
 
@@ -804,6 +823,18 @@ class BrochureController {
                     upId = existingUP._id;
                 } else {
                     return ResponseHandler.badRequest(res, 'Failed to resolve or persist university record');
+                }
+            }
+
+            // --- Phase: Duplicate Title Check ---
+            const { title } = req.body;
+            if (title) {
+                const existingBrochure = await Brochure.findOne({
+                    university_program_id: upId,
+                    title: { $regex: new RegExp(`^${title.trim()}$`, 'i') }
+                });
+                if (existingBrochure) {
+                    return ResponseHandler.badRequest(res, `A document with the title "${title}" already exists for this university.`);
                 }
             }
 
@@ -874,10 +905,22 @@ class BrochureController {
             if (req.body.category_id) updateData.brochure_category_id = req.body.category_id;
             if (req.body.document_type) updateData.document_type = req.body.document_type;
 
-            if (req.file) {
-                const existingBrochure = await Brochure.findById(id);
-                if (!existingBrochure) return ResponseHandler.notFound(res, 'Document not found');
+            const existingBrochure = await Brochure.findById(id);
+            if (!existingBrochure) return ResponseHandler.notFound(res, 'Document not found');
 
+            // --- Phase: Duplicate Title Check on Update ---
+            if (updateData.title && updateData.title.trim().toLowerCase() !== existingBrochure.title?.toLowerCase()) {
+                const duplicate = await Brochure.findOne({
+                    _id: { $ne: id },
+                    university_program_id: existingBrochure.university_program_id,
+                    title: { $regex: new RegExp(`^${updateData.title.trim()}$`, 'i') }
+                });
+                if (duplicate) {
+                    return ResponseHandler.badRequest(res, `Another document with the title "${updateData.title}" already exists for this university.`);
+                }
+            }
+
+            if (req.file) {
                 const brochureTitle = updateData.title || existingBrochure.title || 'Brochure';
                 const upId = existingBrochure.university_program_id;
                 const storageInfo = await BrochureController.getDynamicStoragePath(upId, brochureTitle);
