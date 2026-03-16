@@ -143,6 +143,7 @@ app.use('/api/application-departments', applicationDepartmentRoutes);
 app.use('/api/custom-programs', require('./src/routes/customProgramRoutes'));
 app.use('/api/commission-documents', require('./src/routes/commissionDocumentRoutes'));
 app.use('/api/admin/email-scheduler', require('./src/routes/admin/emailSchedulerRoutes'));
+app.use('/api/terms', require('./src/routes/termRoutes'));
 
 
 // Serve static files

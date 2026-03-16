@@ -23,6 +23,7 @@ import PartnerApplicationForm from "./pages/public/PartnerApplicationForm";
 import ApplicationStatus from "./pages/public/ApplicationStatus";
 import AgentRegistrationSuccess from './pages/public/AgentRegistrationSuccess';
 import AcceptStaffInvitation from "./pages/auth/AcceptStaffInvitation";
+import Terms from "./pages/public/Terms";
 
 // Dashboard Pages
 import Dashboard from "./pages/Dashboard";
@@ -114,6 +115,7 @@ import CustomUniversities from "./pages/custom-programs/CustomUniversities";
 import CustomCategories from "./pages/custom-programs/CustomCategories";
 import CustomSpecializations from "./pages/custom-programs/CustomSpecializations";
 import CustomPrograms from "./pages/custom-programs/CustomPrograms";
+import AdminTerms from "./pages/admin/policies/AdminTerms";
 
 
 // Search & Apply
@@ -256,6 +258,7 @@ function AppContent() {
       <Route path="/student/reset-password" element={<StudentResetPassword />} />
 
       <Route path="/unauthorized" element={<Unauthorized />} />
+      <Route path="/terms" element={<Terms />} />
 
       {/* Public Student Registration Routes - Requires Valid Referral */}
       <Route path="/student-registration" element={
@@ -797,6 +800,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <Settings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="policies/terms"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdminTerms />
             </ProtectedRoute>
           }
         />

@@ -1,18 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { selectSettings } from '../../store/slices/settingsSlice';
 import {
-    Mail, Phone, Send, CheckCircle2, ArrowLeft, X
+    loginStart,
+    loginSuccess,
+    loginFailure,
+} from '../../store/slices/authSlice';
+import authService from '../../services/authService';
+import {
+    Mail, Phone, Send, CheckCircle2, ArrowLeft, Building2, Globe, MapPin,
+    ShieldCheck, UserCircle, Home, Lock, ChevronRight, LogIn, UserPlus
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useToast } from '../../components/ui/toast';
 import { validateShortAgentRegistration, validateAgentFile } from '../../utils/validation/agent/agentValidation';
+import { ROLES } from '../../utils/constants';
 
 const PartnerApplicationForm = () => {
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const toast = useToast();
     const settings = useSelector(selectSettings);
+    const { loading: loginLoading, error: loginError } = useSelector((state) => state.auth);
+
+    const [isLoginPage, setIsLoginPage] = useState(false);
+    const [loginData, setLoginData] = useState({ email: '', password: '', role: ROLES.AGENT });
+
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
@@ -49,7 +63,6 @@ const PartnerApplicationForm = () => {
         alternateCountryCode: '+91',
         latitude: '',
         longitude: '',
-        // Document uploads
         documents: {
             idProof: null,
             companyLicence: null,
@@ -61,7 +74,7 @@ const PartnerApplicationForm = () => {
         }
     });
 
-    const [errors, setErrors] = useState({}); // New error state
+    const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSendingOtp, setIsSendingOtp] = useState(false);
     const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
@@ -71,52 +84,48 @@ const PartnerApplicationForm = () => {
     const [countries, setCountries] = useState([]);
     const [isLoadingCountries, setIsLoadingCountries] = useState(false);
 
+    const handleBack = () => {
+        window.location.href = 'https://bimi.edu.kg/';
+    };
+
     const handleInputChange = (field, value) => {
-        // Numeric only validation for phone fields
         if (['phone', 'alternatePhone', 'pincode', 'establishedYear'].includes(field)) {
             const numericValue = value.replace(/[^0-9]/g, '');
-            // Limit phone to 10 digits
             if (['phone', 'alternatePhone'].includes(field) && numericValue.length > 10) return;
-            // Limit pincode to 6 digits
             if (field === 'pincode' && numericValue.length > 6) return;
-            // Limit establishedYear to 4 digits
             if (field === 'establishedYear' && numericValue.length > 4) return;
             setFormData(prev => ({ ...prev, [field]: numericValue }));
         } else if (['firstName', 'lastName', 'qualification', 'designation'].includes(field)) {
-            // Alphabets and spaces only for specific fields
             const alphaValue = value.replace(/[^A-Za-z\s]/g, '');
             setFormData(prev => ({ ...prev, [field]: alphaValue }));
         } else {
             setFormData(prev => ({ ...prev, [field]: value }));
         }
 
-        // Clear error when user types
         if (errors[field]) {
             setErrors(prev => ({ ...prev, [field]: null }));
         }
     };
 
-    const handleFileUpload = (fieldName, file) => {
-        if (!file) {
-            setFormData(prev => ({
-                ...prev,
-                documents: { ...prev.documents, [fieldName]: null }
-            }));
-            return;
-        }
+    const handleLoginChange = (e) => {
+        setLoginData({
+            ...loginData,
+            [e.target.name]: e.target.value,
+        });
+    };
 
-        // Centralized file validation
-        const { isValid, error } = validateAgentFile(fieldName, file);
-        if (!isValid) {
-            toast.error(error);
-            return;
+    const handleLoginSubmit = async (e) => {
+        e.preventDefault();
+        dispatch(loginStart());
+        try {
+            const response = await authService.login(loginData);
+            dispatch(loginSuccess(response));
+            toast.success("Welcome back! Loading your dashboard...");
+            navigate("/dashboard");
+        } catch (err) {
+            dispatch(loginFailure(err.response?.data?.message || "Login failed"));
+            toast.error(err.response?.data?.message || "Invalid credentials. Please try again.");
         }
-
-        setFormData(prev => ({
-            ...prev,
-            documents: { ...prev.documents, [fieldName]: file }
-        }));
-        toast.success(`${fieldName.replace(/([A-Z])/g, ' $1').trim()} uploaded successfully`);
     };
 
     const handleSendOtp = async () => {
@@ -161,8 +170,6 @@ const PartnerApplicationForm = () => {
         }
     };
 
-
-
     const validateForm = () => {
         const { isValid, newErrors } = validateShortAgentRegistration(formData, isEmailVerified);
         setErrors(newErrors);
@@ -171,7 +178,6 @@ const PartnerApplicationForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
         if (isSubmitting) return;
 
         if (!validateForm()) {
@@ -193,19 +199,14 @@ const PartnerApplicationForm = () => {
 
         try {
             let documentPaths = {};
-
-            // Step 1: Upload documents if any exist
             if (Object.values(formData.documents).some(doc => doc !== null)) {
                 const docFormData = new FormData();
                 docFormData.append('firstName', formData.firstName);
                 docFormData.append('lastName', formData.lastName);
                 docFormData.append('tempAgentId', Date.now().toString());
 
-                // Append all documents
                 Object.entries(formData.documents).forEach(([key, file]) => {
-                    if (file) {
-                        docFormData.append(key, file);
-                    }
+                    if (file) docFormData.append(key, file);
                 });
 
                 const uploadResponse = await apiClient.post('/inquiry/upload-agent-documents', docFormData, {
@@ -214,16 +215,14 @@ const PartnerApplicationForm = () => {
 
                 if (uploadResponse.data?.success) {
                     documentPaths = uploadResponse.data.data.documentPaths;
-                    toast.success('Documents uploaded successfully');
                 } else {
                     throw new Error('Failed to upload documents');
                 }
             }
 
-            // Step 2: Submit application with document paths
             const submissionData = {
                 ...formData,
-                documents: documentPaths, // Replace file objects with paths
+                documents: documentPaths,
                 os,
                 browser: navigator.appName || 'Unknown'
             };
@@ -237,30 +236,22 @@ const PartnerApplicationForm = () => {
             }
         } catch (error) {
             console.error("Submission error:", error);
-
-            // Handle 429 specifically
             if (error.response?.status === 429) {
-                const errorMessage = error.response.data?.message || 'You have already submitted recently. Please wait a few minutes before trying again.';
-                toast.error(errorMessage, { duration: 6000 });
+                toast.error(error.response.data?.message || 'Wait a few minutes before trying again.');
             } else {
-                const msg = error.response?.data?.message || 'Failed to submit application. Please try again.';
-                toast.error(msg);
+                toast.error('Failed to submit application. Please try again.');
             }
         } finally {
             setIsSubmitting(false);
         }
     };
 
-
-
     useEffect(() => {
         const fetchCountries = async () => {
             setIsLoadingCountries(true);
             try {
                 const response = await apiClient.get('/countries');
-                if (response.data?.success) {
-                    setCountries(response.data.data);
-                }
+                if (response.data?.success) setCountries(response.data.data);
             } catch (error) {
                 console.error("Failed to fetch countries:", error);
             } finally {
@@ -277,191 +268,419 @@ const PartnerApplicationForm = () => {
         'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
     ];
 
-
-
+    const logoLight = settings?.logo_light;
 
     return (
-        <div className="min-h-screen bg-slate-50 flex flex-col items-center py-10 px-4">
-            <div className="w-full max-w-4xl">
-                {/* Header */}
-                <div className="mb-8">
-                    <button onClick={() => navigate('/')} className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-indigo-600 mb-4 transition-colors group">
-                        <ArrowLeft size={16} className="mr-2 group-hover:-translate-x-1 transition-transform" />
-                        Back to Home
-                    </button>
-                    <h1 className="text-3xl font-bold text-gray-900">Partner Application</h1>
-                    <p className="text-gray-500 mt-1">Join our network and help students achieve their dreams worldwide.</p>
+        <div className="agent-register-theme min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden transition-all duration-700">
+            {/* Dynamic Premium Background */}
+            <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" />
+                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '1s' }} />
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%] bg-white/20 rounded-full blur-[100px]" />
+                <div className="absolute top-1/4 right-1/4 w-[30%] h-[30%] bg-blue-50/50 rounded-full blur-[80px]" />
+            </div>
+
+            <div className={`w-full relative z-10 transition-all duration-500 ${isLoginPage ? 'max-w-md' : 'max-w-3xl'}`}>
+                {/* Brand Header */}
+                <div className="flex flex-col items-center mb-6 animate-in fade-in slide-in-from-top-4 duration-700">
+                    <div className="bg-white/80 backdrop-blur-md p-4 rounded-3xl shadow-xl border border-white/50 mb-2 hover:scale-105 transition-transform cursor-pointer" onClick={handleBack}>
+                        {logoLight ? (
+                            <img src={logoLight} alt="Logo" className="h-12 w-auto object-contain" />
+                        ) : (
+                            <div className="h-12 w-12 rounded-xl bg-emerald-600 flex items-center justify-center shadow-lg">
+                                <span className="text-2xl font-black text-white">{settings.platform_name?.charAt(0)}</span>
+                            </div>
+                        )}
+                    </div>
+                    <h1 className="text-2xl font-black text-gray-900 tracking-tight text-center">
+                        Partner <span className="text-emerald-600">Portal</span>
+                    </h1>
+                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-1 opacity-70 text-center">
+                        Bishkek International Medical Institute (BIMI)
+                    </p>
                 </div>
 
-                {/* Form Card */}
-                <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
-                    {/* Indigo top accent */}
-                    <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-indigo-600 to-violet-600" />
-                    <form onSubmit={handleSubmit} className="p-8 md:p-10">
-                        <div className="space-y-6">
-                            <div className="border-b border-gray-100 pb-4">
-                                <h2 className="text-xl font-bold text-gray-900">Agent Registration</h2>
-                                <p className="text-sm text-gray-500">Please provide the following details to register as an agent.</p>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">First Name *</label>
-                                    <input type="text" required value={formData.firstName} onChange={(e) => handleInputChange('firstName', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="John" />
-                                    {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">Last Name *</label>
-                                    <input type="text" required value={formData.lastName} onChange={(e) => handleInputChange('lastName', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Doe" />
-                                    {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">Email Address *</label>
-                                    <div className="flex gap-2">
-                                        <input type="email" required disabled={isEmailVerified || otpSent} value={formData.email} onChange={(e) => handleInputChange('email', e.target.value)}
-                                            className={`flex-1 px-4 py-3 bg-white border ${isEmailVerified ? 'border-emerald-500 bg-emerald-50' : errors.email ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="john@example.com" />
-                                        {!isEmailVerified && !otpSent && (
-                                            <button type="button" onClick={handleSendOtp} disabled={isSendingOtp || !formData.email}
-                                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:bg-gray-300 transition-colors">
-                                                {isSendingOtp ? 'Sending...' : 'Verify'}
-                                            </button>
-                                        )}
-                                        {isEmailVerified && (
-                                            <div className="flex items-center text-indigo-600 text-sm font-bold">
-                                                <CheckCircle2 size={16} className="mr-1" /> Verified
-                                            </div>
-                                        )}
-                                    </div>
-                                    {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
-                                    {errors.emailVerified && <p className="text-red-500 text-xs mt-1">{errors.emailVerified}</p>}
-                                </div>
-                                {otpSent && !isEmailVerified && (
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Verification Code *</label>
-                                        <div className="flex gap-2">
-                                            <input type="text" maxLength="6" value={otp} onChange={(e) => setOtp(e.target.value)}
-                                                className="flex-1 px-4 py-3 bg-white border border-indigo-400 rounded-lg focus:ring-2 focus:ring-indigo-500/20 text-gray-900 outline-none" placeholder="123456" />
-                                            <button type="button" onClick={handleVerifyOtp} disabled={isVerifyingOtp || otp.length < 6}
-                                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:bg-gray-300">
-                                                {isVerifyingOtp ? '...' : 'OK'}
-                                            </button>
-                                            <button type="button" onClick={() => { setOtpSent(false); setOtp(''); }}
-                                                className="text-[10px] text-gray-500 hover:text-indigo-600 font-bold underline">
-                                                Resend
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">Phone Number *</label>
-                                    <div className="flex gap-2">
-                                        <select
-                                            value={formData.countryCode}
-                                            onChange={(e) => handleInputChange('countryCode', e.target.value)}
-                                            className="w-24 px-2 py-3 bg-white border border-gray-300 rounded-lg text-sm outline-none"
-                                        >
-                                            {countries.map((c, i) => (
-                                                <option key={`${c.code}-${i}`} value={`+${c.phone[0]}`}>
-                                                    {c.code} (+{c.phone[0]})
-                                                </option>
-                                            ))}
-                                            {countries.length === 0 && <option value="+91">IN (+91)</option>}
-                                        </select>
-                                        <input type="tel" required value={formData.phone} onChange={(e) => handleInputChange('phone', e.target.value)}
-                                            className={`flex-1 px-4 py-3 bg-white border ${errors.phone ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="00000 00000" />
-                                    </div>
-                                    {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
-                                </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700">Legal Company Name *</label>
-                                <input type="text" required value={formData.companyName} onChange={(e) => handleInputChange('companyName', e.target.value)}
-                                    className={`w-full px-4 py-3 bg-white border ${errors.companyName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Enter company name" />
-                                {errors.companyName && <p className="text-red-500 text-xs mt-1">{errors.companyName}</p>}
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">City *</label>
-                                    <input type="text" required value={formData.city} onChange={(e) => handleInputChange('city', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.city ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="City" />
-                                    {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">State *</label>
-                                    <select required value={formData.state} onChange={(e) => handleInputChange('state', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.state ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}>
-                                        <option value="">Select State</option>
-                                        {states.map(s => <option key={s} value={s}>{s}</option>)}
-                                    </select>
-                                    {errors.state && <p className="text-red-500 text-xs mt-1">{errors.state}</p>}
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">PIN Code *</label>
-                                    <input type="text" required maxLength="6" value={formData.pincode} onChange={(e) => handleInputChange('pincode', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="123456" />
-                                    {errors.pincode && <p className="text-red-500 text-xs mt-1">{errors.pincode}</p>}
-                                </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700">Country *</label>
-                                <select required value={formData.country} onChange={(e) => handleInputChange('country', e.target.value)}
-                                    className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none">
-                                    <option value="India">India</option>
-                                    {countries.map((c, i) => (
-                                        <option key={`country-${i}`} value={c.name}>{c.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="space-y-3 pt-4 border-t border-gray-100">
-                                <label className="flex items-start cursor-pointer group">
-                                    <input type="checkbox" required checked={formData.termsAccepted} onChange={(e) => handleInputChange('termsAccepted', e.target.checked)} className="mt-1 mr-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                                    <span className="text-sm text-gray-600">
-                                        I agree to the <Link to="/terms" className="text-indigo-600 font-semibold hover:underline">Terms & Conditions</Link> and certify all info is correct.
-                                    </span>
-                                </label>
-
-                                <label className="flex items-start cursor-pointer group">
-                                    <input type="checkbox" required checked={formData.dataConsent} onChange={(e) => handleInputChange('dataConsent', e.target.checked)} className="mt-1 mr-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                                    <span className="text-sm text-gray-600">
-                                        I consent to processing my professional data for evaluation.
-                                    </span>
-                                </label>
-                            </div>
-
-                            <div className="flex justify-center md:justify-end mt-8">
-                                <button
-                                    type="submit"
-                                    disabled={isSubmitting}
-                                    className={`px-10 py-3.5 rounded-xl font-bold shadow-md transition-all flex items-center gap-2 ${isSubmitting
-                                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
-                                        : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200 hover:-translate-y-0.5 active:translate-y-0'
-                                        }`}>
-                                    {isSubmitting
-                                        ? <><div className="w-4 h-4 border-2 border-gray-300 border-t-gray-500 rounded-full animate-spin" /> Submitting...</>
-                                        : <><Send size={16} /> Submit Application</>}
-                                </button>
-                            </div>
+                <div className="bg-white rounded-xl md:rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] overflow-hidden border border-gray-200 transition-all duration-500">
+                    <div className="p-6 sm:p-8 md:p-12">
+                        {/* Tab Switcher */}
+                        <div className="flex bg-gray-100 p-1 rounded-xl mb-8 md:mb-12 max-w-[280px] mx-auto border border-gray-200/60">
+                            <button
+                                onClick={() => setIsLoginPage(false)}
+                                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all duration-300 ${!isLoginPage ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-400 hover:text-gray-600 hover:bg-white/20'}`}
+                            >
+                                <UserPlus size={18} /> <span>Sign Up</span>
+                            </button>
+                            <button
+                                onClick={() => setIsLoginPage(true)}
+                                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all duration-300 ${isLoginPage ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-400 hover:text-gray-600 hover:bg-white/20'}`}
+                            >
+                                <LogIn size={18} /> <span>Sign In</span>
+                            </button>
                         </div>
 
-                    </form>
-                </div>
+                        {isLoginPage ? (
+                            <div className="animate-in fade-in slide-in-from-bottom-2 duration-700">
+                                <div className="text-center mb-8 md:mb-10">
+                                    <h2 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight" style={{ color: '#111827' }}>Welcome Back</h2>
+                                    <p className="text-gray-500 mt-2 text-sm sm:text-base font-medium opacity-70">
+                                        Access your dashboard to manage students and applications.
+                                    </p>
+                                </div>
 
-                {/* Simplified Footer */}
-                <div className="mt-12 text-center text-gray-400 text-[10px] font-bold uppercase tracking-widest">
-                    &copy; {new Date().getFullYear()} {settings.platform_name || ''} Global CRM &bull; SECURE PORTAL
+                                <form onSubmit={handleLoginSubmit} className="space-y-5">
+                                    <FormGroup label="Email Address">
+                                        <div className="relative group/input">
+                                            <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                            <input
+                                                type="email"
+                                                name="email"
+                                                value={loginData.email}
+                                                onChange={handleLoginChange}
+                                                placeholder="Email Address *"
+                                                required
+                                                className={`${inputClasses(false)} pl-11 h-12 bg-gray-50/50`}
+                                            />
+                                        </div>
+                                    </FormGroup>
+
+                                    <FormGroup label="Password">
+                                        <div className="relative group/input">
+                                            <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                            <input
+                                                type="password"
+                                                name="password"
+                                                value={loginData.password}
+                                                onChange={handleLoginChange}
+                                                placeholder="Password *"
+                                                required
+                                                className={`${inputClasses(false)} pl-11 h-12 bg-gray-50/50`}
+                                            />
+                                        </div>
+                                        <div className="flex justify-end mt-1.5">
+                                            <Link to="/forgot-password?role=AGENT" className="text-xs font-black text-emerald-600 hover:underline tracking-tight uppercase">
+                                                Forgot password?
+                                            </Link>
+                                        </div>
+                                    </FormGroup>
+
+                                    <button
+                                        type="submit"
+                                        disabled={loginLoading}
+                                        className={`w-full h-12 rounded-xl font-black text-white shadow-xl shadow-emerald-100 transform transition-all active:scale-[0.98] flex items-center justify-center gap-3 group/btn overflow-hidden relative mt-2 ${loginLoading
+                                            ? 'bg-emerald-300 cursor-not-allowed'
+                                            : `bg-emerald-600 hover:bg-emerald-700 hover:-translate-y-0.5`
+                                            }`}
+                                    >
+                                        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 transform translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-1000" />
+                                        {loginLoading ? (
+                                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                        ) : (
+                                            <>
+                                                <span>Sign In Now</span>
+                                                <ChevronRight size={18} className="group-hover/btn:translate-x-1 transition-transform" />
+                                            </>
+                                        )}
+                                    </button>
+                                </form>
+                            </div>
+                        ) : (
+                            <div className="animate-in fade-in slide-in-from-bottom-2 duration-700">
+                                <div className="text-center mb-8 md:mb-10">
+                                    <h2 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight" style={{ color: '#111827' }}>Become a Partner</h2>
+                                    <p className="text-gray-500 mt-2 text-sm sm:text-base font-medium opacity-70">
+                                        Become an Authorized Recruitment Partner for BIMI University (Kyrgyzstan)
+                                    </p>
+                                </div>
+
+                                <form onSubmit={handleSubmit} className="space-y-6">
+                                    {/* Personal Info */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
+                                        <FormGroup label="First Name" error={errors.firstName}>
+                                            <div className="relative group/input">
+                                                <UserCircle className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={formData.firstName}
+                                                    onChange={(e) => handleInputChange('firstName', e.target.value)}
+                                                    className={`${inputClasses(errors.firstName)} pl-11 h-12 bg-gray-50/30`}
+                                                    placeholder="First Name *"
+                                                />
+                                            </div>
+                                        </FormGroup>
+                                        <FormGroup label="Last Name" error={errors.lastName}>
+                                            <div className="relative group/input">
+                                                <UserCircle className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={formData.lastName}
+                                                    onChange={(e) => handleInputChange('lastName', e.target.value)}
+                                                    className={`${inputClasses(errors.lastName)} pl-11 h-12 bg-gray-50/30`}
+                                                    placeholder="Last Name *"
+                                                />
+                                            </div>
+                                        </FormGroup>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
+                                        <FormGroup label="Email ID" error={errors.email || errors.emailVerified}>
+                                            <div className="flex flex-col sm:flex-row gap-2">
+                                                <div className="relative flex-1 group/input">
+                                                    <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                                    <input
+                                                        type="email"
+                                                        required
+                                                        disabled={isEmailVerified || otpSent}
+                                                        value={formData.email}
+                                                        onChange={(e) => handleInputChange('email', e.target.value)}
+                                                        className={`${inputClasses(errors.email || errors.emailVerified)} pl-11 h-12 bg-gray-50/30 w-full`}
+                                                        placeholder="Email Address *"
+                                                    />
+                                                </div>
+                                                {!isEmailVerified && !otpSent && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleSendOtp}
+                                                        disabled={isSendingOtp || !formData.email}
+                                                        className="w-full sm:w-auto sm:px-6 bg-emerald-600 text-white rounded-xl font-black text-xs hover:bg-emerald-700 disabled:bg-gray-200 transition-all shadow-lg shadow-emerald-500/10 uppercase tracking-widest h-12"
+                                                    >
+                                                        {isSendingOtp ? '...' : 'Verify'}
+                                                    </button>
+                                                )}
+                                                {isEmailVerified && (
+                                                    <div className="flex items-center justify-center text-emerald-600 font-bold text-sm px-4 bg-emerald-50 rounded-xl h-12">
+                                                        <CheckCircle2 size={20} className="mr-2" />
+                                                        <span>Verified</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </FormGroup>
+
+                                        <FormGroup label="Contact Number" error={errors.phone}>
+                                            <div className="flex gap-2">
+                                                <select
+                                                    value={formData.countryCode}
+                                                    onChange={(e) => handleInputChange('countryCode', e.target.value)}
+                                                    className="w-20 px-2 bg-gray-50/30 border-2 border-gray-200 rounded-xl text-sm font-black outline-none cursor-pointer hover:border-emerald-300 focus:border-emerald-500 transition-all h-12"
+                                                >
+                                                    {countries.map((c, i) => (
+                                                        <option key={`${c.code}-${i}`} value={`+${c.phone[0]}`}>
+                                                            +{c.phone[0]}
+                                                        </option>
+                                                    ))}
+                                                    {countries.length === 0 && <option value="+91">+91</option>}
+                                                </select>
+                                                <div className="relative flex-1 group/input">
+                                                    <Phone className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                                    <input
+                                                        type="tel"
+                                                        required
+                                                        value={formData.phone}
+                                                        onChange={(e) => handleInputChange('phone', e.target.value)}
+                                                        className={`${inputClasses(errors.phone)} pl-11 h-12 bg-gray-50/30`}
+                                                        placeholder="Contact Number *"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </FormGroup>
+                                    </div>
+
+                                    {otpSent && !isEmailVerified && (
+                                        <div className="p-6 bg-white rounded-xl border-2 border-dashed border-emerald-200 animate-in zoom-in-95 duration-500">
+                                            <div className="text-center mb-6">
+                                                <p className="text-sm font-black text-gray-900 tracking-tight">Enter Verification Code</p>
+                                                <p className="text-xs text-gray-500 mt-1">We've sent a 6-digit code to {formData.email}</p>
+                                            </div>
+                                            <div className="flex gap-3">
+                                                <input
+                                                    type="text"
+                                                    maxLength="6"
+                                                    value={otp}
+                                                    onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
+                                                    className="flex-1 px-4 h-12 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-emerald-500 outline-none font-black text-center tracking-[0.4em] text-xl text-emerald-600"
+                                                    placeholder="000000"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleVerifyOtp}
+                                                    disabled={isVerifyingOtp || otp.length < 6}
+                                                    className="px-6 bg-emerald-600 text-white rounded-xl font-black text-xs hover:bg-emerald-700 disabled:bg-gray-100 disabled:text-gray-400 transition-all shadow-xl shadow-emerald-500/10 h-12"
+                                                >
+                                                    {isVerifyingOtp ? '...' : 'Verify'}
+                                                </button>
+                                            </div>
+                                            <div className="mt-3 flex justify-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setOtpSent(false); setOtp(''); }}
+                                                    className="text-[11px] font-black text-emerald-600 hover:underline uppercase tracking-widest"
+                                                >
+                                                    Resend OTP
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Company Info */}
+                                    <div className="space-y-6 pt-5 border-t border-gray-100">
+                                        <FormGroup label="Company Name" error={errors.companyName}>
+                                            <div className="relative group/input">
+                                                <Building2 className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={formData.companyName}
+                                                    onChange={(e) => handleInputChange('companyName', e.target.value)}
+                                                    className={`${inputClasses(errors.companyName)} pl-11 h-12 bg-gray-50/50`}
+                                                    placeholder="Company Name *"
+                                                />
+                                            </div>
+                                        </FormGroup>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+                                            <FormGroup label="City" error={errors.city}>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={formData.city}
+                                                    onChange={(e) => handleInputChange('city', e.target.value)}
+                                                    className={`${inputClasses(errors.city)} h-12 bg-gray-50/30`}
+                                                    placeholder="City *"
+                                                />
+                                            </FormGroup>
+                                            <FormGroup label="State" error={errors.state}>
+                                                {formData.country === 'India' ? (
+                                                    <select
+                                                        required
+                                                        value={formData.state}
+                                                        onChange={(e) => handleInputChange('state', e.target.value)}
+                                                        className={`${inputClasses(errors.state)} h-12 bg-gray-50/30 w-full`}
+                                                    >
+                                                        <option value="" disabled hidden>State *</option>
+                                                        {states.map(s => <option key={s} value={s}>{s}</option>)}
+                                                    </select>
+                                                ) : (
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={formData.state}
+                                                        onChange={(e) => handleInputChange('state', e.target.value)}
+                                                        className={`${inputClasses(errors.state)} h-12 bg-gray-50/30 w-full`}
+                                                        placeholder="State/Province *"
+                                                    />
+                                                )}
+                                            </FormGroup>
+                                            <FormGroup label="PIN Code" error={errors.pincode}>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    maxLength="6"
+                                                    value={formData.pincode}
+                                                    onChange={(e) => handleInputChange('pincode', e.target.value)}
+                                                    className={`${inputClasses(errors.pincode)} h-12 bg-gray-50/30`}
+                                                    placeholder="PIN Code *"
+                                                />
+                                            </FormGroup>
+                                        </div>
+
+                                        <FormGroup label="Country">
+                                            <div className="relative group/input">
+                                                <Globe className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-emerald-500 transition-colors" size={18} />
+                                                <select
+                                                    required
+                                                    value={formData.country}
+                                                    onChange={(e) => handleInputChange('country', e.target.value)}
+                                                    className={`${inputClasses()} pl-11 h-12 bg-gray-50/50`}
+                                                >
+                                                    <option value="India">India</option>
+                                                    {countries.map((c, i) => (
+                                                        <option key={`country-${i}`} value={c.name}>{c.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </FormGroup>
+                                    </div>
+
+                                    {/* Consent */}
+                                    <div className="pt-3">
+                                        <label className="flex items-start gap-4 cursor-pointer group px-4 py-2 rounded-xl hover:bg-emerald-50/50 transition-colors">
+                                            <div className="relative flex items-center mt-1">
+                                                <input
+                                                    type="checkbox"
+                                                    required
+                                                    checked={formData.termsAccepted}
+                                                    onChange={(e) => handleInputChange('termsAccepted', e.target.checked)}
+                                                    className="w-5 h-5 rounded-md border-2 border-gray-300 text-emerald-600 focus:ring-emerald-500 transition-all cursor-pointer"
+                                                />
+                                            </div>
+                                            <span className="text-sm font-bold text-gray-700 leading-relaxed select-none">
+                                                I agree to the <Link to="/terms" className="text-emerald-800 font-black hover:underline px-1">Terms & Conditions</Link> and certify that all information is correct.
+                                            </span>
+                                        </label>
+                                    </div>
+
+                                    {/* Register Button */}
+                                    <button
+                                        type="submit"
+                                        disabled={isSubmitting}
+                                        className={`w-full h-14 mt-2 rounded-xl font-black text-white shadow-xl shadow-emerald-500/20 transform transition-all active:scale-[0.98] flex items-center justify-center gap-3 group/btn overflow-hidden relative ${isSubmitting
+                                            ? 'bg-emerald-300 cursor-not-allowed'
+                                            : `bg-emerald-600 hover:bg-emerald-700 hover:-translate-y-0.5`
+                                            }`}
+                                    >
+                                        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 transform translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-1000" />
+                                        {isSubmitting ? (
+                                            <div className="w-6 h-6 border-3 border-white/20 border-t-white rounded-full animate-spin"></div>
+                                        ) : (
+                                            <>
+                                                <span className="text-base uppercase tracking-tight">Create Partner Account</span>
+                                                <Send size={18} className="group-hover/btn:translate-x-1 transition-transform" />
+                                            </>
+                                        )}
+                                    </button>
+                                </form>
+                            </div>
+                        )}
+
+                        <div className="mt-6 flex flex-col items-center gap-4">
+                            <button
+                                type="button"
+                                onClick={handleBack}
+                                className="cursor-pointer inline-flex items-center text-sm font-black text-gray-400 hover:text-emerald-600 transition-all group scale-100 hover:scale-105"
+                            >
+                                <ArrowLeft size={18} className="mr-2 group-hover:-translate-x-1 transition-transform" />
+                                <span className="uppercase tracking-widest leading-none">Back to Website</span>
+                            </button>
+
+                            <div className="w-12 h-1 bg-gray-100 rounded-full" />
+
+                            <p className="text-gray-400 text-xs font-black uppercase tracking-[0.2em] text-center">
+                                &copy; {new Date().getFullYear()} {settings.platform_name || 'BIMI'}. All Rights Reserved.
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     );
 };
+
+/* Helper Components */
+const FormGroup = ({ label, error, children }) => (
+    <div className="space-y-1 flex-1 animate-in fade-in slide-in-from-left-2 duration-500">
+        <label className="sr-only">{label} *</label>
+        {children}
+        {error && (
+            <p className="text-red-500 text-[10px] font-black uppercase tracking-wider mt-1 ml-1 animate-bounce">{error}</p>
+        )}
+    </div>
+);
+
+const inputClasses = (error) => `
+    w-full px-4 py-2 text-sm bg-white border-2 ${error ? 'border-red-500' : 'border-gray-200 hover:border-emerald-300'}
+    rounded-xl focus:ring-4 focus:ring-emerald-500/5 focus:border-emerald-500
+    transition-all outline-none font-bold text-gray-700 placeholder:text-gray-400 placeholder:font-medium
+`;
 
 export default PartnerApplicationForm;

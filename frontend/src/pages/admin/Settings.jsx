@@ -151,15 +151,6 @@ const Settings = () => {
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">Platform Settings</h1>
                     <p className="text-gray-500 mt-1 font-medium">Control your platform's global configuration and branding.</p>
                 </div>
-                <button
-                    onClick={saveSettings}
-                    disabled={saving}
-                    className={`flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl font-black text-white shadow-xl transition-all active:scale-[0.98] ${saving ? 'bg-indigo-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5 shadow-indigo-200'
-                        }`}
-                >
-                    <Save className="w-5 h-5" />
-                    {saving ? 'Saving Changes...' : 'Save Settings'}
-                </button>
             </div>
 
             <div className="flex flex-col lg:flex-row gap-8 items-start">
@@ -712,6 +703,20 @@ const Settings = () => {
                                 </div>
                             </div>
                         )}
+                        {/* security tab content end */}
+                    </div>
+
+                    {/* Footer Actions */}
+                    <div className="px-8 py-6 bg-gray-50 border-t border-gray-100 flex justify-end">
+                        <button
+                            onClick={saveSettings}
+                            disabled={saving}
+                            className={`flex items-center justify-center gap-2 px-10 py-4 rounded-2xl font-black text-white shadow-xl transition-all active:scale-[0.98] ${saving ? 'bg-indigo-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5 shadow-indigo-200'
+                                }`}
+                        >
+                            <Save className="w-6 h-6 mr-2" />
+                            {saving ? 'Saving Changes...' : 'Save All Settings'}
+                        </button>
                     </div>
                 </main>
             </div >

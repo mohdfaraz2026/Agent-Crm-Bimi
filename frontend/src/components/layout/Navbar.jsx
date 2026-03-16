@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 
-const Navbar = ({ onMenuClick }) => {
+const Navbar = ({ onMenuClick, isSidebarPinned }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
@@ -51,7 +51,7 @@ const Navbar = ({ onMenuClick }) => {
   };
 
   return (
-    <nav className="h-16 bg-white border-b border-gray-100 fixed top-0 right-0 left-0 md:left-20 z-50 transition-all duration-300">
+    <nav className={`h-16 bg-white border-b border-gray-100 fixed top-0 right-0 left-0 ${isSidebarPinned ? 'md:left-72' : 'md:left-20'} z-50 transition-all duration-300`}>
       <div className="h-full px-4 lg:px-8 flex items-center justify-between">
         {/* Left side: Menu & Search */}
         <div className="flex items-center flex-1 max-w-xl gap-4">

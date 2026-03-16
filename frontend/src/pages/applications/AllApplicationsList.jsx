@@ -1109,17 +1109,17 @@ const AllApplicationsList = () => {
                         )}
                     </div>
 
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
                         <button
                             onClick={handleResetFilters}
-                            className="flex-1 sm:flex-none px-6 py-2.5 text-gray-500 hover:bg-gray-100 rounded-xl text-sm font-bold transition-all border border-transparent shadow-sm hover:shadow-md"
+                            className="w-full sm:w-auto px-6 py-2.5 text-gray-500 hover:bg-gray-100 rounded-xl text-sm font-bold transition-all border border-gray-200 sm:border-transparent shadow-sm hover:shadow-md"
                         >
                             Reset
                         </button>
                         <button
                             onClick={handleApplyFilters}
                             disabled={loading}
-                            className="flex-1 sm:flex-none px-8 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-bold hover:bg-primary-700 transition-all shadow-lg hover:shadow-primary-200 flex items-center justify-center gap-2 group"
+                            className="w-full sm:px-8 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-bold hover:bg-primary-700 transition-all shadow-lg hover:shadow-primary-200 flex items-center justify-center gap-2 group"
                         >
                             {loading ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} className="group-hover:scale-110 transition-transform" />}
                             Apply Filters

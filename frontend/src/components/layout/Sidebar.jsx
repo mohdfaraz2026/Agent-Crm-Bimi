@@ -171,6 +171,14 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/application-stages", label: "Stages" },
             ],
           },
+          {
+            label: "Policies",
+            icon: FiFileText,
+            activePrefixes: ["/policies"],
+            subItems: [
+              { path: "/policies/terms", label: "Terms" },
+            ],
+          },
           { path: "/admin/mail-signatures", icon: FiFileText, label: "Mail Signatures" },
           { path: "/settings", icon: FiSettings, label: "Settings" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
@@ -286,6 +294,14 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ],
           },
           { path: "/roles-permissions", icon: FiShield, label: "Roles & Permissions" },
+          {
+            label: "Policies",
+            icon: FiFileText,
+            activePrefixes: ["/policies"],
+            subItems: [
+              { path: "/policies/terms", label: "Terms" },
+            ],
+          },
           { path: "/admin/mail-signatures", icon: FiFileText, label: "Mail Signatures" },
           { path: "/settings", icon: FiSettings, label: "Settings" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
@@ -484,7 +500,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         `}
       >
         {/* Logo */}
-        <div className="h-20 flex items-center px-4 border-b border-sidebar-border shrink-0 overflow-hidden justify-center relative">
+        <div className="h-20 flex items-center px-4 border-b border-sidebar-border shrink-0 overflow-hidden justify-center relative bg-white">
           {/* Expanded Logo/Text - Crossfade */}
           <div className={`transition-all duration-300 flex items-center justify-center ${isExpanded ? 'opacity-100' : 'opacity-0 invisible scale-95'}`}>
             {logoLight && !logoError ? (
@@ -497,7 +513,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ) : (
               <div className="flex items-center space-x-3 px-4">
                 <h1
-                  style={{ color: settings?.theme_sidebar_text || '#FFFFFF' }}
+                  style={{ color: '#111827' }}
                   className="text-xl font-black tracking-tight uppercase whitespace-nowrap"
                 >
                   {settings?.platform_name}
@@ -508,8 +524,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
           {/* Collapsed Letter Avatar - Crossfade */}
           <div className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${!isExpanded ? 'opacity-100 scale-100' : 'opacity-0 invisible scale-75'}`}>
-            <div className="h-10 w-10 rounded-xl bg-sidebar-hover-bg flex items-center justify-center border border-sidebar-border shadow-inner">
-              <span className="text-xl font-black text-sidebar-hover-text">
+            <div className="h-10 w-10 rounded-xl bg-gray-50 flex items-center justify-center border border-gray-200 shadow-inner">
+              <span className="text-xl font-black text-emerald-600">
                 {settings?.platform_name?.charAt(0).toUpperCase() || 'B'}
               </span>
             </div>
@@ -518,7 +534,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {/* Pin button — absolute to prevent layout shift */}
           <button
             onClick={() => onPinToggle && onPinToggle(!isSidebarPinned)}
-            className={`absolute right-4 p-1.5 rounded-lg text-sidebar-icon hover:text-sidebar-hover-text hover:bg-sidebar-hover-bg transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 invisible'}`}
+            className={`absolute right-4 p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 invisible'}`}
             title={isSidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open'}
           >
             {isSidebarPinned ? <TbPinnedFilled size={18} /> : <TbPinned size={18} />}

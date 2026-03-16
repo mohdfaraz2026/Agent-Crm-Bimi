@@ -432,3 +432,65 @@ h4 {
 .input-premium:focus {
   @apply bg-white border-primary-500 ring-4 ring-primary-500/10;
 }
+
+/* Agent Register Theme Tuning */
+.agent-register-theme {
+  --agent-accent: oklch(0.51 0.26 276.94);
+  /* background-color: #f0f7ff; */
+background: radial-gradient(circle at 20% 20%, rgba(99,102,241,0.15), transparent 40%),
+            radial-gradient(circle at 80% 80%, rgba(139,92,246,0.15), transparent 40%),
+            linear-gradient(135deg, #eef2ff, #e0e7ff);
+}
+
+.agent-register-theme .text-xs {
+  font-size: 0.82rem;
+}
+
+.agent-register-theme .text-sm {
+  font-size: 0.94rem;
+}
+
+.agent-register-theme .text-emerald-600,
+.agent-register-theme .text-emerald-700,
+.agent-register-theme .text-emerald-800 {
+  color: var(--agent-accent) !important;
+}
+
+.agent-register-theme .bg-emerald-600,
+.agent-register-theme .bg-emerald-700 {
+  background-color: var(--agent-accent) !important;
+}
+
+.agent-register-theme .hover\:bg-emerald-700:hover {
+  background-color: var(--agent-accent) !important;
+  filter: brightness(0.94);
+}
+
+.agent-register-theme .bg-emerald-300 {
+  background-color: color-mix(in oklab, var(--agent-accent) 45%, white) !important;
+}
+
+.agent-register-theme .bg-emerald-50,
+.agent-register-theme .bg-emerald-100\/40,
+.agent-register-theme .hover\:bg-emerald-50\/50:hover {
+  background-color: color-mix(in oklab, var(--agent-accent) 10%, white) !important;
+}
+
+.agent-register-theme .border-emerald-200,
+.agent-register-theme .hover\:border-emerald-300:hover,
+.agent-register-theme .focus\:border-emerald-500:focus {
+  border-color: var(--agent-accent) !important;
+}
+
+.agent-register-theme .focus\:ring-emerald-500\/5:focus,
+.agent-register-theme .focus\:ring-emerald-500:focus {
+  --tw-ring-color: color-mix(in oklab, var(--agent-accent) 30%, transparent) !important;
+}
+
+.agent-register-theme .text-gray-400 {
+  color: #4b5563 !important;
+}
+
+.agent-register-theme .text-gray-500 {
+  color: #374151 !important;
+}
