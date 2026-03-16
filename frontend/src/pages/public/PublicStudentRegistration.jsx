@@ -43,6 +43,48 @@ const PublicStudentRegistration = () => {
     const { countries: countriesData, phoneCodes: phoneCode, loading: countriesLoading } = useCountries();
 
     const [isLoginPage, setIsLoginPage] = useState(false);
+
+    // SEO and OG Tags
+    useEffect(() => {
+        const title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
+        const description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
+        const ogImage = window.location.origin + "/og-image/Student.jpeg";
+        const currentUrl = window.location.href;
+
+        // Set Title
+        document.title = title;
+
+        // Helper to set or update meta tags
+        const setMetaTag = (property, content, attr = 'property') => {
+            let element = document.querySelector(`meta[${attr}="${property}"]`);
+            if (!element) {
+                element = document.createElement('meta');
+                element.setAttribute(attr, property);
+                document.head.appendChild(element);
+            }
+            element.setAttribute('content', content);
+        };
+
+        // Standard SEO
+        setMetaTag('description', description, 'name');
+
+        // Open Graph tags
+        setMetaTag('og:title', title);
+        setMetaTag('og:description', description);
+        setMetaTag('og:image', ogImage);
+        setMetaTag('og:url', currentUrl);
+        setMetaTag('og:type', 'website');
+
+        // Twitter tags
+        setMetaTag('twitter:card', 'summary_large_image', 'name');
+        setMetaTag('twitter:title', title, 'name');
+        setMetaTag('twitter:description', description, 'name');
+        setMetaTag('twitter:image', ogImage, 'name');
+
+        return () => {
+            document.title = settings?.platform_name;
+        };
+    }, [settings?.platform_name]);
     const [loginData, setLoginData] = useState({ email: '', password: '', role: ROLES.STUDENT });
 
     const [currentStep, setCurrentStep] = useState(1);

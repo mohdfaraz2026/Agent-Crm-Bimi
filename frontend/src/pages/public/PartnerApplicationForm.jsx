@@ -24,6 +24,49 @@ const PartnerApplicationForm = () => {
     const settings = useSelector(selectSettings);
     const { loading: loginLoading, error: loginError } = useSelector((state) => state.auth);
 
+    // SEO and OG Tags
+    useEffect(() => {
+        const title = "Become an Authorized Recruitment Partner for BIMI University (Kyrgyzstan)";
+        const description = "Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.";
+        const ogImage = window.location.origin + "/og-image/Agent.jpeg";
+        const currentUrl = window.location.href;
+
+        // Set Title
+        document.title = title;
+
+        // Helper to set or update meta tags
+        const setMetaTag = (property, content, attr = 'property') => {
+            let element = document.querySelector(`meta[${attr}="${property}"]`);
+            if (!element) {
+                element = document.createElement('meta');
+                element.setAttribute(attr, property);
+                document.head.appendChild(element);
+            }
+            element.setAttribute('content', content);
+        };
+
+        // Standard SEO
+        setMetaTag('description', description, 'name');
+
+        // Open Graph tags
+        setMetaTag('og:title', title);
+        setMetaTag('og:description', description);
+        setMetaTag('og:image', ogImage);
+        setMetaTag('og:url', currentUrl);
+        setMetaTag('og:type', 'website');
+
+        // Twitter tags
+        setMetaTag('twitter:card', 'summary_large_image', 'name');
+        setMetaTag('twitter:title', title, 'name');
+        setMetaTag('twitter:description', description, 'name');
+        setMetaTag('twitter:image', ogImage, 'name');
+
+        return () => {
+            // Optional: reset on unmount if needed
+            document.title = settings?.platform_name;
+        };
+    }, [settings?.platform_name]);
+
     const [isLoginPage, setIsLoginPage] = useState(false);
     const [loginData, setLoginData] = useState({ email: '', password: '', role: ROLES.AGENT });
 
