@@ -171,8 +171,29 @@ export const hasPermission = (user, permission) => {
 };
 
 /**
- * Debounce function
+ * Construct full URL for a document or asset
  */
+export const getFullUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('http')) return url;
+
+  let backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  // Remove trailing /api or /api/
+  backendUrl = backendUrl.replace(/\/api\/?$/, '');
+
+  // Normalize path: remove leading slashes
+  let cleanPath = url.replace(/^\/+/, '');
+  
+  // Ensure 'uploads/' prefix is present for normalized backend paths
+  if (!cleanPath.startsWith('uploads/') && !cleanPath.startsWith('upload/')) {
+    if (cleanPath.startsWith('documents/')) {
+      cleanPath = `uploads/${cleanPath}`;
+    }
+  }
+
+  return `${backendUrl}/${cleanPath}`;
+};
+
 export const debounce = (func, delay) => {
   let timeoutId;
   return (...args) => {
@@ -201,4 +222,5 @@ export default {
   hasRole,
   hasPermission,
   debounce,
+  getFullUrl,
 };

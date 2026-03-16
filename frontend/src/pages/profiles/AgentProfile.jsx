@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from 'react';
+import { getFullUrl } from "../../utils/helpers";
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -133,9 +134,10 @@ const AgentProfile = () => {
         }
     }, [user?.id, user?._id, user?.agent_id, user?.role]);
 
+    const requiredDocs = ['idProof', 'companyLicence', 'agentPhoto', 'companyPhoto', 'identityDocument', 'companyRegistration', 'resume'];
+    
     useEffect(() => {
         if (agentData) {
-            const requiredDocs = ['idProof', 'companyLicence', 'agentPhoto', 'companyPhoto', 'identityDocument', 'companyRegistration', 'resume'];
             const uploadedDocs = agentData.documents ? Object.keys(agentData.documents).filter(k => agentData.documents[k]) : [];
             const missing = requiredDocs.filter(doc => !uploadedDocs.includes(doc));
             setMissingDocs(missing);
@@ -157,27 +159,6 @@ const AgentProfile = () => {
         }
     };
 
-    // Construct backend URL helper
-    const getFullUrl = (url) => {
-        if (!url || typeof url !== 'string') return '';
-        if (url.startsWith('http')) return url;
-        const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '');
-
-        // If the url already contains 'uploads/' and we are appending to a base that will serve from /uploads
-        // we need to be careful. In server.js, /uploads is mapped to the uploads folder.
-        // If url is "uploads/documents/...", then backendUrl + url = "...:5000/uploads/documents/..."
-        // BUT if server.js maps /uploads to backend/uploads, then "...:5000/uploads/..." looks for backend/uploads/...
-        // So if url starts with "uploads/", we should strip it IF the backendUrl doesn't already end with it or if we want to be safe.
-        // Actually, the most reliable way is to ensure we don't have double /uploads/
-        let cleanUrl = url;
-        if (url.startsWith('uploads/')) {
-            cleanUrl = url.substring(8); // remove 'uploads/'
-        } else if (url.startsWith('/uploads/')) {
-            cleanUrl = url.substring(9); // remove '/uploads/'
-        }
-
-        return `${backendUrl}/uploads/${cleanUrl.startsWith('/') ? cleanUrl.substring(1) : cleanUrl}`;
-    };
 
     const getScrollContainer = () => {
         // Target the main layout container which has overflow-y-auto
@@ -358,7 +339,7 @@ const AgentProfile = () => {
         { id: 'company', label: 'Company', icon: Building },
         { id: 'business', label: 'Metrics', icon: TrendingUp },
         { id: 'expertise', label: 'Expertise', icon: Award },
-        { id: 'documents', label: 'Documents', icon: FileText },
+        ...(user?.role !== ROLES.AGENT_STAFF ? [{ id: 'documents', label: 'Documents', icon: FileText }] : []),
     ];
 
     const getStatusColor = (status) => {
@@ -990,19 +971,21 @@ const AgentProfile = () => {
                     </div>
 
                     {/* Section: Documents */}
-                    <div ref={sectionRefs.documents} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                        <SectionHeader
-                            title="Verification Vault"
-                            icon={FileText}
-                        />
-                        <div className="p-8">
-                            <AgentDocumentUpload
-                                agent={agentData}
-                                onUploadSuccess={() => fetchAgentProfile(agentData._id || agentData.id)}
-                                isAdmin={false}
+                    {user?.role !== ROLES.AGENT_STAFF && (
+                        <div ref={sectionRefs.documents} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                            <SectionHeader
+                                title="Verification Vault"
+                                icon={FileText}
                             />
+                            <div className="p-8">
+                                <AgentDocumentUpload
+                                    agent={agentData}
+                                    onUploadSuccess={() => fetchAgentProfile(agentData._id || agentData.id)}
+                                    isAdmin={false}
+                                />
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </div>
             </div>
         </div>

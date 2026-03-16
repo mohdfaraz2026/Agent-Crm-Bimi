@@ -10,9 +10,10 @@ import {
 import { Search, Check, User, Mail, Shield, X, Users } from 'lucide-react';
 import axios from 'axios';
 import apiClient from '../../../services/apiClient';
-import { toast } from 'react-hot-toast';
+import { useToast } from '../../../components/ui/toast';
 
 const AgentAssignmentModal = ({ open, onOpenChange, selectedUniversityIds, onAssignmentComplete }) => {
+    const toast = useToast();
     const [agents, setAgents] = useState([]);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');

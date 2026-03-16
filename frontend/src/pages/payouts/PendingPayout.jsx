@@ -4,7 +4,7 @@ import {
     FiRefreshCw, FiDollarSign, FiUser, FiChevronDown, FiChevronUp,
     FiAlertCircle, FiSearch, FiCheckCircle, FiFileText, FiUsers, FiUpload
 } from 'react-icons/fi';
-import { toast } from 'react-hot-toast';
+import { useToast } from '../../components/ui/toast';
 import PageHeader from '../../components/layout/PageHeader';
 import commissionPayoutService from '../../services/commissionPayoutService';
 import {
@@ -248,6 +248,7 @@ const AgentGroup = ({ group, onPay, processingId, userRole }) => {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 const PendingPayout = () => {
+    const toast = useToast();
     const { user } = useSelector((state) => state.auth);
     const userRole = user?.role;
     const isAdmin = userRole === ROLES.SUPER_ADMIN || userRole === ROLES.ADMIN;

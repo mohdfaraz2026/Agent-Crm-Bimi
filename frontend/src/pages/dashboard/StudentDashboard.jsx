@@ -7,11 +7,12 @@ import {
   Calendar, BookOpen, TrendingUp,
   ChevronRight, Mail, Globe
 } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { useToast } from "../../components/ui/toast";
 import apiClient from '../../services/apiClient';
 import ProgramDetailsModal from '../../components/students/ProgramDetailsModal';
 
 const StudentDashboard = () => {
+  const toast = useToast();
   const navigate = useNavigate();
   const { user } = useSelector(state => state.auth);
   const [loading, setLoading] = useState(true);

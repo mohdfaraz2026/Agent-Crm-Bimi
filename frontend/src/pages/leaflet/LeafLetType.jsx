@@ -8,7 +8,8 @@ import {
     FiCheckCircle, FiChevronRight, FiX,
     FiTrash2, FiEdit, FiEye, FiFile, FiUsers,
     FiRefreshCw, FiAlignLeft, FiDownload, FiCopy,
-    FiSearch, FiFileText, FiChevronDown, FiDatabase
+    FiSearch, FiFileText, FiChevronDown, FiDatabase,
+    FiActivity, FiInbox, FiUserPlus, FiExternalLink, FiGrid, FiList, FiTag, FiFolder
 } from "react-icons/fi";
 import PageHeader from "../../components/layout/PageHeader";
 import { useToast } from "../../components/ui/toast";
@@ -16,6 +17,9 @@ import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
+import {
+    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "../../components/ui/dialog";
 
 const SIDEBAR_ITEMS = [
     { id: "type", label: "Document Type", icon: <FiLayers />, color: "purple" },
@@ -44,7 +48,7 @@ const LeafLetType = () => {
     const [loadingCpCountries, setLoadingCpCountries] = useState(false);
     const [loadingUnis, setLoadingUnis] = useState(false);
     const [uploadCascade, setUploadCascade] = useState({ country: "", universityId: "", universityName: "", type: "" });
-    const [uploadFields, setUploadFields] = useState({ title: "", file: null, url: "" });
+    const [uploadFields, setUploadFields] = useState({ title: "", file: null });
     const [uploading, setUploading] = useState(false);
 
     // -- View All Filters --
@@ -54,7 +58,8 @@ const LeafLetType = () => {
     // -- Edit / Delete --
     const [deleteItem, setDeleteItem] = useState(null); // {type, id, label}
     const [editItem, setEditItem] = useState(null); // { type, id, name, data }
-    const [editForm, setEditForm] = useState({ name: "", title: "" });
+    const [editForm, setEditForm] = useState({ name: "", title: "", file: null, url: "" });
+    const editFileRef = React.useRef(null);
 
     // Sync editForm when editItem changes
     useEffect(() => {
@@ -62,7 +67,9 @@ const LeafLetType = () => {
             setEditForm({
                 name: editItem.name || "",
                 title: editItem.data?.title || "",
+                file: null,
             });
+            if (editFileRef.current) editFileRef.current.value = "";
         }
     }, [editItem]);
 
@@ -124,15 +131,10 @@ const LeafLetType = () => {
         } catch (err) { toast.error(err?.response?.data?.message || "Failed"); }
     };
 
-    const selectedUpId = useMemo(() => {
-        if (!uploadCascade.universityId || !uploadCascade.type) return null;
-        return `custom_uni_${uploadCascade.universityId}`;
-    }, [uploadCascade]);
-
     const handleUpload = async (e) => {
         e.preventDefault();
-        if (!uploadFields.file && !uploadFields.url.trim()) {
-            toast.error("Please attach a file or enter a URL");
+        if (!uploadFields.file) {
+            toast.error("Please attach a file");
             return;
         }
 
@@ -147,7 +149,6 @@ const LeafLetType = () => {
             const fd = new FormData();
             fd.append("title", uploadFields.title || uploadFields.file?.name || "Document");
             if (uploadFields.file) fd.append("file", uploadFields.file);
-            if (uploadFields.url.trim()) fd.append("url", uploadFields.url.trim());
 
             const typeObj = types.find(t => (t._id || t.id) === uploadCascade.type);
             if (typeObj) {
@@ -160,13 +161,31 @@ const LeafLetType = () => {
 
             await leafletService.createLeaflet(upId, fd);
             toast.success("Document uploaded");
-            setUploadFields({ title: "", file: null, url: "" });
+            setUploadFields({ title: "", file: null });
             setUploadCascade({ country: "", universityId: "", universityName: "", type: "" });
             const fi = document.getElementById("main-file-upload");
             if (fi) fi.value = "";
             await fetchAll();
-        } catch { toast.error("Upload failed"); }
+        } catch (err) { toast.error(err?.response?.data?.message || "Upload failed"); }
         finally { setUploading(false); }
+    };
+
+    const confirmUpdate = async (e) => {
+        if (e) e.preventDefault();
+        if (!editItem) return;
+        try {
+            if (editItem.type === 'type') {
+                await leafletService.updateLeafletType(editItem.id, { name: editForm.name });
+            } else if (editItem.type === 'doc') {
+                const fd = new FormData();
+                fd.append('title', editForm.title);
+                if (editForm.file) fd.append('file', editForm.file);
+                await leafletService.updateLeaflet(editItem.id, fd);
+            }
+            toast.success('Updated successfully');
+            setEditItem(null);
+            await fetchAll();
+        } catch (err) { toast.error(err?.response?.data?.message || 'Update failed'); }
     };
 
     const confirmDelete = async () => {
@@ -178,18 +197,6 @@ const LeafLetType = () => {
             await fetchAll();
         } catch (err) { toast.error(err?.response?.data?.message || "Delete failed"); }
         finally { setDeleteItem(null); }
-    };
-
-    const confirmUpdate = async (e) => {
-        if (e) e.preventDefault();
-        if (!editItem) return;
-        try {
-            if (editItem.type === "type") await leafletService.updateLeafletType(editItem.id, { name: editForm.name });
-            else if (editItem.type === "doc") await leafletService.updateLeaflet(editItem.id, { title: editForm.title });
-            toast.success("Updated successfully");
-            setEditItem(null);
-            await fetchAll();
-        } catch (err) { toast.error(err?.response?.data?.message || "Update failed"); }
     };
 
     // Filtered recent docs for the "Recent Uploads" table
@@ -265,6 +272,7 @@ const LeafLetType = () => {
                 ))}
             </div>
 
+            {/* -- 3 Tabs -- */}
             <div className="flex gap-1 bg-white border border-slate-200 rounded-lg p-1 mb-6 w-full sm:w-fit overflow-x-auto shadow-sm no-scrollbar">
                 {[
                     { id: "forms", label: "Forms", icon: <FiAlignLeft size={14} /> },
@@ -287,19 +295,30 @@ const LeafLetType = () => {
                 <div className="flex flex-col lg:flex-row gap-5 min-h-[500px]">
                     <div className="w-full lg:w-56 flex-shrink-0">
                         <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden flex lg:flex-col overflow-x-auto no-scrollbar">
-                            {SIDEBAR_ITEMS.map((item) => (
-                                <button
-                                    key={item.id}
-                                    onClick={() => setActiveSidebar(item.id)}
-                                    className={`lg:w-full flex items-center gap-3 px-4 py-3.5 text-sm font-semibold transition-all border-b-2 lg:border-b-0 lg:border-l-4 whitespace-nowrap ${activeSidebar === item.id
-                                        ? "border-indigo-600 bg-indigo-50 text-indigo-700 font-bold"
-                                        : "border-transparent text-slate-600 hover:bg-slate-50"
-                                        }`}
-                                >
-                                    <span className={`p-1.5 rounded-lg bg-${item.color}-50 text-${item.color}-600`}>{item.icon}</span>
-                                    <span>{item.label}</span>
-                                </button>
-                            ))}
+                            {SIDEBAR_ITEMS.map((item) => {
+                                const colorMap = {
+                                    blue: "bg-indigo-50 text-indigo-600",
+                                    indigo: "bg-indigo-50 text-indigo-600",
+                                    purple: "bg-purple-50 text-purple-600",
+                                    cyan: "bg-cyan-50 text-cyan-600",
+                                    emerald: "bg-emerald-50 text-emerald-600",
+                                    amber: "bg-amber-50 text-amber-600",
+                                };
+                                const active = activeSidebar === item.id;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        onClick={() => setActiveSidebar(item.id)}
+                                        className={`lg:w-full flex items-center gap-3 px-4 py-3.5 text-sm font-semibold transition-all border-b-2 lg:border-b-0 lg:border-l-4 whitespace-nowrap ${active
+                                            ? "border-indigo-600 bg-indigo-50 text-indigo-700 font-bold"
+                                            : "border-transparent text-slate-600 hover:bg-slate-50"
+                                            }`}
+                                    >
+                                        <span className={`p-1.5 rounded-lg ${colorMap[item.color]}`}>{item.icon}</span>
+                                        <span className="lg:block text-base">{item.label}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
 
@@ -313,99 +332,103 @@ const LeafLetType = () => {
                                         <FiPlus size={14} /> Add
                                     </button>
                                 </form>
-                                <div className="overflow-x-auto rounded-lg border border-slate-100">
-                                    <table className="w-full text-sm text-left">
-                                        <thead className="bg-slate-50">
-                                            <tr>
-                                                <th className="px-4 py-3 text-[10px] font-black uppercase text-slate-400">#</th>
-                                                <th className="px-4 py-3 text-[10px] font-black uppercase text-slate-400">Type Name</th>
-                                                <th className="px-4 py-3 text-[10px] font-black uppercase text-slate-400">Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-50">
-                                            {types.map((t, i) => (
-                                                <tr key={t._id} className="hover:bg-slate-50/50">
-                                                    <td className="px-4 py-3">{i + 1}</td>
-                                                    <td className="px-4 py-3 font-semibold">{t.name}</td>
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex gap-1">
-                                                            <button onClick={() => setEditItem({ type: "type", id: t._id, name: t.name })} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"><FiEdit size={13} /></button>
-                                                            <button onClick={() => setDeleteItem({ type: "type", id: t._id, label: t.name })} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"><FiTrash2 size={13} /></button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                            {types.length === 0 && (
-                                                <tr><td colSpan="3" className="px-4 py-8 text-center text-slate-400">No document types found</td></tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <DataTable
+                                    columns={["#", "Type Name", "Actions"]}
+                                    rows={types.map((t, i) => [
+                                        i + 1, t.name,
+                                        <div key="act" className="flex items-center gap-2">
+                                            <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
+                                            <button onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name })} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><FiTrash2 size={16} /></button>
+                                        </div>
+                                    ])}
+                                />
                             </FormSection>
                         )}
 
                         {activeSidebar === "upload" && (
                             <FormSection title="Upload Document" icon={<FiUploadCloud />}>
                                 <form onSubmit={handleUpload} className="space-y-5">
+                                    {/* Cascade Row */}
                                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                                         <div>
-                                            <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Country</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 mb-1 block">Country {loadingCpCountries && <FiRefreshCw className="inline animate-spin ml-1 text-slate-400" size={10} />}</label>
                                             <select value={uploadCascade.country}
                                                 onChange={e => setUploadCascade({ country: e.target.value, universityId: "", universityName: "", type: "" })}
-                                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 appearance-none">
                                                 <option value="">Select Country</option>
                                                 {cpCountries.map(c => <option key={c} value={c}>{c}</option>)}
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">University</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 mb-1 block">University {loadingUnis && <FiRefreshCw className="inline animate-spin ml-1 text-slate-400" size={10} />}</label>
                                             <select value={uploadCascade.universityId}
                                                 onChange={e => {
                                                     const uni = cpUniversities.find(u => (u._id || u.id) === e.target.value);
                                                     setUploadCascade(p => ({ ...p, universityId: e.target.value, universityName: uni?.university_name || "" }));
                                                 }}
                                                 disabled={!uploadCascade.country || loadingUnis}
-                                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 appearance-none disabled:opacity-50">
                                                 <option value="">Select University</option>
                                                 {cpUniversities.map(u => <option key={u._id || u.id} value={u._id || u.id}>{u.university_name}</option>)}
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Doc Type</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 mb-1 block">Doc Type</label>
                                             <select value={uploadCascade.type}
                                                 onChange={e => setUploadCascade(p => ({ ...p, type: e.target.value }))}
                                                 disabled={!uploadCascade.universityId}
-                                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 appearance-none disabled:opacity-50">
                                                 <option value="">Select Type</option>
                                                 {types.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
                                             </select>
                                         </div>
                                     </div>
 
+                                    {/* Path display */}
+                                    {uploadCascade.country && (
+                                        <div className="flex items-center gap-2 flex-wrap p-3 bg-slate-50 rounded-lg">
+                                            {[uploadCascade.country, uploadCascade.universityName,
+                                            types.find(t => (t._id || t.id) === uploadCascade.type)?.name,
+                                            ].filter(Boolean).map((p, i, arr) => (
+                                                <React.Fragment key={i}>
+                                                    <span className="px-3 py-1 bg-indigo-50 border border-blue-100 text-indigo-700 rounded-lg text-xs font-bold">{p}</span>
+                                                    {i < arr.length - 1 && <FiChevronRight className="text-slate-300" size={12} />}
+                                                </React.Fragment>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* Upload fields */}
                                     {uploadCascade.universityId && uploadCascade.type && (
-                                        <div className="space-y-3 pt-3 border-t border-slate-100">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <div className="space-y-4 pt-3 border-t border-slate-100">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <div>
-                                                    <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Title</label>
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 mb-1 block">Title</label>
                                                     <input type="text" placeholder="Document title..." value={uploadFields.title}
                                                         onChange={e => setUploadFields(p => ({ ...p, title: e.target.value }))}
-                                                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm" />
+                                                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/20 focus:bg-white transition-all" />
                                                 </div>
                                                 <div>
-                                                    <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">File</label>
-                                                    <input id="main-file-upload" type="file" onChange={e => setUploadFields(p => ({ ...p, file: e.target.files[0] }))}
-                                                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm" />
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 mb-1 block">Physical File Asset</label>
+                                                    <div className="relative group">
+                                                        <input id="main-file-upload" type="file"
+                                                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                                                            onChange={e => setUploadFields(p => ({ ...p, file: e.target.files[0] }))}
+                                                            className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                                                        <div className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${uploadFields.file ? "bg-indigo-50 border-blue-300 text-indigo-700 font-bold" : "bg-slate-50 border-slate-200 text-slate-400"}`}>
+                                                            <FiFile size={14} />
+                                                            <span className="truncate">{uploadFields.file?.name || "Choose file..."}</span>
+                                                            {uploadFields.file && <div className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-pulse ml-auto" />}
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
-                                            <div>
-                                                <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">URL (Optional)</label>
-                                                <input type="url" placeholder="https://..." value={uploadFields.url}
-                                                    onChange={e => setUploadFields(p => ({ ...p, url: e.target.value }))}
-                                                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm" />
-                                            </div>
-                                            <div className="flex justify-end">
-                                                <button type="submit" disabled={uploading} className="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-bold text-sm hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2">
-                                                    {uploading ? <FiRefreshCw className="animate-spin" /> : <FiCheckCircle />}
+                                            {!uploadFields.file && (
+                                                <p className="text-xs text-amber-500 font-bold italic">⚠ Please attach a physical file.</p>
+                                            )}
+                                            <div className="flex justify-end pt-2">
+                                                <button type="submit" disabled={uploading || !uploadFields.file} className="px-10 py-2.5 bg-indigo-600 text-white rounded-lg font-black text-xs uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-indigo-100 active:scale-95 transition-all">
+                                                    {uploading ? <FiRefreshCw className="animate-spin" size={14} /> : <FiUploadCloud size={14} />}
                                                     {uploading ? "Uploading..." : "Publish Leaflet"}
                                                 </button>
                                             </div>
@@ -415,57 +438,45 @@ const LeafLetType = () => {
 
                                 {/* Recent Uploads Table */}
                                 <div className="mt-8 pt-6 border-t border-slate-100">
-                                    <p className="text-sm font-black text-slate-700 mb-4 flex items-center gap-2">
-                                        Recent Uploads
-                                        <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full">{filteredRecentDocs.length}</span>
-                                    </p>
-
-                                    <div className="overflow-x-auto rounded-lg border border-slate-100">
-                                        <table className="w-full text-sm text-left">
-                                            <thead>
-                                                <tr className="bg-slate-50 border-b border-slate-100">
-                                                    {["#", "Title", "Country", "University", "Type", "File", "Actions"].map(h => (
-                                                        <th key={h} className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400">{h}</th>
-                                                    ))}
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-slate-50">
-                                                {filteredRecentDocs.map((doc, i) => {
-                                                    const fileUrl = doc.fileUrl?.startsWith('http')
-                                                        ? doc.fileUrl
-                                                        : `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}`;
-                                                    return (
-                                                        <tr key={doc._id} className="hover:bg-slate-50/60 transition-colors">
-                                                            <td className="px-4 py-4 text-slate-400 font-bold text-xs">{i + 1}</td>
-                                                            <td className="px-4 py-4 text-slate-700 font-bold max-w-[150px] truncate">{doc.title}</td>
-                                                            <td className="px-4 py-4 text-slate-600 text-xs">{doc.university_program_id?.country || doc._upCountry || "—"}</td>
-                                                            <td className="px-4 py-4 text-slate-600 text-xs truncate max-w-[150px]">{doc.university_program_id?.name || doc._upName || "—"}</td>
-                                                            <td className="px-4 py-4">
-                                                                <span className="px-2 py-0.5 bg-purple-50 text-purple-600 rounded-md text-[10px] font-bold border border-purple-100 uppercase tracking-widest">{doc.document_type || "—"}</span>
-                                                            </td>
-                                                            <td className="px-4 py-4">
-                                                                <div className="flex gap-2">
-                                                                    <a href={fileUrl} target="_blank" rel="noreferrer" className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm"><FiEye size={12} /></a>
-                                                                    <button onClick={() => { navigator.clipboard.writeText(fileUrl); toast.success("URL Copied"); }} className="p-1.5 bg-slate-50 text-slate-400 rounded-lg hover:bg-indigo-50 hover:text-indigo-600 transition-all border border-slate-100"><FiCopy size={12} /></button>
-                                                                </div>
-                                                            </td>
-                                                            <td className="px-4 py-4">
-                                                                {isAdmin && (
-                                                                    <div className="flex gap-1">
-                                                                        <button onClick={() => setEditItem({ type: "doc", id: doc._id, name: doc.title, data: doc })} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={13} /></button>
-                                                                        <button onClick={() => setDeleteItem({ type: "doc", id: doc._id, label: doc.title })} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><FiTrash2 size={13} /></button>
-                                                                    </div>
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                                {filteredRecentDocs.length === 0 && (
-                                                    <tr><td colSpan="7" className="px-4 py-8 text-center text-slate-400 italic">No recent documents found</td></tr>
-                                                )}
-                                            </tbody>
-                                        </table>
+                                    <div className="flex items-center justify-between mb-4">
+                                        <p className="text-sm font-black text-slate-700 flex items-center gap-2 uppercase tracking-wide">
+                                            Recent Activity
+                                            <CountBadge count={filteredRecentDocs.length} />
+                                        </p>
                                     </div>
+
+                                    <DataTable
+                                        columns={["#", "Title", "Country", "University", "Type", "Asset", "Actions"]}
+                                        rows={filteredRecentDocs.map((doc, i) => {
+                                            const fileUrl = doc.fileUrl
+                                                ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}`
+                                                : null;
+
+                                            return [
+                                                <span key="index" className="text-slate-400 font-bold">{i + 1}</span>,
+                                                <span key="title" className="text-slate-800 font-bold">{doc.title}</span>,
+                                                <span key="country" className="text-slate-500 font-semibold">{doc.university_program_id?.country || doc._upCountry || "—"}</span>,
+                                                <span key="uni" className="text-slate-600 font-bold truncate max-w-[150px] inline-block">{doc.university_program_id?.name || doc._upName || "—"}</span>,
+                                                <span key="type" className="px-2 py-0.5 bg-purple-50 text-purple-600 rounded-md text-[10px] font-bold border border-purple-100 uppercase tracking-widest">{doc.document_type || "—"}</span>,
+                                                <div key="asset" className="flex items-center gap-2">
+                                                    {fileUrl ? (
+                                                        <>
+                                                            <a href={fileUrl} target="_blank" rel="noreferrer" className="p-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm" title="View"><FiEye size={14} /></a>
+                                                            <button onClick={() => { navigator.clipboard.writeText(fileUrl); toast.success("URL Copied"); }} className="p-2 bg-slate-50 text-slate-400 rounded-lg hover:bg-indigo-50 hover:text-indigo-600 transition-all border border-slate-100 shadow-sm" title="Copy Link"><FiCopy size={14} /></button>
+                                                        </>
+                                                    ) : <span className="text-slate-300 text-[10px] italic">No asset</span>}
+                                                </div>,
+                                                <div key="act" className="flex items-center gap-2">
+                                                    {isAdmin && (
+                                                        <>
+                                                            <button onClick={() => setEditItem({ type: "doc", id: doc._id, name: doc.title, data: doc })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Edit"><FiEdit size={16} /></button>
+                                                            <button onClick={() => setDeleteItem({ type: "doc", id: doc._id, label: doc.title })} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Delete"><FiTrash2 size={16} /></button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            ];
+                                        })}
+                                    />
                                 </div>
                             </FormSection>
                         )}
@@ -566,67 +577,194 @@ const LeafLetType = () => {
                 </div>
             )}
 
-            {deleteItem && (
-                <AlertDialog open={!!deleteItem} onOpenChange={() => setDeleteItem(null)}>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                            <AlertDialogDescription>This will permanently delete the {deleteItem.type} "<strong>{deleteItem.label}</strong>".</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={confirmDelete} className="bg-red-600 hover:bg-red-700">Delete</AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            )}
+            {/* -- Unified Modals -- */}
 
-            {editItem && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-                        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/50">
-                            <h3 className="font-black text-slate-800 flex items-center gap-2"><FiEdit /> Edit {editItem.type}</h3>
-                            <button onClick={() => setEditItem(null)} className="p-1.5 text-slate-400 hover:bg-white rounded-lg"><FiX /></button>
-                        </div>
-                        <div className="p-6">
-                            <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">New {editItem.type === 'doc' ? 'Title' : 'Name'}</label>
-                            <input
-                                type="text"
-                                value={editItem.type === 'doc' ? editForm.title : editForm.name}
-                                onChange={(e) => editItem.type === 'doc' ? setEditForm({ ...editForm, title: e.target.value }) : setEditForm({ ...editForm, name: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold focus:ring-4 focus:ring-indigo-500/10"
-                            />
-                            <div className="mt-6 flex justify-end gap-3">
-                                <button onClick={() => setEditItem(null)} className="px-5 py-2.5 text-slate-500 font-bold text-sm">Cancel</button>
-                                <button onClick={confirmUpdate} className="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-bold text-sm">Save Changes</button>
+            {/* Edit Dialog */}
+            <Dialog open={!!editItem} onOpenChange={(open) => !open && setEditItem(null)}>
+                <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-2xl border-none shadow-2xl">
+                    <DialogHeader className="p-6 bg-slate-50 border-b border-slate-100">
+                        <DialogTitle className="text-xl font-black text-slate-800 flex items-center gap-2">
+                            <FiEdit className="text-indigo-600" />
+                            Edit {editItem?.type === 'type' ? 'Document Type' : 'Document'}
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-400 font-bold text-xs uppercase tracking-widest">
+                            {editItem?.name || 'Loading details...'}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={confirmUpdate} className="p-6 space-y-5">
+                        {editItem?.type === 'type' ? (
+                            <div className="space-y-1.5">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Type Name</label>
+                                <input
+                                    type="text"
+                                    value={editForm.name}
+                                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all"
+                                    placeholder="Enter type name..."
+                                    required
+                                />
                             </div>
+                        ) : (
+                            <>
+                                <div className="space-y-1.5">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Document Title</label>
+                                    <input
+                                        type="text"
+                                        value={editForm.title}
+                                        onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all"
+                                        placeholder="Enter title..."
+                                        required
+                                    />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Replace Physical File (Optional)</label>
+                                    <div className="relative group">
+                                        <input
+                                            type="file"
+                                            ref={editFileRef}
+                                            onChange={(e) => setEditForm({ ...editForm, file: e.target.files[0] })}
+                                            className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                                        />
+                                        <div className={`flex items-center gap-3 px-4 py-3 bg-slate-50 border border-dashed rounded-xl transition-all ${editForm.file ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200'}`}>
+                                            <FiUploadCloud className={editForm.file ? 'text-indigo-600' : 'text-slate-400'} size={18} />
+                                            <span className={`text-sm truncate font-bold ${editForm.file ? 'text-indigo-700' : 'text-slate-500'}`}>
+                                                {editForm.file ? editForm.file.name : 'Choose new file...'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </>
+                        )}
+
+                        <DialogFooter className="pt-4 flex gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setEditItem(null)}
+                                className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 transition-all active:scale-95"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 shadow-lg shadow-indigo-100 transition-all active:scale-95"
+                            >
+                                Save Changes
+                            </button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Alert Dialog */}
+            <AlertDialog open={!!deleteItem} onOpenChange={(open) => !open && setDeleteItem(null)}>
+                <AlertDialogContent className="rounded-2xl border-none shadow-2xl p-0 overflow-hidden max-w-[400px]">
+                    <div className="p-8 text-center bg-white">
+                        <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-rose-100">
+                            <FiTrash2 size={32} />
+                        </div>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle className="text-xl font-black text-slate-800 text-center">Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription className="text-slate-500 font-medium text-center mt-2 px-4 leading-relaxed">
+                                You are about to delete <span className="text-slate-900 font-bold italic underline decoration-rose-200">"{deleteItem?.label}"</span>. This action cannot be undone.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <div className="flex flex-col sm:flex-row gap-3 mt-8">
+                            <AlertDialogCancel className="border-none bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest py-6 hover:bg-slate-200 transition-all flex-1 order-2 sm:order-1">
+                                No, Keep it
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={confirmDelete}
+                                className="border-none bg-rose-600 text-white rounded-xl font-black text-xs uppercase tracking-widest py-6 hover:bg-rose-700 shadow-lg shadow-rose-100 transition-all flex-1 order-1 sm:order-2 active:scale-95"
+                            >
+                                Yes, Delete
+                            </AlertDialogAction>
                         </div>
                     </div>
-                </div>
-            )}
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 };
 
-const StatCard = ({ label, value, icon, color }) => (
-    <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:shadow-md hover:-translate-y-1">
-        <div className="flex items-center gap-4">
-            <div className={`p-3 rounded-xl border bg-${color}-50 text-${color}-600 border-${color}-100`}>{icon}</div>
+const StatCard = ({ label, value, icon, color }) => {
+    const colors = {
+        blue: "bg-indigo-50 text-indigo-600",
+        indigo: "bg-indigo-50 text-indigo-600",
+        purple: "bg-purple-50 text-purple-600",
+        cyan: "bg-cyan-50 text-cyan-600",
+        emerald: "bg-emerald-50 text-emerald-600",
+        amber: "bg-amber-50 text-amber-600",
+    };
+    return (
+        <div className="bg-white px-3 sm:px-4 py-2 sm:py-3 rounded-lg shadow-sm border border-slate-100 flex items-center gap-2 sm:gap-3">
+            <div className={`p-2 rounded-lg ${colors[color] || colors.blue}`}>{icon}</div>
             <div>
-                <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-0.5">{label}</p>
-                <p className="text-xl font-black text-slate-900 leading-tight">{value}</p>
+                <p className="text-xl font-black text-slate-900 leading-none">{value ?? "—"}</p>
+                <p className="text-xs font-bold text-slate-400 uppercase mt-1 tracking-widest">{label}</p>
             </div>
         </div>
-    </div>
-);
+    );
+};
 
 const FormSection = ({ title, icon, children }) => (
     <div>
-        <div className="flex items-center gap-2 mb-6">
-            <span className="p-2 bg-slate-50 text-slate-400 rounded-lg">{icon}</span>
+        <div className="flex items-center gap-2 mb-5">
+            <span className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">{icon}</span>
             <h2 className="text-lg font-black text-slate-800">{title}</h2>
         </div>
         {children}
+    </div>
+);
+
+const CountBadge = ({ count }) => (
+    <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full border border-indigo-100 italic">
+        {count}
+    </span>
+);
+
+const StatusBadge = ({ status }) => {
+    const isSuccess = status === "active" || status === "published";
+    return (
+        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${isSuccess ? "bg-emerald-50 text-emerald-600 border-emerald-100" : "bg-amber-50 text-amber-600 border-amber-100"
+            }`}>
+            {status}
+        </span>
+    );
+};
+
+const DataTable = ({ columns, rows }) => (
+    <div className="w-full max-w-full overflow-x-auto rounded-lg border border-slate-100 shadow-sm no-scrollbar mt-4">
+        <table className="w-full text-sm text-left min-w-max">
+            <thead>
+                <tr className="bg-slate-50 border-b border-slate-100 uppercase tracking-widest text-slate-400">
+                    {columns.map((col, i) => (
+                        <th key={i} className="px-4 py-3 text-[10px] font-black">{col}</th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+                {rows.length === 0 ? (
+                    <tr>
+                        <td colSpan={columns.length} className="px-4 py-8 text-center text-slate-400 italic font-medium">
+                            No records found
+                        </td>
+                    </tr>
+                ) : (
+                    rows.map((row, i) => (
+                        <tr key={i} className="hover:bg-slate-50/60 transition-colors">
+                            {row.map((cell, j) => (
+                                <td key={j} className="px-4 py-3 text-slate-600 font-medium">
+                                    {cell}
+                                </td>
+                            ))}
+                        </tr>
+                    ))
+                )}
+            </tbody>
+        </table>
     </div>
 );
 

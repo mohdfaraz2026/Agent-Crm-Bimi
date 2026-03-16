@@ -52,12 +52,6 @@ const Login = () => {
     }
   }, [initialRole, navigate]);
 
-  // Redirect SUPER_ADMIN login URL to ADMIN — Super Admin should not be publicly accessible
-  useEffect(() => {
-    if (initialRole === ROLES.SUPER_ADMIN) {
-      navigate(`/login?role=${ROLES.ADMIN}`, { replace: true });
-    }
-  }, [initialRole, navigate]);
 
   // Sync role if query parameter changes
   useEffect(() => {

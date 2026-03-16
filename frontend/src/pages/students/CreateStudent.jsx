@@ -63,7 +63,29 @@ const CreateStudent = () => {
     });
 
     const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+        let { name, value } = e.target;
+
+        // Score Fields Validation (Listening, Reading, Writing, Speaking, Overall)
+        if (['listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'].includes(name)) {
+            // Allow only numeric and one decimal point
+            let cleanVal = value.replace(/[^0-9.]/g, '');
+            const parts = cleanVal.split('.');
+            if (parts.length > 2) cleanVal = parts[0] + '.' + parts.slice(1).join('');
+
+            // Limit to one decimal place
+            if (parts.length === 2 && parts[1].length > 1) {
+                cleanVal = parts[0] + '.' + parts[1].slice(0, 1);
+            }
+
+            // Limit to max 9.9
+            if (cleanVal !== "" && !isNaN(cleanVal)) {
+                const num = parseFloat(cleanVal);
+                if (num > 9.9) return;
+            }
+            value = cleanVal;
+        }
+
+        setFormData({ ...formData, [name]: value });
     };
 
     const handleSaveStep = async () => {

@@ -298,7 +298,7 @@ function AppContent() {
         <Route
           path="admins"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AdminList />
             </ProtectedRoute>
           }
@@ -324,7 +324,7 @@ function AppContent() {
         <Route
           path="staff"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <StaffList />
             </ProtectedRoute>
           }
@@ -332,7 +332,7 @@ function AppContent() {
         <Route
           path="staff/new"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <StaffForm />
             </ProtectedRoute>
           }
@@ -342,7 +342,7 @@ function AppContent() {
         <Route
           path="roles-permissions"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <RolesList />
             </ProtectedRoute>
           }
@@ -350,7 +350,7 @@ function AppContent() {
         <Route
           path="roles-permissions/new"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <RoleForm />
             </ProtectedRoute>
           }

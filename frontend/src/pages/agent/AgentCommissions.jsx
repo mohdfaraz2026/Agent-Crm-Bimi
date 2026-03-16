@@ -1,20 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { getFullUrl } from '../../utils/helpers';
 import {
     FiSearch, FiGlobe, FiMapPin, FiInfo,
     FiExternalLink, FiList, FiRefreshCw,
     FiCopy, FiCheck
 } from 'react-icons/fi';
-import { toast } from 'react-hot-toast';
+import { useToast } from '../../components/ui/toast';
 import PageHeader from '../../components/layout/PageHeader';
 import { commissionService } from '../../services/commissionService';
 
 const AgentCommissions = () => {
-    const [documents, setDocuments] = useState([]);
+    const toast = useToast();
+    const [commissions, setCommissions] = useState([]);
     const [loading, setLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [copiedId, setCopiedId] = useState(null);
-
-    const BACKEND_URL = import.meta.env.VITE_API_URL.replace('/api', '');
 
     useEffect(() => {
         fetchDocuments();
@@ -24,19 +24,13 @@ const AgentCommissions = () => {
         setLoading(true);
         try {
             const res = await commissionService.getCommissionDocuments();
-            setDocuments(res?.data || res || []);
+            setCommissions(res?.data || res || []);
         } catch (err) {
             console.error('Fetch Documents Error:', err);
             toast.error("Failed to load commission documents");
         } finally {
             setLoading(false);
         }
-    };
-
-    const getFullUrl = (url) => {
-        if (!url) return '';
-        if (url.startsWith('http')) return url;
-        return `${BACKEND_URL}${url}`;
     };
 
     const handleCopyUrl = (url, id) => {
@@ -48,13 +42,13 @@ const AgentCommissions = () => {
     };
 
     const filteredDocuments = useMemo(() => {
-        if (!searchTerm) return documents;
+        if (!searchTerm) return commissions;
         const term = searchTerm.toLowerCase();
-        return documents.filter(doc =>
+        return commissions.filter(doc =>
             doc.university_program_id?.name?.toLowerCase().includes(term) ||
             doc.university_program_id?.country?.toLowerCase().includes(term)
         );
-    }, [documents, searchTerm]);
+    }, [commissions, searchTerm]);
 
     return (
         <div className="p-4 md:p-6 bg-slate-50 min-h-screen">

@@ -5,7 +5,7 @@ import {
   FiExternalLink, FiPlus, FiList, FiRefreshCw,
   FiCopy, FiCheck, FiUsers, FiX
 } from 'react-icons/fi';
-import { toast } from 'react-hot-toast';
+import { useToast } from '../../components/ui/toast';
 import Select from 'react-select';
 import PageHeader from '../../components/layout/PageHeader';
 import { commissionService } from '../../services/commissionService';
@@ -17,6 +17,7 @@ import {
 import AgentAssignmentModal from '../brochure/components/AgentAssignmentModal';
 
 const CommissionList = () => {
+  const toast = useToast();
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [countries, setCountries] = useState([]);
@@ -114,6 +115,7 @@ const CommissionList = () => {
 
       toast.success("Commission document uploaded!");
       setUploadFields({ name: 'Commission', file: null });
+      setUploadCascade({ country: '', universityId: '', universityName: '' });
       fetchDocuments();
     } catch (err) {
       const msg = err?.response?.data?.message || "Upload failed";
@@ -205,6 +207,7 @@ const CommissionList = () => {
               <Select
                 options={countryOptions}
                 isLoading={loadingCpCountries}
+                value={countryOptions.find(o => o.value === uploadCascade.country) || null}
                 onChange={handleCountryChange}
                 placeholder="Select Country..."
                 className="react-select-container"
@@ -221,6 +224,7 @@ const CommissionList = () => {
                 options={uniOptions}
                 isLoading={loadingUnis}
                 isDisabled={!uploadCascade.country}
+                value={uniOptions.find(o => o.value === uploadCascade.universityId) || null}
                 onChange={(opt) => setUploadCascade(prev => ({ ...prev, universityId: opt?.value, universityName: opt?.label }))}
                 placeholder="Select University..."
                 className="react-select-container"
@@ -247,13 +251,20 @@ const CommissionList = () => {
           {uploadCascade.universityId && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-2 pt-4 border-t border-slate-100">
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest ml-1">File (PDF/Excel)</label>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest ml-1">
+                  Physical File Asset <span className="text-slate-400 font-normal lowercase">(PDF, Excel, Word, CSV)</span>
+                </label>
                 <input
                   type="file"
-                  accept=".pdf,.xls,.xlsx"
+                  accept=".pdf,.xls,.xlsx,.doc,.docx,.csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   onChange={e => setUploadFields(p => ({ ...p, file: e.target.files[0] }))}
                   className="w-full px-4 py-1.5 bg-slate-50 border border-slate-100 rounded-lg cursor-pointer file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition-all text-sm"
                 />
+                {uploadFields.file && (
+                  <div className="flex items-center gap-2 text-[10px] text-emerald-600 font-bold mt-1.5 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-100 inline-flex animate-in fade-in zoom-in duration-300">
+                    <FiCheck size={12} /> Attached: {uploadFields.file.name}
+                  </div>
+                )}
               </div>
               <div className="flex justify-end">
                 <button
@@ -265,11 +276,14 @@ const CommissionList = () => {
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
                     <>
-                      <FiUpload size={16} /> Upload Now
+                      <FiUpload size={16} /> {isUploading ? "Uploading..." : "Upload Document"}
                     </>
                   )}
                 </button>
               </div>
+              {!uploadFields.file && (
+                <p className="text-xs text-amber-500 text-right mt-1">⚠ Please attach a physical file.</p>
+              )}
             </div>
           )}
         </form>

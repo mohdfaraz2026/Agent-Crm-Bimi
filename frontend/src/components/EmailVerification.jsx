@@ -140,8 +140,16 @@ const EmailVerification = ({ email, onVerified }) => {
                     <h3 className="font-semibold text-blue-900 mb-1">
                         Email Verification Required
                     </h3>
-                    <p className="text-sm text-blue-700">
+                    <p className="text-sm text-blue-700 flex items-center gap-2">
                         We'll send a 6-digit code to <strong>{email}</strong>
+                        {step === 'otp_sent' && (
+                            <button
+                                onClick={() => setStep('initial')}
+                                className="text-indigo-600 hover:text-indigo-800 text-xs font-bold underline ml-1"
+                            >
+                                Change
+                            </button>
+                        )}
                     </p>
                 </div>
             </div>

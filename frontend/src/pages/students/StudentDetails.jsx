@@ -128,6 +128,32 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     setEditData({});
   };
 
+  const handleScoreChange = (key, val) => {
+    // Allow only numeric and decimal point
+    let cleanVal = val.replace(/[^0-9.]/g, '');
+    
+    // Allow only one decimal point
+    const parts = cleanVal.split('.');
+    if (parts.length > 2) {
+      cleanVal = parts[0] + '.' + parts.slice(1).join('');
+    }
+
+    // New: Limit to one decimal place
+    if (parts.length === 2 && parts[1].length > 1) {
+      cleanVal = parts[0] + '.' + parts[1].slice(0, 1);
+    }
+
+    // Limit to max 9.9
+    if (cleanVal !== "" && !isNaN(cleanVal)) {
+      const num = parseFloat(cleanVal);
+      if (num > 9.9) {
+        return; 
+      }
+    }
+
+    setEditData(prev => ({ ...prev, [key]: cleanVal }));
+  };
+
   const handleEditSave = async () => {
     // — Centralized validation (studentValidation.js) —
     const errors = validateStudentEdit(editData);
@@ -625,7 +651,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                 { id: "testScores", label: "Test Scores", ref: testScoresRef },
                 { id: "backgroundInfo", label: "Background Info", ref: backgroundRef },
                 { id: "uploadDocs", label: "Documents", ref: uploadRef },
-                { id: "applications", label: "Applied Programs", ref: applicationsRef },
+                // { id: "applications", label: "Applied Programs", ref: applicationsRef },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -947,7 +973,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                           value={isEditing ? editData.home_address : studentData.home_address}
                           onChange={(val) => setEditData({ ...editData, home_address: val })}
                           isEditing={isEditing}
-                          forceReadOnly={isStudent}
                         />
                       </div>
                       <EditableField
@@ -955,7 +980,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         value={isEditing ? editData.city : studentData.city}
                         onChange={(val) => setEditData({ ...editData, city: val })}
                         isEditing={isEditing}
-                        forceReadOnly={isStudent}
                         validationType="alpha"
                       />
                       <EditableField
@@ -963,7 +987,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         value={isEditing ? editData.state : studentData.state}
                         onChange={(val) => setEditData({ ...editData, state: val })}
                         isEditing={isEditing}
-                        forceReadOnly={isStudent}
                         validationType="alpha"
                       />
                       <EditableField
@@ -971,7 +994,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         value={isEditing ? editData.zipcode : studentData.zipcode}
                         onChange={(val) => setEditData({ ...editData, zipcode: val })}
                         isEditing={isEditing}
-                        forceReadOnly={isStudent}
                         validationType="number"
                       />
                     </div>
@@ -1112,7 +1134,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                                 type="text"
                                 className="w-full bg-white border border-blue-300 rounded-lg px-2 py-1 text-center text-xl font-black text-gray-800 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                                 value={editData[item.key] || ""}
-                                onChange={(e) => setEditData({ ...editData, [item.key]: e.target.value })}
+                                onChange={(e) => handleScoreChange(item.key, e.target.value)}
                               />
                             ) : (
                               <div className="text-xl font-black text-gray-800">{studentData[item.key] || "-"}</div>
@@ -1126,7 +1148,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                               type="text"
                               className="w-full bg-white/20 border border-blue-400 rounded-lg px-2 py-1 text-center text-2xl font-black text-white placeholder-blue-200 focus:ring-2 focus:ring-white outline-none transition-all"
                               value={editData.overallScore || ""}
-                              onChange={(e) => setEditData({ ...editData, overallScore: e.target.value })}
+                              onChange={(e) => handleScoreChange('overallScore', e.target.value)}
                               placeholder="Overall Score"
                             />
                           ) : (
@@ -1242,83 +1264,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
               </div>
             </div>
             {/* Applied Programs */}
-            {!isStudent && (
-              <div id="applications" ref={applicationsRef} className="scroll-mt-40">
-                <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                  <div className="bg-gray-50 px-8 py-4 border-b border-gray-100 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <CheckCircle2 className="text-blue-600 w-5 h-5" /> Applied Programs History
-                    </h3>
-                    <div className="flex items-center gap-4">
-                      <span className="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-black rounded-lg">
-                        Total: {studentData.applications?.length || 0}
-                      </span>
-                      {!forceReadOnly && (
-                        <button
-                          onClick={() => navigate(`/search-and-apply?studentId=${id}`)}
-                          className="px-4 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 flex items-center gap-2"
-                        >
-                          <PlusCircle size={14} />
-                          Apply New
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-8 space-y-10">
-                    {/* Ongoing Applications */}
-                    <div>
-                      <h4 className="text-sm font-bold text-gray-900 mb-6 flex items-center gap-2">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                        Ongoing Applications
-                        <span className="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded ml-1 border border-blue-100 uppercase tracking-tighter">Paid Applications</span>
-                      </h4>
-                      {ongoingApps.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {ongoingApps.map((app, idx) => renderAppCard(app, idx))}
-                        </div>
-                      ) : (
-                        <div className="text-center py-10 text-gray-400 italic bg-gray-50/30 rounded-2xl border border-dashed border-gray-100 text-sm">
-                          No ongoing paid applications found.
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Application History */}
-                    <div className="pt-8 border-t border-gray-50">
-                      <h4 className="text-sm font-bold text-gray-500 mb-6 flex items-center gap-2">
-                        <div className="w-2 h-2 bg-gray-300 rounded-full"></div>
-                        Application History
-                        <span className="text-[10px] bg-gray-50 text-gray-400 px-2 py-0.5 rounded ml-1 border border-gray-100 uppercase tracking-tighter">Drafts & Pending</span>
-                      </h4>
-                      {historyApps.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {historyApps.map((app, idx) => renderAppCard(app, idx))}
-                        </div>
-                      ) : (
-                        <div className="text-center py-10 text-gray-400 italic bg-gray-50/30 rounded-2xl border border-dashed border-gray-100 text-sm">
-                          No additional application history found.
-                        </div>
-                      )}
-                    </div>
-
-                    {studentData.applications?.length === 0 && (
-                      <div className="text-center py-12 text-gray-400 italic bg-gray-50/50 rounded-3xl border-2 border-dashed border-gray-100">
-                        <CheckCircle2 className="mx-auto w-12 h-12 mb-3 opacity-10" />
-                        <p className="font-bold text-gray-500">No applications found for this student.</p>
-                        {!forceReadOnly && (
-                          <button
-                            onClick={() => navigate('/search-and-apply?studentId=' + id)}
-                            className="mt-4 px-6 py-2 bg-blue-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
-                          >
-                            Apply Now
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
+            
           </div>
         </div>
       </div>

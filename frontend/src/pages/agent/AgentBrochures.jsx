@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { getFullUrl } from '../../utils/helpers';
 import { brochureService } from '../../services/brochureService';
 import { FiSearch, FiDownload, FiEye, FiBook, FiGlobe, FiMapPin, FiLayers, FiFolder, FiCopy, FiFileText, FiChevronDown, FiChevronRight, FiGrid, FiMenu } from 'react-icons/fi';
 import { useToast } from '../../components/ui/toast';
 import { format } from 'date-fns';
 import PageHeader from '../../components/layout/PageHeader';
-
-const FILE_BASE_URL = import.meta.env.VITE_API_URL?.replace('/api', '');
 
 const AgentBrochures = () => {
     const toast = useToast();
@@ -92,9 +91,7 @@ const AgentBrochures = () => {
             return;
         }
 
-        // Construct full URL if it's relative
-        const fullUrl = fileUrl.startsWith('http') ? fileUrl : `${FILE_BASE_URL}${fileUrl}`;
-
+        const fullUrl = getFullUrl(fileUrl);
         const link = document.createElement('a');
         link.href = fullUrl;
         link.download = fileName || 'brochure';
@@ -431,7 +428,7 @@ const AgentBrochures = () => {
                                     <tbody className="divide-y divide-slate-100">
                                         {viewData.files.map((doc, idx) => {
                                             const date = doc.updatedAt ? format(new Date(doc.updatedAt), 'dd MMM, yyyy') : "—";
-                                            const fullUrl = doc.fileUrl?.startsWith('http') ? doc.fileUrl : `${FILE_BASE_URL}${doc.fileUrl}`;
+                                            const fullUrl = getFullUrl(doc.fileUrl);
                                             return (
                                                 <tr key={doc._id} className="hover:bg-slate-50/50 transition-colors">
                                                     <td className="px-6 py-4 text-center font-bold text-slate-300">{idx + 1}</td>

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { getFullUrl } from "../../utils/helpers";
 import { Upload, FileText, Trash2, ExternalLink, Download, Save, CheckCircle2, Shield, AlertCircle, Info, Loader2 } from 'lucide-react';
 import { useToast } from '../ui/toast';
 import {
@@ -135,20 +136,6 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
             toast.error('Failed to delete document');
             setDeleteConfirm(null);
         }
-    };
-
-    // Construct backend URL helper
-    const getFullUrl = (url) => {
-        if (!url || typeof url !== 'string') return '';
-        if (url.startsWith('http')) return url;
-
-        // Remove trailing slash from base URL if it exists
-        let backendUrl = import.meta.env.VITE_API_URL ;
-        backendUrl = backendUrl.replace(/\/api\/?$/, ''); // Remove /api or /api/ from the end
-
-        // Ensure URL starts with a slash
-        const cleanUrl = url.startsWith('/') ? url : `/${url}`;
-        return `${backendUrl}${cleanUrl}`;
     };
 
     return (

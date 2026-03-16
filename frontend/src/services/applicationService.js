@@ -117,6 +117,12 @@ export const applicationService = {
     const response = await apiClient.get('/applications/stats/status-counts');
     return response.data;
   },
+
+  // Get dynamic filter options 
+  getFilterOptions: async () => {
+    const response = await apiClient.get('/applications/filter-options');
+    return response.data;
+  },
 };
 
 export default applicationService;

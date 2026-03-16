@@ -2,9 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone
+    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone, ChevronDown, ChevronUp, Globe, Loader2
 } from 'lucide-react';
+import SearchableSelect from '../../components/ui/SearchableSelect';
 import PageHeader from '../../components/layout/PageHeader';
+import useCountries from '../../hooks/useCountries';
 import applicationService from '../../services/applicationService';
 import { departmentService } from '../../services/departmentService';
 import { useToast } from '../../components/ui/toast';
@@ -647,8 +649,19 @@ const AllApplicationsList = () => {
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(true);
     const [pagination, setPagination] = useState({ page: 1, limit: 20, totalItems: 0 });
-    const [searchTerm, setSearchTerm] = useState('');
     const [department, setDepartment] = useState(null);
+    const [localSearch, setLocalSearch] = useState('');
+    const [showAdvanced, setShowAdvanced] = useState(false);
+    const [dynamicOptions, setDynamicOptions] = useState({
+        programs: [],
+        universities: [],
+        nationalities: [],
+        countries: [],
+        states: [],
+        cities: []
+    });
+    const { countries: countriesData } = useCountries();
+    const nationalities = countriesData?.map(c => c.name) || [];
 
     // Fetch department details if departmentId changes
     useEffect(() => {
@@ -730,11 +743,44 @@ const AllApplicationsList = () => {
         } finally { setActionLoading(false); }
     };
 
-    // Filters
     const [filters, setFilters] = useState({
         stage: '',
-        paymentStatus: ''
+        paymentStatus: '',
+        search: '',
+        startDate: '',
+        endDate: '',
+        program: '',
+        nationality: '',
+        country: '',
+        state: '',
+        city: '',
+        university: ''
     });
+
+    const [tempFilters, setTempFilters] = useState({ ...filters });
+
+    // Sync tempFilters with localSearch if we still want that, 
+    // but the user wants manual apply. Let's sync localSearch to tempFilters.search
+    useEffect(() => {
+        setTempFilters(prev => ({ ...prev, search: localSearch }));
+    }, [localSearch]);
+
+    const fetchFilterOptions = useCallback(async () => {
+        try {
+            const res = await applicationService.getFilterOptions();
+            if (res.success) {
+                setDynamicOptions(res.data);
+            }
+        } catch (err) {
+            console.error('Error fetching filter options:', err);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchFilterOptions();
+    }, [fetchFilterOptions]);
+
+    // Removed auto-sync to filters.search to support manual apply
 
 
 
@@ -746,7 +792,16 @@ const AllApplicationsList = () => {
                 limit: pagination.limit,
                 ...(departmentId && { departmentId }),
                 ...(filters.stage && { stage: filters.stage }),
-                ...(filters.paymentStatus && { paymentStatus: filters.paymentStatus })
+                ...(filters.paymentStatus && { paymentStatus: filters.paymentStatus }),
+                ...(filters.search && { search: filters.search }),
+                ...(filters.startDate && { startDate: filters.startDate }),
+                ...(filters.endDate && { endDate: filters.endDate }),
+                ...(filters.program && { program: filters.program }),
+                ...(filters.nationality && { nationality: filters.nationality }),
+                ...(filters.country && { country: filters.country }),
+                ...(filters.state && { state: filters.state }),
+                ...(filters.city && { city: filters.city }),
+                ...(filters.university && { university: filters.university })
             };
 
             const response = await applicationService.getApplications(params);
@@ -802,20 +857,33 @@ const AllApplicationsList = () => {
         }
     };
 
-    // Client-side search matching for the text input
-    // (Since backend API doesn't support built-in text search for this endpoint, we filter the current page)
-    const filteredApplications = applications.filter(app => {
-        if (!searchTerm) return true;
-        const s = searchTerm.toLowerCase();
-        const studentName = `${app.studentId?.firstName || ''} ${app.studentId?.lastName || ''}`.toLowerCase();
+    // Since we're doing server-side filtering now, filteredApplications is just applications
+    const filteredApplications = applications;
 
-        return (
-            app.applicationNo?.toLowerCase().includes(s) ||
-            app.programSnapshot?.programName?.toLowerCase().includes(s) ||
-            app.programSnapshot?.universityName?.toLowerCase().includes(s) ||
-            studentName.includes(s)
-        );
-    });
+    const handleApplyFilters = () => {
+        setFilters({ ...tempFilters });
+        fetchApplications(1);
+    };
+
+    const handleResetFilters = () => {
+        const resetObj = {
+            stage: '',
+            paymentStatus: '',
+            search: '',
+            startDate: '',
+            endDate: '',
+            program: '',
+            nationality: '',
+            country: '',
+            state: '',
+            city: '',
+            university: ''
+        };
+        setLocalSearch('');
+        setTempFilters(resetObj);
+        setFilters(resetObj);
+        fetchApplications(1);
+    };
 
     const StatusBadge = ({ status, onClick }) => {
         const styles = {
@@ -882,45 +950,181 @@ const AllApplicationsList = () => {
                 </p>
             </div>
 
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
-                <div className="relative flex-1 max-w-md w-full">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                    <input
-                        type="text"
-                        placeholder="Search App #, Program, Student..."
-                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                    {searchTerm && (
-                        <button
-                            onClick={() => setSearchTerm('')}
-                            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6 flex flex-col gap-6">
+                {/* Row 1: Primary Search & Basic Filters */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                    <div className="lg:col-span-4 space-y-1.5">
+                        <label className="text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Search Student</label>
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                            <input
+                                type="text"
+                                placeholder="Name, Email, Unique ID..."
+                                className="w-full pl-9 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm transition-all outline-none"
+                                value={localSearch}
+                                onChange={(e) => setLocalSearch(e.target.value)}
+                            />
+                            {localSearch && (
+                                <button
+                                    onClick={() => setLocalSearch('')}
+                                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="lg:col-span-2 space-y-1.5">
+                        <label className="text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Start Date</label>
+                        <input
+                            type="date"
+                            value={tempFilters.startDate}
+                            onChange={(e) => setTempFilters({ ...tempFilters, startDate: e.target.value })}
+                            className="w-full px-3 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-sm font-medium text-gray-700 outline-none transition-all"
+                        />
+                    </div>
+
+                    <div className="lg:col-span-2 space-y-1.5">
+                        <label className="text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">End Date</label>
+                        <input
+                            type="date"
+                            value={tempFilters.endDate}
+                            onChange={(e) => setTempFilters({ ...tempFilters, endDate: e.target.value })}
+                            className="w-full px-3 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-sm font-medium text-gray-700 outline-none transition-all"
+                        />
+                    </div>
+
+                    <div className="lg:col-span-2 space-y-1.5">
+                        <label className="text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Payment</label>
+                        <select
+                            value={tempFilters.paymentStatus}
+                            onChange={e => setTempFilters({ ...tempFilters, paymentStatus: e.target.value })}
+                            className="w-full px-3 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-sm font-medium text-gray-700 outline-none"
                         >
-                            <X size={14} />
+                            <option value="">All Status</option>
+                            {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+                        </select>
+                    </div>
+
+                    <div className="lg:col-span-2 flex gap-2">
+                        <button
+                            onClick={() => setShowAdvanced(!showAdvanced)}
+                            className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border transition-all text-sm font-bold ${showAdvanced ? 'bg-primary-50 border-primary-200 text-primary-700 shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                        >
+                            <Filter size={16} />
+                            {showAdvanced ? 'Simple' : 'Advanced'}
                         </button>
-                    )}
+                    </div>
                 </div>
 
-                <div className="flex gap-3 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+                {/* Row 2: Advanced Filters */}
+                {showAdvanced && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 p-5 bg-gray-50/30 rounded-2xl border border-gray-100 animate-in fade-in slide-in-from-top-4 duration-300">
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider ml-1">Program</label>
+                            <SearchableSelect
+                                options={dynamicOptions.programs.map(p => ({ label: p, value: p }))}
+                                value={tempFilters.program}
+                                onChange={(val) => setTempFilters({ ...tempFilters, program: val })}
+                                placeholder="All Programs"
+                                searchPlaceholder="Search programs..."
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider ml-1">Nationality</label>
+                            <SearchableSelect
+                                options={dynamicOptions.nationalities.map(n => ({ label: n, value: n }))}
+                                value={tempFilters.nationality}
+                                onChange={(val) => setTempFilters({ ...tempFilters, nationality: val })}
+                                placeholder="All Nationalities"
+                                searchPlaceholder="Search nationality..."
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider ml-1">University</label>
+                            <SearchableSelect
+                                options={dynamicOptions.universities.map(u => ({ label: u, value: u }))}
+                                value={tempFilters.university}
+                                onChange={(val) => setTempFilters({ ...tempFilters, university: val })}
+                                placeholder="All Universities"
+                                searchPlaceholder="Search universities..."
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider ml-1">Location (Country/State)</label>
+                            <div className="flex gap-2">
+                                <div className="w-1/2">
+                                    <SearchableSelect
+                                        options={dynamicOptions.countries.map(c => ({ label: c, value: c }))}
+                                        value={tempFilters.country}
+                                        onChange={(val) => setTempFilters({ ...tempFilters, country: val })}
+                                        placeholder="Country"
+                                        searchPlaceholder="Search..."
+                                    />
+                                </div>
+                                <div className="w-1/2">
+                                    <SearchableSelect
+                                        options={dynamicOptions.states.map(s => ({ label: s, value: s }))}
+                                        value={tempFilters.state}
+                                        onChange={(val) => setTempFilters({ ...tempFilters, state: val })}
+                                        placeholder="State"
+                                        searchPlaceholder="Search..."
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider ml-1">City</label>
+                            <SearchableSelect
+                                options={dynamicOptions.cities.map(c => ({ label: c, value: c }))}
+                                value={tempFilters.city}
+                                onChange={(val) => setTempFilters({ ...tempFilters, city: val })}
+                                placeholder="All Cities"
+                                searchPlaceholder="Search city..."
+                            />
+                        </div>
+                    </div>
+                )}
 
-                    <select
-                        value={filters.paymentStatus}
-                        onChange={e => setFilters({ ...filters, paymentStatus: e.target.value })}
-                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm bg-white min-w-[140px]"
-                    >
-                        <option value="">All Payment Status</option>
-                        {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
-                    </select>
+                {/* Bottom Row: Action Buttons */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-gray-50">
+                    <div className="flex items-center gap-4">
+                        <button
+                            onClick={() => fetchApplications(pagination.page)}
+                            disabled={loading}
+                            className="flex items-center gap-2 text-gray-500 hover:text-primary-600 transition-colors text-sm font-medium pr-4 border-r border-gray-200"
+                        >
+                            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                            Refresh Results
+                        </button>
+                        
+                        {(localSearch || filters.startDate || filters.endDate || filters.paymentStatus || filters.program || filters.nationality || filters.country || filters.university) && (
+                            <div className="flex flex-wrap gap-2">
+                                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mr-1">Active:</span>
+                                {filters.search && <span className="px-2 py-0.5 bg-primary-50 text-primary-700 rounded-md text-[10px] font-bold border border-primary-100 flex items-center gap-1.5">Search <button onClick={() => { setLocalSearch(''); setFilters({...filters, search: ''}); setTempFilters({...tempFilters, search: ''}); }}><X size={10}/></button></span>}
+                                {filters.paymentStatus && <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-[10px] font-bold border border-emerald-100 flex items-center gap-1.5">Status <button onClick={() => { setFilters({...filters, paymentStatus: ''}); setTempFilters({...tempFilters, paymentStatus: ''}); }}><X size={10}/></button></span>}
+                                {filters.program && <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded-md text-[10px] font-bold border border-amber-100 flex items-center gap-1.5">Program <button onClick={() => { setFilters({...filters, program: ''}); setTempFilters({...tempFilters, program: ''}); }}><X size={10}/></button></span>}
+                            </div>
+                        )}
+                    </div>
 
-                    <button
-                        onClick={() => fetchApplications(pagination.page)}
-                        disabled={loading}
-                        className="p-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 flex-shrink-0"
-                        title="Refresh"
-                    >
-                        <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-                    </button>
+                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                        <button
+                            onClick={handleResetFilters}
+                            className="flex-1 sm:flex-none px-6 py-2.5 text-gray-500 hover:bg-gray-100 rounded-xl text-sm font-bold transition-all border border-transparent shadow-sm hover:shadow-md"
+                        >
+                            Reset
+                        </button>
+                        <button
+                            onClick={handleApplyFilters}
+                            disabled={loading}
+                            className="flex-1 sm:flex-none px-8 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-bold hover:bg-primary-700 transition-all shadow-lg hover:shadow-primary-200 flex items-center justify-center gap-2 group"
+                        >
+                            {loading ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} className="group-hover:scale-110 transition-transform" />}
+                            Apply Filters
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -1140,12 +1344,19 @@ const AllApplicationsList = () => {
                                 ? 'No applications match your current filters.'
                                 : 'There are no applications submitted yet.'}
                         </p>
-                        {(searchTerm || filters.stage || filters.paymentStatus) && (
+                        {(localSearch || filters.stage || filters.paymentStatus || filters.startDate || filters.endDate || filters.program || filters.university || filters.nationality) && (
                             <button
-                                onClick={() => { setSearchTerm(''); setFilters({ stage: '', paymentStatus: '' }); }}
+                                onClick={() => { 
+                                    setLocalSearch(''); 
+                                    setFilters({ 
+                                        stage: '', paymentStatus: '', search: '', startDate: '', endDate: '',
+                                        program: '', nationality: '', country: '', state: '', city: '',
+                                        university: ''
+                                    }); 
+                                }}
                                 className="mt-4 px-4 py-2 bg-primary-50 text-primary-600 font-medium rounded-lg hover:bg-primary-100 transition-colors"
                             >
-                                Clear Filters
+                                Clear All Filters
                             </button>
                         )}
                     </div>

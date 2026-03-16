@@ -5,7 +5,7 @@ import {
     FiPrinter, FiCheckCircle, FiTrendingUp, FiExternalLink, FiFile,
     FiSearch, FiX
 } from 'react-icons/fi';
-import { toast } from 'react-hot-toast';
+import { useToast } from '../../components/ui/toast';
 import PageHeader from '../../components/layout/PageHeader';
 import commissionPayoutService from '../../services/commissionPayoutService';
 import apiClient from '../../services/apiClient';
@@ -174,6 +174,7 @@ const AgentGroup = ({ group, onPrint, onViewProof }) => {
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 const PaidPayout = () => {
+    const toast = useToast();
     const { user } = useSelector((state) => state.auth);
     const userRole = user?.role;
     const isAdmin = userRole === ROLES.SUPER_ADMIN || userRole === ROLES.ADMIN;

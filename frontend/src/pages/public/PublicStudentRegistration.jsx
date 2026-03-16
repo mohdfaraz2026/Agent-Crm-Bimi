@@ -219,6 +219,26 @@ const PublicStudentRegistration = () => {
     const handleChange = (e) => {
         let { name, value } = e.target;
 
+        // Score Fields Validation (Listening, Reading, Writing, Speaking, Overall)
+        if (['listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'].includes(name)) {
+            // Allow only numeric and one decimal point
+            let cleanVal = value.replace(/[^0-9.]/g, '');
+            const parts = cleanVal.split('.');
+            if (parts.length > 2) cleanVal = parts[0] + '.' + parts.slice(1).join('');
+
+            // Limit to one decimal place
+            if (parts.length === 2 && parts[1].length > 1) {
+                cleanVal = parts[0] + '.' + parts[1].slice(0, 1);
+            }
+
+            // Limit to max 9.9
+            if (cleanVal !== "" && !isNaN(cleanVal)) {
+                const num = parseFloat(cleanVal);
+                if (num > 9.9) return;
+            }
+            value = cleanVal;
+        }
+
         // Input Filtering: Only allow numbers for mobile and zipcode
         if (name === 'mobile' || name === 'zipcode' || name === 'home_contact_number') {
             value = value.replace(/\D/g, ''); // Remove non-digits
@@ -310,8 +330,8 @@ const PublicStudentRegistration = () => {
                     setError(field, `${label} is required`);
                 } else if (isNaN(val) || Number(val) < 0) {
                     setError(field, 'Must be a positive number');
-                } else if (!/^\d+(\.\d{1,2})?$/.test(val)) {
-                    // Allow 1 or 2 decimal places max, or integer
+                } else if (!/^\d+(\.\d{1,1})?$/.test(val)) {
+                    // Allow 1 decimal place max, or integer
                     // Actually, usually checks against alphabets are covered by isNaN, but let's be strict
                     setError(field, 'Invalid format (e.g. 7.5)');
                 }

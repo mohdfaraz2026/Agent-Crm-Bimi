@@ -154,7 +154,7 @@ const AgentDashboard = () => {
   return (
     <div className="space-y-6">
       {/* Missing Documents Alert */}
-      {missingDocs.length > 0 && (
+      {user?.role !== 'AGENT_STAFF' && missingDocs.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 animate-pulse">
           <div className="p-2 bg-red-100 rounded-lg text-red-600">
             <FiActivity className="w-5 h-5" />

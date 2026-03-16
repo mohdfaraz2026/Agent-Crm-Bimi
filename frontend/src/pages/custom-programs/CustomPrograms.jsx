@@ -93,23 +93,41 @@ const CustomPrograms = () => {
     const loadData = useCallback(async () => {
         setLoadingData(true);
         try {
-            const [uRes, cRes, lRes, apiURes] = await Promise.all([
+            const enableExternalApi = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false';
+            
+            const promises = [
                 apiClient.get('/custom-programs/universities'),
-                apiClient.get('/custom-programs/categories'),
-                axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/levels', { params: { website: 'MYS' } }),
-                axios.get('https://admin.educationmalaysia.in/api/search-and-apply/universities', { params: { website: 'MYS' } })
-            ]);
-            setLocalUniversities(uRes.data?.data || []);
-            setLocalCategories(cRes.data?.data || []);
-            setLevels(lRes.data?.data || []);
-            setApiUniversities((apiURes.data?.data || []).map(u => ({ _id: u.id, university_name: u.name, country: 'MYS', isExternal: true })));
+                apiClient.get('/custom-programs/categories')
+            ];
 
-            // Also fetch categories from external API if applicable
-            const apiCRes = await axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/categories', { params: { website: 'MYS' } });
-            const allApiCats = (apiCRes.data?.data || []).map(c => ({ _id: c.id, category_name: c.name, isExternal: true }));
-            setApiCategories(allApiCats);
-            setFilteredApiCategories(allApiCats);
+            if (enableExternalApi) {
+                promises.push(axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/levels', { params: { website: 'MYS' } }));
+                promises.push(axios.get('https://admin.educationmalaysia.in/api/search-and-apply/universities', { params: { website: 'MYS' } }));
+                promises.push(axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/categories', { params: { website: 'MYS' } }));
+            }
 
+            const results = await Promise.allSettled(promises);
+            
+            // Extract Local Data (always first 2)
+            setLocalUniversities(results[0].status === 'fulfilled' ? results[0].value.data?.data || [] : []);
+            setLocalCategories(results[1].status === 'fulfilled' ? results[1].value.data?.data || [] : []);
+
+            if (enableExternalApi) {
+                // levels: results[2]
+                setLevels(results[2].status === 'fulfilled' ? results[2].value.data?.data || [] : []);
+                // api unis: results[3]
+                setApiUniversities(results[3].status === 'fulfilled' ? (results[3].value.data?.data || []).map(u => ({ _id: u.id, university_name: u.name, country: 'MYS', isExternal: true })) : []);
+                // api cats: results[4]
+                const allApiCats = results[4].status === 'fulfilled' ? (results[4].value.data?.data || []).map(c => ({ _id: c.id, category_name: c.name, isExternal: true })) : [];
+                setApiCategories(allApiCats);
+                setFilteredApiCategories(allApiCats);
+            } else {
+                // Fallback for levels when API disabled - simple default list or keep empty
+                setLevels([]);
+                setApiUniversities([]);
+                setApiCategories([]);
+                setFilteredApiCategories([]);
+            }
         } catch (e) { } finally {
             setLoadingData(false);
         }
@@ -127,6 +145,9 @@ const CustomPrograms = () => {
                 setLocalSpecializations(res.data?.data || []);
                 setFilteredApiSpecializations([]);
             } else {
+                const enableExternalApi = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false';
+                if (!enableExternalApi) return;
+                
                 const res = await axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/specializations', {
                     params: { website: loadCountry || 'MYS', category_id: catId, university_id: univId }
                 });
@@ -145,6 +166,9 @@ const CustomPrograms = () => {
             return;
         }
         if (refType === 'external') {
+            const enableExternalApi = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false';
+            if (!enableExternalApi) return;
+            
             try {
                 const res = await axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/categories', { params: { website: loadCountry || 'MYS', university_id: univId } });
                 setFilteredApiCategories((res.data?.data || []).map(c => ({ _id: c.id, category_name: c.name, isExternal: true })));
@@ -353,13 +377,15 @@ const CustomPrograms = () => {
                                                     <option key={u._id} value={u._id} data-type="custom">{u.university_name} ({u.country})</option>
                                                 ))}
                                         </optgroup>
-                                        <optgroup label="System (External API)">
-                                            {apiUniversities
-                                                .filter(u => !form.country || u.country === form.country)
-                                                .map(u => (
-                                                    <option key={u._id} value={u._id} data-type="external">{u.university_name} (MYS)</option>
-                                                ))}
-                                        </optgroup>
+                                        {(import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false' && apiUniversities.length > 0) && (
+                                            <optgroup label="System (External API)">
+                                                {apiUniversities
+                                                    .filter(u => !form.country || u.country === form.country)
+                                                    .map(u => (
+                                                        <option key={u._id} value={u._id} data-type="external">{u.university_name} (MYS)</option>
+                                                    ))}
+                                            </optgroup>
+                                        )}
                                     </select>
                                 </div>
                                 <div>
@@ -388,11 +414,13 @@ const CustomPrograms = () => {
                                                     <option key={c._id} value={c._id} data-type="custom">{c.category_name}</option>
                                                 ))}
                                         </optgroup>
-                                        <optgroup label="System (External)">
-                                            {filteredApiCategories.map(c => (
-                                                <option key={c._id} value={c._id} data-type="external">{c.category_name}</option>
-                                            ))}
-                                        </optgroup>
+                                        {(import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false' && filteredApiCategories.length > 0) && (
+                                            <optgroup label="System (External)">
+                                                {filteredApiCategories.map(c => (
+                                                    <option key={c._id} value={c._id} data-type="external">{c.category_name}</option>
+                                                ))}
+                                            </optgroup>
+                                        )}
                                     </select>
                                 </div>
                                 <div>
@@ -413,11 +441,13 @@ const CustomPrograms = () => {
                                                 <option key={s._id} value={s._id} data-type="custom">{s.specialization_name}</option>
                                             ))}
                                         </optgroup>
-                                        <optgroup label="System (External)">
-                                            {filteredApiSpecializations.map(s => (
-                                                <option key={s._id} value={s._id} data-type="external">{s.specialization_name}</option>
-                                            ))}
-                                        </optgroup>
+                                        {(import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false' && filteredApiSpecializations.length > 0) && (
+                                            <optgroup label="System (External)">
+                                                {filteredApiSpecializations.map(s => (
+                                                    <option key={s._id} value={s._id} data-type="external">{s.specialization_name}</option>
+                                                ))}
+                                            </optgroup>
+                                        )}
                                     </select>
                                 </div>
                             </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import axios from 'axios';
 import Select, { components } from 'react-select';
-import { Search, RotateCcw, BookOpen, Building2, GraduationCap, Layers, Tag, Loader2, Clock, Calendar, ExternalLink, X, User, DollarSign, AlertCircle } from 'lucide-react';
+import { Search, RotateCcw, BookOpen, Building2, GraduationCap, Layers, Tag, Loader2, Clock, Calendar, ExternalLink, X, User, DollarSign, AlertCircle, Check } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
 import apiClient from '../services/apiClient';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../components/ui/dialog';
@@ -246,17 +246,27 @@ const SearchAndApply = () => {
     }, [urlStudentId, originalStudents]);
 
     useEffect(() => {
-        // If student, fetch their existing applications to prevent duplicates
+        let endpoint = null;
         if (role === ROLES.STUDENT) {
-            apiClient.get('/applications')
+            endpoint = '/applications';
+        } else if (urlStudentId) {
+            endpoint = `/applications/student/${urlStudentId}`;
+        }
+
+        if (endpoint) {
+            apiClient.get(endpoint)
                 .then((res) => {
-                    const apps = res.data?.data || [];
-                    const ids = new Set(apps.map(a => a.programId));
+                    const data = res.data?.data || [];
+                    // Handle both direct array and nested object { applications: [] }
+                    const apps = Array.isArray(data) ? data : (data.applications || []);
+                    const ids = new Set(apps.map(a => a.programId?.toString()));
                     setAppliedProgramIds(ids);
                 })
-                .catch(err => console.error('Failed to fetch student applications:', err));
+                .catch(err => console.error('Failed to fetch applications:', err));
+        } else {
+            setAppliedProgramIds(new Set());
         }
-    }, [role]);
+    }, [role, urlStudentId]);
 
     // ── Load countries (background, non-blocking)
     useEffect(() => {
@@ -777,7 +787,7 @@ const SearchAndApply = () => {
                                     key={p.id || i}
                                     program={p}
                                     user={user}
-                                    isApplied={appliedProgramIds.has(p.id?.toString())}
+                                    isApplied={appliedProgramIds.has((p.id || p._id || p.course_id)?.toString())}
                                     onApply={(prog) => setApplyModal({ open: true, program: prog })}
                                 />
                             ))}
@@ -1011,7 +1021,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
 
 
 
-    const isAlreadyApplied = selectedStudent && studentApps.has(p.id?.toString());
+    const isAlreadyApplied = selectedStudent && studentApps.has((p.id || p._id || p.course_id)?.toString());
     const isLimitReached = selectedStudent && studentApps.size >= 3;
 
     const handleApply = async () => {

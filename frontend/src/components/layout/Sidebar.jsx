@@ -186,12 +186,41 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
           {
+            label: "Applications",
+            icon: FiFileText,
+            activePrefixes: ["/applications"],
+            subItems: [
+              { path: "/applications", label: "All Applications" },
+              {
+                label: "Departments",
+                path: "#",
+                activePrefixes: ["/applications/department"],
+                subItems: departments.map(dept => ({
+                  path: `/applications/department/${dept._id}`,
+                  label: dept.name
+                }))
+              },
+            ],
+          },
+
+          { isCategory: true, label: "MANAGEMENT" },
+          { path: "/admins", icon: FiShield, label: "Admins" },
+          {
             label: "Agents Management",
             icon: FiUsers,
             activePrefixes: ["/agents", "/agent-application"],
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+            ],
+          },
+          {
+            label: "Staff Management",
+            icon: FiUsers,
+            activePrefixes: ["/staff"],
+            subItems: [
+              { path: "/staff", label: "All Staff" },
+              { path: "/staff/new", label: "Add Staff" },
             ],
           },
           { path: "/email-scheduler", icon: FiMail, label: "Email Scheduler" },
@@ -205,15 +234,17 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/pending-students", label: "Pending Students" },
             ],
           },
-          { path: "/applications", icon: FiFileText, label: "All Applications" },
+          { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
           {
-            label: "Application Dept",
+            label: "Program Management",
             icon: FiGrid,
-            activePrefixes: ["/applications/department"],
-            subItems: departments.map(dept => ({
-              path: `/applications/department/${dept._id}`,
-              label: dept.name
-            }))
+            activePrefixes: ["/custom-programs"],
+            subItems: [
+              { path: "/custom-programs/universities", label: "Universities" },
+              { path: "/custom-programs/categories", label: "Course Categories" },
+              { path: "/custom-programs/specializations", label: "Course Specializations" },
+              { path: "/custom-programs/programs", label: "All Programs" },
+            ],
           },
           {
             label: "Brochure Management",
@@ -231,18 +262,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/leaflets", label: "Leaflets List" },
             ],
           },
-          {
-            label: "Program Management",
-            icon: FiGrid,
-            activePrefixes: ["/custom-programs"],
-            subItems: [
-              { path: "/custom-programs/universities", label: "Universities" },
-              { path: "/custom-programs/categories", label: "Course Categories" },
-              { path: "/custom-programs/specializations", label: "Course Specializations" },
-              { path: "/custom-programs/programs", label: "All Programs" },
-            ],
-          },
-          { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "FINANCIAL" },
           { path: "/commissions", icon: FiDollarSign, label: "Commissions" },
@@ -257,6 +276,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           },
 
           { isCategory: true, label: "SETTINGS" },
+          {
+            label: "Workflow",
+            icon: FiLayers,
+            activePrefixes: ["/application-stages", "/application-department"],
+            subItems: [
+              { path: "/application-department", label: "Departments" },
+              { path: "/application-stages", label: "Stages" },
+            ],
+          },
+          { path: "/roles-permissions", icon: FiShield, label: "Roles & Permissions" },
           { path: "/admin/mail-signatures", icon: FiFileText, label: "Mail Signatures" },
           { path: "/settings", icon: FiSettings, label: "Settings" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
