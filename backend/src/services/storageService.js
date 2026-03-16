@@ -21,21 +21,16 @@ const sanitize = (str) => {
 const moveFileToEntityFolder = (file, entity, documentKey, subFolder = 'agents') => {
     const UPLOADS_BASE = `uploads/documents/${subFolder}`;
 
-    // 1. Prepare folder name components
-    const entityName = sanitize(entity.firstName + ' ' + entity.lastName);
-    // Use email for folder name as requested (or fallback to ID if no email, though email should be there)
-    const uniqueIdentifier = entity.email ? sanitize(entity.email) : entity._id.toString();
-
-    // 2. Construct folder path
-    const folderName = `${entityName}_${uniqueIdentifier}`;
+    // 1. Prepare folder name (Use ID for stability)
+    const folderName = entity._id.toString();
     const targetDir = path.join(process.cwd(), UPLOADS_BASE, folderName);
 
-    // 3. Create directory
+    // 2. Create directory
     if (!fs.existsSync(targetDir)) {
         fs.mkdirSync(targetDir, { recursive: true });
     }
 
-    // 4. Construct filename
+    // 3. Construct filename
     const ext = path.extname(file.originalname);
     let finalFilename = file.originalname;
 
@@ -47,7 +42,7 @@ const moveFileToEntityFolder = (file, entity, documentKey, subFolder = 'agents')
 
     const targetPath = path.join(targetDir, finalFilename);
 
-    // 5. Move file
+    // 4. Move file
     try {
         fs.renameSync(file.path, targetPath);
     } catch (err) {
@@ -56,8 +51,10 @@ const moveFileToEntityFolder = (file, entity, documentKey, subFolder = 'agents')
         fs.unlinkSync(file.path);
     }
 
-    // 6. Return relative path for DB
-    return path.join(UPLOADS_BASE, folderName, finalFilename);
+    // 5. Return normalized relative path for DB
+    // Always start with 'uploads/' for consistency
+    const relativePath = path.join(UPLOADS_BASE, folderName, finalFilename).replace(/\\/g, '/');
+    return relativePath;
 };
 
 module.exports = {

@@ -18,7 +18,8 @@ class AuthController {
    */
   static async login(req, res) {
     try {
-      const { email, password, role } = req.body;
+      const { email, password } = req.body;
+      const role = req.body.role || req.query.role;
       console.log(`Login attempt for: ${email}, requested role: ${role}`); // DEBUG LOG
 
       let user;

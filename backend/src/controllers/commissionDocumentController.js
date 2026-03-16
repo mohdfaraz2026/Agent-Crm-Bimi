@@ -34,83 +34,112 @@ class CommissionDocumentController {
                     return ResponseHandler.notFound(res, 'Custom University not found');
                 }
 
-                // Find-or-create UniversityProgram record
-                let existingUP = await UniversityProgram.findOne({
-                    name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') },
-                    country: customUni.country,
-                });
+                try {
+                    // Find-or-create UniversityProgram record with robust logic
+                    const externalId = `cu_${customUniId}`;
+                    const uniName = customUni.university_name.trim();
+                    const uniCountry = customUni.country.trim();
 
-                if (!existingUP) {
-                    existingUP = await UniversityProgram.create({
-                        name: customUni.university_name,
-                        country: customUni.country,
-                        source: 'custom',
-                        externalId: `cu_${customUniId}`,
+                    let existingUP = await UniversityProgram.findOne({
+                        $or: [
+                            { externalId },
+                            { name: { $regex: new RegExp(`^${uniName}$`, 'i') }, country: uniCountry }
+                        ]
                     });
 
-                    // Ensure country exists in BrochureCountry for grouping
-                    await BrochureCountry.findOneAndUpdate(
-                        { name: new RegExp(`^${customUni.country.trim()}$`, 'i') },
-                        { $setOnInsert: { name: customUni.country } },
-                        { upsert: true, new: true }
-                    );
+                    if (!existingUP) {
+                        existingUP = await UniversityProgram.create({
+                            name: customUni.university_name,
+                            country: customUni.country,
+                            source: 'custom',
+                            externalId,
+                        });
+
+                        // Ensure country exists in BrochureCountry for grouping
+                        await BrochureCountry.findOneAndUpdate(
+                            { name: new RegExp(`^${uniCountry}$`, 'i') },
+                            { $setOnInsert: { name: customUni.country } },
+                            { upsert: true, new: true }
+                        );
+                    } else if (!existingUP.externalId) {
+                        existingUP.externalId = externalId;
+                        if (existingUP.source !== 'custom') existingUP.source = 'custom';
+                        await existingUP.save();
+                    }
+                    upId = existingUP._id;
+                } catch (createError) {
+                    if (createError.code === 11000) {
+                        let fallbackUP = await UniversityProgram.findOne({
+                            $or: [
+                                { externalId: `cu_${customUniId}` },
+                                { name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') }, country: customUni.country }
+                            ]
+                        });
+                        if (fallbackUP) upId = fallbackUP._id;
+                        else throw createError;
+                    } else {
+                        throw createError;
+                    }
                 }
-                upId = existingUP._id;
-            }
-
-            // Check for existing document for this university (Strict 1-doc rule)
-            const existingDoc = await CommissionDocument.findOne({ university_program_id: upId });
-
-            if (existingDoc) {
-                return ResponseHandler.badRequest(res, 'A commission document already exists for this university. Please delete the existing one first if you wish to upload a new one.');
             }
 
             // Handle file upload
             let fileUrl = '';
             let finalName = name || 'Commission';
 
-            if (req.file) {
-                const commissionsDir = path.join(process.cwd(), 'uploads', 'documents', 'commissions');
-                if (!fs.existsSync(commissionsDir)) {
-                    fs.mkdirSync(commissionsDir, { recursive: true });
-                }
-
-                const extension = path.extname(req.file.originalname);
-                const baseFileName = slugify(finalName);
-                let fileName = `${baseFileName}${extension}`;
-                let finalPath = path.join(commissionsDir, fileName);
-
-                // Handle filename collisions
-                if (fs.existsSync(finalPath)) {
-                    const timestamp = Date.now();
-                    fileName = `${baseFileName}_${timestamp}${extension}`;
-                    finalPath = path.join(commissionsDir, fileName);
-                }
-
-                fs.renameSync(req.file.path, finalPath);
-                fileUrl = `/uploads/documents/commissions/${fileName}`;
-                finalName = fileName; // Use final filename as name if none provided
+            if (!req.file) {
+                return ResponseHandler.badRequest(res, 'A physical file is required for commission documents');
             }
 
-            if (!fileUrl && !url) {
-                return ResponseHandler.badRequest(res, 'Either file or URL is required');
+            const commissionsDir = path.join(process.cwd(), 'uploads', 'documents', 'commissions');
+            if (!fs.existsSync(commissionsDir)) {
+                fs.mkdirSync(commissionsDir, { recursive: true });
             }
 
+            const extension = path.extname(req.file.originalname);
+            const baseFileName = slugify(finalName);
+            let fileName = `${baseFileName}${extension}`;
+            let finalPath = path.join(commissionsDir, fileName);
+
+            // Handle filename collisions
+            if (fs.existsSync(finalPath)) {
+                const timestamp = Date.now();
+                fileName = `${baseFileName}_${timestamp}${extension}`;
+                finalPath = path.join(commissionsDir, fileName);
+            }
+
+            fs.renameSync(req.file.path, finalPath);
+            fileUrl = `/uploads/documents/commissions/${fileName}`;
+            finalName = fileName; 
+
+            // Check if document already exists for this university with same name
+            const existingDoc = await CommissionDocument.findOne({ 
+                university_program_id: upId,
+                name: name || 'Commission'
+            });
+
+            if (existingDoc) {
+                // Remove the newly uploaded file since it's a duplicate
+                if (fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
+                return ResponseHandler.badRequest(res, `A commission document with the name "${name || 'Commission'}" already exists for this university.`);
+            }
+
+            // Create new document
             const commissionDoc = await CommissionDocument.create({
                 university_program_id: upId,
                 name: name || 'Commission',
-                fileUrl: fileUrl || url,
-                url: url || fileUrl,
+                fileUrl,
+                url: '', 
                 status: 'active'
             });
 
             // Log activity
             await AuditService.logCreate(req.user, 'CommissionDocument', commissionDoc._id, commissionDoc.toJSON(), req);
 
-            return ResponseHandler.created(res, 'Commission document uploaded successfully', commissionDoc);
+            return ResponseHandler.success(res, 'Commission document saved successfully', commissionDoc);
         } catch (error) {
-            logger.error('Upload commission document error', { error: error.message });
-            return ResponseHandler.serverError(res, 'Failed to upload commission document', error);
+            logger.error('Upload commission document error', { error: error.message, stack: error.stack });
+            return ResponseHandler.serverError(res, `Failed to upload commission document: ${error.message}`, error);
         }
     }
 

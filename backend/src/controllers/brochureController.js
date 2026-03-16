@@ -395,8 +395,9 @@ class BrochureController {
             let query = {};
             if (country) query.country = country;
 
-            if (req.userRole?.toUpperCase() === 'AGENT') {
-                const assignedUPs = await AgentUniversityAssignment.find({ agentId: req.userId }).distinct('universityId');
+            if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+                const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
+                const assignedUPs = await AgentUniversityAssignment.find({ agentId }).distinct('universityId');
                 query._id = { $in: assignedUPs };
             }
 
@@ -485,8 +486,9 @@ class BrochureController {
             const { typeId } = req.params;
             let query = { brochure_type_id: typeId };
 
-            if (req.userRole?.toUpperCase() === 'AGENT') {
-                const assignedUPs = await AgentUniversityAssignment.find({ agentId: req.userId }).distinct('universityId');
+            if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+                const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
+                const assignedUPs = await AgentUniversityAssignment.find({ agentId }).distinct('universityId');
                 query._id = { $in: assignedUPs };
             }
 
@@ -682,8 +684,9 @@ class BrochureController {
         try {
             const { upId } = req.params;
 
-            if (req.userRole?.toUpperCase() === 'AGENT') {
-                const isAssigned = await AgentUniversityAssignment.findOne({ agentId: req.userId, universityId: upId });
+            if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+                const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
+                const isAssigned = await AgentUniversityAssignment.findOne({ agentId, universityId: upId });
                 if (!isAssigned) return ResponseHandler.forbidden(res, 'You are not assigned to this university program');
             }
 
@@ -709,7 +712,7 @@ class BrochureController {
         }
 
         return {
-            relativePath: `/${relativePath.replace(/\\/g, '/')}`,
+            relativePath: `uploads/${relativePath.replace(/\\/g, '/')}`,
             absolutePath
         };
     }
@@ -872,6 +875,7 @@ class BrochureController {
                     fs.renameSync(req.file.path, finalPath);
                     const fileUrl = `${storageInfo.relativePath}/${finalFileName}`;
                     brochureData.fileUrl = fileUrl;
+                    brochureData.url = fileUrl; // Sync url field for frontend fallback
                     brochureData.name = finalFileName;
                 } else {
                     brochureData.fileUrl = `/uploads/temp/${req.file.filename}`;
@@ -940,6 +944,7 @@ class BrochureController {
                     fs.renameSync(req.file.path, finalPath);
                     const fileUrl = `${storageInfo.relativePath}/${finalFileName}`;
                     updateData.fileUrl = fileUrl;
+                    updateData.url = fileUrl; // Sync url field for frontend fallback
                     updateData.name = finalFileName;
 
                     if (existingBrochure.fileUrl && existingBrochure.fileUrl !== fileUrl) {

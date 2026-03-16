@@ -63,6 +63,13 @@ router.get('/applied-students', authMiddleware, ApplicationController.getApplied
 router.get('/student/:studentId', authMiddleware, ApplicationController.getStudentApplications);
 
 /**
+ * @route   GET /api/applications/filter-options
+ * @desc    Get dynamic filter options based on existing data
+ * @access  Private
+ */
+router.get('/filter-options', authMiddleware, ApplicationController.getFilterOptions);
+
+/**
  * @route   GET /api/applications
  * @desc    Get all applications (filtered by role)
  * @access  Private

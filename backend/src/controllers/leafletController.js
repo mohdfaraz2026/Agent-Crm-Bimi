@@ -95,7 +95,8 @@ class LeafletController {
             for (const leaflet of leaflets) {
                 if (leaflet.fileUrl) {
                     try {
-                        const absolutePath = path.join(process.cwd(), 'uploads', leaflet.fileUrl);
+                        const normalizedPath = leaflet.fileUrl.startsWith('/uploads/') ? leaflet.fileUrl.replace('/uploads/', '/') : leaflet.fileUrl;
+                        const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
                         if (fs.existsSync(absolutePath)) {
                             fs.unlinkSync(absolutePath);
                             const parentDir = path.dirname(absolutePath);
@@ -162,7 +163,7 @@ class LeafletController {
         }
 
         return {
-            relativePath: `/${relativePath.replace(/\\/g, '/')}`,
+            relativePath: `/uploads/${relativePath.replace(/\\/g, '/')}`,
             absolutePath
         };
     }
@@ -257,7 +258,8 @@ class LeafletController {
 
                 if (existing.fileUrl && !existing.fileUrl.startsWith('http')) {
                     try {
-                        const oldPath = path.join(process.cwd(), 'uploads', existing.fileUrl);
+                        const normalizedPath = existing.fileUrl.startsWith('/uploads/') ? existing.fileUrl.replace('/uploads/', '/') : existing.fileUrl;
+                        const oldPath = path.join(process.cwd(), 'uploads', normalizedPath);
                         if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
                     } catch (err) { logger.error('Old file cleanup error', { error: err.message }); }
                 }
@@ -281,7 +283,8 @@ class LeafletController {
 
             if (leaflet.fileUrl && !leaflet.fileUrl.startsWith('http')) {
                 try {
-                    const absolutePath = path.join(process.cwd(), 'uploads', leaflet.fileUrl);
+                    const normalizedPath = leaflet.fileUrl.startsWith('/uploads/') ? leaflet.fileUrl.replace('/uploads/', '/') : leaflet.fileUrl;
+                    const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
                     if (fs.existsSync(absolutePath)) {
                         fs.unlinkSync(absolutePath);
                         const parentDir = path.dirname(absolutePath);

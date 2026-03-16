@@ -408,13 +408,45 @@ class ApplicationController {
    */
   static async getApplications(req, res) {
     try {
-      const { page = 1, limit = 10, stage, paymentStatus, mine, departmentId } = req.query;
+      const { 
+        page = 1, 
+        limit = 10, 
+        stage, 
+        paymentStatus, 
+        mine, 
+        departmentId, 
+        search, 
+        startDate, 
+        endDate,
+        program,
+        nationality,
+        country,
+        state,
+        city,
+        university
+      } = req.query;
       const skip = (page - 1) * limit;
 
       const query = {};
       if (stage) query.stage = stage;
       if (paymentStatus) query.paymentStatus = paymentStatus;
       if (departmentId) query.departmentRef = departmentId;
+      
+      // Advanced Filters (Program, University)
+      if (program) query['programSnapshot.programName'] = { $regex: program, $options: 'i' };
+      if (university) query['programSnapshot.universityName'] = { $regex: university, $options: 'i' };
+
+      // Date Range Filter
+      if (startDate || endDate) {
+        query.createdAt = {};
+        if (startDate) query.createdAt.$gte = new Date(startDate);
+        if (endDate) {
+          const eDate = new Date(endDate);
+          eDate.setHours(23, 59, 59, 999);
+          query.createdAt.$lte = eDate;
+        }
+      }
+
       // Role-based filtering
       if (req.userRole === 'AGENT') {
         const agentIdString = req.userId.toString();
@@ -463,6 +495,59 @@ class ApplicationController {
         }
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
+      }
+
+      // Multi-step query combination helper
+      const combineQuery = (base, addition) => {
+        if (Object.keys(base).length === 0) return addition;
+        return { $and: [base, addition] };
+      };
+
+      // Location/Nationality Filters (require student lookup)
+      if (nationality || country || state || city) {
+        const studentFilter = {};
+        if (nationality) studentFilter.nationality = nationality;
+        if (country) studentFilter.country = { $regex: country, $options: 'i' };
+        if (state) studentFilter.state = { $regex: state, $options: 'i' };
+        if (city) studentFilter.city = { $regex: city, $options: 'i' };
+
+        const matchedStudentIds = await Student.find(studentFilter).distinct('_id');
+        const locationMatch = { studentId: { $in: matchedStudentIds } };
+        
+        // Wrap query
+        const combined = combineQuery({ ...query }, locationMatch);
+        Object.keys(query).forEach(k => delete query[k]);
+        Object.assign(query, combined);
+      }
+
+      // Advanced Search (Student Name, Email, Unique ID, App No)
+      if (search) {
+        const s = search.trim();
+        const searchRegex = { $regex: s, $options: 'i' };
+
+        // 1. Search students first
+        const matchedStudentIds = await Student.find({
+          $or: [
+            { firstName: searchRegex },
+            { lastName: searchRegex },
+            { email: searchRegex },
+            { uniqueId: searchRegex }
+          ]
+        }).distinct('_id');
+
+        // 2. Define search match criteria
+        const searchCriteria = {
+          $or: [
+            { applicationNo: searchRegex },
+            { studentId: { $in: matchedStudentIds } },
+            { 'programSnapshot.programName': searchRegex },
+            { 'programSnapshot.universityName': searchRegex }
+          ]
+        };
+
+        const combined = combineQuery({ ...query }, searchCriteria);
+        Object.keys(query).forEach(k => delete query[k]);
+        Object.assign(query, combined);
       }
 
       const totalItems = await Application.countDocuments(query);
@@ -1119,6 +1204,97 @@ class ApplicationController {
     } catch (error) {
       logger.error('Update Payment Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to update payment', error);
+    }
+  }
+
+  /**
+   * Get unique values for filters based on existing applications
+   * GET /api/applications/filter-options
+   */
+  static async getFilterOptions(req, res) {
+    try {
+      const query = {};
+      
+      // Role-based filtering (same as getApplications)
+      if (req.userRole === 'AGENT') {
+        const agentId = new mongoose.Types.ObjectId(req.userId);
+        const OwnedStudentIds = await Student.find({
+          $or: [{ agentId: agentId }, { referredBy: agentId.toString() }]
+        }).distinct('_id');
+        query.$or = [{ recruitmentAgentId: agentId }, { studentId: { $in: OwnedStudentIds } }];
+      } else if (req.userRole === 'AGENT_STAFF') {
+        const staffId = req.userId.toString();
+        const staffUniqueId = req.user.uniqueId;
+        const studentMatch = { $or: [{ addedBy: new mongoose.Types.ObjectId(staffId) }, { referredBy: staffId }] };
+        if (staffUniqueId) studentMatch.$or.push({ referredBy: staffUniqueId });
+        const ownedStudentIds = await Student.find(studentMatch).distinct('_id');
+        query.studentId = { $in: ownedStudentIds };
+      } else if (req.userRole === 'STUDENT') {
+        query.studentId = req.userId;
+      }
+
+      // Aggregation to get unique values
+      const filterOptions = await Application.aggregate([
+        { $match: query },
+        {
+          $lookup: {
+            from: 'students',
+            localField: 'studentId',
+            foreignField: '_id',
+            as: 'student'
+          }
+        },
+        { $unwind: { path: '$student', preserveNullAndEmptyArrays: true } },
+        {
+          $facet: {
+            programs: [
+              { $match: { 'programSnapshot.programName': { $ne: null } } },
+              { $group: { _id: '$programSnapshot.programName' } },
+              { $sort: { _id: 1 } }
+            ],
+            universities: [
+              { $match: { 'programSnapshot.universityName': { $ne: null } } },
+              { $group: { _id: '$programSnapshot.universityName' } },
+              { $sort: { _id: 1 } }
+            ],
+            nationalities: [
+              { $match: { 'student.nationality': { $ne: null } } },
+              { $group: { _id: '$student.nationality' } },
+              { $sort: { _id: 1 } }
+            ],
+            countries: [
+              { $match: { 'student.country': { $ne: null } } },
+              { $group: { _id: '$student.country' } },
+              { $sort: { _id: 1 } }
+            ],
+            states: [
+              { $match: { 'student.state': { $ne: null } } },
+              { $group: { _id: '$student.state' } },
+              { $sort: { _id: 1 } }
+            ],
+            cities: [
+              { $match: { 'student.city': { $ne: null } } },
+              { $group: { _id: '$student.city' } },
+              { $sort: { _id: 1 } }
+            ]
+          }
+        }
+      ]);
+
+      const result = filterOptions[0];
+      const formatted = {
+        programs: result.programs?.map(i => i._id).filter(Boolean) || [],
+        universities: result.universities?.map(i => i._id).filter(Boolean) || [],
+        nationalities: result.nationalities?.map(i => i._id).filter(Boolean) || [],
+        countries: result.countries?.map(i => i._id).filter(Boolean) || [],
+        states: result.states?.map(i => i._id).filter(Boolean) || [],
+        cities: result.cities?.map(i => i._id).filter(Boolean) || []
+      };
+
+      return ResponseHandler.success(res, 'Filter options retrieved', formatted);
+    } catch (error) {
+      logger.error('Get Filter Options Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to fetch filter options', error);
     }
   }
 }
