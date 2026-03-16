@@ -72,18 +72,14 @@ const PublicStudentRegistration = () => {
         setMetaTag('og:title', title);
         setMetaTag('og:description', description);
         setMetaTag('og:image', ogImage);
-        setMetaTag('og:image:secure_url', ogImage);
-        setMetaTag('og:image:type', 'image/jpeg');
-        setMetaTag('og:image:width', '1200');
-        setMetaTag('og:image:height', '630');
         setMetaTag('og:url', currentUrl);
         setMetaTag('og:type', 'website');
 
         // Twitter tags
-        setMetaTag('twitter:card', 'summary_large_image');
-        setMetaTag('twitter:title', title);
-        setMetaTag('twitter:description', description);
-        setMetaTag('twitter:image', ogImage);
+        setMetaTag('twitter:card', 'summary_large_image', 'name');
+        setMetaTag('twitter:title', title, 'name');
+        setMetaTag('twitter:description', description, 'name');
+        setMetaTag('twitter:image', ogImage, 'name');
 
         return () => {
             document.title = settings?.platform_name;

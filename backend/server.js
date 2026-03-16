@@ -1,4 +1,5 @@
 const express = require('express');
+const fs = require('fs');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -155,7 +156,59 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/upload', express.static(path.join(__dirname, 'upload')));
 app.use('/documents', express.static(path.join(__dirname, 'uploads/documents')));
 
-// 404 handler
+// Serve frontend static files
+app.use(express.static(path.join(__dirname, '../frontend/dist')));
+
+// Dynamic SEO injection for specific routes
+app.get(['/agent-register', '/student-registration'], (req, res) => {
+    const indexPath = path.join(__dirname, '../frontend/dist/index.html');
+    
+    fs.readFile(indexPath, 'utf8', (err, htmlData) => {
+        if (err) {
+            console.error('Error reading index.html:', err);
+            return res.status(500).send('Error loading page. Please ensure frontend is built.');
+        }
+
+        const DEFAULT_TITLE = "Bishkek International Medical Institute (BIMI)";
+        const DEFAULT_DESC = "Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education.";
+        const DEFAULT_IMAGE = "https://www.bimi.unibridgecrm.com/og-image/Student.jpeg";
+        const DEFAULT_URL = "https://www.bimi.unibridgecrm.com";
+
+        let title, description, image, currentUrl;
+        currentUrl = `https://www.bimi.unibridgecrm.com${req.originalUrl}`;
+
+        if (req.path === '/agent-register') {
+            title = "Become an Authorized Recruitment Partner | BIMI University";
+            description = "Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.";
+            image = "https://www.bimi.unibridgecrm.com/og-image/Agent.jpeg";
+        } else {
+            title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
+            description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
+            image = "https://www.bimi.unibridgecrm.com/og-image/Student.jpeg";
+        }
+
+        // Replace defaults with specific SEO metadata
+        let modifiedHtml = htmlData
+            .split(DEFAULT_TITLE).join(title)
+            .split(DEFAULT_DESC).join(description)
+            .split(DEFAULT_IMAGE).join(image)
+            .split(DEFAULT_URL).join(currentUrl);
+
+        res.send(modifiedHtml);
+    });
+});
+
+// All other frontend routes - serve index.html normally without injection
+app.get('*', (req, res, next) => {
+    // If it starts with /api, let it fall through
+    if (req.path.startsWith('/api')) {
+        return next();
+    }
+    
+    res.sendFile(path.join(__dirname, '../frontend/dist/index.html'));
+});
+
+// 404 handler for API or missing files
 app.use((req, res) => {
   res.status(404).json({
     success: false,
