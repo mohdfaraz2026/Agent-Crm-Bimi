@@ -1,13 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { selectSettings } from '../../store/slices/settingsSlice';
+import {
+    loginStart,
+    loginSuccess,
+    loginFailure,
+} from '../../store/slices/authSlice';
+import authService from '../../services/authService';
 import studentService from '../../services/studentService';
-import { ArrowLeft, Save, ArrowRight, Check, User, GraduationCap, FileText, Info, UploadCloud } from 'lucide-react';
+import {
+    ArrowLeft, Save, ArrowRight, Check, User, GraduationCap, FileText, Info, UploadCloud,
+    Mail, Lock, ChevronRight, LogIn, UserPlus, UserCircle, CheckCircle2, Globe, Send, Phone
+} from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
 import { getTempStudentId, saveTempStudentId, clearTempStudentId, getDaysUntilExpiry } from '../../utils/draftStorage';
 import EmailVerification from '../../components/EmailVerification';
 import DocumentUpload from '../../components/common/DocumentUpload';
 import SearchableSelect from '../../components/ui/SearchableSelect';
 import useCountries from '../../hooks/useCountries';
+import { ROLES } from '../../utils/constants';
 import {
     validateDate,
     validateEmail,
@@ -15,19 +27,32 @@ import {
     validateNumber,
     validateRequired
 } from '../../utils/validation';
+const INDIAN_STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat',
+    'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra',
+    'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim',
+    'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+];
 
 const PublicStudentRegistration = () => {
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const toast = useToast();
-    const { countries: countriesData, phoneCodes: phoneCode, loading: countriesLoading } = useCountries(); // Use global hook
+    const settings = useSelector(selectSettings);
+    const { loading: loginLoading } = useSelector((state) => state.auth);
+    const { countries: countriesData, phoneCodes: phoneCode, loading: countriesLoading } = useCountries();
+
+    const [isLoginPage, setIsLoginPage] = useState(false);
+    const [loginData, setLoginData] = useState({ email: '', password: '', role: ROLES.STUDENT });
+
     const [currentStep, setCurrentStep] = useState(1);
     const [loading, setLoading] = useState(false);
     const [resumingDraft, setResumingDraft] = useState(false);
-    const [selectedFiles, setSelectedFiles] = useState({}); // Track files selected for batch upload
+    const [selectedFiles, setSelectedFiles] = useState({});
     const [uploadingFiles, setUploadingFiles] = useState(false);
     const [referralInfo, setReferralInfo] = useState(null);
-    const [emailVerified, setEmailVerified] = useState(false); // NEW: Track email verification
-    const [errors, setErrors] = useState({}); // Validation errors state
+    const [emailVerified, setEmailVerified] = useState(false);
+    const [errors, setErrors] = useState({});
     const [showLeadForm, setShowLeadForm] = useState(false);
     const [leadSuccess, setLeadSuccess] = useState(false);
 
@@ -56,7 +81,7 @@ const PublicStudentRegistration = () => {
         home_address: '',
         city: '',
         state: '',
-        country: '',
+        country: 'India',
         zipcode: '',
         home_contact_number: '',
         referredBy: '',
@@ -112,8 +137,33 @@ const PublicStudentRegistration = () => {
             }
         } catch (error) {
             console.error('Invalid referral:', error);
-            toast.error('Invalid or expired referral link');
+            // Don't toast error here, just let it fail silently if it's just a ref link
         }
+    };
+
+    const handleLoginChange = (e) => {
+        setLoginData({
+            ...loginData,
+            [e.target.name]: e.target.value,
+        });
+    };
+
+    const handleLoginSubmit = async (e) => {
+        e.preventDefault();
+        dispatch(loginStart());
+        try {
+            const response = await authService.login(loginData);
+            dispatch(loginSuccess(response));
+            toast.success("Welcome back! Loading your dashboard...");
+            navigate("/dashboard");
+        } catch (err) {
+            dispatch(loginFailure(err.response?.data?.message || "Login failed"));
+            toast.error(err.response?.data?.message || "Invalid credentials. Please try again.");
+        }
+    };
+
+    const handleBack = () => {
+        window.location.href = 'https://bimi.edu.kg/';
     };
 
     // Resume draft function
@@ -244,7 +294,11 @@ const PublicStudentRegistration = () => {
             value = value.replace(/\D/g, ''); // Remove non-digits
         }
 
-        setFormData(prev => ({ ...prev, [name]: value }));
+        if (name === 'country') {
+            setFormData(prev => ({ ...prev, [name]: value, state: '' }));
+        } else {
+            setFormData(prev => ({ ...prev, [name]: value }));
+        }
 
         // Live Validation
         const error = validateField(name, value);
@@ -628,10 +682,14 @@ const PublicStudentRegistration = () => {
 
     if (resumingDraft) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50">
-                <div className="text-center">
+            <div className="agent-register-theme min-h-screen flex items-center justify-center relative overflow-hidden">
+                <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                    <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" />
+                    <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '1s' }} />
+                </div>
+                <div className="text-center relative z-10">
                     <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-                    <p className="text-gray-600">Loading your saved application...</p>
+                    <p className="text-gray-900 font-bold">Loading your saved application...</p>
                 </div>
             </div>
         );
@@ -687,233 +745,395 @@ const PublicStudentRegistration = () => {
         }
     };
 
-    if (showLeadForm) {
+    if (showLeadForm || isLoginPage) {
+        const logoLight = settings?.logo_light;
+
         return (
-            <div className="p-4 md:p-8 bg-gradient-to-br from-indigo-50 via-white to-blue-50 min-h-screen">
-                <div className="max-w-4xl mx-auto">
-                    {/* Header */}
-                    <div className="mb-6 md:mb-8 text-center md:text-left">
-                        <h1 className="text-3xl font-bold text-indigo-900 mb-2">Student Registration</h1>
-                        <p className="text-gray-600">Quickly provide your basic details to start your application process.</p>
+            <div className="agent-register-theme min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden transition-all duration-700">
+                {/* Dynamic Premium Background */}
+                <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                    <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" />
+                    <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '1s' }} />
+                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%] bg-white/20 rounded-full blur-[100px]" />
+                </div>
+
+                <div className={`w-full relative z-10 transition-all duration-500 ${isLoginPage ? 'max-w-md' : 'max-w-3xl'}`}>
+                    {/* Brand Header */}
+                    <div className="flex flex-col items-center mb-6 animate-in fade-in slide-in-from-top-4 duration-700">
+                        <div className="bg-white/80 backdrop-blur-md p-4 rounded-3xl shadow-xl border border-white/50 mb-2 hover:scale-105 transition-transform cursor-pointer" onClick={handleBack}>
+                            {logoLight ? (
+                                <img src={logoLight} alt="Logo" className="h-12 w-auto object-contain" />
+                            ) : (
+                                <div className="h-12 w-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg">
+                                    <span className="text-2xl font-black text-white">{settings.platform_name?.charAt(0)}</span>
+                                </div>
+                            )}
+                        </div>
+                        <h1 className="text-2xl font-black text-gray-900 tracking-tight text-center">
+                            Student <span className="text-indigo-600">Portal</span>
+                        </h1>
+                        <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-1 opacity-70 text-center">
+                            Bishkek International Medical Institute (BIMI)
+                        </p>
                     </div>
 
-                    {leadSuccess ? (
-                        <div className="bg-white rounded-2xl shadow-lg p-12 text-center animate-in fade-in zoom-in duration-500">
-                            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                                <Check className="text-green-600 w-10 h-10" />
-                            </div>
-                            <h2 className="text-2xl font-bold text-gray-900 mb-4">Registration Successful!</h2>
-                            <p className="text-gray-600 text-lg">Your initial details have been saved. Loading the full application form...</p>
-                            <div className="mt-8 flex justify-center">
-                                <div className="animate-spin h-8 w-8 border-4 border-indigo-600 border-t-transparent rounded-full"></div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="bg-white rounded-2xl shadow-lg p-8">
-                            <div className="mb-6">
-                                <h3 className="text-xl font-semibold text-indigo-700 flex items-center gap-2">
-                                    <User size={24} />
-                                    Personal Information
-                                </h3>
-                                <p className="text-gray-500 text-sm mt-1">Fill in these details to create your student profile</p>
+                    <div className="bg-white rounded-xl md:rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] overflow-hidden border border-gray-200 transition-all duration-500">
+                        <div className="p-6 sm:p-8 md:p-12">
+                            {/* Tab Switcher */}
+                            <div className="flex bg-gray-100 p-1 rounded-xl mb-8 md:mb-12 max-w-[280px] mx-auto border border-gray-200/60">
+                                <button
+                                    onClick={() => { setIsLoginPage(false); setShowLeadForm(true); }}
+                                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all duration-300 ${!isLoginPage ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-400 hover:text-gray-600 hover:bg-white/20'}`}
+                                >
+                                    <UserPlus size={18} /> <span>Sign Up</span>
+                                </button>
+                                <button
+                                    onClick={() => { setIsLoginPage(true); setShowLeadForm(false); }}
+                                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs sm:text-sm font-black transition-all duration-300 ${isLoginPage ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-400 hover:text-gray-600 hover:bg-white/20'}`}
+                                >
+                                    <LogIn size={18} /> <span>Sign In</span>
+                                </button>
                             </div>
 
-                            <form onSubmit={handleLeadSubmit} className="space-y-6">
+                            {isLoginPage ? (
+                                <div className="animate-in fade-in slide-in-from-bottom-2 duration-700">
+                                    <div className="text-center mb-8 md:mb-10">
+                                        <h2 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">Welcome Back</h2>
+                                        <p className="text-gray-500 mt-2 text-sm sm:text-base font-medium opacity-70">
+                                            Access your student dashboard to track your application.
+                                        </p>
+                                    </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            First Name <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="firstName"
-                                            value={formData.firstName}
-                                            onChange={handleChange}
-                                            placeholder="Enter first name"
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.firstName ? 'border-red-500' : 'border-gray-300'}`}
-                                            required
-                                        />
-                                        {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Last Name <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="lastName"
-                                            value={formData.lastName}
-                                            onChange={handleChange}
-                                            placeholder="Enter last name"
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.lastName ? 'border-red-500' : 'border-gray-300'}`}
-                                            required
-                                        />
-                                        {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Email Address <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="email"
-                                            name="email"
-                                            value={formData.email}
-                                            onChange={handleChange}
-                                            placeholder="student@example.com"
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
-                                            required
-                                        />
-                                        {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Mobile Number <span className="text-red-500">*</span>
-                                        </label>
-                                        <div className="flex gap-2">
-                                            <div className="w-[110px] md:w-[140px]">
-                                                <SearchableSelect
-                                                    options={phoneCode.map(c => ({ label: `+${c.phonecode}`, value: c.phonecode }))}
-                                                    value={formData.c_code}
-                                                    onChange={(val) => handleChange({ target: { name: 'c_code', value: val } })}
-                                                    placeholder="+91"
+                                    <form onSubmit={handleLoginSubmit} className="space-y-5">
+                                        <FormGroup label="Email Address">
+                                            <div className="relative group/input">
+                                                <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                <input
+                                                    type="email"
+                                                    name="email"
+                                                    value={loginData.email}
+                                                    onChange={handleLoginChange}
+                                                    placeholder="Email Address *"
+                                                    required
+                                                    className={`${inputClasses(false)} pl-11 h-12 bg-gray-50/50`}
                                                 />
                                             </div>
-                                            <input
-                                                type="tel"
-                                                name="mobile"
-                                                value={formData.mobile}
-                                                onChange={handleChange}
-                                                placeholder="Enter mobile number"
-                                                className={`flex-1 border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.mobile ? 'border-red-500' : 'border-gray-300'}`}
-                                                required
-                                            />
+                                        </FormGroup>
+
+                                        <FormGroup label="Password">
+                                            <div className="relative group/input">
+                                                <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                <input
+                                                    type="password"
+                                                    name="password"
+                                                    value={loginData.password}
+                                                    onChange={handleLoginChange}
+                                                    placeholder="Password *"
+                                                    required
+                                                    className={`${inputClasses(false)} pl-11 h-12 bg-gray-50/50`}
+                                                />
+                                            </div>
+                                            <div className="flex justify-end mt-1.5">
+                                                <Link to="/forgot-password?role=STUDENT" className="text-xs font-black text-indigo-600 hover:underline tracking-tight uppercase">
+                                                    Forgot password?
+                                                </Link>
+                                            </div>
+                                        </FormGroup>
+
+                                        <button
+                                            type="submit"
+                                            disabled={loginLoading}
+                                            className={`w-full h-12 rounded-xl font-black text-white shadow-xl shadow-indigo-100 transform transition-all active:scale-[0.98] flex items-center justify-center gap-3 group/btn overflow-hidden relative mt-2 ${loginLoading
+                                                ? 'bg-indigo-300 cursor-not-allowed'
+                                                : `bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5`
+                                                }`}
+                                        >
+                                            <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 transform translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-1000" />
+                                            {loginLoading ? (
+                                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                            ) : (
+                                                <>
+                                                    <span>Sign In Now</span>
+                                                    <ChevronRight size={18} className="group-hover/btn:translate-x-1 transition-transform" />
+                                                </>
+                                            )}
+                                        </button>
+                                    </form>
+                                </div>
+                            ) : (
+                                <div className="animate-in fade-in slide-in-from-bottom-2 duration-700">
+                                    <div className="text-center mb-8 md:mb-10">
+                                        <h2 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">Student Registration</h2>
+                                        <p className="text-gray-500 mt-2 text-sm sm:text-base font-medium opacity-70">
+                                            Start your application process to BIMI University today.
+                                        </p>
+                                    </div>
+
+                                    {leadSuccess ? (
+                                        <div className="text-center py-10">
+                                            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                                                <Check className="text-green-600 w-10 h-10" />
+                                            </div>
+                                            <h2 className="text-2xl font-bold text-gray-900 mb-4">Registration Successful!</h2>
+                                            <p className="text-gray-600 text-lg">Loading the full application form...</p>
+                                            <div className="mt-8 flex justify-center">
+                                                <div className="animate-spin h-8 w-8 border-4 border-indigo-600 border-t-transparent rounded-full"></div>
+                                            </div>
                                         </div>
-                                        {errors.mobile && <p className="text-red-500 text-xs mt-1">{errors.mobile}</p>}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 border-t pt-6">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Country <span className="text-red-500">*</span>
-                                        </label>
-                                        <SearchableSelect
-                                            options={countriesData.map(c => ({ label: c.name, value: c.name }))}
-                                            value={formData.country}
-                                            onChange={(val) => {
-                                                handleChange({ target: { name: 'country', value: val } });
-                                                if (!formData.nationality) {
-                                                    handleChange({ target: { name: 'nationality', value: val } });
-                                                }
-                                            }}
-                                            placeholder="Select Country"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            State <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="state"
-                                            value={formData.state}
-                                            onChange={handleChange}
-                                            placeholder="Enter state"
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.state ? 'border-red-500' : 'border-gray-300'}`}
-                                            required
-                                        />
-                                        {errors.state && <p className="text-red-500 text-xs mt-1">{errors.state}</p>}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            City <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="city"
-                                            value={formData.city}
-                                            onChange={handleChange}
-                                            placeholder="Enter city"
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.city ? 'border-red-500' : 'border-gray-300'}`}
-                                            required
-                                        />
-                                        {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Pincode <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="zipcode"
-                                            value={formData.zipcode}
-                                            onChange={handleChange}
-                                            placeholder="Enter pincode"
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.zipcode ? 'border-red-500' : 'border-gray-300'}`}
-                                            required
-                                        />
-                                        {errors.zipcode && <p className="text-red-500 text-xs mt-1">{errors.zipcode}</p>}
-                                    </div>
-                                </div>
-
-                                {!emailVerified && (
-                                    <div className="mb-6">
-                                        <EmailVerification
-                                            email={formData.email}
-                                            onVerified={() => setEmailVerified(true)}
-                                        />
-                                    </div>
-                                )}
-
-                                <button
-                                    type="submit"
-                                    disabled={loading}
-                                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-lg shadow-md transition-all flex items-center justify-center gap-2"
-                                >
-                                    {loading ? (
-                                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
                                     ) : (
-                                        <>
-                                            Continue to Application
-                                            <ArrowRight size={20} />
-                                        </>
+                                        <form onSubmit={handleLeadSubmit} className="space-y-6">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
+                                                <FormGroup label="First Name" error={errors.firstName}>
+                                                    <div className="relative group/input">
+                                                        <UserCircle className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                        <input
+                                                            type="text"
+                                                            required
+                                                            name="firstName"
+                                                            value={formData.firstName}
+                                                            onChange={handleChange}
+                                                            className={`${inputClasses(errors.firstName)} pl-11 h-12 bg-gray-50/30`}
+                                                            placeholder="First Name *"
+                                                        />
+                                                    </div>
+                                                </FormGroup>
+                                                <FormGroup label="Last Name" error={errors.lastName}>
+                                                    <div className="relative group/input">
+                                                        <UserCircle className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                        <input
+                                                            type="text"
+                                                            required
+                                                            name="lastName"
+                                                            value={formData.lastName}
+                                                            onChange={handleChange}
+                                                            className={`${inputClasses(errors.lastName)} pl-11 h-12 bg-gray-50/30`}
+                                                            placeholder="Last Name *"
+                                                        />
+                                                    </div>
+                                                </FormGroup>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
+                                                <FormGroup label="Email ID" error={errors.email || errors.emailVerified}>
+                                                    <div className="flex flex-col sm:flex-row gap-2">
+                                                        <div className="relative flex-1 group/input">
+                                                            <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                            <input
+                                                                type="email"
+                                                                required
+                                                                name="email"
+                                                                disabled={emailVerified}
+                                                                value={formData.email}
+                                                                onChange={handleChange}
+                                                                className={`${inputClasses(errors.email || errors.emailVerified)} pl-11 h-12 bg-gray-50/30 w-full`}
+                                                                placeholder="Email Address *"
+                                                            />
+                                                        </div>
+                                                        {emailVerified && (
+                                                            <div className="flex items-center justify-center text-green-600 font-bold text-sm px-4 bg-green-50 rounded-xl h-12">
+                                                                <CheckCircle2 size={20} className="mr-2" />
+                                                                <span>Verified</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </FormGroup>
+
+                                                <FormGroup label="Mobile Number" error={errors.mobile}>
+                                                    <div className="flex gap-2">
+                                                        <select
+                                                            value={formData.c_code}
+                                                            onChange={(e) => handleChange({ target: { name: 'c_code', value: e.target.value } })}
+                                                            className="w-20 px-2 bg-gray-50/30 border-2 border-gray-200 rounded-xl text-sm font-black outline-none cursor-pointer hover:border-indigo-300 focus:border-indigo-500 transition-all h-12"
+                                                        >
+                                                            {phoneCode.map((c, i) => (
+                                                                <option key={`${c.phonecode}-${i}`} value={c.phonecode}>
+                                                                    +{c.phonecode}
+                                                                </option>
+                                                            ))}
+                                                            {phoneCode.length === 0 && <option value="91">+91</option>}
+                                                        </select>
+                                                        <div className="relative flex-1 group/input">
+                                                            <Phone className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                            <input
+                                                                type="tel"
+                                                                required
+                                                                name="mobile"
+                                                                value={formData.mobile}
+                                                                onChange={handleChange}
+                                                                className={`${inputClasses(errors.mobile)} pl-11 h-12 bg-gray-50/30`}
+                                                                placeholder="Mobile Number *"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </FormGroup>
+                                            </div>
+
+                                            {!emailVerified && formData.email && (
+                                                <div className="animate-in zoom-in-95 duration-500">
+                                                    <EmailVerification
+                                                        email={formData.email}
+                                                        onVerified={() => setEmailVerified(true)}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 border-t border-gray-100 pt-6">
+                                                <FormGroup label="Country" error={errors.country}>
+                                                    <div className="relative group/input">
+                                                        <Globe className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
+                                                        <select
+                                                            required
+                                                            name="country"
+                                                            value={formData.country}
+                                                            onChange={(e) => {
+                                                                handleChange(e);
+                                                                if (!formData.nationality) {
+                                                                    handleChange({ target: { name: 'nationality', value: e.target.value } });
+                                                                }
+                                                            }}
+                                                            className={`${inputClasses(errors.country)} pl-11 h-12 bg-gray-50/50`}
+                                                        >
+                                                            <option value="" disabled hidden>Select Country *</option>
+                                                            {countriesData.map((c, i) => (
+                                                                <option key={`country-${i}`} value={c.name}>{c.name}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                </FormGroup>
+                                                <FormGroup label="State" error={errors.state}>
+                                                    {formData.country === 'India' ? (
+                                                        <select
+                                                            required
+                                                            name="state"
+                                                            value={formData.state}
+                                                            onChange={handleChange}
+                                                            className={`${inputClasses(errors.state)} h-12 bg-gray-50/30 w-full`}
+                                                        >
+                                                            <option value="" disabled hidden>Select State *</option>
+                                                            {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                                                        </select>
+                                                    ) : (
+                                                        <input
+                                                            type="text"
+                                                            required
+                                                            name="state"
+                                                            value={formData.state}
+                                                            onChange={handleChange}
+                                                            className={`${inputClasses(errors.state)} h-12 bg-gray-50/30`}
+                                                            placeholder="State/Province *"
+                                                        />
+                                                    )}
+                                                </FormGroup>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+                                                <FormGroup label="City" error={errors.city}>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        name="city"
+                                                        value={formData.city}
+                                                        onChange={handleChange}
+                                                        className={`${inputClasses(errors.city)} h-12 bg-gray-50/30`}
+                                                        placeholder="City *"
+                                                    />
+                                                </FormGroup>
+                                                <FormGroup label="Pincode" error={errors.zipcode}>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        name="zipcode"
+                                                        value={formData.zipcode}
+                                                        onChange={handleChange}
+                                                        className={`${inputClasses(errors.zipcode)} h-12 bg-gray-50/30`}
+                                                        placeholder="Pincode *"
+                                                    />
+                                                </FormGroup>
+                                            </div>
+
+                                            <button
+                                                type="submit"
+                                                disabled={loading || !emailVerified}
+                                                className={`w-full h-14 mt-2 rounded-xl font-black text-white shadow-xl shadow-indigo-500/20 transform transition-all active:scale-[0.98] flex items-center justify-center gap-3 group/btn overflow-hidden relative ${loading || !emailVerified
+                                                    ? 'bg-indigo-300 cursor-not-allowed'
+                                                    : `bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5`
+                                                    }`}
+                                            >
+                                                <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 transform translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-1000" />
+                                                {loading ? (
+                                                    <div className="w-6 h-6 border-3 border-white/20 border-t-white rounded-full animate-spin"></div>
+                                                ) : (
+                                                    <>
+                                                        <span className="text-base uppercase tracking-tight">Continue to Application</span>
+                                                        <Send size={18} className="group-hover/btn:translate-x-1 transition-transform" />
+                                                    </>
+                                                )}
+                                            </button>
+
+                                            <div className="text-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowLeadForm(false)}
+                                                    className="text-indigo-600 font-bold hover:underline text-xs uppercase tracking-widest"
+                                                >
+                                                    Skip to full form
+                                                </button>
+                                            </div>
+                                        </form>
                                     )}
+                                </div>
+                            )}
+
+                            <div className="mt-8 pt-8 border-t border-gray-100 flex flex-col items-center gap-4">
+                                <button
+                                    type="button"
+                                    onClick={handleBack}
+                                    className="cursor-pointer inline-flex items-center text-sm font-black text-gray-400 hover:text-indigo-600 transition-all group scale-100 hover:scale-105"
+                                >
+                                    <ArrowLeft size={18} className="mr-2 group-hover:-translate-x-1 transition-transform" />
+                                    <span className="uppercase tracking-widest leading-none">Back to Website</span>
                                 </button>
 
-                                <div className="text-center pt-4">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowLeadForm(false)}
-                                        className="text-indigo-600 font-medium hover:underline text-sm"
-                                    >
-                                        Skip to full application form
-                                    </button>
-                                </div>
-                            </form>
+                                <p className="text-gray-400 text-xs font-black uppercase tracking-[0.2em] text-center">
+                                    &copy; {new Date().getFullYear()} {settings.platform_name || 'BIMI'}. All Rights Reserved.
+                                </p>
+                            </div>
                         </div>
-                    )}
-                    <p className="mt-8 text-center text-gray-500 text-sm italic">
-                        By registering, you agree to our Terms of Service and Privacy Policy.
-                    </p>
+                    </div>
                 </div>
             </div>
         );
     }
 
+    const logoLight = settings?.logo_light;
+
     return (
-        <div className="p-4 md:p-8 bg-gradient-to-br from-indigo-50 via-white to-blue-50 min-h-screen">
-            <div className="max-w-4xl mx-auto">
-                {/* Header */}
-                <div className="mb-6 md:mb-8 text-center md:text-left">
-                    <h1 className="text-3xl font-bold text-indigo-900 mb-2">University Admission Application Flow</h1>
-                    <p className="text-gray-600">Please complete this form carefully. The information provided will be used for university admission processing, documentation, and registration with partner universities.</p>
+        <div className="agent-register-theme min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden transition-all duration-700">
+            {/* Dynamic Premium Background */}
+            <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" />
+                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-100/40 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '1s' }} />
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%] bg-white/20 rounded-full blur-[100px]" />
+            </div>
+
+            <div className="max-w-5xl mx-auto relative z-10">
+                {/* Brand Header */}
+                <div className="flex flex-col items-center mb-8 animate-in fade-in slide-in-from-top-4 duration-700">
+                    <div className="bg-white/80 backdrop-blur-md p-4 rounded-3xl shadow-xl border border-white/50 mb-4 hover:scale-105 transition-transform cursor-pointer" onClick={handleBack}>
+                        {logoLight ? (
+                            <img src={logoLight} alt="Logo" className="h-12 w-auto object-contain" />
+                        ) : (
+                            <div className="h-12 w-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg">
+                                <span className="text-2xl font-black text-white">{settings.platform_name?.charAt(0)}</span>
+                            </div>
+                        )}
+                    </div>
+                    <h1 className="text-2xl md:text-3xl font-black text-gray-900 tracking-tight text-center">
+                        University Admission <span className="text-indigo-600">Application</span>
+                    </h1>
+                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-2 opacity-70 text-center max-w-2xl">
+                        Please complete this form carefully. The information provided will be used for university admission processing, documentation, and registration with partner universities.
+                    </p>
                 </div>
 
                 {/* Draft Info Banner - Only show draft progress, not referral */}
@@ -932,26 +1152,26 @@ const PublicStudentRegistration = () => {
                 )}
 
                 {/* Progress Steps */}
-                <div className="bg-white rounded-2xl shadow-lg p-4 md:p-6 mb-6 overflow-x-auto">
+                <div className="bg-white/80 backdrop-blur-md rounded-2xl md:rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 mb-8 border border-white/50 overflow-x-auto">
                     <div className="flex items-center justify-between min-w-[300px] md:min-w-0">
                         {steps.map((step, index) => (
                             <React.Fragment key={step.number}>
                                 <div className="flex flex-col items-center min-w-[60px]">
-                                    <div className={`w-10 h-10 md:w-14 md:h-14 rounded-full flex items-center justify-center font-semibold transition-all ${currentStep > step.number
-                                        ? 'bg-green-500 text-white'
+                                    <div className={`w-10 h-10 md:w-14 md:h-14 rounded-full flex items-center justify-center font-black transition-all duration-500 transform ${currentStep === step.number ? 'scale-110 shadow-lg' : 'scale-100'} ${currentStep > step.number
+                                        ? 'bg-green-500 text-white shadow-green-100'
                                         : currentStep === step.number
-                                            ? 'bg-indigo-600 text-white ring-2 md:ring-4 ring-indigo-200'
-                                            : 'bg-gray-200 text-gray-500'
+                                            ? 'bg-indigo-600 text-white ring-4 ring-indigo-50 shadow-indigo-100'
+                                            : 'bg-gray-100 text-gray-400'
                                         }`}>
-                                        {currentStep > step.number ? <Check size={20} /> : <step.icon size={20} />}
+                                        {currentStep > step.number ? <Check size={20} /> : <step.icon size={currentStep === step.number ? 24 : 20} />}
                                     </div>
-                                    <span className={`text-xs md:text-sm mt-2 font-medium whitespace-nowrap ${currentStep === step.number ? 'text-indigo-600' : 'text-gray-500'
+                                    <span className={`text-[10px] md:text-xs mt-3 font-black uppercase tracking-widest whitespace-nowrap transition-colors duration-300 ${currentStep === step.number ? 'text-indigo-600' : 'text-gray-400'
                                         }`}>
                                         {step.title}
                                     </span>
                                 </div>
                                 {index < steps.length - 1 && (
-                                    <div className={`flex-1 h-1 mx-2 rounded transition-all ${currentStep > step.number ? 'bg-green-500' : 'bg-gray-200'
+                                    <div className={`flex-1 h-1 mx-2 md:mx-4 rounded-full transition-all duration-700 ${currentStep > step.number ? 'bg-green-500' : 'bg-gray-100'
                                         }`} />
                                 )}
                             </React.Fragment>
@@ -960,169 +1180,379 @@ const PublicStudentRegistration = () => {
                 </div>
 
                 {/* Form Content */}
-                <div className="bg-white rounded-2xl shadow-lg p-8">
-                    {/* Step 1: Personal Information */}
-                    {currentStep === 1 && (
-                        <div ref={generalRef}>
-                            <div className="bg-white rounded-2xl shadow-lg p-4 md:p-6 mb-6">
-                                <div className="mb-6">
-                                    <h3 className="text-xl font-semibold text-indigo-700 flex items-center gap-2">
-                                        <User size={24} />
-                                        Personal Information
-                                    </h3>
-                                    <p className="text-gray-500 text-sm mt-1">Fill in your personal and passport details</p>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                                    {/* First Name */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            First Name <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="firstName"
-                                            placeholder="Enter first name"
-                                            value={formData.firstName}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.firstName ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
-                                    </div>
-
-                                    {/* Last Name */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Last Name <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="lastName"
-                                            placeholder="Enter last name"
-                                            value={formData.lastName}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.lastName ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
-                                    </div>
-
-                                    {/* Email */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Email Address <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="email"
-                                            name="email"
-                                            placeholder="student@example.com"
-                                            value={formData.email}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
-                                    </div>
-
-                                    {/* Mobile Number */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Mobile Number <span className="text-red-500">*</span>
-                                        </label>
-                                        <div className="flex gap-2">
-                                            <div className="w-[110px] md:w-[140px]">
-                                                <SearchableSelect
-                                                    options={phoneCode.map(c => ({ label: `+${c.phonecode}`, value: c.phonecode }))}
-                                                    value={formData.c_code}
-                                                    onChange={(val) => handleChange({ target: { name: 'c_code', value: val } })}
-                                                    placeholder="+91"
-                                                    searchPlaceholder="Search code..."
-                                                />
+                <div className="bg-white rounded-2xl md:rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.1)] overflow-hidden border border-gray-100 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                    <div className="p-6 md:p-12">
+                        {/* Step 1: Personal Information */}
+                        {currentStep === 1 && (
+                            <div ref={generalRef}>
+                                <div className="space-y-6">
+                                    <div className="mb-10">
+                                        <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
+                                            <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
+                                                <User size={28} />
                                             </div>
-                                            <div className="flex-1">
-                                                <input
-                                                    type="tel"
-                                                    name="mobile"
-                                                    placeholder="Enter mobile number"
-                                                    value={formData.mobile}
-                                                    onChange={handleChange}
-                                                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.mobile ? 'border-red-500' : 'border-gray-300'
-                                                        }`}
-                                                />
-                                            </div>
+                                            Personal Information
+                                        </h3>
+                                        <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 1: Fill in your personal and passport details</p>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                        {/* First Name */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                First Name <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="firstName"
+                                                placeholder="Enter first name"
+                                                value={formData.firstName}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.firstName ? 'border-red-500' : 'border-gray-300'}`}
+                                            />
+                                            {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
                                         </div>
-                                        {errors.mobile && <p className="text-red-500 text-xs mt-1">{errors.mobile}</p>}
+
+                                        {/* Last Name */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Last Name <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="lastName"
+                                                placeholder="Enter last name"
+                                                value={formData.lastName}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.lastName ? 'border-red-500' : 'border-gray-300'}`}
+                                            />
+                                            {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
+                                        </div>
+
+                                        {/* Email */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Email Address <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                type="email"
+                                                name="email"
+                                                placeholder="student@example.com"
+                                                value={formData.email}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
+                                            />
+                                            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+                                        </div>
+
+                                        {/* Mobile Number */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Mobile Number <span className="text-red-500">*</span>
+                                            </label>
+                                            <div className="flex gap-2">
+                                                <div className="w-[110px] md:w-[140px]">
+                                                    <SearchableSelect
+                                                        options={phoneCode.map(c => ({ label: `+${c.phonecode}`, value: c.phonecode }))}
+                                                        value={formData.c_code}
+                                                        onChange={(val) => handleChange({ target: { name: 'c_code', value: val } })}
+                                                        placeholder="+91"
+                                                        searchPlaceholder="Search code..."
+                                                    />
+                                                </div>
+                                                <div className="flex-1">
+                                                    <input
+                                                        type="tel"
+                                                        name="mobile"
+                                                        placeholder="Enter mobile number"
+                                                        value={formData.mobile}
+                                                        onChange={handleChange}
+                                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.mobile ? 'border-red-500' : 'border-gray-300'
+                                                            }`}
+                                                    />
+                                                </div>
+                                            </div>
+                                            {errors.mobile && <p className="text-red-500 text-xs mt-1">{errors.mobile}</p>}
+                                        </div>
+
+                                        {/* Father Name */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Father's Name
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="father"
+                                                placeholder="Enter father's name"
+                                                value={formData.father}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
+
+                                        {/* Mother Name */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Mother's Name
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="mother"
+                                                placeholder="Enter mother's name"
+                                                value={formData.mother}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
+
+                                        {/* Date of Birth */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Date of Birth
+                                            </label>
+                                            <input
+                                                type="date"
+                                                max="9999-12-31"
+                                                name="dob"
+                                                value={formData.dob}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.dob ? 'border-red-500' : 'border-gray-300'}`}
+                                            />
+                                            {errors.dob && <p className="text-red-500 text-xs mt-1">{errors.dob}</p>}
+                                        </div>
+
+                                        {/* First Language */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                First Language
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="first_language"
+                                                placeholder="e.g., English, Hindi"
+                                                value={formData.first_language}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
+
+                                        {/* Nationality */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Country of Citizenship
+                                            </label>
+                                            <select
+                                                name="nationality"
+                                                value={formData.nationality}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.nationality ? 'border-red-500' : 'border-gray-300'}`}
+                                            >
+                                                <option value="">Select country</option>
+                                                {countriesData.map((country) => (
+                                                    <option key={country.code} value={country.name}>
+                                                        {country.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {/* Passport Number */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Passport Number
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="passport_number"
+                                                placeholder="Enter passport number"
+                                                value={formData.passport_number}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
+
+                                        {/* Passport Expiry */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Passport Expiry Date
+                                            </label>
+                                            <input
+                                                type="date"
+                                                max="9999-12-31"
+                                                name="passport_expiry"
+                                                value={formData.passport_expiry}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.passport_expiry ? 'border-red-500' : 'border-gray-300'}`}
+                                            />
+                                            {errors.passport_expiry && <p className="text-red-500 text-xs mt-1">{errors.passport_expiry}</p>}
+                                        </div>
+
+                                        {/* Marital Status */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Marital Status
+                                            </label>
+                                            <select
+                                                name="marital_status"
+                                                value={formData.marital_status}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            >
+                                                <option value="Single">Single</option>
+                                                <option value="Married">Married</option>
+                                                <option value="Divorced">Divorced</option>
+                                            </select>
+                                        </div>
+
+                                        {/* Gender */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Gender
+                                            </label>
+                                            <select
+                                                name="gender"
+                                                value={formData.gender}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            >
+                                                <option value="Male">Male</option>
+                                                <option value="Female">Female</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                        </div>
+
+                                        {/* Address Section */}
+                                        <div className="col-span-1 md:col-span-2">
+                                            <h4 className="text-lg font-semibold text-gray-800 mb-4">Address Details</h4>
+                                        </div>
+
+                                        {/* Home Address */}
+                                        <div className="col-span-1 md:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Home Address
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="home_address"
+                                                placeholder="Enter complete address"
+                                                value={formData.home_address}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
+
+                                        {/* City */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                City
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="city"
+                                                placeholder="Enter city"
+                                                value={formData.city}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
+
+                                        {/* Country */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Country
+                                            </label>
+                                            <select
+                                                name="country"
+                                                value={formData.country}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            >
+                                                <option value="">Select country</option>
+                                                {countriesData.map((country) => (
+                                                    <option key={country.code} value={country.name}>
+                                                        {country.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {/* State */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                State/Province
+                                            </label>
+                                            {formData.country === 'India' ? (
+                                                <select
+                                                    name="state"
+                                                    value={formData.state}
+                                                    onChange={handleChange}
+                                                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                                >
+                                                    <option value="" disabled hidden>Select State *</option>
+                                                    {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                                                </select>
+                                            ) : (
+                                                <input
+                                                    type="text"
+                                                    name="state"
+                                                    placeholder="Enter state"
+                                                    value={formData.state}
+                                                    onChange={handleChange}
+                                                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                                />
+                                            )}
+                                        </div>
+
+                                        {/* Zipcode */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                Pincode
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="zipcode"
+                                                placeholder="Enter postal code"
+                                                value={formData.zipcode}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            />
+                                        </div>
                                     </div>
 
-                                    {/* Father Name */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Father's Name
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="father"
-                                            placeholder="Enter father's name"
-                                            value={formData.father}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                    {/* NEW: Email Verification Component */}
+                                    {formData.email && !emailVerified && (
+                                        <EmailVerification
+                                            email={formData.email}
+                                            onVerified={() => setEmailVerified(true)}
                                         />
-                                    </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
 
-                                    {/* Mother Name */}
+                        {/* Step 2: Education - Will continue in next message due to length */}
+                        {currentStep === 2 && (
+                            <div ref={educationRef}>
+                                <div className="mb-10">
+                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
+                                            <GraduationCap size={28} />
+                                        </div>
+                                        Education History
+                                    </h3>
+                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 2: Provide your education details</p>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* Similar fields as CreateStudent form */}
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Mother's Name
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="mother"
-                                            placeholder="Enter mother's name"
-                                            value={formData.mother}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        />
-                                    </div>
-
-                                    {/* Date of Birth */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Date of Birth
-                                        </label>
-                                        <input
-                                            type="date"
-                                            max="9999-12-31"
-                                            name="dob"
-                                            value={formData.dob}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.dob ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.dob && <p className="text-red-500 text-xs mt-1">{errors.dob}</p>}
-                                    </div>
-
-                                    {/* First Language */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            First Language
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="first_language"
-                                            placeholder="e.g., English, Hindi"
-                                            value={formData.first_language}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        />
-                                    </div>
-
-                                    {/* Nationality */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Country of Citizenship
+                                            Country of Education
                                         </label>
                                         <select
-                                            name="nationality"
-                                            value={formData.nationality}
+                                            name="education_country"
+                                            value={formData.education_country}
                                             onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.nationality ? 'border-red-500' : 'border-gray-300'}`}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.education_country ? 'border-red-500' : 'border-gray-300'}`}
                                         >
                                             <option value="">Select country</option>
                                             {countriesData.map((country) => (
@@ -1131,597 +1561,411 @@ const PublicStudentRegistration = () => {
                                                 </option>
                                             ))}
                                         </select>
+                                        {errors.education_country && <p className="text-red-500 text-xs mt-1">{errors.education_country}</p>}
                                     </div>
 
-                                    {/* Passport Number */}
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Passport Number
+                                            Highest Level of Education
+                                        </label>
+                                        <select
+                                            name="highest_level"
+                                            value={formData.highest_level}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.highest_level ? 'border-red-500' : 'border-gray-300'}`}
+                                        >
+                                            <option value="">Select level</option>
+                                            <option>Under-Graduate</option>
+                                            <option>Post-Graduate</option>
+                                            <option>Diploma</option>
+                                        </select>
+                                        {errors.highest_level && <p className="text-red-500 text-xs mt-1">{errors.highest_level}</p>}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Grading Scheme
+                                        </label>
+                                        <select
+                                            name="grading_scheme"
+                                            value={formData.grading_scheme}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grading_scheme ? 'border-red-500' : 'border-gray-300'}`}
+                                        >
+                                            <option value="">Select scheme</option>
+                                            <option>Percentage</option>
+                                            <option>CGPA</option>
+                                            <option>GPA</option>
+                                        </select>
+                                        {errors.grading_scheme && <p className="text-red-500 text-xs mt-1">{errors.grading_scheme}</p>}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Grade Average/Score
                                         </label>
                                         <input
                                             type="text"
-                                            name="passport_number"
-                                            placeholder="Enter passport number"
-                                            value={formData.passport_number}
+                                            name="grade_average"
+                                            placeholder="e.g., 85%, 8.5 CGPA"
+                                            value={formData.grade_average}
                                             onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grade_average ? 'border-red-500' : 'border-gray-300'}`}
                                         />
+                                        {errors.grade_average && <p className="text-red-500 text-xs mt-1">{errors.grade_average}</p>}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Step 3: Test Scores */}
+                        {currentStep === 3 && (
+                            <div ref={testScoresRef}>
+                                <div className="mb-10">
+                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
+                                            <FileText size={28} />
+                                        </div>
+                                        Test Scores
+                                    </h3>
+                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 3: Enter English proficiency exam scores</p>
+                                </div>
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+                                    <div className="col-span-2 md:col-span-1">
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            English Exam Type
+                                        </label>
+                                        <select
+                                            name="exam_type"
+                                            value={formData.exam_type}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_type ? 'border-red-500' : 'border-gray-300'}`}
+                                        >
+                                            <option value="">Select exam</option>
+                                            <option>IELTS</option>
+                                            <option>TOEFL</option>
+                                            <option>PTE</option>
+                                            <option>Duolingo</option>
+                                        </select>
+                                        {errors.exam_type && <p className="text-red-500 text-xs mt-1">{errors.exam_type}</p>}
                                     </div>
 
-                                    {/* Passport Expiry */}
-                                    <div>
+                                    <div className="col-span-2 md:col-span-2">
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Passport Expiry Date
+                                            Exam Date
                                         </label>
                                         <input
                                             type="date"
                                             max="9999-12-31"
-                                            name="passport_expiry"
-                                            value={formData.passport_expiry}
+                                            name="exam_date"
+                                            value={formData.exam_date}
                                             onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.passport_expiry ? 'border-red-500' : 'border-gray-300'}`}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_date ? 'border-red-500' : 'border-gray-300'}`}
                                         />
-                                        {errors.passport_expiry && <p className="text-red-500 text-xs mt-1">{errors.passport_expiry}</p>}
+                                        {errors.exam_date && <p className="text-red-500 text-xs mt-1">{errors.exam_date}</p>}
                                     </div>
 
-                                    {/* Marital Status */}
+                                    {/* Score boxes — 2 per row on mobile, 3 per row on desktop */}
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Marital Status
+                                            Listening Score
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="listening_score"
+                                            placeholder="0.0"
+                                            value={formData.listening_score}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.listening_score ? 'border-red-500' : 'border-gray-300'}`}
+                                        />
+                                        {errors.listening_score && <p className="text-red-500 text-xs mt-1">{errors.listening_score}</p>}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Reading Score
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="reading_score"
+                                            placeholder="0.0"
+                                            value={formData.reading_score}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.reading_score ? 'border-red-500' : 'border-gray-300'}`}
+                                        />
+                                        {errors.reading_score && <p className="text-red-500 text-xs mt-1">{errors.reading_score}</p>}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Writing Score
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="writing_score"
+                                            placeholder="0.0"
+                                            value={formData.writing_score}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.writing_score ? 'border-red-500' : 'border-gray-300'}`}
+                                        />
+                                        {errors.writing_score && <p className="text-red-500 text-xs mt-1">{errors.writing_score}</p>}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Speaking Score
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="speaking_score"
+                                            placeholder="0.0"
+                                            value={formData.speaking_score}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.speaking_score ? 'border-red-500' : 'border-gray-300'}`}
+                                        />
+                                        {errors.speaking_score && <p className="text-red-500 text-xs mt-1">{errors.speaking_score}</p>}
+                                    </div>
+
+                                    <div className="col-span-2 md:col-span-2">
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Overall Score
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="overall_score"
+                                            placeholder="0.0"
+                                            value={formData.overall_score}
+                                            onChange={handleChange}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.overall_score ? 'border-red-500' : 'border-gray-300'}`}
+                                        />
+                                        {errors.overall_score && <p className="text-red-500 text-xs mt-1">{errors.overall_score}</p>}
+                                    </div>
+                                </div>
+
+                            </div>
+                        )}
+
+                        {/* Step 4: Background */}
+                        {currentStep === 4 && (
+                            <div ref={backgroundRef}>
+                                <div className="mb-10">
+                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
+                                            <Info size={28} />
+                                        </div>
+                                        Background Information
+                                    </h3>
+                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 4: Provide additional background details</p>
+                                </div>
+                                <div className="space-y-6">
+                                    <div>
+                                        <label className="block font-medium text-gray-700 mb-2">
+                                            Visa Refusal History?
                                         </label>
                                         <select
-                                            name="marital_status"
-                                            value={formData.marital_status}
+                                            name="visa_refusal"
+                                            value={formData.visa_refusal}
                                             onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.visa_refusal ? 'border-red-500' : 'border-gray-300'}`}
                                         >
-                                            <option value="Single">Single</option>
-                                            <option value="Married">Married</option>
-                                            <option value="Divorced">Divorced</option>
+                                            <option value="">Select</option>
+                                            <option value="YES">Yes</option>
+                                            <option value="NO">No</option>
                                         </select>
+                                        {errors.visa_refusal && <p className="text-red-500 text-xs mt-1">{errors.visa_refusal}</p>}
                                     </div>
 
-                                    {/* Gender */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Gender
+                                        <label className="block font-medium text-gray-700 mb-2">
+                                            Valid Study Permit?
                                         </label>
                                         <select
-                                            name="gender"
-                                            value={formData.gender}
+                                            name="study_permit"
+                                            value={formData.study_permit}
                                             onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.study_permit ? 'border-red-500' : 'border-gray-300'}`}
                                         >
-                                            <option value="Male">Male</option>
-                                            <option value="Female">Female</option>
-                                            <option value="Other">Other</option>
+                                            <option value="">Select</option>
+                                            <option value="YES">Yes</option>
+                                            <option value="NO">No</option>
                                         </select>
+                                        {errors.study_permit && <p className="text-red-500 text-xs mt-1">{errors.study_permit}</p>}
                                     </div>
 
-                                    {/* Address Section */}
-                                    <div className="col-span-1 md:col-span-2">
-                                        <h4 className="text-lg font-semibold text-gray-800 mb-4">Address Details</h4>
-                                    </div>
-
-                                    {/* Home Address */}
-                                    <div className="col-span-1 md:col-span-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Home Address
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="home_address"
-                                            placeholder="Enter complete address"
-                                            value={formData.home_address}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        />
-                                    </div>
-
-                                    {/* City */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            City
+                                        <label className="block font-medium text-gray-700 mb-2">
+                                            Additional Details
                                         </label>
-                                        <input
-                                            type="text"
-                                            name="city"
-                                            placeholder="Enter city"
-                                            value={formData.city}
+                                        <textarea
+                                            name="background_details"
+                                            rows="4"
+                                            placeholder="Any additional information about your background..."
+                                            value={formData.background_details}
                                             onChange={handleChange}
                                             className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        />
-                                    </div>
-
-                                    {/* State */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            State/Province
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="state"
-                                            placeholder="Enter state"
-                                            value={formData.state}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        />
-                                    </div>
-
-                                    {/* Country */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Country
-                                        </label>
-                                        <select
-                                            name="country"
-                                            value={formData.country}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        >
-                                            <option value="">Select country</option>
-                                            {countriesData.map((country) => (
-                                                <option key={country.code} value={country.name}>
-                                                    {country.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    {/* Zipcode */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Pincode
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="zipcode"
-                                            placeholder="Enter postal code"
-                                            value={formData.zipcode}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        />
+                                        ></textarea>
                                     </div>
                                 </div>
+                            </div>
+                        )}
 
-                                {/* NEW: Email Verification Component */}
-                                {formData.email && !emailVerified && (
-                                    <EmailVerification
-                                        email={formData.email}
-                                        onVerified={() => setEmailVerified(true)}
+                        {/* Step 5: Documents */}
+                        {currentStep === 5 && (
+                            <div ref={documentsRef}>
+                                <div className="mb-10">
+                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
+                                            <UploadCloud size={28} />
+                                        </div>
+                                        Documents Upload
+                                    </h3>
+                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 5: Upload required documents and ID proof</p>
+                                </div>
+
+                                {/* ID Details Section Removed */}
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    {/* Student Photo */}
+                                    <DocumentUpload
+                                        label="Student Photo"
+                                        documentType="photo"
+                                        description="Recent passport size photograph (JPG/PNG)"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('photo')}
+                                        onFileSelect={(file) => handleFileSelection('photo', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*"
+                                        required={true}
                                     />
-                                )}
-                            </div>
-                        </div>
-                    )}
 
-                    {/* Step 2: Education - Will continue in next message due to length */}
-                    {currentStep === 2 && (
-                        <div ref={educationRef}>
-                            <div className="mb-6">
-                                <h3 className="text-2xl font-semibold text-indigo-700 flex items-center gap-2">
-                                    <GraduationCap size={28} />
-                                    Education History
-                                </h3>
-                                <p className="text-gray-500 text-sm mt-1">Provide your education details</p>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {/* Similar fields as CreateStudent form */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Country of Education
-                                    </label>
-                                    <select
-                                        name="education_country"
-                                        value={formData.education_country}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.education_country ? 'border-red-500' : 'border-gray-300'}`}
-                                    >
-                                        <option value="">Select country</option>
-                                        {countriesData.map((country) => (
-                                            <option key={country.code} value={country.name}>
-                                                {country.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {errors.education_country && <p className="text-red-500 text-xs mt-1">{errors.education_country}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Highest Level of Education
-                                    </label>
-                                    <select
-                                        name="highest_level"
-                                        value={formData.highest_level}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.highest_level ? 'border-red-500' : 'border-gray-300'}`}
-                                    >
-                                        <option value="">Select level</option>
-                                        <option>Under-Graduate</option>
-                                        <option>Post-Graduate</option>
-                                        <option>Diploma</option>
-                                    </select>
-                                    {errors.highest_level && <p className="text-red-500 text-xs mt-1">{errors.highest_level}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Grading Scheme
-                                    </label>
-                                    <select
-                                        name="grading_scheme"
-                                        value={formData.grading_scheme}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grading_scheme ? 'border-red-500' : 'border-gray-300'}`}
-                                    >
-                                        <option value="">Select scheme</option>
-                                        <option>Percentage</option>
-                                        <option>CGPA</option>
-                                        <option>GPA</option>
-                                    </select>
-                                    {errors.grading_scheme && <p className="text-red-500 text-xs mt-1">{errors.grading_scheme}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Grade Average/Score
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="grade_average"
-                                        placeholder="e.g., 85%, 8.5 CGPA"
-                                        value={formData.grade_average}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grade_average ? 'border-red-500' : 'border-gray-300'}`}
+                                    {/* ID Proof Upload */}
+                                    <DocumentUpload
+                                        label="Identity Proof"
+                                        documentType="identity_proof"
+                                        description="Scanned copy of the selected ID proof"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('identity_proof')}
+                                        onFileSelect={(file) => handleFileSelection('identity_proof', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={true}
                                     />
-                                    {errors.grade_average && <p className="text-red-500 text-xs mt-1">{errors.grade_average}</p>}
-                                </div>
-                            </div>
-                        </div>
-                    )}
 
-                    {/* Step 3: Test Scores */}
-                    {currentStep === 3 && (
-                        <div ref={testScoresRef}>
-                            <div className="mb-6">
-                                <h3 className="text-2xl font-semibold text-indigo-700 flex items-center gap-2">
-                                    <FileText size={28} />
-                                    Test Scores
-                                </h3>
-                                <p className="text-gray-500 text-sm mt-1">Enter English proficiency exam scores</p>
-                            </div>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-                                <div className="col-span-2 md:col-span-1">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        English Exam Type
-                                    </label>
-                                    <select
-                                        name="exam_type"
-                                        value={formData.exam_type}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_type ? 'border-red-500' : 'border-gray-300'}`}
-                                    >
-                                        <option value="">Select exam</option>
-                                        <option>IELTS</option>
-                                        <option>TOEFL</option>
-                                        <option>PTE</option>
-                                        <option>Duolingo</option>
-                                    </select>
-                                    {errors.exam_type && <p className="text-red-500 text-xs mt-1">{errors.exam_type}</p>}
-                                </div>
-
-                                <div className="col-span-2 md:col-span-2">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Exam Date
-                                    </label>
-                                    <input
-                                        type="date"
-                                        max="9999-12-31"
-                                        name="exam_date"
-                                        value={formData.exam_date}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_date ? 'border-red-500' : 'border-gray-300'}`}
+                                    {/* 10th Marksheet */}
+                                    <DocumentUpload
+                                        label="10th Marksheet"
+                                        documentType="marksheet_10"
+                                        description="Class 10th marksheet or certificate"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('marksheet_10')}
+                                        onFileSelect={(file) => handleFileSelection('marksheet_10', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={true}
                                     />
-                                    {errors.exam_date && <p className="text-red-500 text-xs mt-1">{errors.exam_date}</p>}
-                                </div>
 
-                                {/* Score boxes — 2 per row on mobile, 3 per row on desktop */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Listening Score
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="listening_score"
-                                        placeholder="0.0"
-                                        value={formData.listening_score}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.listening_score ? 'border-red-500' : 'border-gray-300'}`}
+                                    {/* 12th Marksheet */}
+                                    <DocumentUpload
+                                        label="12th Marksheet"
+                                        documentType="marksheet_12"
+                                        description="Class 12th marksheet or certificate"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('marksheet_12')}
+                                        onFileSelect={(file) => handleFileSelection('marksheet_12', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={true}
                                     />
-                                    {errors.listening_score && <p className="text-red-500 text-xs mt-1">{errors.listening_score}</p>}
-                                </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Reading Score
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="reading_score"
-                                        placeholder="0.0"
-                                        value={formData.reading_score}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.reading_score ? 'border-red-500' : 'border-gray-300'}`}
+                                    {/* Resume/CV */}
+                                    <DocumentUpload
+                                        label="Resume / CV"
+                                        documentType="resume"
+                                        description="Updated resume in PDF format only"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('resume')}
+                                        onFileSelect={(file) => handleFileSelection('resume', file)}
+                                        autoUpload={false}
+                                        acceptedTypes=".pdf"
+                                        required={true}
                                     />
-                                    {errors.reading_score && <p className="text-red-500 text-xs mt-1">{errors.reading_score}</p>}
-                                </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Writing Score
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="writing_score"
-                                        placeholder="0.0"
-                                        value={formData.writing_score}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.writing_score ? 'border-red-500' : 'border-gray-300'}`}
+                                    {/* Degree Certificate (Optional) */}
+                                    <DocumentUpload
+                                        label="Degree Certificate"
+                                        documentType="degree_certificate"
+                                        description="Bachelor's/Master's certificate (PDF only)"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('degree_certificate')}
+                                        onFileSelect={(file) => handleFileSelection('degree_certificate', file)}
+                                        autoUpload={false}
+                                        acceptedTypes=".pdf"
                                     />
-                                    {errors.writing_score && <p className="text-red-500 text-xs mt-1">{errors.writing_score}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Speaking Score
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="speaking_score"
-                                        placeholder="0.0"
-                                        value={formData.speaking_score}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.speaking_score ? 'border-red-500' : 'border-gray-300'}`}
-                                    />
-                                    {errors.speaking_score && <p className="text-red-500 text-xs mt-1">{errors.speaking_score}</p>}
-                                </div>
-
-                                <div className="col-span-2 md:col-span-2">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Overall Score
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="overall_score"
-                                        placeholder="0.0"
-                                        value={formData.overall_score}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.overall_score ? 'border-red-500' : 'border-gray-300'}`}
-                                    />
-                                    {errors.overall_score && <p className="text-red-500 text-xs mt-1">{errors.overall_score}</p>}
                                 </div>
                             </div>
-
-                        </div>
-                    )}
-
-                    {/* Step 4: Background */}
-                    {currentStep === 4 && (
-                        <div ref={backgroundRef}>
-                            <div className="mb-6">
-                                <h3 className="text-2xl font-semibold text-indigo-700 flex items-center gap-2">
-                                    <Info size={28} />
-                                    Background Information
-                                </h3>
-                                <p className="text-gray-500 text-sm mt-1">Provide additional background details</p>
-                            </div>
-                            <div className="space-y-6">
-                                <div>
-                                    <label className="block font-medium text-gray-700 mb-2">
-                                        Visa Refusal History?
-                                    </label>
-                                    <select
-                                        name="visa_refusal"
-                                        value={formData.visa_refusal}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.visa_refusal ? 'border-red-500' : 'border-gray-300'}`}
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="YES">Yes</option>
-                                        <option value="NO">No</option>
-                                    </select>
-                                    {errors.visa_refusal && <p className="text-red-500 text-xs mt-1">{errors.visa_refusal}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block font-medium text-gray-700 mb-2">
-                                        Valid Study Permit?
-                                    </label>
-                                    <select
-                                        name="study_permit"
-                                        value={formData.study_permit}
-                                        onChange={handleChange}
-                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.study_permit ? 'border-red-500' : 'border-gray-300'}`}
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="YES">Yes</option>
-                                        <option value="NO">No</option>
-                                    </select>
-                                    {errors.study_permit && <p className="text-red-500 text-xs mt-1">{errors.study_permit}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block font-medium text-gray-700 mb-2">
-                                        Additional Details
-                                    </label>
-                                    <textarea
-                                        name="background_details"
-                                        rows="4"
-                                        placeholder="Any additional information about your background..."
-                                        value={formData.background_details}
-                                        onChange={handleChange}
-                                        className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                    ></textarea>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Step 5: Documents */}
-                    {currentStep === 5 && (
-                        <div ref={documentsRef}>
-                            <div className="mb-6">
-                                <h3 className="text-2xl font-semibold text-indigo-700 flex items-center gap-2">
-                                    <UploadCloud size={28} />
-                                    Documents Upload
-                                </h3>
-                                <p className="text-gray-500 text-sm mt-1">Upload required documents and ID proof</p>
-                            </div>
-
-                            {/* ID Details Section Removed */}
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                {/* Student Photo */}
-                                <DocumentUpload
-                                    label="Student Photo"
-                                    documentType="photo"
-                                    description="Recent passport size photograph (JPG/PNG)"
-                                    tempId={getTempStudentId()}
-                                    currentUrl={getDocumentUrl('photo')}
-                                    onFileSelect={(file) => handleFileSelection('photo', file)}
-                                    autoUpload={false}
-                                    acceptedTypes="image/*"
-                                    required={true}
-                                />
-
-                                {/* ID Proof Upload */}
-                                <DocumentUpload
-                                    label="Identity Proof"
-                                    documentType="identity_proof"
-                                    description="Scanned copy of the selected ID proof"
-                                    tempId={getTempStudentId()}
-                                    currentUrl={getDocumentUrl('identity_proof')}
-                                    onFileSelect={(file) => handleFileSelection('identity_proof', file)}
-                                    autoUpload={false}
-                                    acceptedTypes="image/*,.pdf"
-                                    required={true}
-                                />
-
-                                {/* 10th Marksheet */}
-                                <DocumentUpload
-                                    label="10th Marksheet"
-                                    documentType="marksheet_10"
-                                    description="Class 10th marksheet or certificate"
-                                    tempId={getTempStudentId()}
-                                    currentUrl={getDocumentUrl('marksheet_10')}
-                                    onFileSelect={(file) => handleFileSelection('marksheet_10', file)}
-                                    autoUpload={false}
-                                    acceptedTypes="image/*,.pdf"
-                                    required={true}
-                                />
-
-                                {/* 12th Marksheet */}
-                                <DocumentUpload
-                                    label="12th Marksheet"
-                                    documentType="marksheet_12"
-                                    description="Class 12th marksheet or certificate"
-                                    tempId={getTempStudentId()}
-                                    currentUrl={getDocumentUrl('marksheet_12')}
-                                    onFileSelect={(file) => handleFileSelection('marksheet_12', file)}
-                                    autoUpload={false}
-                                    acceptedTypes="image/*,.pdf"
-                                    required={true}
-                                />
-
-                                {/* Resume/CV */}
-                                <DocumentUpload
-                                    label="Resume / CV"
-                                    documentType="resume"
-                                    description="Updated resume in PDF format only"
-                                    tempId={getTempStudentId()}
-                                    currentUrl={getDocumentUrl('resume')}
-                                    onFileSelect={(file) => handleFileSelection('resume', file)}
-                                    autoUpload={false}
-                                    acceptedTypes=".pdf"
-                                    required={true}
-                                />
-
-                                {/* Degree Certificate (Optional) */}
-                                <DocumentUpload
-                                    label="Degree Certificate"
-                                    documentType="degree_certificate"
-                                    description="Bachelor's/Master's certificate (PDF only)"
-                                    tempId={getTempStudentId()}
-                                    currentUrl={getDocumentUrl('degree_certificate')}
-                                    onFileSelect={(file) => handleFileSelection('degree_certificate', file)}
-                                    autoUpload={false}
-                                    acceptedTypes=".pdf"
-                                />
-                            </div>
-                        </div>
-                    )}
+                        )}
 
 
-                    {/* Navigation Buttons */}
-                    <div className="mt-8 pt-6 border-t border-gray-100">
-                        {/* Mobile: stack vertically | Desktop: side by side */}
-                        <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-3">
-                            {/* Previous Button */}
-                            <button
-                                onClick={handlePrevious}
-                                disabled={currentStep === 1 || loading}
-                                className={`flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-medium transition-all ${currentStep === 1
-                                    ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
-                                    : 'text-gray-600 hover:bg-gray-100 border border-gray-200'
-                                    }`}
-                            >
-                                <ArrowLeft size={18} />
-                                Previous
-                            </button>
-
-                            {/* Right side: Save Draft + Next/Submit */}
-                            <div className="flex flex-col sm:flex-row gap-3">
+                        {/* Navigation Buttons */}
+                        <div className="mt-8 pt-6 border-t border-gray-100">
+                            {/* Mobile: stack vertically | Desktop: side by side */}
+                            <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-3">
+                                {/* Previous Button */}
                                 <button
-                                    onClick={handleSaveStep}
-                                    disabled={loading}
-                                    className="flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-all border border-indigo-200"
+                                    onClick={handlePrevious}
+                                    disabled={currentStep === 1 || loading}
+                                    className={`flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-medium transition-all ${currentStep === 1
+                                        ? 'text-gray-300 bg-gray-50 cursor-not-allowed'
+                                        : 'text-gray-600 hover:bg-gray-100 border border-gray-200'
+                                        }`}
                                 >
-                                    <Save size={18} />
-                                    Save Draft
+                                    <ArrowLeft size={18} />
+                                    Previous
                                 </button>
 
-                                {currentStep === 5 ? (
+                                {/* Right side: Save Draft + Next/Submit */}
+                                <div className="flex flex-col sm:flex-row gap-3">
                                     <button
-                                        onClick={handleFinalSubmit}
+                                        onClick={handleSaveStep}
                                         disabled={loading}
-                                        className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-green-600 hover:bg-green-700 shadow-lg shadow-green-200 transition-all"
+                                        className="flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-all border border-indigo-200"
                                     >
-                                        {loading ? (
-                                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        ) : (
-                                            <>
-                                                Complete Registration
-                                                <Check size={18} />
-                                            </>
-                                        )}
+                                        <Save size={18} />
+                                        Save Draft
                                     </button>
-                                ) : (
-                                    <button
-                                        onClick={handleNext}
-                                        disabled={loading}
-                                        className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all"
-                                    >
-                                        {loading ? (
-                                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        ) : (
-                                            <>
-                                                Next Step
-                                                <ArrowRight size={18} />
-                                            </>
-                                        )}
-                                    </button>
-                                )}
+
+                                    {currentStep === 5 ? (
+                                        <button
+                                            onClick={handleFinalSubmit}
+                                            disabled={loading}
+                                            className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-green-600 hover:bg-green-700 shadow-lg shadow-green-200 transition-all"
+                                        >
+                                            {loading ? (
+                                                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            ) : (
+                                                <>
+                                                    Complete Registration
+                                                    <Check size={18} />
+                                                </>
+                                            )}
+                                        </button>
+                                    ) : (
+                                        <button
+                                            onClick={handleNext}
+                                            disabled={loading}
+                                            className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all"
+                                        >
+                                            {loading ? (
+                                                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            ) : (
+                                                <>
+                                                    Next Step
+                                                    <ArrowRight size={18} />
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1730,5 +1974,22 @@ const PublicStudentRegistration = () => {
         </div>
     );
 };
+
+/* Helper Components */
+const FormGroup = ({ label, error, children }) => (
+    <div className="space-y-1 flex-1 animate-in fade-in slide-in-from-left-2 duration-500">
+        <label className="sr-only">{label} *</label>
+        {children}
+        {error && (
+            <p className="text-red-500 text-[10px] font-black uppercase tracking-wider mt-1 ml-1 animate-bounce">{error}</p>
+        )}
+    </div>
+);
+
+const inputClasses = (error) => `
+    w-full px-4 py-2 text-sm bg-white border-2 ${error ? 'border-red-500' : 'border-gray-200 hover:border-indigo-300'}
+    rounded-xl focus:ring-4 focus:ring-indigo-500/5 focus:border-indigo-500
+    transition-all outline-none font-bold text-gray-700 placeholder:text-gray-400 placeholder:font-medium
+`;
 
 export default PublicStudentRegistration;
