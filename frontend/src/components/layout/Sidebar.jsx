@@ -293,7 +293,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/application-stages", label: "Stages" },
             ],
           },
-          { path: "/roles-permissions", icon: FiShield, label: "Roles & Permissions" },
+          // { path: "/roles-permissions", icon: FiShield, label: "Roles & Permissions" },
           {
             label: "Policies",
             icon: FiFileText,
