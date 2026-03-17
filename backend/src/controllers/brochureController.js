@@ -395,7 +395,8 @@ class BrochureController {
             let query = {};
             if (country) query.country = country;
 
-            if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+            const isMultipleUniv = process.env.MULTIPLE_UNIVERSITY === undefined || process.env.MULTIPLE_UNIVERSITY.toString().trim().toLowerCase() !== 'false';
+            if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
                 const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
                 const assignedUPs = await AgentUniversityAssignment.find({ agentId }).distinct('universityId');
                 query._id = { $in: assignedUPs };
@@ -486,7 +487,8 @@ class BrochureController {
             const { typeId } = req.params;
             let query = { brochure_type_id: typeId };
 
-            if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+            const isMultipleUniv = process.env.MULTIPLE_UNIVERSITY === undefined || process.env.MULTIPLE_UNIVERSITY.toString().trim().toLowerCase() !== 'false';
+            if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
                 const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
                 const assignedUPs = await AgentUniversityAssignment.find({ agentId }).distinct('universityId');
                 query._id = { $in: assignedUPs };
@@ -684,7 +686,8 @@ class BrochureController {
         try {
             const { upId } = req.params;
 
-            if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+            const isMultipleUniv = process.env.MULTIPLE_UNIVERSITY === undefined || process.env.MULTIPLE_UNIVERSITY.toString().trim().toLowerCase() !== 'false';
+            if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
                 const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
                 const isAssigned = await AgentUniversityAssignment.findOne({ agentId, universityId: upId });
                 if (!isAssigned) return ResponseHandler.forbidden(res, 'You are not assigned to this university program');

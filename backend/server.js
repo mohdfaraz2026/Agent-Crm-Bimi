@@ -22,12 +22,20 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
   'http://localhost:3000' // Add 3000 just in case
 ].filter(Boolean);
+const isNgrokHost = (origin) => {
+  try {
+    const { hostname } = new URL(origin);
+    return hostname.endsWith('.ngrok-free.dev') || hostname.endsWith('.ngrok.io');
+  } catch (e) {
+    return false;
+  }
+};
 
 app.use(cors({
   origin: function (origin, callback) {
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) === -1) {
+    if (allowedOrigins.indexOf(origin) === -1 && !isNgrokHost(origin)) {
       const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
       return callback(new Error(msg), false);
     }
@@ -299,4 +307,3 @@ process.on('unhandledRejection', (err) => {
 startServer();
 
 module.exports = app;
-

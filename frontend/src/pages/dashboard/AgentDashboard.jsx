@@ -9,7 +9,11 @@ import {
   FiClock,
   FiPlusCircle,
   FiActivity,
-  FiGrid
+  FiGrid,
+  FiBook,
+  FiEye,
+  FiDownload,
+  FiCopy
 } from "react-icons/fi";
 import {
   BarChart,
@@ -28,6 +32,8 @@ import Card from "../../components/common/Card";
 import Loading from "../../components/common/Loading";
 import agentService from "../../services/agentService";
 import counsellorService from "../../services/counsellorService";
+import brochureService from "../../services/brochureService";
+import { getFullUrl } from "../../utils/helpers";
 import { useToast } from "../../components/ui/toast";
 
 const AgentDashboard = () => {
@@ -49,12 +55,14 @@ const AgentDashboard = () => {
     staffBreakdown: [],
     nationalityDistribution: []
   });
+  const [recentBrochures, setRecentBrochures] = useState([]);
 
   const [missingDocs, setMissingDocs] = useState([]);
 
   useEffect(() => {
     fetchDashboardData();
     checkMissingDocuments();
+    fetchBrochures();
   }, []);
 
   const checkMissingDocuments = async () => {
@@ -101,6 +109,15 @@ const AgentDashboard = () => {
       toast.error("Failed to load dashboard metrics");
     } finally {
       setLoading(false);
+    }
+  };
+  const fetchBrochures = async () => {
+    try {
+      const response = await brochureService.getAllBrochures();
+      const brochures = response?.data || (Array.isArray(response) ? response : []);
+      setRecentBrochures(brochures.slice(0, 5));
+    } catch (error) {
+      console.error("Failed to fetch brochures:", error);
     }
   };
 
@@ -349,7 +366,7 @@ const AgentDashboard = () => {
                 {(data.nationalityDistribution || []).map((item, index) => (
                   <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
                     <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9] }} />
-                    <span className="text-xs text-gray-600 truncate">
+                    <span className="text-sm font-medium text-gray-700 truncate">
                       {item.name}: {item.value}
                     </span>
                   </div>
@@ -359,6 +376,86 @@ const AgentDashboard = () => {
           </Card>
         </div>
       </div>
+
+      <Card
+        title="Recent Brochures"
+        headerAction={
+          <Link to="/agent/brochures" className="text-primary-600 hover:underline text-sm font-medium">
+            View All
+          </Link>
+        }
+      >
+        <div className="overflow-x-auto">
+          <table className="table table-sm">
+            <thead className="bg-[#f8fafc] border-y border-slate-200">
+              <tr>
+                <th className="w-16 font-black text-slate-800 uppercase tracking-widest text-[12px] py-4 text-center">ID</th>
+                <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Name</th>
+                <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Date</th>
+                <th className="text-center font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentBrochures.length > 0 ? (
+                recentBrochures.map((brochure, index) => (
+                  <tr key={brochure._id}>
+                    <td className="font-mono text-base text-slate-500 text-center">#{index + 1}</td>
+                    <td>
+                      <div className="font-bold text-gray-900 text-base">{brochure.title}</div>
+                      <div className="text-sm text-slate-500 truncate max-w-[250px] font-medium">
+                        {brochure.university_program_id?.name || 'BIMI Materials'}
+                      </div>
+                    </td>
+                    <td className="text-base text-gray-700 font-bold">
+                      {new Date(brochure.createdAt || brochure.updatedAt).toLocaleDateString()}
+                    </td>
+                    <td className="text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <a
+                          href={getFullUrl(brochure.fileUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white border-none h-8 min-h-0 px-3 text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <FiEye size={13} /> View
+                        </a>
+                        <button
+                          onClick={() => {
+                            const link = document.createElement('a');
+                            link.href = getFullUrl(brochure.fileUrl);
+                            link.setAttribute('download', brochure.title || 'brochure');
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                          }}
+                          className="btn btn-xs bg-emerald-600 hover:bg-emerald-700 text-white border-none h-8 min-h-0 px-3 text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <FiDownload size={13} /> Download
+                        </button>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(getFullUrl(brochure.fileUrl));
+                            toast.success("Link copied!");
+                          }}
+                          className="btn btn-xs bg-slate-600 hover:bg-slate-700 text-white border-none h-8 min-h-0 px-3 text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <FiCopy size={13} /> Copy
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="4" className="text-center py-8 text-gray-500 italic">
+                    No recent brochures found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       {/* Recent Students & Applications */}
       <div className="space-y-6">
@@ -372,14 +469,14 @@ const AgentDashboard = () => {
           }
         >
           <div className="overflow-x-auto">
-            <table className="table table-sm">
-              <thead>
+            <table className="table">
+              <thead className="bg-[#f8fafc] border-y border-slate-200">
                 <tr>
-                  <th>Name</th>
-                  <th>Passport</th>
-                  <th>Nationality</th>
-                  <th>Date</th>
-                  <th>Action</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Name</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Passport</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Nationality</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Date</th>
+                  <th className="text-center font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -387,22 +484,20 @@ const AgentDashboard = () => {
                   data.recentStudents.map((student) => (
                     <tr key={student._id}>
                       <td>
-                        <div className="font-semibold">{student.firstName} {student.lastName}</div>
-                        <div className="text-xs text-gray-500">{student.email}</div>
+                        <div className="font-bold text-gray-900 text-base">{student.firstName} {student.lastName}</div>
+                        <div className="text-sm text-slate-500 font-medium mt-0.5">{student.email}</div>
                       </td>
-                      <td className="text-xs">{student.passportNumber || 'N/A'}</td>
-                      <td>
-                        <span className="badge badge-ghost badge-sm">{student.nationality}</span>
-                      </td>
-                      <td className="text-xs">
+                      <td className="text-base font-bold text-gray-700">{student.passportNumber || 'N/A'}</td>
+                      <td className="text-base font-bold text-gray-700">{student.nationality} </td>
+                      <td className="text-base font-bold text-gray-700">
                         {new Date(student.createdAt).toLocaleDateString()}
                       </td>
-                      <td>
+                      <td className="text-center">
                         <Link
                           to={`/students/${student._id}`}
-                          className="btn btn-sm btn-ghost text-primary-600 hover:bg-primary-50 px-2"
+                          className="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white border-none h-8 min-h-0 px-4 text-[11px] font-bold flex items-center justify-center gap-1 mx-auto w-fit"
                         >
-                          View
+                          <FiEye size={13} /> View Profile
                         </Link>
                       </td>
                     </tr>
@@ -429,14 +524,14 @@ const AgentDashboard = () => {
           }
         >
           <div className="overflow-x-auto">
-            <table className="table table-sm">
-              <thead>
+            <table className="table">
+              <thead className="bg-[#f8fafc] border-y border-slate-200">
                 <tr>
-                  <th>Student</th>
-                  <th>University</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                  <th>Action</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Student</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">University</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Status</th>
+                  <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Date</th>
+                  <th className="text-center font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -444,27 +539,27 @@ const AgentDashboard = () => {
                   data.recentApplications.map((app) => (
                     <tr key={app._id}>
                       <td>
-                        <div className="font-semibold">{app.studentId?.firstName} {app.studentId?.lastName}</div>
-                        <div className="text-xs text-gray-500">{app.studentId?.email}</div>
+                        <div className="font-bold text-gray-900 text-base">{app.studentId?.firstName} {app.studentId?.lastName}</div>
+                        <div className="text-sm text-slate-500 font-medium mt-0.5">{app.studentId?.email}</div>
                       </td>
-                      <td className="text-xs truncate max-w-[120px]">{app.programSnapshot?.universityName}</td>
+                      <td className="text-sm font-bold text-gray-700 truncate max-w-[180px]">{app.programSnapshot?.universityName}</td>
                       <td>
-                        <span className={`badge badge-sm ${app.stage === 'Arrival' ? 'badge-success' :
+                        <span className={`badge font-black text-xs py-3 h-auto uppercase tracking-tighter ${app.stage === 'Arrival' ? 'badge-success' :
                           app.stage === 'Admission' ? 'badge-primary' :
                             'badge-warning'
                           }`}>
                           {app.stage}
                         </span>
                       </td>
-                      <td className="text-xs">
+                      <td className="text-base font-bold text-gray-700">
                         {new Date(app.createdAt).toLocaleDateString()}
                       </td>
-                      <td>
+                      <td className="text-center">
                         <Link
                           to={`/applications/${app._id}`}
-                          className="btn btn-sm btn-ghost text-primary-600 hover:bg-primary-50 px-2"
+                          className="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white border-none h-8 min-h-0 px-4 text-[11px] font-bold flex items-center justify-center gap-1 mx-auto w-fit"
                         >
-                          View
+                          <FiEye size={13} /> View Details
                         </Link>
                       </td>
                     </tr>

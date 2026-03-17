@@ -72,7 +72,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
     const openPicker = (index) => {
         const current = chunkSettings[index].scheduledTime;
         let d = '', h = '', m = '', p = '';
-        
+
         if (current) {
             const dt = new Date(current);
             d = dt.toISOString().split('T')[0];
@@ -110,10 +110,10 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
 
         const start = new Date(startTime);
         const selectedChunks = chunkSettings.filter(c => c.selected);
-        
+
         const newSettings = [...chunkSettings];
         let selectedIndex = 0;
-        
+
         newSettings.forEach((chunk, i) => {
             if (chunk.selected) {
                 const chunkTime = new Date(start.getTime() + selectedIndex * intervalMinutes * 60000);
@@ -122,18 +122,18 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                 const day = String(chunkTime.getDate()).padStart(2, '0');
                 const hours = String(chunkTime.getHours()).padStart(2, '0');
                 const mins = String(chunkTime.getMinutes()).padStart(2, '0');
-                
+
                 newSettings[i].scheduledTime = `${year}-${month}-${day}T${hours}:${mins}`;
                 selectedIndex++;
             }
         });
-        
+
         setChunkSettings(newSettings);
     };
 
     const handleScheduleAll = () => {
         const selectedToSchedule = chunkSettings.filter(c => c.selected);
-        
+
         if (selectedToSchedule.length === 0) {
             showAlert('No Groups Selected', 'Please select at least one group to schedule before proceeding.');
             return;
@@ -211,9 +211,8 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
 
                 <div className="space-y-3">
                     {chunkSettings.map((chunk, index) => (
-                        <div key={index} className={`flex flex-wrap items-center justify-between p-4 rounded-lg border transition-all gap-4 ${
-                            chunk.selected ? 'bg-gray-50 border-gray-300' : 'bg-white border-gray-100 opacity-60'
-                        }`}>
+                        <div key={index} className={`flex flex-wrap items-center justify-between p-4 rounded-lg border transition-all gap-4 ${chunk.selected ? 'bg-gray-50 border-gray-300' : 'bg-white border-gray-100 opacity-60'
+                            }`}>
                             <div className="flex items-center space-x-4">
                                 <input
                                     type="checkbox"
@@ -221,9 +220,8 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                                     onChange={() => handleToggleSelect(index)}
                                     className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-gray-300"
                                 />
-                                <div className={`border w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                                    chunk.selected ? 'bg-white border-gray-300 text-gray-600' : 'bg-gray-50 border-gray-200 text-gray-300'
-                                }`}>
+                                <div className={`border w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${chunk.selected ? 'bg-white border-gray-300 text-gray-600' : 'bg-gray-50 border-gray-200 text-gray-300'
+                                    }`}>
                                     {chunk.chunkNumber}
                                 </div>
                                 <div>
@@ -232,20 +230,19 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                                 </div>
                             </div>
 
-                            <div 
+                            <div
                                 onClick={() => chunk.selected && openPicker(index)}
-                                className={`flex items-center space-x-3 px-4 py-2 rounded-lg border transition-all cursor-pointer min-w-[220px] ${
-                                    chunk.selected 
-                                    ? 'bg-white border-gray-300 hover:border-indigo-400 shadow-sm' 
-                                    : 'bg-gray-50 border-gray-100 cursor-not-allowed'
-                                }`}
+                                className={`flex items-center space-x-3 px-4 py-2 rounded-lg border transition-all cursor-pointer min-w-[220px] ${chunk.selected
+                                        ? 'bg-white border-gray-300 hover:border-indigo-400 shadow-sm'
+                                        : 'bg-gray-50 border-gray-100 cursor-not-allowed'
+                                    }`}
                             >
                                 <Clock className={`w-4 h-4 ${chunk.selected ? 'text-indigo-500' : 'text-gray-300'}`} />
                                 <div className="flex flex-col">
                                     <span className="text-[10px] font-bold text-gray-400 uppercase leading-none mb-1">Scheduled Time</span>
                                     <span className={`text-sm font-bold ${chunk.scheduledTime ? 'text-gray-900' : 'text-gray-300'}`}>
-                                        {chunk.scheduledTime 
-                                            ? new Date(chunk.scheduledTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) 
+                                        {chunk.scheduledTime
+                                            ? new Date(chunk.scheduledTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
                                             : 'Select Date & Time'}
                                     </span>
                                 </div>
@@ -330,7 +327,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                     Confirm & Schedule All
                 </button>
             </div>
-            
+
             <AlertDialog open={!!validationAlert} onOpenChange={() => setValidationAlert(null)}>
                 <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-sm">
                     <div className="h-1.5 w-full bg-indigo-500" />
@@ -377,8 +374,8 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                     <div className="p-6 space-y-6">
                         <div className="space-y-2">
                             <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Select Delivery Date</label>
-                            <input 
-                                type="date" 
+                            <input
+                                type="date"
                                 value={pickerModal.date}
                                 onChange={(e) => setPickerModal({ ...pickerModal, date: e.target.value })}
                                 className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 text-sm font-bold focus:ring-2 focus:ring-indigo-500"
@@ -390,7 +387,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                             <div className="grid grid-cols-3 gap-3">
                                 <div className="space-y-1">
                                     <span className="text-[9px] text-gray-400 font-bold ml-1">HOURS</span>
-                                    <select 
+                                    <select
                                         value={pickerModal.hours}
                                         onChange={(e) => setPickerModal({ ...pickerModal, hours: e.target.value })}
                                         className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 text-sm font-bold"
@@ -403,7 +400,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                                 </div>
                                 <div className="space-y-1">
                                     <span className="text-[9px] text-gray-400 font-bold ml-1">MINUTES</span>
-                                    <select 
+                                    <select
                                         value={pickerModal.minutes}
                                         onChange={(e) => setPickerModal({ ...pickerModal, minutes: e.target.value })}
                                         className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 text-sm font-bold"
@@ -416,7 +413,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                                 </div>
                                 <div className="space-y-1">
                                     <span className="text-[9px] text-gray-400 font-bold ml-1">PERIOD</span>
-                                    <select 
+                                    <select
                                         value={pickerModal.ampm}
                                         onChange={(e) => setPickerModal({ ...pickerModal, ampm: e.target.value })}
                                         className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 text-sm font-bold"
@@ -441,13 +438,13 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                     </div>
 
                     <DialogFooter className="p-6 pt-0 gap-3">
-                        <button 
+                        <button
                             onClick={() => setPickerModal({ ...pickerModal, open: false })}
                             className="flex-1 py-3 border border-gray-200 rounded-xl text-gray-500 font-bold hover:bg-gray-50 transition-colors text-sm"
                         >
                             Cancel
                         </button>
-                        <button 
+                        <button
                             onClick={savePicker}
                             className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 text-sm"
                         >
