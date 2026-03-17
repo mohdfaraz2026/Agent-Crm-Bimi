@@ -169,11 +169,6 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             return res.status(500).send('Error loading page. Please ensure frontend is built.');
         }
 
-        const DEFAULT_TITLE = "Bishkek International Medical Institute (BIMI)";
-        const DEFAULT_DESC = "Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education.";
-        const DEFAULT_IMAGE = "https://www.bimi.unibridgecrm.com/og-image/Student.jpeg";
-        const DEFAULT_URL = "https://www.bimi.unibridgecrm.com";
-
         let title, description, image, currentUrl;
         currentUrl = `https://www.bimi.unibridgecrm.com${req.originalUrl}`;
 
@@ -187,12 +182,24 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             image = "https://www.bimi.unibridgecrm.com/og-image/Student.jpeg";
         }
 
-        // Replace defaults with specific SEO metadata
+        // Robust Replace using Regex to handle variations in index.html (quotes, spacing, etc.)
         let modifiedHtml = htmlData
-            .split(DEFAULT_TITLE).join(title)
-            .split(DEFAULT_DESC).join(description)
-            .split(DEFAULT_IMAGE).join(image)
-            .split(DEFAULT_URL).join(currentUrl);
+            // Replace Title
+            .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
+            // Replace Description
+            .replace(/<meta name=["']description["'] content=["'].*?["'] \/>/i, `<meta name="description" content="${description}" />`)
+            // Replace OG Titles
+            .replace(/<meta property=["']og:title["'] content=["'].*?["'] \/>/i, `<meta property="og:title" content="${title}" />`)
+            .replace(/<meta name=["']twitter:title["'] content=["'].*?["'] \/>/i, `<meta name="twitter:title" content="${title}" />`)
+            // Replace OG Descriptions
+            .replace(/<meta property=["']og:description["'] content=["'].*?["'] \/>/i, `<meta property="og:description" content="${description}" />`)
+            .replace(/<meta name=["']twitter:description["'] content=["'].*?["'] \/>/i, `<meta name="twitter:description" content="${description}" />`)
+            // Replace OG Images
+            .replace(/<meta property=["']og:image["'] content=["'].*?["'] \/>/i, `<meta property="og:image" content="${image}" />`)
+            .replace(/<meta name=["']twitter:image["'] content=["'].*?["'] \/>/i, `<meta name="twitter:image" content="${image}" />`)
+            // Replace OG URL
+            .replace(/<meta property=["']og:url["'] content=["'].*?["'] \/>/i, `<meta property="og:url" content="${currentUrl}" />`)
+            .replace(/<meta name=["']twitter:url["'] content=["'].*?["'] \/>/i, `<meta name="twitter:url" content="${currentUrl}" />`);
 
         res.send(modifiedHtml);
     });
