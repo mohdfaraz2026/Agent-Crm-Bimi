@@ -222,15 +222,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
-          {
-            label: "Staff Management",
-            icon: FiUsers,
-            activePrefixes: ["/staff"],
-            subItems: [
-              { path: "/staff", label: "All Staff" },
-              { path: "/staff/new", label: "Add Staff" },
-            ],
-          },
+          // {
+          //   label: "Staff Management",
+          //   icon: FiUsers,
+          //   activePrefixes: ["/staff"],
+          //   subItems: [
+          //     { path: "/staff", label: "All Staff" },
+          //     { path: "/staff/new", label: "Add Staff" },
+          //   ],
+          // },
           { path: "/email-scheduler", icon: FiMail, label: "Email Scheduler" },
           {
             label: "Student Applications",
