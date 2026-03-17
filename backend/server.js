@@ -182,24 +182,29 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             image = "https://www.bimi.unibridgecrm.com/og-image/Student.jpeg";
         }
 
-        // Robust Replace using Regex to handle variations in index.html (quotes, spacing, etc.)
+        // SEO Injection Block (Pure HTML for Scrapers/Bots)
+        const seoBlock = `
+    <!-- Dynamic SEO Injection -->
+    <title>${title}</title>
+    <meta name="description" content="${description}" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${image}" />
+    <meta property="og:url" content="${currentUrl}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${title}" />
+    <meta name="twitter:description" content="${description}" />
+    <meta name="twitter:image" content="${image}" />
+    <!-- End SEO Injection -->
+    `;
+
+        // Strategy: Remove any existing title/meta and Inject our block before </head>
         let modifiedHtml = htmlData
-            // Replace Title
-            .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
-            // Replace Description
-            .replace(/<meta name=["']description["'] content=["'].*?["'] \/>/i, `<meta name="description" content="${description}" />`)
-            // Replace OG Titles
-            .replace(/<meta property=["']og:title["'] content=["'].*?["'] \/>/i, `<meta property="og:title" content="${title}" />`)
-            .replace(/<meta name=["']twitter:title["'] content=["'].*?["'] \/>/i, `<meta name="twitter:title" content="${title}" />`)
-            // Replace OG Descriptions
-            .replace(/<meta property=["']og:description["'] content=["'].*?["'] \/>/i, `<meta property="og:description" content="${description}" />`)
-            .replace(/<meta name=["']twitter:description["'] content=["'].*?["'] \/>/i, `<meta name="twitter:description" content="${description}" />`)
-            // Replace OG Images
-            .replace(/<meta property=["']og:image["'] content=["'].*?["'] \/>/i, `<meta property="og:image" content="${image}" />`)
-            .replace(/<meta name=["']twitter:image["'] content=["'].*?["'] \/>/i, `<meta name="twitter:image" content="${image}" />`)
-            // Replace OG URL
-            .replace(/<meta property=["']og:url["'] content=["'].*?["'] \/>/i, `<meta property="og:url" content="${currentUrl}" />`)
-            .replace(/<meta name=["']twitter:url["'] content=["'].*?["'] \/>/i, `<meta name="twitter:url" content="${currentUrl}" />`);
+            .replace(/<title>.*?<\/title>/i, '') // Remove existing title if any
+            .replace(/<\/head>/i, `${seoBlock}</head>`); // Inject our fresh block
 
         res.send(modifiedHtml);
     });
