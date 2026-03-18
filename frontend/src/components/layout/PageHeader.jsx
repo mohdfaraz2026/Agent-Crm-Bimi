@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 
-const PageHeader = ({ breadcrumbs = [], title, subtitle }) => {
+const PageHeader = ({ breadcrumbs = [], title, subtitle, onBack }) => {
     const navigate = useNavigate();
 
     return (
@@ -17,7 +17,7 @@ const PageHeader = ({ breadcrumbs = [], title, subtitle }) => {
                         </>
                     ) : (
                         <button
-                            onClick={() => navigate(-1)}
+                            onClick={() => (onBack ? onBack() : navigate(-1))}
                             className="flex items-center gap-2 px-5 py-2.5 bg-gray-50 text-gray-600 font-bold hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all duration-300 group border border-gray-100 hover:border-indigo-100 cursor-pointer w-fit"
                         >
                             <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />

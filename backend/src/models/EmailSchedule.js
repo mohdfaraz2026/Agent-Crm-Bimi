@@ -27,6 +27,22 @@ const emailScheduleSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    brochures: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Brochure'
+    }],
+    commissions: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'CommissionDocument'
+    }],
+    leaflets: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Leaflet'
+    }],
+    mailSignature: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'MailSignature'
+    },
     emailSubject: {
         type: String,
         required: true

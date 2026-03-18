@@ -699,7 +699,7 @@ const PartnerApplicationForm = () => {
                             <div className="w-12 h-1 bg-gray-100 rounded-full" />
 
                             <p className="text-gray-400 text-xs font-black uppercase tracking-[0.2em] text-center">
-                                &copy; {new Date().getFullYear()} {settings.platform_name || 'BIMI'}. All Rights Reserved.
+                                &copy; {new Date().getFullYear()} {settings.platform_name || 'Britannica'}. All Rights Reserved.
                             </p>
                         </div>
                     </div>

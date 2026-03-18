@@ -8,6 +8,7 @@ const cookieParser = require('cookie-parser');
 require('dotenv').config();
 
 const connectDB = require('./src/config/database');
+const { Setting } = require('./src/models');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -105,6 +106,7 @@ const agentUniversityRoutes = require('./src/routes/agentUniversityRoutes');
 const agentStaffRoutes = require('./src/routes/agentStaffRoutes');
 const stageRoutes = require('./src/routes/stageRoutes');
 const applicationDepartmentRoutes = require('./src/routes/applicationDepartmentRoutes');
+const mailTemplateRoutes = require('./src/routes/mailTemplateRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
 // Public referral validation endpoint (no auth required)
@@ -147,6 +149,7 @@ app.use('/api/countries', require('./src/routes/countryDetailRoutes'));
 app.use('/api/brochures', require('./src/routes/brochureRoutes'));
 app.use('/api/leaflets', require('./src/routes/leafletRoutes'));
 app.use('/api/mail-signatures', require('./src/routes/mailSignatureRoutes'));
+app.use('/api/mail/templates', mailTemplateRoutes);
 app.use('/api/stages', stageRoutes);
 app.use('/api/application-departments', applicationDepartmentRoutes);
 app.use('/api/custom-programs', require('./src/routes/customProgramRoutes'));
@@ -171,28 +174,34 @@ app.use(express.static(path.join(__dirname, '../frontend/dist')));
 app.get(['/agent-register', '/student-registration'], (req, res) => {
     const indexPath = path.join(__dirname, '../frontend/dist/index.html');
     
-    fs.readFile(indexPath, 'utf8', (err, htmlData) => {
+    fs.readFile(indexPath, 'utf8', async (err, htmlData) => {
         if (err) {
             console.error('Error reading index.html:', err);
             return res.status(500).send('Error loading page. Please ensure frontend is built.');
         }
 
-        let title, description, image, currentUrl;
-        currentUrl = `https://www.bimi.unibridgecrm.com${req.originalUrl}`;
+        try {
+            // Fetch platform name from settings
+            const platformSetting = await Setting.findOne({ key: 'platform_name' });
+            const platformName = platformSetting?.value || 'Britannica';
+            const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
 
-        if (req.path === '/agent-register') {
-            title = "Become an Authorized Recruitment Partner | BIMI University";
-            description = "Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.";
-            image = "https://www.bimi.unibridgecrm.com/og-image/Agent.jpeg";
-        } else {
-            title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
-            description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
-            image = "https://www.bimi.unibridgecrm.com/og-image/Student.jpeg";
-        }
+            let title, description, image, currentUrl;
+            currentUrl = `${baseUrl}${req.originalUrl}`;
 
-        // SEO Injection Block (Pure HTML for Scrapers/Bots)
-        const seoBlock = `
-    <!-- Dynamic SEO Injection -->
+            if (req.path === '/agent-register') {
+                title = `Become an Authorized Recruitment Partner | ${platformName}`;
+                description = `Join ${platformName} as an authorized recruitment partner. Start your application to partner with a leading institution.`;
+                image = `${baseUrl}/og-image/Agent.jpeg`;
+            } else {
+                title = `Start Your Application | ${platformName} Student Registration`;
+                description = `Begin your journey to a degree at ${platformName}. Our easy registration process helps you apply for programs today.`;
+                image = `${baseUrl}/og-image/Student.jpeg`;
+            }
+
+            // SEO Injection Block (Pure HTML for Scrapers/Bots)
+            const seoBlock = `
+    <!-- Dynamic SEO Injection -->  
     <title>${title}</title>
     <meta name="description" content="${description}" />
     <meta property="og:title" content="${title}" />
@@ -209,12 +218,16 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     <!-- End SEO Injection -->
     `;
 
-        // Strategy: Remove any existing title/meta and Inject our block before </head>
-        let modifiedHtml = htmlData
-            .replace(/<title>.*?<\/title>/i, '') // Remove existing title if any
-            .replace(/<\/head>/i, `${seoBlock}</head>`); // Inject our fresh block
+            // Strategy: Remove any existing title/meta and Inject our block before </head>
+            let modifiedHtml = htmlData
+                .replace(/<title>.*?<\/title>/i, '') // Remove existing title if any
+                .replace(/<\/head>/i, `${seoBlock}</head>`); // Inject our fresh block
 
-        res.send(modifiedHtml);
+            res.send(modifiedHtml);
+        } catch (error) {
+            console.error('Error during SEO injection:', error);
+            res.send(htmlData); // Fallback to original HTML
+        }
     });
 });
 
@@ -266,12 +279,12 @@ const startServer = async () => {
       console.log(`
 ╔═══════════════════════════════════════════════════╗
 ║                                                   ║
-║   🚀 University CRM Backend Server Running       ║
+║   🚀 University CRM Backend Server Running        ║
 ║                                                   ║
 ║   Environment: ${process.env.NODE_ENV?.toUpperCase() || 'DEVELOPMENT'}                        ║
 ║   Port: ${PORT}                                      ║
-║   API: http://localhost:${PORT}/api                ║
-║   Health: http://localhost:${PORT}/health          ║
+║   API: http://localhost:${PORT}/api                  ║
+║   Health: http://localhost:${PORT}/health            ║
 ║   Database: MongoDB                               ║
 ║                                                   ║
 ╚═══════════════════════════════════════════════════╝

@@ -221,10 +221,36 @@ const AdminEmailSender = () => {
         const summaryLines = doc.splitTextToSize(`Summary: ${item.errorLog || "No detailed logs"}`, 180);
         doc.text(summaryLines, 14, infoY + 18);
         
+        let currentY = infoY + 18 + (summaryLines.length * 5) + 8;
+
+        // Shared Documents Section in PDF
+        if (item.brochures?.length > 0 || item.commissions?.length > 0 || item.leaflets?.length > 0) {
+            doc.setFontSize(12);
+            doc.setTextColor(79, 70, 229);
+            doc.text("Shared Resources & Documents", 14, currentY);
+            currentY += 8;
+            
+            doc.setFontSize(9);
+            doc.setTextColor(80);
+            
+            const docsList = [];
+            if (item.brochures?.length > 0) docsList.push(`Brochures (${item.brochures.length}): ${item.brochures.map(b => b.title).join(', ')}`);
+            if (item.commissions?.length > 0) docsList.push(`Commissions (${item.commissions.length}): ${item.commissions.map(c => c.name).join(', ')}`);
+            if (item.leaflets?.length > 0) docsList.push(`Leaflets (${item.leaflets.length}): ${item.leaflets.map(l => l.title || l.name).join(', ')}`);
+            
+            docsList.forEach(text => {
+                const lines = doc.splitTextToSize(text, 180);
+                doc.text(lines, 14, currentY);
+                currentY += (lines.length * 4) + 2;
+            });
+            currentY += 4;
+        }
+
         // Recipients Table
         doc.setFontSize(12);
-        let tableHeaderY = infoY + 18 + (summaryLines.length * 5) + 8;
-        doc.text("Recipients List", 14, tableHeaderY);
+        doc.setTextColor(0);
+        doc.text("Recipients List", 14, currentY);
+        let tableHeaderY = currentY;
         
         // Recipients Header
         let y = tableHeaderY + 10;
@@ -535,6 +561,62 @@ const AdminEmailSender = () => {
                                                                 ))}
                                                             </tbody>
                                                         </table>
+                                                    </div>
+                                                </div>
+                                            )}
+                                            
+                                            {/* Included Documents Section */}
+                                            {(item.brochures?.length > 0 || item.commissions?.length > 0 || item.leaflets?.length > 0) && (
+                                                <div className="bg-white rounded-xl border border-indigo-100 shadow-sm overflow-hidden mb-6">
+                                                    <div className="bg-indigo-50/50 px-4 py-3 border-b border-indigo-100 flex items-center justify-between">
+                                                        <div className="flex items-center space-x-2">
+                                                            <FileText className="w-4 h-4 text-indigo-600" />
+                                                            <h4 className="text-sm font-bold text-indigo-900 uppercase tracking-wider">Included Resources & Documents</h4>
+                                                        </div>
+                                                        <span className="text-[10px] font-bold text-indigo-600 bg-white px-2 py-0.5 rounded-full border border-indigo-100">
+                                                            {(item.brochures?.length || 0) + (item.commissions?.length || 0) + (item.leaflets?.length || 0)} Items Selected
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-6">
+                                                        {item.brochures?.length > 0 && (
+                                                            <div className="space-y-2">
+                                                                <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Brochures ({item.brochures.length})</h5>
+                                                                <div className="flex flex-col gap-1.5">
+                                                                    {item.brochures.map((b, idx) => (
+                                                                        <div key={idx} className="bg-indigo-50 text-indigo-700 text-[10px] font-bold px-2 py-1.5 rounded border border-indigo-100 flex items-center" title={b.title}>
+                                                                            <FileText className="w-3 h-3 mr-1.5 opacity-50" />
+                                                                            <span className="truncate">{b.title}</span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        {item.commissions?.length > 0 && (
+                                                            <div className="space-y-2">
+                                                                <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Commissions ({item.commissions.length})</h5>
+                                                                <div className="flex flex-col gap-1.5">
+                                                                    {item.commissions.map((c, idx) => (
+                                                                        <div key={idx} className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-1.5 rounded border border-emerald-100 flex items-center" title={c.name}>
+                                                                            <CheckCircle className="w-3 h-3 mr-1.5 opacity-50" />
+                                                                            <span className="truncate">{c.name}</span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        {item.leaflets?.length > 0 && (
+                                                            <div className="space-y-2">
+                                                                <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Leaflets ({item.leaflets.length})</h5>
+                                                                <div className="flex flex-col gap-1.5">
+                                                                    {item.leaflets.map((l, idx) => (
+                                                                        <div key={idx} className="bg-amber-50 text-amber-700 text-[10px] font-bold px-2 py-1.5 rounded border border-amber-100 flex items-center" title={l.title || l.name}>
+                                                                            <Info className="w-3 h-3 mr-1.5 opacity-50" />
+                                                                            <span className="truncate">{l.title || l.name}</span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             )}

@@ -98,6 +98,10 @@ exports.scheduleEmails = async (req, res) => {
             includeBrochure, 
             includeLeaflet, 
             includeCommission, 
+            brochures,
+            commissions,
+            leaflets,
+            mailSignature,
             emailSubject, 
             emailBody,
             repeatDays 
@@ -106,6 +110,15 @@ exports.scheduleEmails = async (req, res) => {
         if (!chunks || !Array.isArray(chunks)) {
             console.error('Invalid chunks data:', chunks);
             return res.status(400).json({ success: false, message: 'Invalid chunks data' });
+        }
+
+        const now = new Date();
+        const invalidChunk = chunks.find(chunk => new Date(chunk.scheduledTime) < now);
+        if (invalidChunk) {
+            return res.status(400).json({ 
+                success: false, 
+                message: `Schedule for Group ${invalidChunk.chunkNumber} is in the past. All schedules must be in the future.` 
+            });
         }
 
         const schedules = [];
@@ -119,6 +132,10 @@ exports.scheduleEmails = async (req, res) => {
                     includeBrochure,
                     includeLeaflet,
                     includeCommission,
+                    brochures: brochures || [],
+                    commissions: commissions || [],
+                    leaflets: leaflets || [],
+                    mailSignature: mailSignature || null,
                     emailSubject,
                     emailBody,
                     repeatDays: repeatDays || 0,
@@ -141,7 +158,12 @@ exports.scheduleEmails = async (req, res) => {
         // Populate the newly created schedules
         const populatedSchedules = await EmailSchedule.find({
             _id: { $in: schedules.map(s => s._id) }
-        }).populate('agents', 'firstName lastName email uniqueId phone state city companyName');
+        })
+        .populate('agents', 'firstName lastName email uniqueId phone state city companyName')
+        .populate('brochures', 'title fileUrl document_type')
+        .populate('commissions', 'name fileUrl')
+        .populate('leaflets', 'title name fileUrl')
+        .populate('mailSignature', 'name');
 
         res.status(201).json({
             success: true,
@@ -165,9 +187,15 @@ exports.scheduleSingleEmail = async (req, res) => {
             includeBrochure, 
             includeLeaflet, 
             includeCommission,
+            mailSignature,
             emailSubject,
             emailBody
         } = req.body;
+
+        const now = new Date();
+        if (new Date(scheduledTime) < now) {
+            return res.status(400).json({ success: false, message: 'Schedule time must be in the future' });
+        }
 
         const schedule = await EmailSchedule.create({
             type: 'single',
@@ -176,6 +204,7 @@ exports.scheduleSingleEmail = async (req, res) => {
             includeBrochure,
             includeLeaflet,
             includeCommission,
+            mailSignature: mailSignature || null,
             emailSubject,
             emailBody,
             repeatDays: 0, // Single emails usually don't repeat, but good to set
@@ -208,6 +237,10 @@ exports.getSchedules = async (req, res) => {
         const schedules = await EmailSchedule.find()
             .populate('agents', 'firstName lastName email uniqueId phone state city country companyName')
             .populate('results.agentId', 'firstName lastName email uniqueId phone')
+            .populate('brochures', 'title fileUrl document_type')
+            .populate('commissions', 'name fileUrl')
+            .populate('leaflets', 'title name fileUrl')
+            .populate('mailSignature', 'name signatureContent')
             .sort({ scheduledTime: -1 })
             .limit(50);
         

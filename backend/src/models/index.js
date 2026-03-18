@@ -39,6 +39,7 @@ const LeafletType = require('./LeafletType');
 const EmailSchedule = require('./EmailSchedule');
 const EmailHistory = require('./EmailHistory');
 const Term = require('./Term');
+const MailTemplate = require('./MailTemplate');
 
 
 // No need to define associations in Mongoose
@@ -82,5 +83,6 @@ module.exports = {
   LeafletType,
   EmailSchedule,
   EmailHistory,
-  Term
+  Term,
+  MailTemplate
 };
