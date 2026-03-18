@@ -1,17 +1,18 @@
 const express = require('express');
 const fs = require('fs');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const connectDB = require('./src/config/database');
 const { Setting } = require('./src/models');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = parseInt(process.env.PORT, 10) || 5050;
 
 // Security middleware
 app.use(helmet({
@@ -159,7 +160,6 @@ app.use('/api/terms', require('./src/routes/termRoutes'));
 
 
 // Serve static files
-const path = require('path');
 // Base uploads folder maps directly to /uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 

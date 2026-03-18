@@ -279,6 +279,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ],
           },
           {
+            label: "Documents Templates",
+            icon: FiFileText,
+            activePrefixes: [],
+            subItems: [
+              { path: "", label: "Authorisation Letter" },
+              // { path: "", label: "Applications Receipt" },
+              // { path: "", label: "Students" },
+            ],
+          },
+          {
             label: "Documents",
             icon: FiFileText,
             activePrefixes: [],

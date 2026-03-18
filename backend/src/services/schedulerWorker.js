@@ -21,7 +21,7 @@ const getFullUrl = (relativeUrl) => {
     if (relativeUrl.startsWith('http')) return relativeUrl;
     // Assuming the app base URL is stored in environment or can be inferred
     // For now, we use a standard relative mapping or placeholder
-    const baseUrl = process.env.BACKEND_URL || 'http://localhost:5000';
+    const baseUrl = process.env.BACKEND_URL || 'http://localhost:5050';
     const path = relativeUrl.startsWith('/') ? relativeUrl : `/${relativeUrl}`;
     return `${baseUrl}${path}`;
 };

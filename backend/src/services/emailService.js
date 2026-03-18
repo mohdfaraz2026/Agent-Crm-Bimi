@@ -612,7 +612,7 @@ class EmailService {
     const { platformName, logo } = await this.getPlatformSettings();
     const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
     const loginUrl = `${process.env.FRONTEND_URL}/login?role=AGENT`;
-    const backendBase = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace('5173', '5000') || '';
+    const backendBase = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace('5173', '5050') || '';
     const accentColor = '#4F46E5';
 
     const totalUniversities = universitiesData.length;

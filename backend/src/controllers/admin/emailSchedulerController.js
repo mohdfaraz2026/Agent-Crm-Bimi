@@ -320,7 +320,7 @@ exports.previewEmail = async (req, res) => {
         const includeCommission = req.query.includeCommission !== 'false';
         const includeLeaflet = req.query.includeLeaflet !== 'false';
 
-        const baseUrl = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5000}`;
+        const baseUrl = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5050}`;
         const getFullUrl = (relativeUrl) => {
             if (!relativeUrl) return '#';
             if (relativeUrl.startsWith('http')) return relativeUrl;
@@ -572,4 +572,3 @@ exports.togglePause = async (req, res) => {
         res.status(500).json({ message: error.message });
     }
 };
-
