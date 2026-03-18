@@ -50,6 +50,22 @@ router.get('/dashboard/stats', authMiddleware, roleMiddleware(['AGENT', 'AGENT_S
 router.get('/pending', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getPendingAgents);
 
 /**
+ * @route   GET /api/agents/bulk/template
+ * @desc    Download agent bulk upload template
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/template', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.downloadBulkTemplate);
+
+/**
+ * @route   POST /api/agents/bulk
+ * @desc    Bulk upload agents
+ * @access  Private (Admin, Super Admin)
+ */
+const { upload } = require('../config/multer');
+const bulkAgentsUpload = upload.single('file');
+router.post('/bulk', authMiddleware, roleMiddleware(roles.ALL_ADMINS), bulkAgentsUpload, AgentController.bulkUploadAgents);
+
+/**
  * @route   GET /api/agents/:id
  * @desc    Get agent by ID
  * @access  Private (Admin, Super Admin, Own Agent)
@@ -82,7 +98,6 @@ router.post(
  * @desc    Upload multiple agent documents
  * @access  Private (Admin, Super Admin)
  */
-const { upload } = require('../config/multer'); // Use standard config or define appropriate multer here
 // Assuming we need a multer instance that handles 'any' or specific fields.
 // Since specific fields are used in frontend:
 const bulkUpload = upload.fields([

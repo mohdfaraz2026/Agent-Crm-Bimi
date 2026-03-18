@@ -903,6 +903,284 @@ class AgentController {
       return ResponseHandler.serverError(res, 'Failed to upload documents', error);
     }
   }
+  /**
+   * Download bulk agent upload template
+   * GET /api/agents/bulk/template
+   */
+  static async downloadBulkTemplate(req, res) {
+    try {
+      const ExcelJS = require('exceljs');
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Agents');
+      
+      const dropDownSheet = workbook.addWorksheet('DropdownData', { state: 'hidden' });
+      const states = [
+        'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 
+        'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 
+        'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 
+        'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+      ];
+      dropDownSheet.getColumn(1).values = states;
+
+      // Import the country details directly or query the DB. Quering DB since it's seeded.
+      const { CountryDetail } = require('../models');
+      const allCountries = await CountryDetail.find({}).lean();
+      
+      const countryNames = allCountries.map(c => c.name).sort();
+      const allPhoneCodes = [...new Set(allCountries.flatMap(c => c.phone))].sort((a,b) => a-b).map(code => `+${code}`);
+
+      dropDownSheet.getColumn(2).values = countryNames;
+      dropDownSheet.getColumn(3).values = allPhoneCodes;
+
+      const headers = [
+        'First Name *', 'Last Name *', 'Email Address *', 'Legal Company Name *', 
+        'Country *', 'State *', 'City *', 'PIN Code *', 'Country Code *', 'Phone Number *',
+        'Alternate Country Code', 'Alternate Phone Optional', 
+        'Highest Qualification', 'Designation', 'Years of Experience', 
+        'Company Type', 'Registration Number', 'Year Established', 'Company Website',
+        'Office Address', 
+        'Student Base', 'Team Size', 'Annual Revenue',
+        'Partnership Type', 'Students Target/Year', 'Annual Marketing Budget', 'Any Additional Info', 'Why partner with us?', 'Professional References'
+      ];
+
+      worksheet.addRow(headers);
+
+      // Make first row bold and larger
+      const headerRow = worksheet.getRow(1);
+      headerRow.font = { bold: true, size: 12 };
+      
+      // Also add some background color to header for better visibility
+      headerRow.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE0E0E0' }
+      };
+
+      // Set column widths
+      worksheet.columns.forEach(column => {
+        column.width = 25;
+      });
+
+      const sampleRow = [
+        'Harsh', 'Saini', 'harsh@gmail.com', 'Unibridgecrm', 
+        'India', 'Uttar Pradesh', 'Saharanpur', 247231, '+91', '9999999999',
+        '', '', 
+        'MBA', 'CEO', '3-5 years',
+        'Private Limited', 'ABCD1234', 2018, 'https://bimi.unibridgecrm.com',
+        'xyz zyx',
+        '51-100 students', '6-10 members', '10-25 Lakhs',
+        'Authorized Representative', '10-25 students', 'Under 1 Lakh', 'test', 'csdc', 'dssd'
+      ];
+
+      worksheet.addRow(sampleRow);
+
+      const countryCol = 5;
+      const stateCol = 6;
+      const countryCodeCol = 9;
+      const altCountryCodeCol = 11;
+      const experienceCol = 15;
+      const companyTypeCol = 16;
+      const studentBaseCol = 21;
+      const teamSizeCol = 22;
+      const annualRevenueCol = 23;
+      const partnershipTypeCol = 24;
+      const studentsTargetCol = 25;
+      const marketingBudgetCol = 26;
+
+      const cLen = Math.max(countryNames.length, 1);
+      const pLen = Math.max(allPhoneCodes.length, 1);
+      const sLen = Math.max(states.length, 1);
+
+      for (let i = 2; i <= 500; i++) {
+         // Country & Phone dropdowns
+         worksheet.getCell(i, countryCol).dataValidation = { type: 'list', allowBlank: true, formulae: [`DropdownData!$B$1:$B$${cLen}`] };
+         worksheet.getCell(i, countryCodeCol).dataValidation = { type: 'list', allowBlank: true, formulae: [`DropdownData!$C$1:$C$${pLen}`] };
+         worksheet.getCell(i, altCountryCodeCol).dataValidation = { type: 'list', allowBlank: true, formulae: [`DropdownData!$C$1:$C$${pLen}`] };
+         
+         // State is dependent. We use a formula that returns the state list if India, or a single empty cell D1 otherwise.
+         worksheet.getCell(i, stateCol).dataValidation = { 
+           type: 'list', 
+           allowBlank: true, 
+           formulae: [`IF(E${i}="India", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           showErrorMessage: false,
+           errorTitle: 'State not in list',
+           error: 'For India, please use the dropdown. For other countries, you may type the state manually.'
+         };
+
+         worksheet.getCell(i, experienceCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"1-2 years,3-5 years,6-10 years,11-15 years,15+ years"'] };
+         worksheet.getCell(i, companyTypeCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Private Limited,Public Limited,Partnership,Proprietorship,LLP,NGO / Trust"'] };
+         
+         worksheet.getCell(i, studentBaseCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"1-50 students,51-100 students,101-250 students,251-500 students,500+ students"'] };
+         worksheet.getCell(i, teamSizeCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"1-5 members,6-10 members,11-25 members,26-50 members,50+ members"'] };
+         worksheet.getCell(i, annualRevenueCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Under 10 Lakhs,10-25 Lakhs,25-50 Lakhs,50 Lakhs - 1 Crore,1-5 Crores,5+ Crores"'] };
+         worksheet.getCell(i, partnershipTypeCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Authorized Representative,Regional Partner,Referral Partner,Franchise Partner"'] };
+         worksheet.getCell(i, studentsTargetCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"10-25 students,26-50 students,51-100 students,100+ students"'] };
+         worksheet.getCell(i, marketingBudgetCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Under 1 Lakh,1-5 Lakhs,5-10 Lakhs,10+ Lakhs"'] };
+      }
+
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', 'attachment; filename="Agents_Bulk_Upload_Template.xlsx"');
+
+      await workbook.xlsx.write(res);
+      res.end();
+    } catch (error) {
+      logger.error('Download template error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to download template', error);
+    }
+  }
+
+  /**
+   * Bulk upload agents
+   * POST /api/agents/bulk
+   */
+  static async bulkUploadAgents(req, res) {
+    try {
+      if (!req.file) {
+        return ResponseHandler.badRequest(res, 'No file uploaded');
+      }
+
+      const xlsx = require('xlsx');
+      const workbook = xlsx.readFile(req.file.path);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const data = xlsx.utils.sheet_to_json(worksheet, { defval: '' });
+
+      if (!data || data.length === 0) {
+        return ResponseHandler.badRequest(res, 'Uploaded file is empty or invalid format');
+      }
+
+      let successCount = 0;
+      let failureCount = 0;
+      const errors = [];
+
+      for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        const rowNum = i + 2; // +1 for 0-index, +1 for header
+        
+        try {
+          const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
+          const lastName = String(row['Last Name *'] || row['Last Name'] || row['lastName'] || '').trim();
+          const email = String(row['Email Address *'] || row['Email Address'] || row['Email'] || row['email'] || '').trim();
+          const companyName = String(row['Legal Company Name *'] || row['Legal Company Name'] || row['Company Name'] || row['companyName'] || '').trim();
+          const country = String(row['Country *'] || row['Country'] || row['country'] || '').trim();
+          const state = String(row['State *'] || row['State'] || row['state'] || '').trim();
+          const city = String(row['City *'] || row['City'] || row['city'] || '').trim();
+          const pincode = String(row['PIN Code *'] || row['PIN Code'] || row['pincode'] || '').trim();
+          const countryCode = String(row['Country Code *'] || row['Country Code'] || row['countryCode'] || '').trim();
+          const phone = String(row['Phone Number *'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
+
+          if (!firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
+            errors.push(`Row ${rowNum}: Missing required core fields (First Name, Last Name, Email, Legal Company Name, Country, State, City, PIN Code, Country Code, Phone Number).`);
+            failureCount++;
+            continue;
+          }
+
+          const existingAgent = await Agent.findOne({ email: email.toLowerCase() });
+          if (existingAgent) {
+            errors.push(`Row ${rowNum}: Email ${email} already exists.`);
+            failureCount++;
+            continue;
+          }
+
+          const uniqueId = await generateAgentCode();
+          const setupToken = crypto.randomBytes(32).toString('hex');
+          const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
+          const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+          const parseNum = (val, isFloat = false) => {
+             if (val === '' || val === null || val === undefined) return undefined;
+             const num = isFloat ? parseFloat(val) : parseInt(val, 10);
+             return isNaN(num) ? undefined : num;
+          };
+
+          const agentData = {
+            uniqueId,
+            firstName,
+            lastName,
+            email: email.toLowerCase(),
+            countryCode,
+            phone,
+            alternateCountryCode: String(row['Alternate Country Code'] || row['alternateCountryCode'] || '').trim(),
+            alternatePhone: String(row['Alternate Phone Optional'] || row['Alternate Phone'] || row['alternatePhone'] || '').trim(),
+            designation: String(row['Designation'] || row['designation'] || '').trim(),
+            experience: String(row['Years of Experience'] || row['experience'] || '').trim(),
+            qualification: String(row['Highest Qualification'] || row['qualification'] || '').trim(),
+            
+            companyName,
+            companyType: String(row['Company Type'] || row['companyType'] || '').trim(),
+            registrationNumber: String(row['Registration Number'] || row['registrationNumber'] || '').trim(),
+            establishedYear: parseNum(row['Year Established'] || row['establishedYear']),
+            website: String(row['Company Website'] || row['website'] || '').trim(),
+            address: String(row['Office Address'] || row['address'] || '').trim(),
+            city,
+            state,
+            pincode,
+            country,
+            
+            currentStudents: String(row['Student Base'] || row['currentStudents'] || '').trim(),
+            teamSize: String(row['Team Size'] || row['teamSize'] || '').trim(),
+            annualRevenue: String(row['Annual Revenue'] || row['annualRevenue'] || '').trim(),
+            
+            partnershipType: String(row['Partnership Type'] || row['partnershipType'] || '').trim(),
+            expectedStudents: String(row['Students Target/Year'] || row['expectedStudents'] || '').trim(),
+            marketingBudget: String(row['Annual Marketing Budget'] || row['marketingBudget'] || '').trim(),
+            whyPartner: String(row['Why partner with us?'] || row['whyPartner'] || '').trim(),
+            references: String(row['Professional References'] || row['references'] || '').trim(),
+            additionalInfo: String(row['Any Additional Info'] || row['additionalInfo'] || '').trim(),
+            
+            canLogin: true,
+            status: 'active',
+            approvalStatus: 'approved',
+            approvedAt: new Date(),
+            approvedBy: req.user.id,
+            isPasswordSet: false,
+            password: crypto.randomBytes(16).toString('hex'),
+            passwordSetupToken: hashedToken,
+            passwordSetupExpires: tokenExpires,
+          };
+
+          const newAgent = await Agent.create(agentData);
+          
+          setImmediate(async () => {
+             try {
+               await emailService.sendPasswordSetupEmail(newAgent, setupToken);
+             } catch(err) {
+               logger.error(`Bulk upload email failed for ${email}`, err);
+             }
+          });
+
+          successCount++;
+        } catch (err) {
+            logger.error(`Row ${rowNum} save error: `, err.message);
+            errors.push(`Row ${rowNum}: Error saving agent - ${err.message}`);
+            failureCount++;
+        }
+      }
+
+      await AuditService.logCreate(req.user, 'Agent(Bulk)', null, {
+        successCount,
+        failureCount
+      }, req);
+
+      return ResponseHandler.success(res, `Bulk upload processing complete. Successful: ${successCount}, Failed: ${failureCount}`, {
+        successCount,
+        failureCount,
+        errors
+      });
+
+    } catch (error) {
+      logger.error('Bulk upload agents error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to process bulk upload', error);
+    } finally {
+      // Clean up the uploaded temporary file
+      if (req.file && req.file.path) {
+        const fs = require('fs');
+        if (fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+      }
+    }
+  }
 }
 
 module.exports = AgentController;
