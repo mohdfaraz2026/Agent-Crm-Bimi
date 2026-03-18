@@ -44,6 +44,7 @@ import RoleForm from "./pages/admin/RoleForm";
 import StagesManagement from "./pages/application-stages/StagesManagement";
 import DepartmentManagement from "./pages/application-stages/DepartmentManagement";
 import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
+import UniversityTemplates from "./pages/mail/UniversityTemplates";
 
 // Agent Pages
 import AgentList from "./pages/agents/AgentList";
@@ -319,6 +320,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AdminEmailSender />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/mail-template"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <UniversityTemplates />
             </ProtectedRoute>
           }
         />

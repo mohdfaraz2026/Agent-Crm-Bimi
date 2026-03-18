@@ -1,0 +1,182 @@
+const { MailTemplate, UniversityProgram, EduProgram, CustomUniversity, CustomProgram } = require('../models');
+const ResponseHandler = require('../utils/responseHandler');
+const logger = require('../utils/logger');
+
+class MailTemplateController {
+    static async createTemplate(req, res) {
+        try {
+            const { name, description, templateType, country, universityId, programId, customProgramName, content } = req.body;
+
+            // Validate required fields based on template type
+            if (templateType === 'program' && (!country || !universityId || !programId)) {
+                return ResponseHandler.badRequest(res, 'Country, University, and Program are required for Program Templates.');
+            }
+            if (templateType === 'custom' && !customProgramName?.trim()) {
+                return ResponseHandler.badRequest(res, 'Program name is required for Custom Templates.');
+            }
+
+            const existingTemplate = await MailTemplate.findOne({
+                name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                createdBy: req.userId
+            });
+            if (existingTemplate) {
+                return ResponseHandler.badRequest(res, 'A template with this name already exists.');
+            }
+
+            const template = await MailTemplate.create({
+                name,
+                description,
+                templateType: templateType || 'program',
+                country,
+                universityId,
+                programId,
+                customProgramName,
+                content,
+                createdBy: req.userId
+            });
+
+            logger.info(`Mail template created: ${template._id} by user ${req.userId}`);
+            return ResponseHandler.success(res, 'Template created successfully', template);
+        } catch (error) {
+            logger.error('Create mail template error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to create template', error);
+        }
+    }
+
+    static async getTemplates(req, res) {
+        try {
+            const { type } = req.query;
+            const filter = { createdBy: req.userId };
+            if (type && ['program', 'custom'].includes(type)) {
+                filter.templateType = type;
+            }
+
+            const templates = await MailTemplate.find(filter).sort({ createdAt: -1 }).lean();
+
+            const populatedTemplates = await Promise.all(templates.map(async (tpl) => {
+                const item = { ...tpl };
+                
+                // Resolve University
+                if (tpl.universityId) {
+                    if (tpl.universityId.startsWith('cuni_')) {
+                        const actualId = tpl.universityId.replace('cuni_', '');
+                        const uni = await CustomUniversity.findById(actualId);
+                        item.universityId = uni ? { _id: tpl.universityId, name: uni.university_name } : { _id: tpl.universityId, name: 'Custom University' };
+                    } else if (tpl.universityId.startsWith('vapi_')) {
+                        item.universityId = { _id: tpl.universityId, name: 'Virtual University' };
+                    } else {
+                        const uni = await UniversityProgram.findById(tpl.universityId);
+                        item.universityId = uni ? { _id: tpl.universityId, name: uni.name } : { _id: tpl.universityId, name: 'Unknown University' };
+                    }
+                }
+
+                // Resolve Program
+                if (tpl.programId) {
+                    if (tpl.programId.startsWith('cpro_')) {
+                        const actualId = tpl.programId.replace('cpro_', '');
+                        const prog = await CustomProgram.findById(actualId);
+                        item.programId = prog ? { _id: tpl.programId, name: prog.course_name } : { _id: tpl.programId, name: 'Custom Program' };
+                    } else if (tpl.programId.startsWith('vprog_')) {
+                        item.programId = { _id: tpl.programId, name: 'Virtual Program' };
+                    } else {
+                        const prog = await EduProgram.findById(tpl.programId);
+                        item.programId = prog ? { _id: tpl.programId, name: prog.name } : { _id: tpl.programId, name: 'Unknown Program' };
+                    }
+                }
+
+                return item;
+            }));
+
+            return ResponseHandler.success(res, 'Templates retrieved successfully', populatedTemplates);
+        } catch (error) {
+            logger.error('Get mail templates error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to retrieve templates', error);
+        }
+    }
+
+    static async getTemplateById(req, res) {
+        try {
+            const template = await MailTemplate.findOne({ _id: req.params.id, createdBy: req.userId }).lean();
+
+            if (!template) return ResponseHandler.notFound(res, 'Template not found');
+
+            // Resolve University
+            if (template.universityId) {
+                if (template.universityId.startsWith('cuni_')) {
+                    const actualId = template.universityId.replace('cuni_', '');
+                    const uni = await CustomUniversity.findById(actualId);
+                    template.universityId = uni ? { _id: template.universityId, name: uni.university_name } : { _id: template.universityId, name: 'Custom University' };
+                } else if (template.universityId.startsWith('vapi_')) {
+                    template.universityId = { _id: template.universityId, name: 'Virtual University' };
+                } else {
+                    const uni = await UniversityProgram.findById(template.universityId);
+                    template.universityId = uni ? { _id: template.universityId, name: uni.name } : { _id: template.universityId, name: 'Unknown University' };
+                }
+            }
+
+            // Resolve Program
+            if (template.programId) {
+                if (template.programId.startsWith('cpro_')) {
+                    const actualId = template.programId.replace('cpro_', '');
+                    const prog = await CustomProgram.findById(actualId);
+                    template.programId = prog ? { _id: template.programId, name: prog.course_name } : { _id: template.programId, name: 'Custom Program' };
+                } else if (template.programId.startsWith('vprog_')) {
+                    template.programId = { _id: template.programId, name: 'Virtual Program' };
+                } else {
+                    const prog = await EduProgram.findById(template.programId);
+                    template.programId = prog ? { _id: template.programId, name: prog.name } : { _id: template.programId, name: 'Unknown Program' };
+                }
+            }
+
+            return ResponseHandler.success(res, 'Template retrieved successfully', template);
+        } catch (error) {
+            logger.error('Get mail template by id error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to retrieve template', error);
+        }
+    }
+
+    static async updateTemplate(req, res) {
+        try {
+            const { name, description, templateType, country, universityId, programId, customProgramName, content, status } = req.body;
+
+            const template = await MailTemplate.findOne({ _id: req.params.id, createdBy: req.userId });
+            if (!template) return ResponseHandler.notFound(res, 'Template not found');
+
+            if (name && name !== template.name) {
+                const existing = await MailTemplate.findOne({
+                    _id: { $ne: req.params.id },
+                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                    createdBy: req.userId
+                });
+                if (existing) return ResponseHandler.badRequest(res, 'Another template with this name already exists.');
+            }
+
+            const updatedTemplate = await MailTemplate.findByIdAndUpdate(
+                req.params.id,
+                { name, description, templateType, country, universityId, programId, customProgramName, content, status },
+                { new: true }
+            );
+
+            logger.info(`Mail template updated: ${updatedTemplate._id} by user ${req.userId}`);
+            return ResponseHandler.success(res, 'Template updated successfully', updatedTemplate);
+        } catch (error) {
+            logger.error('Update mail template error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to update template', error);
+        }
+    }
+
+    static async deleteTemplate(req, res) {
+        try {
+            const template = await MailTemplate.findOneAndDelete({ _id: req.params.id, createdBy: req.userId });
+            if (!template) return ResponseHandler.notFound(res, 'Template not found');
+
+            logger.info(`Mail template deleted: ${req.params.id} by user ${req.userId}`);
+            return ResponseHandler.success(res, 'Template deleted successfully');
+        } catch (error) {
+            logger.error('Delete mail template error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to delete template', error);
+        }
+    }
+}
+
+module.exports = MailTemplateController;

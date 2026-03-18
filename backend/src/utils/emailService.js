@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { Setting } = require('../models');
 
 /**
  * Email Service for sending OTP and other emails
@@ -33,8 +34,11 @@ transporter.verify((error, success) => {
  */
 const sendOTPEmail = async (email, otp, expiryMinutes = 5) => {
   try {
+    const platformSetting = await Setting.findOne({ key: 'platform_name' });
+    const platformName = platformSetting?.value || 'Britannica';
+
     const mailOptions = {
-      from: `"Britannica Overseas" <${process.env.EMAIL_FROM}>`,
+      from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: email,
       subject: 'Verify Your Email - Student Registration',
       html: `
@@ -60,7 +64,7 @@ const sendOTPEmail = async (email, otp, expiryMinutes = 5) => {
             </div>
             <div class="content">
               <p>Hello,</p>
-              <p>Thank you for starting your registration with Britannica Overseas. To verify your email address, please use the OTP code below:</p>
+              <p>Thank you for starting your registration with ${platformName}. To verify your email address, please use the OTP code below:</p>
               
               <div class="otp-box">
                 <div class="otp-code">${otp}</div>
@@ -79,11 +83,11 @@ const sendOTPEmail = async (email, otp, expiryMinutes = 5) => {
               
               <p>If you have any questions, please contact our support team.</p>
               
-              <p>Best regards,<br><strong>Britannica Overseas Team</strong></p>
+              <p>Best regards,<br><strong>${platformName} Team</strong></p>
             </div>
             <div class="footer">
               <p>This is an automated email. Please do not reply to this message.</p>
-              <p>&copy; ${new Date().getFullYear()} Britannica Overseas. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -106,10 +110,13 @@ const sendOTPEmail = async (email, otp, expiryMinutes = 5) => {
  */
 const sendWelcomeEmail = async (student) => {
   try {
+    const platformSetting = await Setting.findOne({ key: 'platform_name' });
+    const platformName = platformSetting?.value || 'Britannica';
+
     const mailOptions = {
-      from: `"Britannica Overseas" <${process.env.EMAIL_FROM}>`,
+      from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: student.email,
-      subject: 'Welcome to Britannica Overseas - Registration Complete',
+      subject: `Welcome to ${platformName} - Registration Complete`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -128,7 +135,7 @@ const sendWelcomeEmail = async (student) => {
           <div class="container">
             <div class="header">
               <div class="success-icon">🎉</div>
-              <h1>Welcome to Britannica Overseas!</h1>
+              <h1>Welcome to ${platformName}!</h1>
             </div>
             <div class="content">
               <p>Dear ${student.firstName} ${student.lastName},</p>
@@ -143,12 +150,12 @@ const sendWelcomeEmail = async (student) => {
                 </ol>
               </div>
               
-              <p>Thank you for choosing Britannica Overseas for your educational journey.</p>
+              <p>Thank you for choosing ${platformName} for your educational journey.</p>
               
-              <p>Best regards,<br><strong>Britannica Overseas Team</strong></p>
+              <p>Best regards,<br><strong>${platformName} Team</strong></p>
             </div>
             <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} Britannica Overseas. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -173,8 +180,11 @@ const sendWelcomeEmail = async (student) => {
  */
 const sendAgentStaffInvitationEmail = async (email, agentName, inviteLink) => {
   try {
+    const platformSetting = await Setting.findOne({ key: 'platform_name' });
+    const platformName = platformSetting?.value || 'Britannica';
+
     const mailOptions = {
-      from: `"Britannica Overseas" <${process.env.EMAIL_FROM}>`,
+      from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: email,
       subject: `You have been invited by ${agentName}`,
       html: `
@@ -197,7 +207,7 @@ const sendAgentStaffInvitationEmail = async (email, agentName, inviteLink) => {
             </div>
             <div class="content">
               <p>Hello,</p>
-              <p>You have been invited by <strong>${agentName}</strong> to join their team on Britannica Overseas as Agent Agent Staff.</p>
+              <p>You have been invited by <strong>${agentName}</strong> to join their team on ${platformName} as Agent Agent Staff.</p>
               
               <div style="text-align: center;">
                 <a href="${inviteLink}" class="btn">Accept Invitation</a>
@@ -208,10 +218,10 @@ const sendAgentStaffInvitationEmail = async (email, agentName, inviteLink) => {
               
               <p><strong>Security Note:</strong> This invitation link will expire in 48 hours. If you weren't expecting this invitation, you can safely ignore this email.</p>
               
-              <p>Best regards,<br><strong>Britannica Overseas Team</strong></p>
+              <p>Best regards,<br><strong>${platformName} Team</strong></p>
             </div>
             <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} Britannica Overseas. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -235,10 +245,13 @@ const sendAgentStaffInvitationEmail = async (email, agentName, inviteLink) => {
  */
 const sendAgentStaffWelcomeEmail = async (email, loginUrl) => {
   try {
+    const platformSetting = await Setting.findOne({ key: 'platform_name' });
+    const platformName = platformSetting?.value || 'Britannica';
+
     const mailOptions = {
-      from: `"Britannica Overseas" <${process.env.EMAIL_FROM}>`,
+      from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: email,
-      subject: 'Welcome to Britannica Overseas - Agent Staff Account Activated',
+      subject: `Welcome to ${platformName} - Agent Staff Account Activated`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -267,10 +280,10 @@ const sendAgentStaffWelcomeEmail = async (email, loginUrl) => {
                 <a href="${loginUrl}" class="btn">Login to Portal</a>
               </div>
               
-              <p>Best regards,<br><strong>Britannica Overseas Team</strong></p>
+              <p>Best regards,<br><strong>${platformName} Team</strong></p>
             </div>
             <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} Britannica Overseas. All rights reserved.</p>
+              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -297,8 +310,11 @@ const sendAgentStaffWelcomeEmail = async (email, loginUrl) => {
 const sendCustomEmail = async (to, subject, body, attachments = []) => {
   console.log(`EmailService Attempt: To=${to}, Subject="${subject}", Attachments=${attachments.length}`);
   try {
+    const platformSetting = await Setting.findOne({ key: 'platform_name' });
+    const platformName = platformSetting?.value || 'Britannica';
+
     const mailOptions = {
-      from: `"Britannica Overseas" <${process.env.EMAIL_FROM}>`,
+      from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to,
       subject,
       html: body,

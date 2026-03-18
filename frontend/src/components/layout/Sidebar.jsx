@@ -109,7 +109,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
-          { path: "/email-scheduler", icon: FiMail, label: "Email Scheduler" },
+          {
+            label: "Mail Management",
+            icon: FiMail,
+            activePrefixes: ["/email-scheduler", "/admin/mail-signatures", "/admin/mail-template"],
+            subItems: [
+              { path: "/email-scheduler", label: "Email Scheduler" },
+              { path: "/admin/mail-signatures", label: "Mail Signatures" },
+              { path: "/admin/mail-template", label: "University Templates" },
+            ],
+          },
           {
             label: "Students",
             icon: FiUserCheck,
@@ -179,7 +188,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/policies/terms", label: "Terms" },
             ],
           },
-          { path: "/admin/mail-signatures", icon: FiFileText, label: "Mail Signatures" },
           { path: "/settings", icon: FiSettings, label: "Settings" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
           { path: "/change-password", icon: FiLock, label: "Change Password" },
@@ -222,16 +230,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
-          // {
-          //   label: "Staff Management",
-          //   icon: FiUsers,
-          //   activePrefixes: ["/staff"],
-          //   subItems: [
-          //     { path: "/staff", label: "All Staff" },
-          //     { path: "/staff/new", label: "Add Staff" },
-          //   ],
-          // },
-          { path: "/email-scheduler", icon: FiMail, label: "Email Scheduler" },
+          {
+            label: "Mail Management",
+            icon: FiMail,
+            activePrefixes: ["/email-scheduler", "/admin/mail-signatures", "/admin/mail-template"],
+            subItems: [
+              { path: "/email-scheduler", label: "Email Scheduler" },
+              { path: "/admin/mail-signatures", label: "Mail Signatures" },
+              { path: "/admin/mail-template", label: "University Templates" },
+            ],
+          },
           {
             label: "Student Applications",
             icon: FiUserCheck,
@@ -270,6 +278,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/leaflets", label: "Leaflets List" },
             ],
           },
+          {
+            label: "Documents",
+            icon: FiFileText,
+            activePrefixes: [],
+            subItems: [
+              { path: "", label: "Agents" },
+              { path: "", label: "Applications Receipt" },
+              { path: "", label: "Students" },
+            ],
+          },
 
           { isCategory: true, label: "FINANCIAL" },
           { path: "/commissions", icon: FiDollarSign, label: "Commissions" },
@@ -302,7 +320,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/policies/terms", label: "Terms" },
             ],
           },
-          { path: "/admin/mail-signatures", icon: FiFileText, label: "Mail Signatures" },
           { path: "/settings", icon: FiSettings, label: "Settings" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
           { path: "/change-password", icon: FiLock, label: "Change Password" },
