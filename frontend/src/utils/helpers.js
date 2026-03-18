@@ -177,7 +177,7 @@ export const getFullUrl = (url) => {
   if (!url || typeof url !== 'string') return '';
   if (url.startsWith('http')) return url;
 
-  let backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  let backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5050/api';
   // Remove trailing /api or /api/
   backendUrl = backendUrl.replace(/\/api\/?$/, '');
 

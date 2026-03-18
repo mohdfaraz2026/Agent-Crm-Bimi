@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -58,6 +58,13 @@ const AgentList = () => {
   });
   const [formError, setFormError] = useState('');
   const [formLoading, setFormLoading] = useState(false);
+
+  // Bulk Upload Modal State
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [bulkFile, setBulkFile] = useState(null);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkError, setBulkError] = useState('');
+  const [bulkResult, setBulkResult] = useState(null);
 
   // Delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -202,6 +209,62 @@ const AgentList = () => {
     }
   };
 
+  const handleDownloadTemplate = async () => {
+    try {
+      const blob = await agentService.downloadTemplate();
+      const url = window.URL.createObjectURL(new Blob([blob]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'Agents_Bulk_Upload_Template.xlsx');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      toast.error('Failed to download template');
+    }
+  };
+
+  const handleBulkFileChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+      setBulkFile(e.target.files[0]);
+      setBulkError('');
+      setBulkResult(null);
+    }
+  };
+
+  const handleBulkSubmit = async (e) => {
+    e.preventDefault();
+    if (!bulkFile) {
+      setBulkError('Please select a file to upload');
+      return;
+    }
+
+    setBulkLoading(true);
+    setBulkError('');
+    setBulkResult(null);
+
+    const formData = new FormData();
+    formData.append('file', bulkFile);
+
+    try {
+      const resp = await agentService.bulkUpload(formData);
+      setBulkResult(resp.data);
+      toast.success(resp.message || 'Bulk upload completed');
+      fetchAgents(1); // Refresh list to show newly added agents
+    } catch (err) {
+      setBulkError(err.response?.data?.message || 'Failed to process bulk upload file');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const closeBulkModal = () => {
+    setIsBulkModalOpen(false);
+    setBulkFile(null);
+    setBulkError('');
+    setBulkResult(null);
+  };
+
   const handleTogglePermission = async () => {
     if (!permissionConfirm) return;
     const { id, canLogin, firstName } = permissionConfirm;
@@ -248,13 +311,22 @@ const AgentList = () => {
 
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Agents</h1>
-        <button
-          onClick={() => navigate('/agents/create')}
-          className="flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100"
-        >
-          <Plus size={18} />
-          <span>Add New Agent</span>
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setIsBulkModalOpen(true)}
+            className="flex items-center justify-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-emerald-100"
+          >
+            <UploadCloud size={18} />
+            <span>Bulk Add Agents</span>
+          </button>
+          <button
+            onClick={() => navigate('/agents/create')}
+            className="flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100"
+          >
+            <Plus size={18} />
+            <span>Add New Agent</span>
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -713,6 +785,107 @@ const AgentList = () => {
               >
                 {formLoading ? 'Saving...' : modalMode === 'add' ? 'Create Agent' : 'Update Agent'}
               </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Upload Dialog */}
+      <Dialog open={isBulkModalOpen} onOpenChange={setIsBulkModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Add Agents</DialogTitle>
+            <DialogDescription>
+              Upload an Excel (.xlsx, .xls) or CSV file containing multiple agents.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleBulkSubmit}>
+            <div className="space-y-4 py-4">
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <div className="text-sm text-gray-600">
+                  <span className="font-semibold text-gray-800">Need the template?</span><br />
+                  Download our formatted template file to ensure your data imports correctly.
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg text-sm font-medium flex gap-2 items-center transition"
+                >
+                  <Download size={14} />
+                  Template
+                </button>
+              </div>
+
+              {bulkError && (
+                <div className="bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded text-sm whitespace-pre-line">
+                  {bulkError}
+                </div>
+              )}
+
+              {bulkResult && (
+                <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-lg">
+                  <h4 className="text-emerald-800 font-bold mb-2">Upload Complete!</h4>
+                  <ul className="text-sm text-emerald-700 space-y-1">
+                    <li><span className="font-semibold">Successful:</span> {bulkResult.successCount} agents</li>
+                    <li><span className="font-semibold">Failed:</span> {bulkResult.failureCount} agents</li>
+                  </ul>
+                  {bulkResult.errors && bulkResult.errors.length > 0 && (
+                    <div className="mt-3">
+                      <p className="text-xs font-bold text-red-600 mb-1">Errors encountered:</p>
+                      <ul className="text-xs text-red-600 list-disc pl-4 space-y-1 max-h-32 overflow-y-auto">
+                        {bulkResult.errors.map((err, i) => <li key={i}>{err}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!bulkResult && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Select File <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="file"
+                    accept=".xlsx, .xls, .csv"
+                    onChange={handleBulkFileChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  <p className="text-xs text-gray-500 mt-2">
+                    Maximum file size: 5MB. Make sure to use the template format.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="border-t pt-4">
+              <button
+                type="button"
+                onClick={closeBulkModal}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm font-medium"
+              >
+                Close
+              </button>
+              {!bulkResult && (
+                <button
+                  type="submit"
+                  disabled={bulkLoading || !bulkFile}
+                  className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {bulkLoading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud size={16} />
+                      Upload Agents
+                    </>
+                  )}
+                </button>
+              )}
             </DialogFooter>
           </form>
         </DialogContent>

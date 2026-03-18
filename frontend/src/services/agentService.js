@@ -105,6 +105,24 @@ export const agentService = {
     const response = await apiClient.patch(`/agents/${id}/toggle-permission`, { canLogin });
     return response.data;
   },
+
+  // Download Bulk Upload Template
+  downloadTemplate: async () => {
+    const response = await apiClient.get('/agents/bulk/template', {
+      responseType: 'blob', // Important for downloading files
+    });
+    return response.data;
+  },
+
+  // Bulk Upload Agents
+  bulkUpload: async (formData) => {
+    const response = await apiClient.post('/agents/bulk', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
 };
 
 export default agentService;

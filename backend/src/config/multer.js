@@ -4,7 +4,12 @@ const fs = require('fs');
 
 // File type validation
 const FILE_TYPES = {
-    documents: ['application/pdf'],
+    documents: [
+        'application/pdf', 
+        'application/vnd.ms-excel', 
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'text/csv'
+    ],
     photos: ['image/jpeg', 'image/jpg', 'image/png']
 };
 
@@ -42,7 +47,7 @@ const fileFilter = (req, file, cb) => {
     if (allowedTypes.includes(file.mimetype)) {
         cb(null, true);
     } else {
-        const allowedExtensions = isPhoto ? 'JPG, JPEG, PNG' : 'PDF';
+        const allowedExtensions = isPhoto ? 'JPG, JPEG, PNG' : 'PDF, Excel, CSV';
         cb(new Error(`Invalid file type for ${file.fieldname}. Only ${allowedExtensions} files are allowed.`), false);
     }
 };

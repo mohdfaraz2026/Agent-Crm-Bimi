@@ -26,18 +26,18 @@ const seedAdmin = async () => {
 
             // Assign uniqueId only if missing — never overwrite
             if (!existingAdmin.uniqueId) {
-                existingAdmin.uniqueId = 'ADM1001';
+                existingAdmin.uniqueId = 'ADM1011';
                 await existingAdmin.save();
-                console.log('✅ uniqueId assigned: ADM1001');
+                console.log('✅ uniqueId assigned: ADM1011');
             } else {
                 console.log(`ℹ️  uniqueId already set: ${existingAdmin.uniqueId} — skipping.`);
             }
         } else {
             // Create new admin with fixed uniqueId
-            const newAdmin = new User({ ...adminData, uniqueId: 'ADM1001' });
+            const newAdmin = new User({ ...adminData, uniqueId: 'ADM1011' });
             await newAdmin.save();
             console.log('✅ Admin created successfully!');
-            console.log('🆔 uniqueId: ADM1001');
+            console.log('🆔 uniqueId: ADM1011');
         }
 
         console.log('\n📧 Email:', adminData.email);

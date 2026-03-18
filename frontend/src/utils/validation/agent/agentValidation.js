@@ -147,10 +147,10 @@ export const validateAgentFile = (fieldName, file) => {
     const isPhoto = ['agentPhoto', 'companyPhoto'].includes(fieldName);
     const allowedTypes = isPhoto
         ? ['image/jpeg', 'image/jpg', 'image/png']
-        : ['application/pdf'];
+        : ['application/pdf', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'];
 
     if (!allowedTypes.includes(file.type)) {
-        const allowed = isPhoto ? 'JPG, JPEG, PNG' : 'PDF';
+        const allowed = isPhoto ? 'JPG, JPEG, PNG' : 'PDF, Excel, CSV';
         return {
             isValid: false,
             error: `Invalid file type for ${fieldName.replace(/([A-Z])/g, ' $1').trim()}. Only ${allowed} files allowed.`
