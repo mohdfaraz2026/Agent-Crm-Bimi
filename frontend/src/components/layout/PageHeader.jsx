@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 
-const PageHeader = ({ breadcrumbs = [], title, subtitle, onBack }) => {
+const PageHeader = ({ breadcrumbs = [], title, subtitle, onBack, action }) => {
     const navigate = useNavigate();
 
     return (
@@ -26,25 +26,28 @@ const PageHeader = ({ breadcrumbs = [], title, subtitle, onBack }) => {
                     )}
                 </div>
 
-                {/* Right Side: Breadcrumbs */}
-                {breadcrumbs.length > 0 && (
-                    <div className="flex items-center justify-center md:justify-end gap-2 text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                        {breadcrumbs.map((crumb, index) => (
-                            <React.Fragment key={index}>
-                                {index > 0 && <ChevronRight size={14} className="shrink-0 text-gray-300" />}
-                                {crumb.link ? (
-                                    <Link to={crumb.link} className="hover:text-indigo-600 transition-colors">
-                                        {crumb.label}
-                                    </Link>
-                                ) : (
-                                    <span className={index === breadcrumbs.length - 1 ? "text-indigo-500" : ""}>
-                                        {crumb.label}
-                                    </span>
-                                )}
-                            </React.Fragment>
-                        ))}
-                    </div>
-                )}
+                {/* Right Side: Breadcrumbs and Actions */}
+                <div className="flex flex-col md:flex-row items-center gap-4">
+                    {breadcrumbs.length > 0 && (
+                        <div className="flex items-center justify-center md:justify-end gap-2 text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                            {breadcrumbs.map((crumb, index) => (
+                                <React.Fragment key={index}>
+                                    {index > 0 && <ChevronRight size={14} className="shrink-0 text-gray-300" />}
+                                    {crumb.link ? (
+                                        <Link to={crumb.link} className="hover:text-indigo-600 transition-colors">
+                                            {crumb.label}
+                                        </Link>
+                                    ) : (
+                                        <span className={index === breadcrumbs.length - 1 ? "text-indigo-500" : ""}>
+                                            {crumb.label}
+                                        </span>
+                                    )}
+                                </React.Fragment>
+                            ))}
+                        </div>
+                    )}
+                    {action && <div className="flex items-center gap-3">{action}</div>}
+                </div>
             </div>
         </div>
     );

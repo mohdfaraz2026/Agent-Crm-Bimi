@@ -9,6 +9,15 @@ import {
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 
+const normalizeLevelValue = (value) => {
+    if (typeof value === 'string') return value.trim();
+    if (typeof value?.level === 'string') return value.level.trim();
+    if (typeof value?.name === 'string') return value.name.trim();
+    if (typeof value?.label === 'string') return value.label.trim();
+    if (typeof value?.value === 'string') return value.value.trim();
+    return '';
+};
+
 const CustomPrograms = () => {
     const { success, error: showError } = useToast();
     const [items, setItems] = useState([]);
@@ -78,6 +87,21 @@ const CustomPrograms = () => {
         return Array.from(specMap.entries()).map(([id, name]) => ({ id, name }));
     }, [filteredItems, filters.category_id]);
 
+    const levelOptions = useMemo(() => {
+        const levelMap = new Map();
+        levels.forEach((entry) => {
+            const level = normalizeLevelValue(entry);
+            if (!level) return;
+
+            const normalizedKey = level.toLowerCase();
+            if (!levelMap.has(normalizedKey)) {
+                levelMap.set(normalizedKey, level);
+            }
+        });
+
+        return Array.from(levelMap.values());
+    }, [levels]);
+
     const loadItems = useCallback(async () => {
         setLoading(true);
         try {
@@ -94,16 +118,17 @@ const CustomPrograms = () => {
         setLoadingData(true);
         try {
             const enableExternalApi = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false';
+            const searchApiBaseUrl = import.meta.env.VITE_SEARCH_API_URL || 'https://admin.educationmalaysia.in/api';
             
             const promises = [
                 apiClient.get('/custom-programs/universities'),
-                apiClient.get('/custom-programs/categories')
+                apiClient.get('/custom-programs/categories'),
+                axios.get(`${searchApiBaseUrl}/multiple-search-and-apply/levels`, { params: { website: 'MYS' } }),
             ];
 
             if (enableExternalApi) {
-                promises.push(axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/levels', { params: { website: 'MYS' } }));
-                promises.push(axios.get('https://admin.educationmalaysia.in/api/search-and-apply/universities', { params: { website: 'MYS' } }));
-                promises.push(axios.get('https://admin.educationmalaysia.in/api/multiple-search-and-apply/categories', { params: { website: 'MYS' } }));
+                promises.push(axios.get(`${searchApiBaseUrl}/search-and-apply/universities`, { params: { website: 'MYS' } }));
+                promises.push(axios.get(`${searchApiBaseUrl}/multiple-search-and-apply/categories`, { params: { website: 'MYS' } }));
             }
 
             const results = await Promise.allSettled(promises);
@@ -111,10 +136,9 @@ const CustomPrograms = () => {
             // Extract Local Data (always first 2)
             setLocalUniversities(results[0].status === 'fulfilled' ? results[0].value.data?.data || [] : []);
             setLocalCategories(results[1].status === 'fulfilled' ? results[1].value.data?.data || [] : []);
+            setLevels(results[2].status === 'fulfilled' ? results[2].value.data?.data || [] : []);
 
             if (enableExternalApi) {
-                // levels: results[2]
-                setLevels(results[2].status === 'fulfilled' ? results[2].value.data?.data || [] : []);
                 // api unis: results[3]
                 setApiUniversities(results[3].status === 'fulfilled' ? (results[3].value.data?.data || []).map(u => ({ _id: u.id, university_name: u.name, country: 'MYS', isExternal: true })) : []);
                 // api cats: results[4]
@@ -122,8 +146,6 @@ const CustomPrograms = () => {
                 setApiCategories(allApiCats);
                 setFilteredApiCategories(allApiCats);
             } else {
-                // Fallback for levels when API disabled - simple default list or keep empty
-                setLevels([]);
                 setApiUniversities([]);
                 setApiCategories([]);
                 setFilteredApiCategories([]);
@@ -471,8 +493,8 @@ const CustomPrograms = () => {
                                 onChange={e => setForm(f => ({ ...f, level: e.target.value }))}
                             >
                                 <option value="">Select Level</option>
-                                {levels.map((l, idx) => (
-                                    <option key={idx} value={l.level}>{l.level}</option>
+                                {levelOptions.map((level) => (
+                                    <option key={level} value={level}>{level}</option>
                                 ))}
                             </select>
                         </div>

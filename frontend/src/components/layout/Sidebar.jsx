@@ -157,6 +157,24 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/leaflets", label: "Leaflet Management" },
             ],
           },
+          {
+            label: "Documents Templates",
+            icon: FiFileText,
+            activePrefixes: ["/templates/authorization-letter"],
+            subItems: [
+              { path: "/templates/authorization-letter", label: "Authorisation Letter" },
+            ],
+          },
+          {
+            label: "Documents",
+            icon: FiFileText,
+            activePrefixes: ["/documents/authorization-letter"],
+            subItems: [
+              { path: "/documents/authorization-letter", label: "Authorization Letter" },
+              { path: "/documents/receipts", label: "Applications Receipt" },
+              { path: "/documents/students", label: "Students" },
+            ],
+          },
 
           { isCategory: true, label: "FINANCIAL" },
           { path: "/commissions", icon: FiDollarSign, label: "Commissions" },
@@ -279,13 +297,23 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ],
           },
           {
+            label: "Documents Templates",
+            icon: FiFileText,
+            activePrefixes: ["/templates/authorization-letter"],
+            subItems: [
+              { path: "/templates/authorization-letter", label: "Authorisation Letter" },
+              // { path: "", label: "Applications Receipt" },
+              // { path: "", label: "Students" },
+            ],
+          },
+          {
             label: "Documents",
             icon: FiFileText,
-            activePrefixes: [],
+            activePrefixes: ["/documents/authorization-letter"],
             subItems: [
-              { path: "", label: "Agents" },
-              { path: "", label: "Applications Receipt" },
-              { path: "", label: "Students" },
+              { path: "/documents/authorization-letter", label: "Authorization Letter" },
+              { path: "/documents/receipts", label: "Applications Receipt" },
+              { path: "/documents/students", label: "Students" },
             ],
           },
 
@@ -357,6 +385,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
           { isCategory: true, label: "RESOURCES" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
+          { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
           { path: "/agent/staff", icon: FiUsers, label: "My Staff" },
 
           { isCategory: true, label: "SETTINGS" },

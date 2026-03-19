@@ -45,6 +45,8 @@ import StagesManagement from "./pages/application-stages/StagesManagement";
 import DepartmentManagement from "./pages/application-stages/DepartmentManagement";
 import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
 import UniversityTemplates from "./pages/mail/UniversityTemplates";
+import AuthorizationLetterTemplate from "./pages/admin/AuthorizationLetterTemplate";
+import AuthorizationLetterPreview from "./pages/admin/AuthorizationLetterPreview";
 
 // Agent Pages
 import AgentList from "./pages/agents/AgentList";
@@ -132,7 +134,11 @@ import { fetchSettings, selectSettings } from "./store/slices/settingsSlice";
 import { useEffect } from "react";
 
 
-// Network Error Management Component
+// Admin Documents
+import AuthorizationLetters from "./pages/admin/documents/AuthorizationLetters";
+import IssueAuthorizationPage from "./pages/admin/documents/IssueAuthorizationPage";
+import MyDocuments from "./pages/agent/MyDocuments";
+
 const NetworkErrorManager = () => {
   const toast = useToast();
   const lastErrorToastRef = React.useRef(0);
@@ -331,6 +337,22 @@ function AppContent() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="templates/authorization-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AuthorizationLetterTemplate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="templates/authorization-letter/preview"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AuthorizationLetterPreview />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Staff Management */}
         <Route
@@ -406,6 +428,23 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AgentDetailView />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="documents/authorization-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AuthorizationLetters />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="documents/authorization-letter/issue"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <IssueAuthorizationPage />
             </ProtectedRoute>
           }
         />
@@ -685,6 +724,16 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <AuditLogList />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Agent Resources */}
+        <Route
+          path="agent/my-documents"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+              <MyDocuments />
             </ProtectedRoute>
           }
         />

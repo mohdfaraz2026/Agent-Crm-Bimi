@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import settingService from '../../services/settingService';
+import { normalizePublicAssetUrl } from '../../utils/assetUrl';
 
 // Thunk to fetch settings
 export const fetchSettings = createAsyncThunk(
@@ -14,7 +15,9 @@ export const fetchSettings = createAsyncThunk(
             // We want to store a flattened version for easier access in components
             if (response.data) {
                 Object.values(response.data).forEach(group => {
-                    Object.assign(flattened, group);
+                    Object.entries(group).forEach(([key, value]) => {
+                        flattened[key] = normalizePublicAssetUrl(key, value);
+                    });
                 });
             }
 

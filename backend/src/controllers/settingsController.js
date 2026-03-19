@@ -2,6 +2,22 @@ const Setting = require('../models/Setting');
 const fs = require('fs');
 const path = require('path');
 
+const PUBLIC_ASSET_SETTING_KEYS = new Set(['logo_light', 'logo_dark', 'site_favicon']);
+
+const normalizePublicAssetUrl = (key, value) => {
+    if (!PUBLIC_ASSET_SETTING_KEYS.has(key) || typeof value !== 'string') {
+        return value;
+    }
+
+    const marker = '/uploads/settings/';
+    const markerIndex = value.indexOf(marker);
+    if (markerIndex === -1) {
+        return value;
+    }
+
+    return value.slice(markerIndex);
+};
+
 /**
  * Helper to delete a file from uploads/settings based on its URL/path
  */
@@ -54,6 +70,8 @@ class SettingsController {
                         value = setting.value;
                     }
                 }
+
+                value = normalizePublicAssetUrl(setting.key, value);
 
                 acc[setting.group][setting.key] = value;
                 return acc;

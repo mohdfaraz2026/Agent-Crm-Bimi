@@ -10,6 +10,7 @@ import settingService from '../../services/settingService';
 import uploadService from '../../services/uploadService';
 import { useToast } from '../../components/ui/toast';
 import PageHeader from '../../components/layout/PageHeader';
+import { normalizePublicAssetUrl } from '../../utils/assetUrl';
 
 const DEFAULT_COLORS = {
     theme_sidebar_bg: '#0F172A',
@@ -253,7 +254,7 @@ const Settings = () => {
                                                     )}
                                                     <div className="aspect-square bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center overflow-hidden transition-all group-hover:border-indigo-300 group-hover:bg-indigo-50/30">
                                                         {settings[img.name] ? (
-                                                            <img src={settings[img.name]} alt={img.label} className="max-h-[80%] max-w-[80%] object-contain" />
+                                                            <img src={normalizePublicAssetUrl(img.name, settings[img.name])} alt={img.label} className="max-h-[80%] max-w-[80%] object-contain" />
                                                         ) : (
                                                             <Upload className="w-8 h-8 text-gray-300 transition-transform group-hover:scale-110" />
                                                         )}
