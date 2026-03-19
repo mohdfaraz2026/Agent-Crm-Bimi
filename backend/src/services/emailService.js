@@ -813,6 +813,56 @@ class EmailService {
     const html = this.getEmailLayout(content, platformName, 'Application Received', logo);
     return this.sendEmail(agent.email, subject, html);
   }
+
+  async sendAuthorizationLetterEmail(agent, pdfBuffer, customHtmlContent = null) {
+    const { platformName } = await this.getPlatformSettings();
+    const subject = `Official Authorization Letter - ${agent.companyName || platformName}`;
+
+    // If custom content is provided and it's a full document, send it as is.
+    // Otherwise, wrap it in a container for better email rendering.
+    let html;
+    if (customHtmlContent) {
+      if (customHtmlContent.trim().startsWith('<!DOCTYPE') || customHtmlContent.trim().startsWith('<html')) {
+        html = customHtmlContent;
+      } else {
+        html = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="UTF-8">
+            <style>
+              body { margin: 0; padding: 20px; background-color: #f3f4f6; font-family: Arial, sans-serif; }
+              .container { max-width: 800px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              ${customHtmlContent}
+              <hr style="border:none; border-top:1px solid #eee; margin: 40px 0;">
+              <p style="font-size: 12px; color: #999; text-align: center;">This is an official document from ${platformName}. Please see the attached PDF for a high-quality printable version.</p>
+            </div>
+          </body>
+          </html>
+        `;
+      }
+    } else {
+      const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+      const content = `
+        <p>Dear ${fullName},</p>
+        <p>We are pleased to inform you that your <strong>Official Authorization Letter</strong> from <strong>${platformName}</strong> has been issued.</p>
+        <p>Please find the authorization letter attached to this email as a PDF document. We recommend that you download and keep a copy for your records.</p>
+      `;
+      html = this.getEmailLayout(content, platformName, 'Authorization Letter Issued', null, '#4F46E5');
+    }
+
+    const attachments = [{
+      filename: 'Authorization_Letter.pdf',
+      content: pdfBuffer,
+      contentType: 'application/pdf'
+    }];
+
+    return this.sendEmail(agent.email, subject, html, attachments);
+  }
 }
 
 module.exports = new EmailService();

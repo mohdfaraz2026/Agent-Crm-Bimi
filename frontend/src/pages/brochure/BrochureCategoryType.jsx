@@ -12,6 +12,7 @@ import {
 } from "react-icons/fi";
 import PageHeader from "../../components/layout/PageHeader";
 import { useToast } from "../../components/ui/toast";
+import { getFullUrl } from "../../utils/helpers";
 import AgentAssignmentModal from "./components/AgentAssignmentModal";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -682,7 +683,7 @@ const BrochureMasterManagement = () => {
                         </thead>
                         <tbody className="divide-y divide-slate-50">
                           {filteredRecentDocs.map((doc, i) => {
-                            const localFile = doc.fileUrl ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}` : null;
+                            const localFile = doc.fileUrl ? getFullUrl(doc.fileUrl) : null;
                             const externalUrl = (doc.url && doc.url.startsWith('http')) ? doc.url : null;
                             const fileUrl = localFile || externalUrl;
                             const country = doc.university_program_id?.country || doc._country || "—";
@@ -1267,7 +1268,7 @@ const BrochureMasterManagement = () => {
                                                     </thead>
                                                     <tbody className="divide-y divide-slate-50">
                                                       {typeDocs.map((doc, idx) => {
-                                                        const localFile = doc.fileUrl ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}` : null;
+                                                        const localFile = doc.fileUrl ? getFullUrl(doc.fileUrl) : null;
                                                         const externalUrl = (doc.url && doc.url.startsWith('http')) ? doc.url : null;
                                                         const urlToOpen = localFile || externalUrl;
                                                         const date = doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : "—";

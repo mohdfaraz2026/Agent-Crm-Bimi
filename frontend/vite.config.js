@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -19,11 +21,7 @@ export default defineConfig({
       '/uploads': {
         target: 'http://localhost:5050',
         changeOrigin: true,
-      },
-      '/documents': {
-        target: 'http://localhost:5050',
-        changeOrigin: true,
-      },
+      }
     },
   },
 })

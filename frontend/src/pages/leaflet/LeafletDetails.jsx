@@ -7,6 +7,7 @@ import {
 } from "react-icons/fi";
 import { useToast } from "../../components/ui/toast";
 import PageHeader from "../../components/layout/PageHeader";
+import { getFullUrl } from "../../utils/helpers";
 import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -308,7 +309,7 @@ const LeafletDetails = () => {
                                                     <tbody className="divide-y divide-slate-50">
                                                         {typeDocs.map((doc, idx) => {
                                                             const fileUrl = doc.fileUrl
-                                                                ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}`
+                                                                ? getFullUrl(doc.fileUrl)
                                                                 : null;
                                                             const date = doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : "—";
 

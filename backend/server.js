@@ -108,6 +108,7 @@ const agentStaffRoutes = require('./src/routes/agentStaffRoutes');
 const stageRoutes = require('./src/routes/stageRoutes');
 const applicationDepartmentRoutes = require('./src/routes/applicationDepartmentRoutes');
 const mailTemplateRoutes = require('./src/routes/mailTemplateRoutes');
+const documentTemplateRoutes = require('./src/routes/documentTemplateRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
 // Public referral validation endpoint (no auth required)
@@ -151,6 +152,8 @@ app.use('/api/brochures', require('./src/routes/brochureRoutes'));
 app.use('/api/leaflets', require('./src/routes/leafletRoutes'));
 app.use('/api/mail-signatures', require('./src/routes/mailSignatureRoutes'));
 app.use('/api/mail/templates', mailTemplateRoutes);
+app.use('/api/document-templates', documentTemplateRoutes);
+app.use('/api/authorization-letters', require('./src/routes/authorizationLetterRoutes'));
 app.use('/api/stages', stageRoutes);
 app.use('/api/application-departments', applicationDepartmentRoutes);
 app.use('/api/custom-programs', require('./src/routes/customProgramRoutes'));
@@ -162,6 +165,7 @@ app.use('/api/terms', require('./src/routes/termRoutes'));
 // Serve static files
 // Base uploads folder maps directly to /uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/public', express.static(path.join(__dirname, 'public')));
 
 // Legacy mappings just in case old DB entries exist
 app.use('/upload', express.static(path.join(__dirname, 'upload')));

@@ -13,6 +13,7 @@ import {
 } from "react-icons/fi";
 import PageHeader from "../../components/layout/PageHeader";
 import { useToast } from "../../components/ui/toast";
+import { getFullUrl } from "../../utils/helpers";
 import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -449,7 +450,7 @@ const LeafLetType = () => {
                                         columns={["#", "Title", "Country", "University", "Type", "Asset", "Actions"]}
                                         rows={filteredRecentDocs.map((doc, i) => {
                                             const fileUrl = doc.fileUrl
-                                                ? `${import.meta.env.VITE_API_URL?.replace("/api", "")}/uploads${doc.fileUrl}`
+                                                ? getFullUrl(doc.fileUrl)
                                                 : null;
 
                                             return [

@@ -40,6 +40,8 @@ const EmailSchedule = require('./EmailSchedule');
 const EmailHistory = require('./EmailHistory');
 const Term = require('./Term');
 const MailTemplate = require('./MailTemplate');
+const DocumentTemplate = require('./DocumentTemplate');
+const AuthorizationLetter = require('./AuthorizationLetter');
 
 
 // No need to define associations in Mongoose
@@ -84,5 +86,7 @@ module.exports = {
   EmailSchedule,
   EmailHistory,
   Term,
-  MailTemplate
+  MailTemplate,
+  DocumentTemplate,
+  AuthorizationLetter
 };
