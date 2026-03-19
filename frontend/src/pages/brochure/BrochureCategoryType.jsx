@@ -29,6 +29,14 @@ const SIDEBAR_ITEMS = [
   { id: "upload", label: "Upload Doc", icon: <FiUploadCloud />, color: "amber" },
 ];
 
+const isDocLinkedToType = (doc, type) => {
+  const typeId = type?._id || type?.id;
+  const docTypeId = doc?.brochure_type_id?._id || doc?.brochure_type_id;
+  const programTypeId = doc?.university_program_id?.brochure_type_id?._id || doc?.university_program_id?.brochure_type_id;
+
+  return doc?.document_type === type?.name || docTypeId === typeId || programTypeId === typeId;
+};
+
 // ─────────────────────────────────────────────────────────────────
 const BrochureMasterManagement = () => {
   const toast = useToast();
@@ -528,7 +536,7 @@ const BrochureMasterManagement = () => {
                   columns={["#", "Type Name", "Universities", "Status", "Actions"]}
                   rows={types.map((t, i) => {
                     // Calculate unique universities that have documents of this type
-                    const typeDocs = allDocs.filter(d => d.document_type === t.name || (d.brochure_type_id?._id === t._id));
+                    const typeDocs = allDocs.filter(d => isDocLinkedToType(d, t));
                     const uniqueUnis = new Set(
                       typeDocs.map(d => d.university_program_id?._id || d.university_program_id?.id || (typeof d.university_program_id === 'string' ? d.university_program_id : null))
                         .filter(Boolean)
@@ -1240,7 +1248,7 @@ const BrochureMasterManagement = () => {
                                               const dType = d.document_type;
                                               // Match either document's own type OR fallback to parent program's type
                                               if (dType && dType !== "general" && dType !== "Other") {
-                                                return dType === type.name;
+                                                return isDocLinkedToType(d, type);
                                               }
                                               return parentType === type.name;
                                             });

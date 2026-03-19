@@ -101,6 +101,8 @@ class BrochureController {
         try {
             const { id } = req.params;
             const { name } = req.body;
+            const existingType = await BrochureType.findById(id);
+            if (!existingType) return ResponseHandler.notFound(res, 'Brochure type not found');
 
             if (name) {
                 const existing = await BrochureType.findOne({
@@ -108,6 +110,14 @@ class BrochureController {
                     name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
                 });
                 if (existing) return ResponseHandler.badRequest(res, 'Brochure type with this name already exists');
+            }
+
+            const trimmedName = typeof name === 'string' ? name.trim() : '';
+            if (trimmedName && trimmedName !== existingType.name) {
+                await Brochure.updateMany(
+                    { document_type: existingType.name },
+                    { $set: { document_type: trimmedName } }
+                );
             }
 
             const type = await BrochureType.findByIdAndUpdate(id, req.body, { new: true });
