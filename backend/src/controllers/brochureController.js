@@ -16,6 +16,9 @@ const slugify = (text) => {
         .replace(/--+/g, '-');
 };
 
+const isMultipleUniversityEnabled = () =>
+    (process.env.MULTIPLE_UNIVERSITY || '').toString().trim().toLowerCase() === 'true';
+
 class BrochureController {
     // Flag to enable/disable Search-and-Apply API integration
     static API_ENABLED = true;
@@ -429,7 +432,7 @@ class BrochureController {
             let query = {};
             if (country) query.country = country;
 
-            const isMultipleUniv = process.env.MULTIPLE_UNIVERSITY === undefined || process.env.MULTIPLE_UNIVERSITY.toString().trim().toLowerCase() !== 'false';
+            const isMultipleUniv = isMultipleUniversityEnabled();
             if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
                 const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
                 const assignedUPs = await AgentUniversityAssignment.find({ agentId }).distinct('universityId');
@@ -521,7 +524,7 @@ class BrochureController {
             const { typeId } = req.params;
             let query = { brochure_type_id: typeId };
 
-            const isMultipleUniv = process.env.MULTIPLE_UNIVERSITY === undefined || process.env.MULTIPLE_UNIVERSITY.toString().trim().toLowerCase() !== 'false';
+            const isMultipleUniv = isMultipleUniversityEnabled();
             if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
                 const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
                 const assignedUPs = await AgentUniversityAssignment.find({ agentId }).distinct('universityId');
@@ -720,7 +723,7 @@ class BrochureController {
         try {
             const { upId } = req.params;
 
-            const isMultipleUniv = process.env.MULTIPLE_UNIVERSITY === undefined || process.env.MULTIPLE_UNIVERSITY.toString().trim().toLowerCase() !== 'false';
+            const isMultipleUniv = isMultipleUniversityEnabled();
             if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
                 const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
                 const isAssigned = await AgentUniversityAssignment.findOne({ agentId, universityId: upId });
