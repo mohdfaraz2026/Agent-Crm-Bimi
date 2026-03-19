@@ -405,6 +405,10 @@ const BrochureMasterManagement = () => {
 
   const confirmDelete = async (force = false) => {
     if (!deleteItem) return;
+    if (deleteItem.type === "type" && !force) {
+      setShowStrongWarning(true);
+      return;
+    }
     try {
       if (deleteItem.type === "type") await brochureService.deleteBrochureType(deleteItem.id);
       else if (deleteItem.type === "doc") {
@@ -535,7 +539,12 @@ const BrochureMasterManagement = () => {
                       <StatusBadge key="s" status={t.status || "active"} />,
                       <div key="act" className="flex items-center gap-2">
                         <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
-                        <button onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name })} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><FiTrash2 size={16} /></button>
+                        <button
+                          onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name, docCount: typeDocs.length })}
+                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                        >
+                          <FiTrash2 size={16} />
+                        </button>
                       </div>
                     ];
                   })}
@@ -1489,19 +1498,32 @@ const BrochureMasterManagement = () => {
                 <div className="p-3 bg-red-50 border border-red-100 rounded-lg space-y-3">
                   <p className="text-red-700 font-bold text-sm">Action Required: Cascade Deletion</p>
                   <p className="text-red-600 text-xs mt-1">
-                    <strong>{deleteItem?.label}</strong> contains{" "}
-                    <strong>
-                      {deleteItem?.type === "country" ? deleteItem?.upCount : deleteItem?.docCount}
-                    </strong>{" "}
-                    {deleteItem?.type === "country" ? "university records and associated documents" : "uploaded documents"}
-                    .
-                    <br />
-                    Deleting this {deleteItem?.type} will permanently erase <strong>ALL</strong> of them.
+                    {deleteItem?.type === "type" ? (
+                      <>
+                        <strong>{deleteItem?.label}</strong> contains{" "}
+                        <strong>{deleteItem?.docCount || 0}</strong> brochure{(deleteItem?.docCount || 0) === 1 ? "" : "s"}.
+                        <br />
+                        If you delete this document type, all of those brochures will also be deleted permanently.
+                      </>
+                    ) : (
+                      <>
+                        <strong>{deleteItem?.label}</strong> contains{" "}
+                        <strong>
+                          {deleteItem?.type === "country" ? deleteItem?.upCount : deleteItem?.docCount}
+                        </strong>{" "}
+                        {deleteItem?.type === "country" ? "university records and associated documents" : "uploaded documents"}.
+                        <br />
+                        Deleting this {deleteItem?.type} will permanently erase <strong>ALL</strong> of them.
+                      </>
+                    )}
                   </p>
                   <p className="text-slate-500 text-sm font-semibold">Are you absolutely sure you want to proceed with this deep deletion?</p>
                 </div>
               ) : (
-                <span>Are you sure you want to delete <strong>{deleteItem?.label}</strong>? This action cannot be undone.</span>
+                <span>
+                  Are you sure you want to delete <strong>{deleteItem?.label}</strong>?
+                  {deleteItem?.type === "type" ? " A second confirmation will be required." : " This action cannot be undone."}
+                </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1512,14 +1534,16 @@ const BrochureMasterManagement = () => {
                 onClick={() => confirmDelete(true)}
                 className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-black shadow-lg shadow-red-200 transition-all active:scale-95"
               >
-                Yes, Delete Everything
+                {deleteItem?.type === "type"
+                  ? `Yes, Delete Type and ${deleteItem?.docCount || 0} Brochure${(deleteItem?.docCount || 0) === 1 ? "" : "s"}`
+                  : "Yes, Delete Everything"}
               </button>
             ) : (
               <button
                 onClick={() => confirmDelete(false)}
                 className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-bold transition-all active:scale-95"
               >
-                Delete
+                {deleteItem?.type === "type" ? "Continue Delete" : "Delete"}
               </button>
             )}
           </AlertDialogFooter>

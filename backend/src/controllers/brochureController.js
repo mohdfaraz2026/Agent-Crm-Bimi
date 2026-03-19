@@ -121,35 +121,59 @@ class BrochureController {
     static async deleteBrochureType(req, res) {
         try {
             const { id } = req.params;
-            const programs = await UniversityProgram.find({ brochure_type_id: id });
+            const brochureType = await BrochureType.findById(id);
+            if (!brochureType) return ResponseHandler.notFound(res, 'Brochure type not found');
 
-            for (const program of programs) {
-                const brochures = await Brochure.find({ university_program_id: program._id });
-                for (const brochure of brochures) {
-                    if (brochure.fileUrl) {
-                        try {
-                            const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
-                            const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
-                            if (fs.existsSync(absolutePath)) {
-                                fs.unlinkSync(absolutePath);
-                                const parentDir = path.dirname(absolutePath);
-                                if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
-                                const grandParentDir = path.dirname(parentDir);
-                                if (grandParentDir.includes(path.join('uploads', 'documents', 'brochure')) && fs.readdirSync(grandParentDir).length === 0) fs.rmdirSync(grandParentDir);
-                            }
-                        } catch (fsError) {
-                            logger.error('Error deleting brochure file during Type deletion', { error: fsError.message });
-                        }
-                    }
-                }
-                await Brochure.deleteMany({ university_program_id: program._id });
-                await EduProgram.deleteMany({ university_program_id: program._id });
+            const [programs, categories] = await Promise.all([
+                UniversityProgram.find({ brochure_type_id: id }).select('_id'),
+                BrochureCategory.find({ brochure_type_id: id }).select('_id'),
+            ]);
+
+            const programIds = programs.map(program => program._id);
+            const categoryIds = categories.map(category => category._id);
+
+            const brochureFilters = [{ document_type: brochureType.name }];
+            if (programIds.length > 0) {
+                brochureFilters.push({ university_program_id: { $in: programIds } });
+            }
+            if (categoryIds.length > 0) {
+                brochureFilters.push({ brochure_category_id: { $in: categoryIds } });
             }
 
-            await UniversityProgram.deleteMany({ brochure_type_id: id });
-            await BrochureType.findByIdAndDelete(id);
+            const brochureQuery = brochureFilters.length === 1 ? brochureFilters[0] : { $or: brochureFilters };
+            const brochures = await Brochure.find(brochureQuery);
 
-            return ResponseHandler.success(res, 'Brochure type and all associated data deleted successfully');
+            for (const brochure of brochures) {
+                if (brochure.fileUrl) {
+                    try {
+                        const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
+                        const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
+                        if (fs.existsSync(absolutePath)) {
+                            fs.unlinkSync(absolutePath);
+                            const parentDir = path.dirname(absolutePath);
+                            if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
+                            const grandParentDir = path.dirname(parentDir);
+                            if (grandParentDir.includes(path.join('uploads', 'documents', 'brochure')) && fs.readdirSync(grandParentDir).length === 0) fs.rmdirSync(grandParentDir);
+                        }
+                    } catch (fsError) {
+                        logger.error('Error deleting brochure file during Type deletion', { error: fsError.message });
+                    }
+                }
+            }
+
+            await Promise.all([
+                Brochure.deleteMany(brochureQuery),
+                programIds.length > 0 ? EduProgram.deleteMany({ university_program_id: { $in: programIds } }) : Promise.resolve(),
+                UniversityProgram.deleteMany({ brochure_type_id: id }),
+                BrochureCategory.deleteMany({ brochure_type_id: id }),
+                BrochureType.findByIdAndDelete(id),
+            ]);
+
+            return ResponseHandler.success(res, 'Brochure type and all associated data deleted successfully', {
+                deletedBrochureCount: brochures.length,
+                deletedUniversityCount: programIds.length,
+                deletedCategoryCount: categoryIds.length,
+            });
         } catch (error) {
             logger.error('Delete brochure type error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete brochure type', error);
