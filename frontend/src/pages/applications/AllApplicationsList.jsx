@@ -1340,7 +1340,7 @@ const AllApplicationsList = () => {
                         </div>
                         <h3 className="text-2xl font-bold text-gray-800 mb-2">No Applications Found</h3>
                         <p className="text-gray-500 font-medium">
-                            {searchTerm || filters.stage || filters.paymentStatus
+                            {localSearch || filters.search || filters.stage || filters.paymentStatus
                                 ? 'No applications match your current filters.'
                                 : 'There are no applications submitted yet.'}
                         </p>

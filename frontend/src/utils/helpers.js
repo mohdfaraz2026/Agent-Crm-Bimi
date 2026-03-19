@@ -178,6 +178,10 @@ export const getFullUrl = (url) => {
   if (url.startsWith('http')) return url;
 
   let backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5050/api';
+  // Support relative API urls like "/api" by converting them to the current origin.
+  if (backendUrl.startsWith('/')) {
+    backendUrl = `${window.location.origin}${backendUrl}`;
+  }
   // Remove trailing /api or /api/
   backendUrl = backendUrl.replace(/\/api\/?$/, '');
 

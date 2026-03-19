@@ -37,6 +37,35 @@ const isDocLinkedToType = (doc, type) => {
   return doc?.document_type === type?.name || docTypeId === typeId || programTypeId === typeId;
 };
 
+const copyText = async (text) => {
+  if (!text) return false;
+
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (error) {
+    // Fall back to a temporary textarea when Clipboard API is unavailable or blocked.
+  }
+
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    const copied = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return copied;
+  } catch (error) {
+    return false;
+  }
+};
+
 // ─────────────────────────────────────────────────────────────────
 const BrochureMasterManagement = () => {
   const toast = useToast();
@@ -755,10 +784,10 @@ const BrochureMasterManagement = () => {
                                 <td className="px-4 py-3 text-center">
                                   {fileUrl ? (
                                     <button
-                                      onClick={() => {
-                                        const toCopy = isExternalUrl ? doc.url : fileUrl;
-                                        navigator.clipboard.writeText(toCopy);
-                                        toast.success("URL copied");
+                                      onClick={async () => {
+                                        const copied = await copyText(fileUrl);
+                                        if (copied) toast.success("URL copied");
+                                        else toast.error("Failed to copy URL");
                                       }}
                                       className="flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all border border-slate-100 text-xs font-bold"
                                       title="Copy URL"
@@ -1317,11 +1346,12 @@ const BrochureMasterManagement = () => {
                                                             </td>
                                                             <td className="px-5 py-4">
                                                               <div className="flex justify-center">
-                                                                {fileUrl ? (
+                                                                {urlToOpen ? (
                                                                   <button
-                                                                    onClick={() => {
-                                                                      navigator.clipboard.writeText(fileUrl);
-                                                                      toast.success("URL copied");
+                                                                    onClick={async () => {
+                                                                      const copied = await copyText(urlToOpen);
+                                                                      if (copied) toast.success("URL copied");
+                                                                      else toast.error("Failed to copy URL");
                                                                     }}
                                                                     className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all border border-slate-100 text-xs font-bold"
                                                                     title="Copy Link"
