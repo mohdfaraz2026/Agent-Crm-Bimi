@@ -138,8 +138,8 @@ class AuthorizationLetterController {
                             justify-content: center;
                         }
                         .document-container {
-                            width: 620px;
-                            min-height: 877px;
+                            width: 210mm;
+                            height: 297mm;
                             position: relative;
                             overflow: hidden;
                             background: white;
