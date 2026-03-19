@@ -26,6 +26,9 @@ const getFullUrl = (relativeUrl) => {
     return `${baseUrl}${path}`;
 };
 
+const isMultipleUniversityEnabled = () =>
+    (process.env.MULTIPLE_UNIVERSITY || '').toString().trim().toLowerCase() === 'true';
+
 /**
  * Gather resource links for a specific agent, grouped by Country > University > Category
  */
@@ -126,7 +129,7 @@ const processSchedule = async (schedule) => {
                     leafletIds: schedule.leaflets
                 });
 
-                const isMultiUni = process.env.MULTIPLE_UNIVERSITY !== 'false';
+                const isMultiUni = isMultipleUniversityEnabled();
 
                 // 3. Generate Resource Center HTML (Premium Layout)
                 let resourceCenterHtml = '';
