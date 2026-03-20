@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getFullUrl } from '../../utils/helpers';
 import { brochureService } from '../../services/brochureService';
-import { FiSearch, FiDownload, FiEye, FiBook, FiGlobe, FiMapPin, FiLayers, FiFolder, FiCopy, FiFileText, FiChevronDown, FiChevronRight, FiGrid, FiMenu } from 'react-icons/fi';
+import { FiSearch, FiDownload, FiEye, FiBook, FiLayers, FiFolder, FiCopy, FiFileText, FiChevronRight, FiGrid, FiMenu } from 'react-icons/fi';
 import { useToast } from '../../components/ui/toast';
 import { format } from 'date-fns';
 import PageHeader from '../../components/layout/PageHeader';
@@ -13,7 +13,6 @@ const AgentBrochures = () => {
     const [filteredBrochures, setFilteredBrochures] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedUniversity, setSelectedUniversity] = useState('all');
 
     useEffect(() => {
         fetchInitialData();
@@ -187,7 +186,7 @@ const AgentBrochures = () => {
     };
 
     return (
-        <div className="p-6 bg-[#F8FAFC] min-h-screen">
+        <div className="p-4 sm:p-6 bg-[#F8FAFC] min-h-screen">
             <div className="max-w-7xl mx-auto">
                 <PageHeader
                     breadcrumbs={[
@@ -209,7 +208,7 @@ const AgentBrochures = () => {
                     </div>
 
                     {/* View Toggle */}
-                    <div className="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
+                    <div className="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-sm w-fit">
                         <button
                             onClick={() => setViewMode('list')}
                             className={`p-2 rounded-lg transition-all flex items-center gap-2 ${viewMode === 'list'
@@ -234,11 +233,11 @@ const AgentBrochures = () => {
                 </div>
 
                 {/* Quick Access Filters */}
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-6">
                     <h2 className="text-sm font-black text-slate-800 mb-4 flex items-center gap-2">
                         <FiLayers className="text-primary-500" /> Quick Access
                     </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                         {/* Country Filter */}
                         <div>
                             <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Select Country</label>
@@ -272,9 +271,9 @@ const AgentBrochures = () => {
 
                 {/* Search & Breadcrumbs Container */}
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 mb-6">
-                    <div className="flex flex-col md:flex-row items-center gap-2">
+                    <div className="flex flex-col md:flex-row items-start md:items-center gap-2">
                         {/* Breadcrumbs Navigation */}
-                        <nav className="flex-1 flex items-center gap-1 px-4 py-2 overflow-x-auto whitespace-nowrap">
+                        <nav className="w-full flex-1 flex items-center gap-1 px-2 sm:px-4 py-2 overflow-x-auto whitespace-nowrap">
                             {breadcrumbs.map((bc, idx) => (
                                 <div key={idx} className="flex items-center gap-1 group">
                                     {idx > 0 && <FiChevronRight className="text-slate-300" size={14} />}
@@ -317,7 +316,8 @@ const AgentBrochures = () => {
                         {/* University List Rendering */}
                         {!currentPath.university && (
                             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
-                                <table className="w-full text-left text-sm">
+                                <div className="hidden md:block overflow-x-auto">
+                                    <table className="w-full text-left text-sm min-w-[720px]">
                                     <thead className="bg-slate-50/50 border-b border-slate-200">
                                         <tr>
                                             <th className="px-6 py-4 font-black text-slate-400 uppercase tracking-widest text-xs">Country</th>
@@ -351,7 +351,38 @@ const AgentBrochures = () => {
                                             </tr>
                                         ))}
                                     </tbody>
-                                </table>
+                                    </table>
+                                </div>
+
+                                <div className="md:hidden divide-y divide-slate-100">
+                                    {Object.entries(viewData).map(([id, data]) => (
+                                        <button
+                                            key={id}
+                                            onClick={() => navigateTo({ ...currentPath, university: id })}
+                                            className="w-full text-left px-4 py-4 active:bg-slate-50"
+                                        >
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex items-start gap-3 min-w-0">
+                                                    <div className="p-2 bg-blue-50 text-blue-500 rounded-lg shrink-0">
+                                                        <FiBook size={16} />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                                            {universityPrograms.find(u => (u._id || u.id) === id)?.country || 'N/A'}
+                                                        </p>
+                                                        <p className="text-sm font-bold text-slate-800 truncate">{data.name}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    <span className="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full text-[11px] font-black">
+                                                        {data.count}
+                                                    </span>
+                                                    <FiChevronRight className="text-slate-400" size={16} />
+                                                </div>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         )}
 
@@ -398,7 +429,7 @@ const AgentBrochures = () => {
                                             <button
                                                 key={id}
                                                 onClick={() => navigateTo(targetPath)}
-                                                className="w-full flex items-center gap-4 px-6 py-4 hover:bg-slate-50 transition-all text-left group"
+                                                className="w-full flex items-center gap-4 px-4 sm:px-6 py-4 hover:bg-slate-50 transition-all text-left group"
                                             >
                                                 <FiFolder size={24} className={`${iconColor} group-hover:scale-110 transition-transform`} />
                                                 <div className="flex-1">
@@ -416,7 +447,8 @@ const AgentBrochures = () => {
                         {/* File Table Rendering */}
                         {currentPath.type && viewData.files && (
                             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                                <table className="w-full text-left text-sm">
+                                <div className="hidden md:block overflow-x-auto">
+                                    <table className="w-full text-left text-sm min-w-[760px]">
                                     <thead className="bg-slate-50/50 border-b border-slate-200">
                                         <tr>
                                             <th className="px-6 py-4 font-black text-slate-400 uppercase tracking-widest text-xs w-16 text-center">#</th>
@@ -472,13 +504,59 @@ const AgentBrochures = () => {
                                             );
                                         })}
                                     </tbody>
-                                </table>
+                                    </table>
+                                </div>
+
+                                <div className="md:hidden divide-y divide-slate-100">
+                                    {viewData.files.map((doc, idx) => {
+                                        const date = doc.updatedAt ? format(new Date(doc.updatedAt), 'dd MMM, yyyy') : "—";
+                                        const fullUrl = getFullUrl(doc.fileUrl);
+                                        return (
+                                            <div key={doc._id} className="px-4 py-4">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="p-2 bg-indigo-50 text-indigo-500 rounded-lg shrink-0">
+                                                        <FiFileText size={16} />
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">#{idx + 1}</p>
+                                                        <p className="text-sm font-bold text-slate-800 truncate">{doc.title || doc.name}</p>
+                                                        <p className="text-xs text-slate-500 mt-1">Modified: {date}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2 mt-3">
+                                                    <button
+                                                        onClick={() => handleDownload(doc.fileUrl)}
+                                                        className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 bg-primary-50 text-primary-600 rounded-lg border border-primary-100 text-xs font-bold"
+                                                    >
+                                                        <FiDownload size={13} /> Download
+                                                    </button>
+                                                    <a
+                                                        href={fullUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="h-9 px-3 inline-flex items-center justify-center bg-slate-50 text-slate-600 rounded-lg border border-slate-200"
+                                                        title="View"
+                                                    >
+                                                        <FiEye size={14} />
+                                                    </a>
+                                                    <button
+                                                        onClick={() => copyToClipboard(fullUrl)}
+                                                        className="h-9 px-3 inline-flex items-center justify-center bg-slate-50 text-slate-600 rounded-lg border border-slate-200"
+                                                        title="Copy Link"
+                                                    >
+                                                        <FiCopy size={14} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
 
                         {/* Empty Folder State */}
                         {Object.keys(viewData).length === 0 && (
-                            <div className="bg-white rounded-3xl p-20 text-center border border-dashed border-slate-300">
+                            <div className="bg-white rounded-3xl p-8 sm:p-20 text-center border border-dashed border-slate-300">
                                 <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
                                     <FiFolder className="text-slate-300" size={40} />
                                 </div>

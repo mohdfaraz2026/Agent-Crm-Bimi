@@ -535,20 +535,20 @@ const PartnerApplicationForm = () => {
                                                 <p className="text-sm font-black text-gray-900 tracking-tight">Enter Verification Code</p>
                                                 <p className="text-xs text-gray-500 mt-1">We've sent a 6-digit code to {formData.email}</p>
                                             </div>
-                                            <div className="flex gap-3">
+                                            <div className="flex flex-col sm:flex-row gap-3">
                                                 <input
                                                     type="text"
                                                     maxLength="6"
                                                     value={otp}
                                                     onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
-                                                    className="flex-1 px-4 h-12 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-emerald-500 outline-none font-black text-center tracking-[0.4em] text-xl text-emerald-600"
+                                                    className="flex-1 px-4 h-12 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-emerald-500 outline-none font-black text-center tracking-[0.2em] sm:tracking-[0.4em] text-lg sm:text-xl text-emerald-600"
                                                     placeholder="000000"
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={handleVerifyOtp}
                                                     disabled={isVerifyingOtp || otp.length < 6}
-                                                    className="px-6 bg-emerald-600 text-white rounded-xl font-black text-xs hover:bg-emerald-700 disabled:bg-gray-100 disabled:text-gray-400 transition-all shadow-xl shadow-emerald-500/10 h-12"
+                                                    className="w-full sm:w-auto px-6 bg-emerald-600 text-white rounded-xl font-black text-xs hover:bg-emerald-700 disabled:bg-gray-100 disabled:text-gray-400 transition-all shadow-xl shadow-emerald-500/10 h-12"
                                                 >
                                                     {isVerifyingOtp ? '...' : 'Verify'}
                                                 </button>

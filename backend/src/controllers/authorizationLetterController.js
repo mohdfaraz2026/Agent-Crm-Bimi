@@ -4,6 +4,21 @@ const emailService = require('../services/emailService');
 const path = require('path');
 const fs = require('fs');
 const moment = require('moment');
+const { pathToFileURL } = require('url');
+
+let authorizationLetterRendererPromise;
+
+const getAuthorizationLetterRenderer = () => {
+    if (!authorizationLetterRendererPromise) {
+        const rendererPath = pathToFileURL(
+            path.resolve(__dirname, '../../../frontend/src/utils/authorizationLetterRenderer.js')
+        ).href;
+
+        authorizationLetterRendererPromise = import(rendererPath);
+    }
+
+    return authorizationLetterRendererPromise;
+};
 
 /**
  * Controller for handling Authorization Letter Issuance
@@ -31,293 +46,55 @@ class AuthorizationLetterController {
                 return res.status(404).json({ success: false, message: 'Template not found' });
             }
 
-            // 2. Prepare Variables & Styles
+            // 2. Prepare Variables
             const formattedDate = moment(date).format('DD/MM/YYYY');
-            
-            // Render-time fallbacks matching AuthorizationLetterPreview.jsx / AuthorizationLetterTemplate.jsx
-            const L = {
-                padding: {
-                    top:    template.layout?.padding?.top    ?? 50,
-                    right:  template.layout?.padding?.right  ?? 55,
-                    bottom: template.layout?.padding?.bottom ?? 50,
-                    left:   template.layout?.padding?.left   ?? 55,
-                },
-                logo: {
-                    width:        template.layout?.logo?.width        ?? 65,
-                    height:       template.layout?.logo?.height       ?? 65,
-                    marginTop:    template.layout?.logo?.marginTop    ?? 0,
-                    marginBottom: template.layout?.logo?.marginBottom ?? 0,
-                    left:         template.layout?.logo?.left         ?? 0,
-                    right:        template.layout?.logo?.right        ?? 0,
-                },
-                stamp: {
-                    width:        template.layout?.stamp?.width        ?? 80,
-                    height:       template.layout?.stamp?.height       ?? 80,
-                    marginTop:    template.layout?.stamp?.marginTop    ?? 0,
-                    marginBottom: template.layout?.stamp?.marginBottom ?? 0,
-                    left:         template.layout?.stamp?.left         ?? 0,
-                    right:        template.layout?.stamp?.right        ?? 0,
-                },
-                signature: {
-                    width:        template.layout?.signature?.width        ?? 110,
-                    height:       template.layout?.signature?.height       ?? 40,
-                    marginTop:    template.layout?.signature?.marginTop    ?? 0,
-                    marginBottom: template.layout?.signature?.marginBottom ?? 0,
-                    left:         template.layout?.signature?.left         ?? 0,
-                    right:        template.layout?.signature?.right        ?? 0,
-                },
-                headerLeft: {
-                    width:        template.layout?.headerLeft?.width        ?? 160,
-                    height:       template.layout?.headerLeft?.height       ?? 0,
-                    marginTop:    template.layout?.headerLeft?.marginTop    ?? 0,
-                    marginBottom: template.layout?.headerLeft?.marginBottom ?? 0,
-                    left:         template.layout?.headerLeft?.left         ?? 0,
-                    right:        template.layout?.headerLeft?.right        ?? 0,
-                },
-                headerRight: {
-                    width:        template.layout?.headerRight?.width        ?? 160,
-                    height:       template.layout?.headerRight?.height       ?? 0,
-                    marginTop:    template.layout?.headerRight?.marginTop    ?? 0,
-                    marginBottom: template.layout?.headerRight?.marginBottom ?? 0,
-                    left:         template.layout?.headerRight?.left         ?? 0,
-                    right:        template.layout?.headerRight?.right        ?? 0,
-                },
-                body: {
-                    width:        template.layout?.body?.width        ?? 0,
-                    height:       template.layout?.body?.height       ?? 0,
-                    marginTop:    template.layout?.body?.marginTop    ?? 14,
-                    marginBottom: template.layout?.body?.marginBottom ?? 0,
-                    left:         template.layout?.body?.left         ?? 0,
-                    right:        template.layout?.body?.right        ?? 0,
-                },
-                footerLeft: {
-                    marginTop:    template.layout?.footerLeft?.marginTop    ?? 0,
-                    marginBottom: template.layout?.footerLeft?.marginBottom ?? 0,
-                    left:         template.layout?.footerLeft?.left         ?? 0,
-                    right:        template.layout?.footerLeft?.right        ?? 0,
-                },
-                footerRight: {
-                    marginTop:    template.layout?.footerRight?.marginTop    ?? 0,
-                    marginBottom: template.layout?.footerRight?.marginBottom ?? 0,
-                    left:         template.layout?.footerRight?.left         ?? 0,
-                    right:        template.layout?.footerRight?.right        ?? 0,
-                },
-            };
+            const {
+                buildAuthorizationLetterHtml,
+                escapeAuthorizationLetterText,
+                normalizeAuthorizationLetterTemplate,
+            } = await getAuthorizationLetterRenderer();
 
-            const templateTextColor = template.fontColor || '#1a3a6e';
+            const framePath = path.resolve(__dirname, '../../public/docs/auth-letter/frame.png');
+            let frameSrc = null;
+            if (fs.existsSync(framePath)) {
+                const frameBuffer = fs.readFileSync(framePath);
+                frameSrc = `data:image/png;base64,${frameBuffer.toString('base64')}`;
+            } else {
+                console.warn('Authorization letter frame not found at:', framePath);
+            }
 
-            // Variable replacement matching frontend preview logic
+            const normalizedTemplate = normalizeAuthorizationLetterTemplate(
+                typeof template.toObject === 'function' ? template.toObject() : template
+            );
+            const agentDisplayName = agent.fullName || `${agent.firstName} ${agent.lastName}`;
+            const upperAgentName = escapeAuthorizationLetterText(agentDisplayName).toUpperCase();
+            const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || 'N/A').toUpperCase();
+            const upperLocation = escapeAuthorizationLetterText(agent.city || agent.location || 'N/A').toUpperCase();
+            const upperAgentId = escapeAuthorizationLetterText(agent.uniqueId || agent._id.toString()).toUpperCase();
+
             const variables = {
-                '{{agent_name}}': `<strong>${agent.fullName || `${agent.firstName} ${agent.lastName}`}</strong>`,
-                '{{company_name}}': agent.companyName || 'N/A',
-                '{{location}}': agent.city || agent.location || 'N/A',
+                '{{AGENT_NAME}}': `<strong>${upperAgentName}</strong>`,
+                '{{agent_name}}': `<strong>${upperAgentName}</strong>`,
+                '{{AGENT_COMPANY}}': upperCompanyName,
+                '{{agent_company}}': upperCompanyName,
+                '{{COMPANY_NAME}}': upperCompanyName,
+                '{{company_name}}': upperCompanyName,
+                '{{LOCATION}}': upperLocation,
+                '{{location}}': upperLocation,
+                '{{DATE}}': formattedDate,
                 '{{date}}': formattedDate,
-                '{{agent_id}}': agent.uniqueId || agent._id.toString()
+                '{{AGENT_ID}}': upperAgentId,
+                '{{agent_id}}': upperAgentId,
             };
 
-            let finalHTML = template.body;
-            Object.keys(variables).forEach(key => {
-                finalHTML = finalHTML.replaceAll(key, variables[key]);
-            });
-
-            // 3. Reconstruct full HTML matching AuthorizationLetterPreview.jsx (Width restricted to 620px to match builder)
-            const fullHTML = `
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="UTF-8">
-                    <style>
-                        @page { size: A4 portrait; margin: 0; }
-                        body { 
-                            margin: 0; 
-                            padding: 0; 
-                            font-family: "Times New Roman", serif; 
-                            background: white; 
-                            -webkit-print-color-adjust: exact;
-                            display: flex;
-                            justify-content: center;
-                        }
-                        .document-container {
-                            width: 210mm;
-                            height: 297mm;
-                            position: relative;
-                            overflow: hidden;
-                            background: white;
-                            box-sizing: border-box;
-                        }
-                        .frame-image {
-                            position: absolute;
-                            inset: 0;
-                            width: 100%;
-                            height: 100%;
-                            z-index: 0;
-                            object-fit: fill;
-                        }
-                        .content-layer {
-                            position: relative;
-                            z-index: 10;
-                            height: 100%;
-                            display: flex;
-                            flex-direction: column;
-                            box-sizing: border-box;
-                            padding-top: ${L.padding.top}px;
-                            padding-right: ${L.padding.right}px;
-                            padding-bottom: ${L.padding.bottom}px;
-                            padding-left: ${L.padding.left}px;
-                        }
-                        .header-row {
-                            display: flex;
-                            justify-content: space-between;
-                            align-items: flex-start;
-                            margin-bottom: 16px;
-                        }
-                        .header-text {
-                            width: ${L.headerLeft.width}px;
-                            font-size: 11px;
-                            font-weight: 700;
-                            color: ${templateTextColor};
-                            line-height: 1.5;
-                            text-align: center;
-                            white-space: pre-line;
-                            margin-top: ${L.headerLeft.marginTop}px;
-                            margin-bottom: ${L.headerLeft.marginBottom}px;
-                            margin-left: ${L.headerLeft.left}px;
-                            margin-right: ${L.headerLeft.right}px;
-                        }
-                        .logo-container {
-                            display: flex;
-                            flex-direction: column;
-                            align-items: center;
-                            margin-top: ${L.logo.marginTop}px;
-                            margin-bottom: ${L.logo.marginBottom}px;
-                            margin-left: ${L.logo.left}px;
-                            margin-right: ${L.logo.right}px;
-                        }
-                        .divider {
-                            height: 2px;
-                            background: ${templateTextColor};
-                            opacity: 0.35;
-                            margin-bottom: 16px;
-                        }
-                        .letter-info {
-                            font-size: 12px;
-                            font-weight: 700;
-                            color: ${templateTextColor};
-                            margin-bottom: 12px;
-                        }
-                        .letter-title {
-                            text-align: center;
-                            font-size: 14px;
-                            font-weight: 900;
-                            color: ${templateTextColor};
-                            letter-spacing: 1px;
-                            margin-bottom: 18px;
-                            text-transform: uppercase;
-                        }
-                        .letter-body {
-                            font-size: 12px;
-                            color: ${templateTextColor};
-                            line-height: 1.75;
-                            text-align: justify;
-                            width: ${L.body.width ? L.body.width + 'px' : 'auto'};
-                            min-height: ${L.body.height ? L.body.height + 'px' : 'auto'};
-                            margin-top: ${L.body.marginTop}px;
-                            margin-bottom: ${L.body.marginBottom}px;
-                            margin-left: ${L.body.left}px;
-                            margin-right: ${L.body.right}px;
-                            
-                            /* CSS Variables used in BimiEditor/Prose */
-                            --tw-prose-body: ${templateTextColor};
-                            --tw-prose-headings: ${templateTextColor};
-                            --tw-prose-bold: ${templateTextColor};
-                            --tw-prose-links: ${templateTextColor};
-                            --tw-prose-counters: ${templateTextColor};
-                            --tw-prose-bullets: ${templateTextColor};
-                        }
-                        /* Emulate Tailwind Typography 'prose' */
-                        .letter-body p { margin-bottom: 12px; }
-                        .letter-body strong { font-weight: 900; }
-                        
-                        .footer-row {
-                            margin-top: auto;
-                            display: flex;
-                            justify-content: space-between;
-                            align-items: flex-end;
-                            padding-bottom: 20px;
-                        }
-                        .footer-text {
-                            min-width: 140px;
-                            font-size: 11px;
-                            font-weight: 700;
-                            color: ${templateTextColor};
-                            white-space: pre-line;
-                        }
-                        .stamp-signature-container {
-                            position: relative;
-                            min-width: ${L.stamp.width}px;
-                            height: ${L.stamp.height}px;
-                            margin-top: ${L.stamp.marginTop}px;
-                            margin-bottom: ${L.stamp.marginBottom}px;
-                            margin-left: ${L.stamp.left}px;
-                            margin-right: ${L.stamp.right}px;
-                        }
-                        .signature-wrapper {
-                            position: absolute;
-                            top: ${L.signature.marginTop}px;
-                            left: ${L.signature.left}px;
-                            right: ${L.signature.right}px;
-                            width: ${L.signature.width}px;
-                            height: ${L.signature.height}px;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="document-container">
-                        <img src="http://localhost:5050/public/docs/auth-letter/frame.png" class="frame-image" />
-                        
-                        <div class="content-layer">
-                            <div class="header-row">
-                                <div class="header-text">${template.headerLeft || ''}</div>
-                                <div class="logo-container">
-                                    ${template.logo ? `<img src="${template.logo}" style="width: ${L.logo.width}px; height: ${L.logo.height}px; object-fit: contain;" />` : ''}
-                                </div>
-                                <div class="header-text" style="width: ${L.headerRight.width}px; margin-top: ${L.headerRight.marginTop}px; margin-bottom: ${L.headerRight.marginBottom}px; margin-left: ${L.headerRight.left}px; margin-right: ${L.headerRight.right}px;">
-                                    ${template.headerRight || ''}
-                                </div>
-                            </div>
-
-                            <div class="divider"></div>
-
-                            <div class="letter-info">Date: ${formattedDate}</div>
-
-                            <div class="letter-title">Letter of Authorization</div>
-
-                            <div class="letter-body">${finalHTML}</div>
-
-                            <div class="footer-row">
-                                <div class="footer-text" style="text-align: left; margin-top: ${L.footerLeft.marginTop}px; margin-bottom: ${L.footerLeft.marginBottom}px; margin-left: ${L.footerLeft.left}px; margin-right: ${L.footerLeft.right}px;">
-                                    ${template.footerLeft || ''}
-                                </div>
-
-                                <div class="stamp-signature-container">
-                                    ${template.stamp ? `<img src="${template.stamp}" style="width: ${L.stamp.width}px; height: ${L.stamp.height}px; object-fit: contain; opacity: 0.85; display: block;" />` : ''}
-                                    ${template.signature ? `<div class="signature-wrapper"><img src="${template.signature}" style="width: 100%; height: 100%; object-fit: contain;" /></div>` : ''}
-                                </div>
-
-                                <div class="footer-text" style="text-align: right; margin-top: ${L.footerRight.marginTop}px; margin-bottom: ${L.footerRight.marginBottom}px; margin-left: ${L.footerRight.left}px; margin-right: ${L.footerRight.right}px;">
-                                    ${template.footerRight || ''}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </body>
-                </html>
-            `;
+            // 3. Generate HTML using the same renderer as the builder and preview pages
+            const fullHTML = buildAuthorizationLetterHtml(normalizedTemplate, variables, { frameSrc });
 
             // 4. Generate PDF with zero margins to allow frame to reach edges
             const pdfBuffer = await pdfService.generatePdf(fullHTML, {
                 margin: { top: 0, right: 0, bottom: 0, left: 0 },
-                printBackground: true
+                printBackground: true,
+                preferCSSPageSize: true,
             });
 
             // 5. Save PDF to storage
@@ -357,7 +134,7 @@ class AuthorizationLetterController {
                 // Background execution
                 (async () => {
                     try {
-                        await emailService.sendAuthorizationLetterEmail(agent, pdfBuffer, fullHTML);
+                        await emailService.sendAuthorizationLetterEmail(agent, pdfBuffer);
                         
                         authorizationLetter.mailStatus = 'sent';
                         await authorizationLetter.save();

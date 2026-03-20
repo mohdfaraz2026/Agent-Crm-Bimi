@@ -376,7 +376,7 @@ const PendingPayout = () => {
             </div>
 
             {/* Stats bar */}
-            <div className="grid grid-cols-2 gap-4 mb-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3">
                     <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center shrink-0">
                         <FiUsers className="text-indigo-500" size={18} />

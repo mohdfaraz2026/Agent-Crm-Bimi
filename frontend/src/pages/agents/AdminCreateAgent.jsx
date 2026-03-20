@@ -102,6 +102,10 @@ const AdminCreateAgent = () => {
             // Alphabets and spaces only for specific fields
             const alphaValue = value.replace(/[^A-Za-z\s]/g, '');
             setFormData(prev => ({ ...prev, [field]: alphaValue }));
+        } else if (['latitude', 'longitude'].includes(field)) {
+            // Allow only decimal coordinate characters for geolocation fields
+            const geoValue = value.replace(/[^0-9.-]/g, '');
+            setFormData(prev => ({ ...prev, [field]: geoValue }));
         } else {
             setFormData(prev => ({ ...prev, [field]: value }));
         }
@@ -146,16 +150,16 @@ const AdminCreateAgent = () => {
         switch (currentStep) {
             case 1:
                 return formData.firstName && formData.lastName && formData.email &&
-                    formData.phone && formData.qualification && formData.designation &&
+                    formData.phone && formData.designation &&
                     formData.experience;
             case 2:
                 const currentYear = new Date().getFullYear();
                 const year = parseInt(formData.establishedYear);
                 const isYearValid = year && year <= currentYear && year >= 1900;
-                // Added registrationNumber and website as required
+                // Added registrationNumber as required (website is optional for admin)
                 return formData.companyName && formData.companyType && isYearValid &&
                     formData.address && formData.city && formData.state && formData.pincode &&
-                    formData.registrationNumber && formData.website;
+                    formData.registrationNumber;
             case 3:
                 return formData.specialization.length > 0 && formData.servicesOffered.length > 0 &&
                     formData.currentStudents && formData.teamSize;
@@ -410,7 +414,7 @@ const AdminCreateAgent = () => {
                                         </div>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Highest Qualification *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Highest Qualification</label>
                                         <input type="text" value={formData.qualification} onChange={(e) => handleInputChange('qualification', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.qualification ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="e.g. MBA, B.Tech" />
                                         {errors.qualification && <p className="text-red-500 text-xs mt-1">{errors.qualification}</p>}
@@ -487,7 +491,7 @@ const AdminCreateAgent = () => {
                                         {errors.establishedYear && <p className="text-red-500 text-xs mt-1">{errors.establishedYear}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Company Website *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Company Website</label>
                                         <input type="url" value={formData.website} onChange={(e) => handleInputChange('website', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.website ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="https://www.example.com" />
                                         {errors.website && <p className="text-red-500 text-xs mt-1">{errors.website}</p>}
@@ -522,6 +526,29 @@ const AdminCreateAgent = () => {
                                         <input type="text" value={formData.pincode} onChange={(e) => handleInputChange('pincode', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none`} placeholder="6-digit PIN" />
                                         {errors.pincode && <p className="text-red-500 text-xs mt-1">{errors.pincode}</p>}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700">Latitude</label>
+                                        <input
+                                            type="text"
+                                            value={formData.latitude}
+                                            onChange={(e) => handleInputChange('latitude', e.target.value)}
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none"
+                                            placeholder="e.g. 28.6139"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700">Longitude</label>
+                                        <input
+                                            type="text"
+                                            value={formData.longitude}
+                                            onChange={(e) => handleInputChange('longitude', e.target.value)}
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none"
+                                            placeholder="e.g. 77.2090"
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -765,6 +792,11 @@ const AdminCreateAgent = () => {
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Company Type:</span> {formData.companyType}</p>
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Partnership:</span> {formData.partnershipType}</p>
                                             <p className="text-gray-600 mt-2"><span className="font-medium text-gray-500">Location:</span> {formData.city}, {formData.state}</p>
+                                            {(formData.latitude || formData.longitude) && (
+                                                <p className="text-gray-600">
+                                                    <span className="font-medium text-gray-500">Coordinates:</span> {formData.latitude || '—'}, {formData.longitude || '—'}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
 

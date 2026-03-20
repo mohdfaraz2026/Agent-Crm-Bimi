@@ -26,7 +26,7 @@ export const validateAgentStep = (step, formData, options = {}) => {
         const phoneError = validateMobile(formData.phone);
         if (phoneError) newErrors.phone = phoneError;
 
-        if (!formData.qualification) newErrors.qualification = "Qualification is required";
+        if (!isAdmin && !formData.qualification) newErrors.qualification = "Qualification is required";
         if (!formData.designation) newErrors.designation = "Designation is required";
         if (!formData.experience) newErrors.experience = "Experience is required";
 
@@ -37,7 +37,7 @@ export const validateAgentStep = (step, formData, options = {}) => {
         if (!formData.companyName) newErrors.companyName = "Company Name is required";
         if (!formData.companyType) newErrors.companyType = "Company Type is required";
         if (!formData.registrationNumber) newErrors.registrationNumber = "Registration Number is required";
-        if (!formData.website) newErrors.website = "Website is required";
+        if (!isAdmin && !formData.website) newErrors.website = "Website is required";
 
         const currentYear = new Date().getFullYear();
         const yearStr = formData.establishedYear?.toString() || '';

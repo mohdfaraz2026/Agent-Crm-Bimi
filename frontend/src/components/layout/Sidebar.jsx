@@ -51,6 +51,9 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
   const [logoError, setLogoError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [departments, setDepartments] = useState([]);
+  const [isMobileView, setIsMobileView] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768
+  );
 
   const handleLogoutConfirm = () => {
     setShowLogoutConfirm(true);
@@ -238,7 +241,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           },
 
           { isCategory: true, label: "MANAGEMENT" },
-          { path: "/admins", icon: FiShield, label: "Admins" },
           {
             label: "Agents Management",
             icon: FiUsers,
@@ -261,7 +263,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Student Applications",
             icon: FiUserCheck,
-            activePrefixes: ["/applied-students", "/pending-students"],
+            activePrefixes: ["/students", "/applied-students", "/pending-students"],
             subItems: [
               { path: "/students", label: "Students List" },
               { path: "/applied-students", label: "Applied Students" },
@@ -503,6 +505,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
   // isExpanded is true when either pinned OR hovered
   const isExpanded = isSidebarPinned || isHovered;
+  const shouldShowExpandedSidebar = isMobileView || isExpanded;
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   useEffect(() => {
     // Find if any top-level item with subItems is active
@@ -532,7 +544,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
       {/* Sidebar */}
       <aside
-        onMouseEnter={() => window.innerWidth >= 768 && !isSidebarPinned && setIsHovered(true)}
+        onMouseEnter={() => !isMobileView && !isSidebarPinned && setIsHovered(true)}
         onMouseLeave={() => {
           if (!isSidebarPinned) setIsHovered(false);
         }}
@@ -540,15 +552,16 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         className={`
           fixed top-0 left-0 h-screen bg-sidebar-bg text-sidebar-text border-r border-sidebar-border transform transition-all duration-300 ease-in-out z-[60]
           flex flex-col overflow-hidden
+          w-72
           ${isOpen ? "translate-x-0" : "-translate-x-full"}
           md:translate-x-0
-          ${isExpanded ? "md:w-72" : "md:w-20"}
+          ${shouldShowExpandedSidebar ? "md:w-72" : "md:w-20"}
         `}
       >
         {/* Logo */}
         <div className="h-20 flex items-center px-4 border-b border-sidebar-border shrink-0 overflow-hidden justify-center relative bg-white">
           {/* Expanded Logo/Text - Crossfade */}
-          <div className={`transition-all duration-300 flex items-center justify-center ${isExpanded ? 'opacity-100' : 'opacity-0 invisible scale-95'}`}>
+          <div className={`transition-all duration-300 flex items-center justify-center ${shouldShowExpandedSidebar ? 'opacity-100' : 'opacity-0 invisible scale-95'}`}>
             {logoLight && !logoError ? (
               <img
                 src={logoLight}
@@ -569,7 +582,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           </div>
 
           {/* Collapsed Letter Avatar - Crossfade */}
-          <div className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${!isExpanded ? 'opacity-100 scale-100' : 'opacity-0 invisible scale-75'}`}>
+          <div className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${!shouldShowExpandedSidebar ? 'opacity-100 scale-100' : 'opacity-0 invisible scale-75'}`}>
             <div className="h-10 w-10 rounded-xl bg-gray-50 flex items-center justify-center border border-gray-200 shadow-inner">
               <span className="text-xl font-black text-emerald-600">
                 {settings?.platform_name?.charAt(0).toUpperCase() || 'B'}
@@ -580,7 +593,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {/* Pin button — absolute to prevent layout shift */}
           <button
             onClick={() => onPinToggle && onPinToggle(!isSidebarPinned)}
-            className={`absolute right-4 p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 invisible'}`}
+            className={`absolute right-4 p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all duration-300 ${shouldShowExpandedSidebar && !isMobileView ? 'opacity-100' : 'opacity-0 invisible'}`}
             title={isSidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open'}
           >
             {isSidebarPinned ? <TbPinnedFilled size={18} /> : <TbPinned size={18} />}
@@ -593,7 +606,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             {menuItems.map((item, idx) => (
               <li key={item.label || idx}>
                 {item.isCategory ? (
-                  <div className={`mt-8 mb-3 px-4 transition-all duration-300 ${!isExpanded ? 'opacity-0 h-0 overflow-hidden' : 'opacity-100'}`}>
+                  <div className={`mt-8 mb-3 px-4 transition-all duration-300 ${!shouldShowExpandedSidebar ? 'opacity-0 h-0 overflow-hidden' : 'opacity-100'}`}>
                     <span className="text-[12px] font-black uppercase tracking-[0.2em] text-gray-400">
                       {item.label}
                     </span>
@@ -604,7 +617,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                       onClick={() => toggleDropdown(item.label)}
                       className={`
                         w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 group
-                        ${!isExpanded ? 'md:justify-center' : 'justify-between'}
+                        ${!shouldShowExpandedSidebar ? 'md:justify-center' : 'justify-between'}
                         ${(isSubItemActive(item.subItems) || (item.activePrefixes && item.activePrefixes.some(p => location.pathname === p || (location.pathname.startsWith(p + '/') && p !== '/'))))
                           ? "bg-sidebar-active-bg text-sidebar-active-text font-bold"
                           : (openDropdown === item.label || openDropdown?.startsWith(item.label + '-'))
@@ -614,15 +627,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                       `}
                     >
                       <div className="flex items-center">
-                        <div className={`w-5 h-5 flex items-center justify-center shrink-0 ${isExpanded ? 'mr-3' : 'md:mr-0'}`}>
+                        <div className={`w-5 h-5 flex items-center justify-center shrink-0 ${shouldShowExpandedSidebar ? 'mr-3' : 'md:mr-0'}`}>
                           <item.icon size={22} className={`transition-all duration-300 group-hover:scale-110 ${(isSubItemActive(item.subItems) || (item.activePrefixes && item.activePrefixes.some(p => location.pathname === p || (location.pathname.startsWith(p + '/') && p !== '/')))) ? 'text-sidebar-active-icon' : 'text-sidebar-icon group-hover:text-sidebar-hover-icon'}`} />
                         </div>
-                        <span className={`text-[15.5px] tracking-tight transition-all duration-300 whitespace-nowrap ${!isExpanded ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100'}`}>
+                        <span className={`text-[15.5px] tracking-tight transition-all duration-300 whitespace-nowrap ${!shouldShowExpandedSidebar ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100'}`}>
                           {item.label}
                         </span>
                       </div>
 
-                      {isExpanded && (
+                      {shouldShowExpandedSidebar && (
                         <div className="flex items-center gap-2">
                           {item.badge && (
                             <span className="bg-red-500 text-[10px] text-white font-bold px-1.5 py-0.5 rounded-md leading-none">
@@ -635,7 +648,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                         </div>
                       )}
                     </button>
-                    {(openDropdown === item.label || openDropdown?.startsWith(item.label + '-')) && (isExpanded || window.innerWidth < 768) && (
+                    {(openDropdown === item.label || openDropdown?.startsWith(item.label + '-')) && shouldShowExpandedSidebar && (
                       <ul className="mt-1 space-y-1">
                         {item.subItems.map((subItem, index) => (
                           <li key={`${subItem.label}-${index}`} className="relative pl-6">
@@ -685,7 +698,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                                     : "text-sidebar-text hover:text-sidebar-hover-text hover:bg-sidebar-hover-bg"
                                   }`
                                 }
-                                onClick={() => window.innerWidth < 1024 && onClose()}
+                                onClick={() => isMobileView && onClose()}
                               >
                                 <div className="absolute left-2 w-1.5 h-1.5 rounded-full border border-current opacity-30" />
                                 <span className="truncate">{subItem.label}</span>
@@ -700,14 +713,14 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                   <button
                     onClick={() => {
                       item.onClick();
-                      window.innerWidth < 1024 && onClose();
+                      isMobileView && onClose();
                     }}
-                    className={`w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 text-sidebar-text hover:bg-sidebar-hover-bg hover:text-sidebar-hover-text font-medium group ${!isExpanded ? 'md:justify-center' : ''}`}
+                    className={`w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 text-sidebar-text hover:bg-sidebar-hover-bg hover:text-sidebar-hover-text font-medium group ${!shouldShowExpandedSidebar ? 'md:justify-center' : ''}`}
                   >
-                    <div className={`w-5 h-5 flex items-center justify-center shrink-0 ${isExpanded ? 'mr-3' : 'md:mr-0'}`}>
+                    <div className={`w-5 h-5 flex items-center justify-center shrink-0 ${shouldShowExpandedSidebar ? 'mr-3' : 'md:mr-0'}`}>
                       <item.icon size={22} className="text-sidebar-icon group-hover:text-sidebar-hover-icon transition-all duration-300 group-hover:scale-110" />
                     </div>
-                    <span className={`text-[15.5px] tracking-tight transition-all duration-300 whitespace-nowrap ${!isExpanded ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100'}`}>
+                    <span className={`text-[15.5px] tracking-tight transition-all duration-300 whitespace-nowrap ${!shouldShowExpandedSidebar ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100'}`}>
                       {item.label}
                     </span>
                   </button>
@@ -715,24 +728,24 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                   <NavLink
                     to={item.path}
                     className={({ isActive }) =>
-                      `flex items-center px-4 py-3 rounded-xl transition-all duration-200 group ${!isExpanded ? 'md:justify-center' : ''} ${isActive
+                      `flex items-center px-4 py-3 rounded-xl transition-all duration-200 group ${!shouldShowExpandedSidebar ? 'md:justify-center' : ''} ${isActive
                         ? "bg-sidebar-active-bg text-sidebar-active-text font-bold shadow-sm"
                         : "text-sidebar-text hover:bg-sidebar-hover-bg hover:text-sidebar-hover-text font-medium"
                       }`
                     }
-                    onClick={() => window.innerWidth < 1024 && onClose()}
+                    onClick={() => isMobileView && onClose()}
                   >
                     {({ isActive }) => (
                       <>
                         <div className="flex items-center flex-1">
-                          <div className={`w-5 h-5 flex items-center justify-center shrink-0 ${isExpanded ? 'mr-3' : 'md:mr-0'}`}>
+                          <div className={`w-5 h-5 flex items-center justify-center shrink-0 ${shouldShowExpandedSidebar ? 'mr-3' : 'md:mr-0'}`}>
                             <item.icon size={22} className={`transition-all duration-300 group-hover:scale-110 ${isActive ? 'text-sidebar-active-icon' : 'text-sidebar-icon group-hover:text-sidebar-hover-icon'}`} />
                           </div>
-                          <span className={`text-[15.5px] tracking-tight transition-all duration-300 whitespace-nowrap ${!isExpanded ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100'}`}>
+                          <span className={`text-[15.5px] tracking-tight transition-all duration-300 whitespace-nowrap ${!shouldShowExpandedSidebar ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100'}`}>
                             {item.label}
                           </span>
                         </div>
-                        {isExpanded && item.badge && (
+                        {shouldShowExpandedSidebar && item.badge && (
                           <span className="bg-red-500 text-[10px] text-white font-bold px-1.5 py-0.5 rounded-md leading-none">
                             {item.badge}
                           </span>
@@ -754,7 +767,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                 {user?.name?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || user?.role?.charAt(0) || 'U'}
               </span>
             </div>
-            <div className={`flex-1 min-w-0 transition-all duration-300 ${!isExpanded ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100 ml-4'}`}>
+            <div className={`flex-1 min-w-0 transition-all duration-300 ${!shouldShowExpandedSidebar ? 'md:opacity-0 md:w-0 md:overflow-hidden' : 'opacity-100 ml-4'}`}>
               <p className="text-base font-bold text-sidebar-hover-text truncate">{user?.name || user?.email || 'User'}</p>
               <p className="text-[11px] uppercase font-black tracking-widest text-sidebar-sub-text truncate">
                 {user?.role?.replace("_", " ")}

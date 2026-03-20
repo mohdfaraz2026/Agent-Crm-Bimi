@@ -1,0 +1,1 @@
+{"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-20 11:29:04"}

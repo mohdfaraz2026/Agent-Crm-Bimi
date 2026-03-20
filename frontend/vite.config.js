@@ -8,7 +8,8 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    allowedHosts: ['tinglier-winnifred-hyperspeculatively.ngrok-free.dev'],
+    host: '0.0.0.0',
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5050',
@@ -21,7 +22,15 @@ export default defineConfig({
       '/uploads': {
         target: 'http://localhost:5050',
         changeOrigin: true,
+      },
+      '/public': {
+        target: 'http://localhost:5050',
+        changeOrigin: true,
       }
     },
+  },
+  preview: {
+    host: '0.0.0.0',
+    allowedHosts: true,
   },
 })

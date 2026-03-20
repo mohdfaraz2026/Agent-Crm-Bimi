@@ -135,7 +135,8 @@ const AgentDetailView = () => {
     };
 
     const handleSave = async () => {
-        const validationErrors = validateFullAgent(editData);
+        const isPrivilegedUser = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+        const validationErrors = validateFullAgent(editData, { isAdmin: isPrivilegedUser });
         if (Object.keys(validationErrors).length > 0) {
             toast.error(Object.values(validationErrors)[0]);
             return;
@@ -653,6 +654,8 @@ const AgentDetailView = () => {
                                     type="select"
                                     options={['India', 'USA', 'UK', 'Canada', 'Australia']}
                                 />
+                                <DataField label="Latitude" value={editData.latitude} name="latitude" isEditing={isEditing} onChange={handleEditChange} />
+                                <DataField label="Longitude" value={editData.longitude} name="longitude" isEditing={isEditing} onChange={handleEditChange} />
                             </div>
                         </div>
 
