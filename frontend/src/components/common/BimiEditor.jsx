@@ -3,14 +3,48 @@ import {
     Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, 
     List, ListOrdered, Link, Image as ImageIcon, Table as TableIcon,
     Code, Type, Palette, Highlighter, ChevronDown, Check, Undo, Redo, 
-    Trash2, Maximize2, Minimize2, MoreHorizontal, Subscript, Superscript,
+    Trash2, Maximize2, Minimize2, MoreVertical, Subscript, Superscript,
     Heading1, Heading2, Heading3, TextQuote, Eraser, Columns, Rows, Plus,
     X, Save, FileCode, GripVertical, Search, Languages, HelpCircle,
     RotateCcw, RotateCw, Move, Minus, Hash, Smile, FileImage, Download,
     Upload, Monitor, Globe, BookOpen, Terminal, Quote, SeparatorHorizontal,
     Superscript as SuperscriptIcon, Subscript as SubscriptIcon,
-    History, AlertTriangle, Moon, Sun, DownloadCloud, Eye
+    History, AlertTriangle, Moon, Sun, DownloadCloud, Eye,
+    Paperclip, Lock, PenLine, IndentDecrease, Triangle, Sparkles
 } from 'lucide-react';
+
+const BLOCK_SELECTOR = 'p, div, li, blockquote, h1, h2, h3, h4, h5, h6, pre, td, th';
+const LINE_SPACING_OPTIONS = ['1', '1.15', '1.3', '1.5', '1.75', '2', '2.5', '3'];
+
+const clampFontSizeValue = (rawSize) => {
+    const parsed = parseInt(String(rawSize).replace('px', '').trim(), 10);
+    const safe = Number.isFinite(parsed) ? Math.max(8, Math.min(120, parsed)) : 16;
+    return `${safe}px`;
+};
+
+const normalizeHexColor = (rawColor) => {
+    if (!rawColor) return null;
+    const color = String(rawColor).trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+    if (/^#[0-9a-f]{3}$/i.test(color)) {
+        return `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`;
+    }
+    return null;
+};
+
+const rgbStringToHex = (rawColor) => {
+    const normalizedHex = normalizeHexColor(rawColor);
+    if (normalizedHex) return normalizedHex;
+    if (!rawColor) return null;
+    const matches = String(rawColor).match(/\d+(\.\d+)?/g);
+    if (!matches || matches.length < 3) return null;
+    const [r, g, b] = matches.slice(0, 3).map((value) => {
+        const parsed = Number.parseFloat(value);
+        if (!Number.isFinite(parsed)) return 0;
+        return Math.max(0, Math.min(255, Math.round(parsed)));
+    });
+    return `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+};
 
 /**
  * Editor V4.1 - Ultra-advanced rich text editor.
@@ -26,20 +60,27 @@ const BimiEditor = ({
 }) => {
     const editorRef = useRef(null);
     const containerRef = useRef(null);
+    const toolbarRef = useRef(null);
     const resizeOverlayRef = useRef(null);
     const fileInputRef = useRef(null);
+    const attachmentInputRef = useRef(null);
+    const savedRangeRef = useRef(null);
     const dropZoneRef = useRef(null);
     
     const [htmlMode, setHtmlMode] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const [darkMode, setDarkMode] = useState(false);
+    const darkMode = false;
     const [activeStyles, setActiveStyles] = useState({});
     const [isFocused, setIsFocused] = useState(false);
     const [stats, setStats] = useState({ words: 0, chars: 0, readingTime: 0 });
     const [activeColor, setActiveColor] = useState('#000000');
-    const [activeBg, setActiveBg] = useState('#ffffff');
     const [activeFont, setActiveFont] = useState('Arial');
     const [activeFontSize, setActiveFontSize] = useState('16px');
+    const [showFormattingBar, setShowFormattingBar] = useState(
+        () => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
+    );
+    const [confidentialMode, setConfidentialMode] = useState(false);
+    const [signatureText, setSignatureText] = useState('Best regards,\nBIMI Team');
     
     // Version history
     const [history, setHistory] = useState([]);
@@ -49,19 +90,27 @@ const BimiEditor = ({
 
     // Popup visibility states
     const [showColorPicker, setShowColorPicker] = useState(false);
-    const [showBgPicker, setShowBgPicker] = useState(false);
     const [showFontPicker, setShowFontPicker] = useState(false);
     const [showFontSizePicker, setShowFontSizePicker] = useState(false);
     const [showSpecialChars, setShowSpecialChars] = useState(false);
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    const [showAlignMenu, setShowAlignMenu] = useState(false);
+    const [showMoreMenu, setShowMoreMenu] = useState(false);
+    const [showComposeMoreMenu, setShowComposeMoreMenu] = useState(false);
+    const [showLineSpacingMenu, setShowLineSpacingMenu] = useState(false);
+    const [lineSpacing, setLineSpacing] = useState('1.5');
+    const [customFontSizeInput, setCustomFontSizeInput] = useState('16');
 
     const closeAllPopups = useCallback(() => {
         setShowColorPicker(false);
-        setShowBgPicker(false);
         setShowFontPicker(false);
         setShowFontSizePicker(false);
         setShowSpecialChars(false);
         setShowEmojiPicker(false);
+        setShowAlignMenu(false);
+        setShowMoreMenu(false);
+        setShowComposeMoreMenu(false);
+        setShowLineSpacingMenu(false);
     }, []);
     const [showTableTools, setShowTableTools] = useState(false);
     const [showHelp, setShowHelp] = useState(false);
@@ -82,6 +131,7 @@ const BimiEditor = ({
 
     // Font sizes (in px)
     const fontSizes = ['12px', '14px', '16px', '18px', '20px', '24px', '30px', '36px', '48px', '60px', '72px'];
+    const lineSpacingOptions = LINE_SPACING_OPTIONS;
 
     // Common special characters
     const specialChars = [
@@ -183,25 +233,20 @@ const BimiEditor = ({
                 setSelectedElement(null);
             }
 
-            // Close all popups if clicking outside the toolbar area
-            if (containerRef.current && !containerRef.current.contains(e.target)) {
-                setShowColorPicker(false);
-                setShowBgPicker(false);
-                setShowFontPicker(false);
-                setShowFontSizePicker(false);
-                setShowSpecialChars(false);
-                setShowEmojiPicker(false);
+            // Close all popups when clicking outside the toolbar,
+            // including clicks inside the editor body.
+            if (!containerRef.current?.contains(e.target)) {
+                closeAllPopups();
+                return;
+            }
+            if (!toolbarRef.current?.contains(e.target)) {
+                closeAllPopups();
             }
         };
 
         const handleWindowResize = () => {
             setSelectedElement(null);
-            setShowColorPicker(false);
-            setShowBgPicker(false);
-            setShowFontPicker(false);
-            setShowFontSizePicker(false);
-            setShowSpecialChars(false);
-            setShowEmojiPicker(false);
+            closeAllPopups();
         };
 
         document.addEventListener('mousedown', handleDocClick);
@@ -210,20 +255,17 @@ const BimiEditor = ({
             document.removeEventListener('mousedown', handleDocClick);
             window.removeEventListener('resize', handleWindowResize);
         };
-    }, [selectedElement]);
+    }, [closeAllPopups, selectedElement]);
 
-    // Sync editor content
-    const handleInput = useCallback(() => {
-        if (editorRef.current) {
-            const currentHtml = editorRef.current.innerHTML;
-            if (onChange && currentHtml !== value) {
-                onChange(currentHtml);
+    useEffect(() => {
+        const handleEscapeClose = (e) => {
+            if (e.key === 'Escape') {
+                closeAllPopups();
             }
-            updateActiveStyles();
-            updateStats();
-            detectTable();
-        }
-    }, [onChange, value]);
+        };
+        document.addEventListener('keydown', handleEscapeClose);
+        return () => document.removeEventListener('keydown', handleEscapeClose);
+    }, [closeAllPopups]);
 
     const updateStats = () => {
         if (!editorRef.current) return;
@@ -233,6 +275,24 @@ const BimiEditor = ({
         const readingTime = Math.ceil(words / 200);
         setStats({ words, chars, readingTime });
     };
+
+    const getSelectionElement = useCallback(() => {
+        if (!editorRef.current) return null;
+        const selection = window.getSelection();
+        if (!selection?.rangeCount) return editorRef.current;
+
+        let node = selection.getRangeAt(0).startContainer;
+        if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+
+        while (node && node !== editorRef.current) {
+            if (node.nodeType === Node.ELEMENT_NODE && editorRef.current.contains(node)) {
+                return node;
+            }
+            node = node.parentElement;
+        }
+
+        return editorRef.current;
+    }, []);
 
     const updateActiveStyles = useCallback(() => {
         const styles = {
@@ -249,7 +309,45 @@ const BimiEditor = ({
             superscript: document.queryCommandState('superscript'),
         };
         setActiveStyles(styles);
-    }, []);
+
+        const activeElement = getSelectionElement();
+        if (!activeElement) return;
+
+        const computed = window.getComputedStyle(activeElement);
+
+        const derivedFontFamily = computed.fontFamily
+            ?.split(',')[0]
+            ?.replace(/["']/g, '')
+            ?.trim();
+        if (derivedFontFamily) {
+            setActiveFont(derivedFontFamily);
+        }
+
+        const derivedFontSize = clampFontSizeValue(computed.fontSize);
+        setActiveFontSize(derivedFontSize);
+        setCustomFontSizeInput(String(parseInt(derivedFontSize, 10)));
+
+        const derivedColor = rgbStringToHex(computed.color);
+        if (derivedColor) {
+            setActiveColor(derivedColor);
+        }
+
+        const rawLineHeight = computed.lineHeight;
+        if (rawLineHeight && rawLineHeight !== 'normal') {
+            let ratio = rawLineHeight;
+            const fontPx = Number.parseFloat(computed.fontSize);
+            const linePx = Number.parseFloat(rawLineHeight);
+            if (Number.isFinite(fontPx) && fontPx > 0 && Number.isFinite(linePx)) {
+                ratio = (linePx / fontPx).toFixed(2);
+            }
+            const nearest = lineSpacingOptions.reduce((best, option) => {
+                return Math.abs(Number(option) - Number(ratio)) < Math.abs(Number(best) - Number(ratio))
+                    ? option
+                    : best;
+            }, lineSpacingOptions[0]);
+            setLineSpacing(nearest);
+        }
+    }, [getSelectionElement, lineSpacingOptions]);
 
     const detectTable = () => {
         const selection = window.getSelection();
@@ -265,31 +363,223 @@ const BimiEditor = ({
         setShowTableTools(false);
     };
 
+    const saveSelection = useCallback(() => {
+        const selection = window.getSelection();
+        if (!selection.rangeCount || !editorRef.current) return;
+        const range = selection.getRangeAt(0);
+        if (editorRef.current.contains(range.commonAncestorContainer)) {
+            savedRangeRef.current = range.cloneRange();
+        }
+    }, []);
+
+    const restoreSelection = useCallback(() => {
+        const selection = window.getSelection();
+        if (!selection || !savedRangeRef.current) return;
+        selection.removeAllRanges();
+        selection.addRange(savedRangeRef.current);
+    }, []);
+
+    useEffect(() => {
+        const handleSelectionChange = () => {
+            const selection = window.getSelection();
+            if (!selection.rangeCount || !editorRef.current) return;
+            const range = selection.getRangeAt(0);
+            if (editorRef.current.contains(range.commonAncestorContainer)) {
+                savedRangeRef.current = range.cloneRange();
+                updateActiveStyles();
+                detectTable();
+            }
+        };
+
+        document.addEventListener('selectionchange', handleSelectionChange);
+        return () => document.removeEventListener('selectionchange', handleSelectionChange);
+    }, [updateActiveStyles]);
+
+    const normalizeBoldToStrong = useCallback(() => {
+        if (!editorRef.current) return;
+        const boldNodes = editorRef.current.querySelectorAll('b');
+        if (!boldNodes.length) return;
+
+        boldNodes.forEach((node) => {
+            const strongNode = document.createElement('strong');
+            Array.from(node.attributes).forEach((attr) => {
+                strongNode.setAttribute(attr.name, attr.value);
+            });
+            while (node.firstChild) {
+                strongNode.appendChild(node.firstChild);
+            }
+            node.parentNode?.replaceChild(strongNode, node);
+        });
+    }, []);
+
+    // Sync editor content
+    const handleInput = useCallback(() => {
+        if (editorRef.current) {
+            normalizeBoldToStrong();
+            const currentHtml = editorRef.current.innerHTML;
+            if (onChange && currentHtml !== value) {
+                onChange(currentHtml);
+            }
+            updateActiveStyles();
+            updateStats();
+            detectTable();
+        }
+    }, [normalizeBoldToStrong, onChange, value, updateActiveStyles]);
+
     const execAction = (command, val = null) => {
+        restoreSelection();
         document.execCommand(command, false, val);
+        saveSelection();
         handleInput();
         if (editorRef.current) editorRef.current.focus();
     };
 
-    // Custom font size application (using styleWithCSS)
-    const setFontSize = (size) => {
-        document.execCommand('styleWithCSS', true);
-        document.execCommand('fontSize', false, '7'); // dummy to enable style
-        const selection = window.getSelection();
-        if (!selection.rangeCount) return;
-        const span = document.createElement('span');
-        span.style.fontSize = size;
-        span.innerHTML = selection.toString();
-        const range = selection.getRangeAt(0);
-        range.deleteContents();
-        range.insertNode(span);
+    const toggleBold = () => {
+        restoreSelection();
+        document.execCommand('styleWithCSS', false, false);
+        document.execCommand('bold', false, null);
+        saveSelection();
+        normalizeBoldToStrong();
         handleInput();
-        setActiveFontSize(size);
+        if (editorRef.current) editorRef.current.focus();
+    };
+
+    const getCurrentBlock = () => {
+        const selection = window.getSelection();
+        if (!selection.rangeCount) return null;
+        const blockTags = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TD', 'TH']);
+        let node = selection.getRangeAt(0).startContainer;
+        if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+        while (node && node !== editorRef.current) {
+            if (blockTags.has(node.tagName)) return node;
+            node = node.parentElement;
+        }
+        return null;
+    };
+
+    // Custom font size application
+    const setFontSize = (size) => {
+        const normalizedSize = clampFontSizeValue(size);
+        restoreSelection();
+        const selection = window.getSelection();
+        if (!editorRef.current) return;
+
+        if (!selection.rangeCount) {
+            editorRef.current.style.fontSize = normalizedSize;
+        } else if (selection.isCollapsed) {
+            const block = getCurrentBlock();
+            if (block) {
+                block.style.fontSize = normalizedSize;
+            } else if (editorRef.current) {
+                editorRef.current.style.fontSize = normalizedSize;
+            }
+        } else {
+            const selectedRange = selection.getRangeAt(0).cloneRange();
+            let appliedOnSelection = false;
+
+            document.execCommand('styleWithCSS', false, false);
+            document.execCommand('fontSize', false, '7');
+            const activeRange = window.getSelection()?.rangeCount
+                ? window.getSelection().getRangeAt(0).cloneRange()
+                : selectedRange;
+
+            const fontNodes = editorRef.current.querySelectorAll(
+                'font[size="7"], span[style*="font-size: xxx-large"], span[style*="font-size: -webkit-xxx-large"], span[style*="font-size: xx-large"]'
+            );
+            fontNodes.forEach((node) => {
+                try {
+                    if (!activeRange.intersectsNode(node)) return;
+                } catch (error) {
+                    return;
+                }
+                if (node.tagName === 'FONT') {
+                    node.removeAttribute('size');
+                }
+                node.style.fontSize = normalizedSize;
+                appliedOnSelection = true;
+            });
+
+            // Fallback for browser variations where inline wrappers are not created.
+            if (!appliedOnSelection) {
+                const blocks = editorRef.current.querySelectorAll(BLOCK_SELECTOR);
+                blocks.forEach((node) => {
+                    try {
+                        if (!activeRange.intersectsNode(node)) return;
+                    } catch (error) {
+                        return;
+                    }
+                    node.style.fontSize = normalizedSize;
+                    appliedOnSelection = true;
+                });
+            }
+
+            if (!appliedOnSelection) {
+                editorRef.current.style.fontSize = normalizedSize;
+            }
+        }
+
+        saveSelection();
+        handleInput();
+        setActiveFontSize(normalizedSize);
+        setCustomFontSizeInput(String(parseInt(normalizedSize, 10)));
+        if (editorRef.current) editorRef.current.focus();
+    };
+
+    const applyCustomFontSize = () => {
+        setFontSize(customFontSizeInput);
+    };
+
+    const updateFontSizeByStep = (delta) => {
+        const current = parseInt(activeFontSize, 10) || 16;
+        const next = Math.max(8, Math.min(120, current + delta));
+        setFontSize(`${next}px`);
+    };
+
+    const setLineSpacingValue = (value) => {
+        const normalizedValue = String(value);
+        restoreSelection();
+        const selection = window.getSelection();
+        let applied = false;
+
+        if (selection.rangeCount && editorRef.current) {
+            const range = selection.getRangeAt(0);
+            const blocks = editorRef.current.querySelectorAll(BLOCK_SELECTOR);
+            blocks.forEach((node) => {
+                try {
+                    if (range.intersectsNode(node)) {
+                        node.style.lineHeight = normalizedValue;
+                        applied = true;
+                    }
+                } catch (error) {
+                    // Ignore rare DOM intersection errors and fallback below.
+                }
+            });
+        }
+
+        if (!applied) {
+            const block = getCurrentBlock();
+            if (block) {
+                block.style.lineHeight = normalizedValue;
+                applied = true;
+            }
+        }
+
+        if (!applied && editorRef.current) {
+            editorRef.current.style.lineHeight = normalizedValue;
+        }
+
+        saveSelection();
+        setLineSpacing(normalizedValue);
+        setShowLineSpacingMenu(false);
+        handleInput();
+        if (editorRef.current) editorRef.current.focus();
     };
 
     // Custom font family
     const setFontFamily = (font) => {
+        restoreSelection();
         document.execCommand('fontName', false, font);
+        saveSelection();
         setActiveFont(font);
         handleInput();
     };
@@ -310,7 +600,7 @@ const BimiEditor = ({
     const handleKeyboard = (e) => {
         if (e.ctrlKey || e.metaKey) {
             switch (e.key.toLowerCase()) {
-                case 'b': e.preventDefault(); execAction('bold'); break;
+                case 'b': e.preventDefault(); toggleBold(); break;
                 case 'i': e.preventDefault(); execAction('italic'); break;
                 case 'u': e.preventDefault(); execAction('underline'); break;
                 case 'z': 
@@ -325,6 +615,12 @@ const BimiEditor = ({
                 default: break;
             }
         }
+    };
+
+    const handleEditorKeyUp = () => {
+        saveSelection();
+        updateActiveStyles();
+        detectTable();
     };
 
     const showLinkPrompt = () => {
@@ -383,6 +679,15 @@ const BimiEditor = ({
         };
         reader.readAsDataURL(file);
         fileInputRef.current.value = '';
+    };
+
+    const handleAttachmentUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const safeFileName = file.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const attachmentChip = `<span contenteditable="false" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;margin:2px 0;border:1px solid #d1d5db;border-radius:9999px;background:#f8fafc;font-size:13px;">📎 ${safeFileName}</span>&nbsp;`;
+        execAction('insertHTML', attachmentChip);
+        attachmentInputRef.current.value = '';
     };
 
     // Drag and drop image
@@ -633,10 +938,47 @@ const BimiEditor = ({
         handleInput();
     };
 
+    const clearEditorContent = () => {
+        if (!editorRef.current) return;
+        editorRef.current.innerHTML = '';
+        handleInput();
+        editorRef.current.focus();
+    };
+
+    const helpMeWrite = () => {
+        const topic = prompt('What do you want to write about?');
+        if (!topic) return;
+        const draft = `<p><strong>Subject:</strong> ${topic}</p><p>Hello,</p><p>I hope you are doing well.</p><p>I am writing regarding ${topic.toLowerCase()}.</p><p>Best regards,</p>`;
+        execAction('insertHTML', draft);
+    };
+
+    const insertDriveLink = () => {
+        const driveUrl = prompt('Paste Google Drive file link:');
+        if (!driveUrl) return;
+        const label = prompt('Link text (optional):', 'Google Drive file');
+        const linkLabel = (label || 'Google Drive file').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        execAction('insertHTML', `<a href="${driveUrl}" target="_blank" rel="noopener noreferrer">${linkLabel}</a>`);
+    };
+
+    const toggleConfidential = () => {
+        setConfidentialMode(prev => !prev);
+    };
+
+    const insertSignature = () => {
+        const customSignature = prompt('Enter signature text:', signatureText);
+        if (!customSignature) return;
+        setSignatureText(customSignature);
+        const signatureHtml = customSignature
+            .split('\n')
+            .map((line) => line.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+            .join('<br>');
+        execAction('insertHTML', `<p><br></p><p>${signatureHtml}</p>`);
+    };
+
     return (
         <div 
             ref={containerRef}
-            className={`flex flex-col border border-gray-200 bg-white transition-all duration-300 relative ${darkMode ? 'dark bg-gray-900 text-gray-100' : '!bg-white !text-gray-800'} ${isFullscreen ? 'fixed inset-0 z-[100] rounded-none' : 'rounded-[1.5rem] shadow-sm'} ${isFocused ? 'ring-8 ring-primary-50/50 border-primary-400' : ''} ${className}`}
+            className={`flex flex-col border border-gray-200 bg-white transition-all duration-300 relative overflow-visible ${darkMode ? 'dark bg-gray-900 text-gray-100' : '!bg-white !text-gray-800'} ${isFullscreen ? 'fixed inset-0 z-[100] rounded-none' : 'rounded-[1.5rem] shadow-sm'} ${isFocused ? 'ring-8 ring-primary-50/50 border-primary-400' : ''} ${className}`}
             style={{ 
                 height: isFullscreen ? '100vh' : 'auto',
                 '--primary-color': primaryColor,
@@ -654,243 +996,315 @@ const BimiEditor = ({
         >
             {/* Hidden file input for image upload */}
             <input type="file" ref={fileInputRef} onChange={handleImageUpload} accept="image/*" className="hidden" />
+            <input type="file" ref={attachmentInputRef} onChange={handleAttachmentUpload} className="hidden" />
 
-            {/* 2-Row Optimized Toolbar */}
-            <div className={`flex flex-col border-b border-gray-100 bg-white/90 backdrop-blur-md sticky top-0 md:top-6 z-[30] p-1 md:p-1.5 gap-1 md:gap-1.5 ${darkMode ? 'bg-gray-800/90 border-gray-700' : '!bg-white/90 !border-gray-100'}`}>
-                {/* Row 1: Primary Formatting */}
-                <div className="flex flex-wrap items-center gap-1 md:gap-2">
-                    <ToolbarGroup darkMode={darkMode}>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.bold} onClick={() => execAction('bold')} title="Bold"><Bold size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.italic} onClick={() => execAction('italic')} title="Italic"><Italic size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.underline} onClick={() => execAction('underline')} title="Underline"><Underline size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.strikethrough} onClick={() => execAction('strikethrough')} title="Strikethrough"><Strikethrough size={16} /></ToolbarButton>
-                        <div className="w-[1px] h-4 bg-gray-200 mx-1"></div>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.subscript} onClick={() => execAction('subscript')} title="Subscript"><SubscriptIcon size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.superscript} onClick={() => execAction('superscript')} title="Superscript"><SuperscriptIcon size={16} /></ToolbarButton>
-                    </ToolbarGroup>
+            {/* Compose Toolbar (Bottom Dock) */}
+            <div ref={toolbarRef} className={`order-2 sticky bottom-0 flex flex-col border-t border-gray-100 bg-white/95 backdrop-blur-md z-[320] p-1.5 md:p-2 gap-1.5 md:gap-2 overflow-visible ${darkMode ? 'bg-gray-800/95 border-gray-700' : '!bg-white/95 !border-gray-100'}`}>
+                {showFormattingBar && (
+                <div className={`relative overflow-visible flex flex-wrap items-center gap-1 md:gap-1.5 rounded-2xl md:rounded-[28px] border px-1.5 sm:px-2 md:px-2.5 py-1.5 shadow-sm ${darkMode ? 'border-gray-700 bg-gray-700/80' : 'border-[#d9dfea] bg-[#e9edf5]'}`}>
+                    <ToolbarButton darkMode={darkMode} onClick={undo} title="Undo"><Undo size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={redo} title="Redo"><Redo size={17} /></ToolbarButton>
+                    <div className={`hidden sm:block w-px h-6 mx-1 ${darkMode ? 'bg-gray-600' : 'bg-gray-300'}`}></div>
 
-                    <ToolbarGroup darkMode={darkMode}>
-                        <ToolbarButton darkMode={darkMode} onClick={() => execAction('formatBlock', '<h1>')} title="Heading 1"><Heading1 size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => execAction('formatBlock', '<h2>')} title="Heading 2"><Heading2 size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => execAction('formatBlock', '<h3>')} title="Heading 3"><Heading3 size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => execAction('formatBlock', '<p>')} title="Paragraph"><Type size={16} /></ToolbarButton>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup darkMode={darkMode}>
-                        <div className="relative">
-                            <ToolbarButton darkMode={darkMode} onClick={() => {
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
                                 const next = !showFontPicker;
                                 closeAllPopups();
                                 setShowFontPicker(next);
-                            }} title="Font Family">
-                                <span className="text-xs truncate max-w-[60px]">{activeFont}</span>
-                                <ChevronDown size={10} className="ml-0.5 opacity-50" />
-                            </ToolbarButton>
-                            {showFontPicker && (
-                                <div className="absolute top-full left-0 mt-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[150] min-w-[150px] dark:bg-gray-800 dark:border-gray-700">
-                                    {fonts.map(f => (
-                                        <button
-                                            key={f}
-                                            onMouseDown={(e) => { e.preventDefault(); setFontFamily(f); setShowFontPicker(false); }}
-                                            className={`block w-full text-left px-4 py-2 text-sm rounded-xl ${activeFont === f ? 'bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300' : 'hover:bg-gray-50 dark:hover:bg-gray-700'}`}
-                                        >
-                                            {f}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                        <div className="relative">
-                            <ToolbarButton darkMode={darkMode} onClick={() => {
+                            }}
+                            title="Font Family"
+                        >
+                            <span className="text-xs sm:text-sm font-medium min-w-[56px] max-w-[88px] sm:min-w-[72px] sm:max-w-[120px] text-left truncate">
+                                {activeFont === 'Arial' ? 'Sans Serif' : activeFont}
+                            </span>
+                            <ChevronDown size={13} className="ml-1 opacity-70" />
+                        </ToolbarButton>
+                        {showFontPicker && (
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] min-w-[170px] max-w-[calc(100vw-1rem)]">
+                                {fonts.map(f => (
+                                    <button
+                                        key={f}
+                                        onMouseDown={(e) => { e.preventDefault(); setFontFamily(f); setShowFontPicker(false); }}
+                                        className={`block w-full text-left px-3 py-2 text-sm rounded-xl ${activeFont === f ? 'bg-primary-100 text-primary-700' : 'hover:bg-gray-50'}`}
+                                    >
+                                        {f}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
                                 const next = !showFontSizePicker;
                                 closeAllPopups();
                                 setShowFontSizePicker(next);
-                            }} title="Font Size">
-                                <span className="text-xs">{activeFontSize}</span>
-                                <ChevronDown size={10} className="ml-0.5 opacity-50" />
-                            </ToolbarButton>
-                            {showFontSizePicker && (
-                                <div className="absolute top-full left-0 mt-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[150] max-h-[200px] overflow-y-auto dark:bg-gray-800 dark:border-gray-700">
+                            }}
+                            title="Font Size"
+                        >
+                            <Type size={16} />
+                            <span className="ml-1 text-xs font-medium min-w-[20px] text-center leading-none">
+                                {parseInt(activeFontSize, 10) || 16}
+                            </span>
+                            <ChevronDown size={13} className="ml-1 opacity-70" />
+                        </ToolbarButton>
+                        {showFontSizePicker && (
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] min-w-[220px] max-w-[calc(100vw-1rem)]">
+                                <div className="max-h-[180px] overflow-y-auto pr-1">
                                     {fontSizes.map(s => (
                                         <button
                                             key={s}
                                             onMouseDown={(e) => { e.preventDefault(); setFontSize(s); setShowFontSizePicker(false); }}
-                                            className={`block w-full text-left px-4 py-2 text-sm rounded-xl ${activeFontSize === s ? 'bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300' : 'hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                                            className={`block w-full text-left px-3 py-2 text-sm rounded-xl ${activeFontSize === s ? 'bg-primary-100 text-primary-700' : 'hover:bg-gray-50'}`}
                                         >
                                             {s}
                                         </button>
                                     ))}
                                 </div>
-                            )}
-                        </div>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup darkMode={darkMode}>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.justifyLeft} onClick={() => execAction('justifyLeft')} title="Align Left"><AlignLeft size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.justifyCenter} onClick={() => execAction('justifyCenter')} title="Center"><AlignCenter size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.justifyRight} onClick={() => execAction('justifyRight')} title="Right"><AlignRight size={16} /></ToolbarButton>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup darkMode={darkMode}>
-                        <div className="relative">
-                            <ToolbarButton darkMode={darkMode} 
-                                onClick={() => {
-                                    const next = !showColorPicker;
-                                    closeAllPopups();
-                                    setShowColorPicker(next);
-                                }} 
-                                title="Text Color" 
-                                style={{ color: activeColor }}
-                            >
-                                <Palette size={16} />
-                                <ChevronDown size={10} className="ml-0.5 opacity-50" />
-                            </ToolbarButton>
-                            {showColorPicker && (
-                                <ColorSwatches 
-                                    activeColor={activeColor} 
-                                    onSelect={(c) => { execAction('foreColor', c); setActiveColor(c); setShowColorPicker(false); }} 
-                                    colors={colors} 
-                                />
-                            )}
-                        </div>
-
-                        <div className="relative">
-                            <ToolbarButton darkMode={darkMode} 
-                                onClick={() => {
-                                    const next = !showBgPicker;
-                                    closeAllPopups();
-                                    setShowBgPicker(next);
-                                }} 
-                                title="Highlight Color"
-                            >
-                                <Highlighter size={16} className="text-gray-400" />
-                                <div className="absolute bottom-1.5 left-2 w-3 h-1" style={{ backgroundColor: activeBg }}></div>
-                            </ToolbarButton>
-                            {showBgPicker && (
-                                <ColorSwatches 
-                                    activeColor={activeBg} 
-                                    onSelect={(c) => { execAction('hiliteColor', c); setActiveBg(c); setShowBgPicker(false); }} 
-                                    colors={colors} 
-                                />
-                            )}
-                        </div>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup className="ml-auto">
-                        <ToolbarButton darkMode={darkMode} onClick={undo} title="Undo"><Undo size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={redo} title="Redo"><Redo size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => setShowHistorySlider(!showHistorySlider)} title="Version History"><History size={16} /></ToolbarButton>
-                    </ToolbarGroup>
-                </div>
-
-                {/* Row 2: Layout & Extras */}
-                <div className="flex flex-wrap items-center gap-1 md:gap-2">
-                    <ToolbarGroup darkMode={darkMode}>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.insertUnorderedList} onClick={() => execAction('insertUnorderedList')} title="Bullet List"><List size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={activeStyles.insertOrderedList} onClick={() => execAction('insertOrderedList')} title="Numbered List"><ListOrdered size={16} /></ToolbarButton>
-                        <div className="w-[1px] h-4 bg-gray-200 mx-1"></div>
-                        <ToolbarButton darkMode={darkMode} onClick={insertBlockquote} title="Blockquote"><Quote size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={insertCodeBlock} title="Code Block"><Terminal size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={insertHR} title="Horizontal Rule"><SeparatorHorizontal size={16} /></ToolbarButton>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup darkMode={darkMode}>
-                        <ToolbarButton darkMode={darkMode} onClick={showLinkPrompt} title="Insert Link"><Link size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => fileInputRef.current.click()} title="Upload Image"><FileImage size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => { const u = prompt('Image URL:'); if(u) execAction('insertImage', u); }} title="Image from URL"><ImageIcon size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => setShowEmbedModal(true)} title="Insert Media (YouTube/Twitter)"><Globe size={16} /></ToolbarButton>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup darkMode={darkMode}> {/* Removed blue background */}
-                        <ToolbarButton darkMode={darkMode} onClick={() => {
-                            const html = `<table style="width:100%; border-collapse: collapse; border: 1px solid #e2e8f0; margin: 10px 0;"><tbody><tr><td style="border: 1px solid #e2e8f0; padding: 12px;">&nbsp;</td><td style="border: 1px solid #e2e8f0; padding: 12px;">&nbsp;</td></tr></tbody></table><p>&nbsp;</p>`;
-                            execAction('insertHTML', html);
-                        }} title="Insert Table">
-                            <TableIcon size={16} />
-                        </ToolbarButton>
-                        
-                        {(showTableTools || (selectedElement?.tagName === 'TABLE')) && (
-                            <div className="flex items-center gap-0.5 animate-in slide-in-from-left-2 duration-300">
-                                <div className="w-[1px] h-4 bg-gray-200 mx-1"></div>
-                                <ToolbarButton darkMode={darkMode} onClick={() => addRow('after')} title="Add Row"><Rows size={14} /><Plus size={8} className="-ml-1" /></ToolbarButton>
-                                <ToolbarButton darkMode={darkMode} onClick={() => addCol('after')} title="Add Column"><Columns size={14} /><Plus size={8} className="-ml-1" /></ToolbarButton>
-                                <ToolbarButton darkMode={darkMode} onClick={deleteRow} title="Delete Row" className="text-red-500 hover:bg-red-50"><Rows size={14} /><X size={8} className="-ml-1" /></ToolbarButton>
-                                <ToolbarButton darkMode={darkMode} onClick={deleteCol} title="Delete Column" className="text-red-500 hover:bg-red-50"><Columns size={14} /><X size={8} className="-ml-1" /></ToolbarButton>
-                                <ToolbarButton darkMode={darkMode} onClick={mergeCells} title="Merge Cells" className="text-slate-600"><Move size={14} /></ToolbarButton>
+                                <div className="mt-2 border-t border-gray-200 pt-2 space-y-2">
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onMouseDown={(e) => { e.preventDefault(); updateFontSizeByStep(-1); }}
+                                            className="px-2 py-1 text-xs rounded-lg border border-gray-300 hover:bg-gray-50"
+                                        >
+                                            A-
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onMouseDown={(e) => { e.preventDefault(); updateFontSizeByStep(1); }}
+                                            className="px-2 py-1 text-xs rounded-lg border border-gray-300 hover:bg-gray-50"
+                                        >
+                                            A+
+                                        </button>
+                                        <span className="text-xs text-gray-500 ml-1">Current: {activeFontSize}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        <input
+                                            type="number"
+                                            min="8"
+                                            max="120"
+                                            value={customFontSizeInput}
+                                            onChange={(e) => setCustomFontSizeInput(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    applyCustomFontSize();
+                                                }
+                                            }}
+                                            className="w-20 px-2 py-1 text-xs border border-gray-300 rounded-lg outline-none focus:ring-1 focus:ring-blue-400"
+                                            placeholder="px"
+                                        />
+                                        <span className="text-xs text-gray-500">px</span>
+                                        <button
+                                            type="button"
+                                            onMouseDown={(e) => { e.preventDefault(); applyCustomFontSize(); }}
+                                            className="px-2 py-1 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-700"
+                                        >
+                                            Apply
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         )}
-                    </ToolbarGroup>
+                    </div>
 
+                    <div className={`hidden sm:block w-px h-6 mx-1 ${darkMode ? 'bg-gray-600' : 'bg-gray-300'}`}></div>
 
+                    <ToolbarButton darkMode={darkMode} active={activeStyles.bold} onClick={toggleBold} title="Bold"><Bold size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} active={activeStyles.italic} onClick={() => execAction('italic')} title="Italic"><Italic size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} active={activeStyles.underline} onClick={() => execAction('underline')} title="Underline"><Underline size={17} /></ToolbarButton>
 
-                    <ToolbarGroup darkMode={darkMode}>
-                        <div className="relative">
-                            <ToolbarButton darkMode={darkMode} onClick={() => {
-                                const next = !showSpecialChars;
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
+                                const next = !showColorPicker;
                                 closeAllPopups();
-                                setShowSpecialChars(next);
-                            }} title="Special Characters"><Hash size={16} /></ToolbarButton>
-                            {showSpecialChars && (
-                                <div className="absolute top-full left-0 mt-2 p-3 bg-white border border-gray-200 shadow-xl rounded-2xl z-[150] grid grid-cols-8 gap-1 w-[300px] dark:bg-gray-800 dark:border-gray-700">
-                                    {specialChars.map(char => (
-                                        <button
-                                            key={char}
-                                            onMouseDown={(e) => { e.preventDefault(); insertSpecialChar(char); }}
-                                            className="w-8 h-8 flex items-center justify-center text-lg hover:bg-primary-50 rounded-lg dark:hover:bg-gray-700"
-                                        >
-                                            {char}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
+                                setShowColorPicker(next);
+                            }}
+                            title="Text Color"
+                        >
+                            <Palette size={17} style={{ color: activeColor }} />
+                            <ChevronDown size={13} className="ml-1 opacity-70" />
+                        </ToolbarButton>
+                        {showColorPicker && (
+                            <ColorSwatches
+                                activeColor={activeColor}
+                                onSelect={(c) => { execAction('foreColor', c); setActiveColor(c); setShowColorPicker(false); }}
+                                colors={colors}
+                            />
+                        )}
+                    </div>
 
-                        <div className="relative">
-                            <ToolbarButton darkMode={darkMode} onClick={() => {
+                    <div className={`w-px h-6 mx-1 ${darkMode ? 'bg-gray-600' : 'bg-gray-300'}`}></div>
+
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
+                                const next = !showAlignMenu;
+                                closeAllPopups();
+                                setShowAlignMenu(next);
+                            }}
+                            title="Alignment"
+                        >
+                            <AlignLeft size={17} />
+                            <ChevronDown size={13} className="ml-1 opacity-70" />
+                        </ToolbarButton>
+                        {showAlignMenu && (
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-1.5 bg-white border border-gray-200 shadow-xl rounded-xl z-[160] max-w-[calc(100vw-1rem)]">
+                                <div className="flex items-center gap-1">
+                                    <ToolbarButton darkMode={darkMode} onClick={() => { execAction('justifyLeft'); setShowAlignMenu(false); }} title="Align Left"><AlignLeft size={15} /></ToolbarButton>
+                                    <ToolbarButton darkMode={darkMode} onClick={() => { execAction('justifyCenter'); setShowAlignMenu(false); }} title="Align Center"><AlignCenter size={15} /></ToolbarButton>
+                                    <ToolbarButton darkMode={darkMode} onClick={() => { execAction('justifyRight'); setShowAlignMenu(false); }} title="Align Right"><AlignRight size={15} /></ToolbarButton>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
+                                const next = !showLineSpacingMenu;
+                                closeAllPopups();
+                                setShowLineSpacingMenu(next);
+                            }}
+                            title="Line Spacing"
+                        >
+                            <span className="text-[11px] sm:text-xs font-medium min-w-[30px] sm:min-w-[38px]">{lineSpacing}x</span>
+                            <ChevronDown size={13} className="ml-1 opacity-70" />
+                        </ToolbarButton>
+                        {showLineSpacingMenu && (
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] min-w-[130px] max-w-[calc(100vw-1rem)]">
+                                {lineSpacingOptions.map((value) => (
+                                    <button
+                                        key={value}
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            setLineSpacingValue(value);
+                                        }}
+                                        className={`block w-full text-left px-3 py-2 text-sm rounded-xl ${lineSpacing === value ? 'bg-primary-100 text-primary-700' : 'hover:bg-gray-50'}`}
+                                    >
+                                        {value}x
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <ToolbarButton darkMode={darkMode} active={activeStyles.insertOrderedList} onClick={() => execAction('insertOrderedList')} title="Numbered list"><ListOrdered size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} active={activeStyles.insertUnorderedList} onClick={() => execAction('insertUnorderedList')} title="Bulleted list"><List size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={() => execAction('outdent')} title="Decrease indent"><IndentDecrease size={17} /></ToolbarButton>
+
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
+                                const next = !showMoreMenu;
+                                closeAllPopups();
+                                setShowMoreMenu(next);
+                            }}
+                            title="More"
+                        >
+                            <ChevronDown size={16} />
+                        </ToolbarButton>
+                        {showMoreMenu && (
+                            <div className="absolute bottom-full right-0 max-md:left-1/2 max-md:right-auto max-md:-translate-x-1/2 mb-2 w-[min(13rem,calc(100vw-1rem))] bg-white border border-gray-200 shadow-xl rounded-2xl z-[170] p-2">
+                                <button onMouseDown={(e) => { e.preventDefault(); insertBlockquote(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Blockquote</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); insertCodeBlock(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Code Block</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); insertHR(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Horizontal Line</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); execAction('formatBlock', '<h2>'); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Heading</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 px-1">
+                    <button
+                        type="button"
+                        onMouseDown={(e) => {
+                            e.preventDefault();
+                            setShowFormattingBar((prev) => !prev);
+                        }}
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full text-sm sm:text-base font-semibold transition-colors ${showFormattingBar ? 'bg-[#d7e3f8] text-gray-700 hover:bg-[#c7d7f6]' : 'bg-[#eef2f9] text-gray-600 hover:bg-[#e3eaf7]'}`}
+                        title="Formatting options"
+                    >
+                        Aa
+                    </button>
+                    <ToolbarButton darkMode={darkMode} onClick={helpMeWrite} title="Help me write"><Sparkles size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={() => attachmentInputRef.current.click()} title="Attach files"><Paperclip size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={showLinkPrompt} title="Insert Link"><Link size={17} /></ToolbarButton>
+
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
                                 const next = !showEmojiPicker;
                                 closeAllPopups();
                                 setShowEmojiPicker(next);
-                            }} title="Emoji"><Smile size={16} /></ToolbarButton>
-                            {showEmojiPicker && (
-                                <div className="absolute top-full left-0 mt-2 p-3 bg-white border border-gray-200 shadow-xl rounded-2xl z-[150] grid grid-cols-8 gap-1 w-[320px] dark:bg-gray-800 dark:border-gray-700">
-                                    {emojis.map(emoji => (
-                                        <button
-                                            key={emoji}
-                                            onMouseDown={(e) => { e.preventDefault(); insertEmoji(emoji); }}
-                                            className="w-8 h-8 flex items-center justify-center text-lg hover:bg-primary-50 rounded-lg dark:hover:bg-gray-700"
-                                        >
-                                            {emoji}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        <ToolbarButton darkMode={darkMode} onClick={() => setShowHelp(true)} title="Keyboard Shortcuts"><HelpCircle size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={checkAccessibility} title="Accessibility Checker"><Eye size={16} /></ToolbarButton>
-                    </ToolbarGroup>
-
-                    <ToolbarGroup className="ml-auto">
-                        <ToolbarButton darkMode={darkMode} onClick={exportToPDF} title="Export to PDF"><DownloadCloud size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => setDarkMode(!darkMode)} title="Toggle Dark Mode">
-                            {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+                            }}
+                            title="Emoji"
+                        >
+                            <Smile size={17} />
                         </ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} active={htmlMode} onClick={() => {
-                            if (htmlMode) editorRef.current.innerHTML = editorRef.current.textContent;
-                            else editorRef.current.textContent = editorRef.current.innerHTML;
-                            setHtmlMode(!htmlMode);
-                        }} title="View Source"><Code size={16} /></ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
-                            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                        {showEmojiPicker && (
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-3 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] grid grid-cols-8 gap-1 w-[min(320px,calc(100vw-1rem))] max-h-[260px] overflow-y-auto">
+                                {emojis.map(emoji => (
+                                    <button
+                                        key={emoji}
+                                        onMouseDown={(e) => { e.preventDefault(); insertEmoji(emoji); }}
+                                        className="w-8 h-8 flex items-center justify-center text-lg hover:bg-primary-50 rounded-lg"
+                                    >
+                                        {emoji}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <ToolbarButton darkMode={darkMode} onClick={insertDriveLink} title="Insert files using Drive"><Triangle size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={() => fileInputRef.current.click()} title="Insert photo"><ImageIcon size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={toggleConfidential} title="Confidential mode"><Lock size={17} /></ToolbarButton>
+                    <ToolbarButton darkMode={darkMode} onClick={insertSignature} title="Insert signature"><PenLine size={17} /></ToolbarButton>
+
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
+                                const next = !showComposeMoreMenu;
+                                closeAllPopups();
+                                setShowComposeMoreMenu(next);
+                            }}
+                            title="More options"
+                        >
+                            <MoreVertical size={17} />
                         </ToolbarButton>
-                        <ToolbarButton darkMode={darkMode} onClick={() => execAction('removeFormat')} title="Clean Styles" className="text-red-500 hover:bg-red-50"><Eraser size={16} /></ToolbarButton>
-                    </ToolbarGroup>
+                        {showComposeMoreMenu && (
+                            <div className="absolute bottom-full right-0 max-md:left-1/2 max-md:right-auto max-md:-translate-x-1/2 mb-2 w-[min(13rem,calc(100vw-1rem))] bg-white border border-gray-200 shadow-xl rounded-2xl z-[170] p-2">
+                                <button onMouseDown={(e) => { e.preventDefault(); execAction('removeFormat'); setShowComposeMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Remove formatting</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); insertSpecialChar('©'); setShowComposeMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Insert symbol</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); saveToHistory(); setShowComposeMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Save draft snapshot</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); setShowComposeMoreMenu(false); setShowHelp(true); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Keyboard shortcuts</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); setShowComposeMoreMenu(false); checkAccessibility(); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Check content</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); setShowComposeMoreMenu(false); clearEditorContent(); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg text-red-600 hover:bg-red-50">Clear editor</button>
+                            </div>
+                        )}
+                    </div>
+
+                    <ToolbarButton darkMode={darkMode} onClick={clearEditorContent} title="Clear all"><Trash2 size={17} /></ToolbarButton>
                 </div>
             </div>
 
             {/* History Slider */}
             {showHistorySlider && (
-                <div className="absolute top-[110px] left-1/2 transform -translate-x-1/2 z-[200] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl p-4 w-96">
+                <div className="fixed md:absolute top-16 md:top-[110px] left-1/2 -translate-x-1/2 z-[340] bg-white border border-gray-200 rounded-2xl shadow-2xl p-4 w-[min(24rem,calc(100vw-1rem))]">
                     <div className="flex justify-between items-center mb-3">
                         <span className="text-sm font-bold">Version History</span>
                         <button onClick={() => setShowHistorySlider(false)}><X size={16} /></button>
@@ -915,7 +1329,7 @@ const BimiEditor = ({
 
             {/* Accessibility Panel */}
             {showAccessibilityPanel && (
-                <div className="absolute top-[110px] right-4 z-[200] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl p-4 w-80">
+                <div className="fixed md:absolute top-16 md:top-[110px] left-1/2 md:left-auto right-auto md:right-4 -translate-x-1/2 md:translate-x-0 z-[340] bg-white border border-gray-200 rounded-2xl shadow-2xl p-4 w-[min(20rem,calc(100vw-1rem))]">
                     <div className="flex justify-between items-center mb-3">
                         <span className="text-sm font-bold flex items-center gap-1"><AlertTriangle size={14} /> Accessibility Check</span>
                         <button onClick={() => setShowAccessibilityPanel(false)}><X size={16} /></button>
@@ -923,11 +1337,11 @@ const BimiEditor = ({
                     {accessibilityWarnings.length > 0 ? (
                         <ul className="text-xs space-y-2">
                             {accessibilityWarnings.map((warn, i) => (
-                                <li key={i} className="text-orange-600 dark:text-orange-400">⚠ {warn}</li>
+                                <li key={i} className="text-orange-600">⚠ {warn}</li>
                             ))}
                         </ul>
                     ) : (
-                        <p className="text-xs text-green-600 dark:text-green-400">✓ No accessibility issues found.</p>
+                        <p className="text-xs text-green-600">✓ No accessibility issues found.</p>
                     )}
                 </div>
             )}
@@ -935,26 +1349,26 @@ const BimiEditor = ({
             {/* Embed Modal */}
             {showEmbedModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[250]" onClick={() => setShowEmbedModal(false)}>
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-md w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                    <div className="bg-white rounded-2xl p-4 sm:p-6 w-[min(28rem,calc(100vw-1rem))] shadow-2xl" onClick={(e) => e.stopPropagation()}>
                         <h3 className="text-lg font-bold mb-4">Insert Media</h3>
                         <div className="flex gap-2 mb-4">
                             <button 
-                                className={`px-3 py-1 rounded-xl ${embedType === 'youtube' ? 'bg-primary-500 text-white' : 'bg-gray-100 dark:bg-gray-700'}`}
+                                className={`px-3 py-1 rounded-xl ${embedType === 'youtube' ? 'bg-primary-500 text-white' : 'bg-gray-100'}`}
                                 onClick={() => setEmbedType('youtube')}
                             >YouTube</button>
                             <button 
-                                className={`px-3 py-1 rounded-xl ${embedType === 'twitter' ? 'bg-primary-500 text-white' : 'bg-gray-100 dark:bg-gray-700'}`}
+                                className={`px-3 py-1 rounded-xl ${embedType === 'twitter' ? 'bg-primary-500 text-white' : 'bg-gray-100'}`}
                                 onClick={() => setEmbedType('twitter')}
                             >Twitter</button>
                         </div>
                         <input 
                             type="text" 
                             placeholder="Enter URL" 
-                            className="w-full border border-gray-200 rounded-xl p-3 mb-4 dark:bg-gray-700 dark:border-gray-600"
+                            className="w-full border border-gray-200 rounded-xl p-3 mb-4"
                             value={embedUrl}
                             onChange={(e) => setEmbedUrl(e.target.value)}
                         />
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
                             <button onClick={() => setShowEmbedModal(false)} className="px-4 py-2 text-sm">Cancel</button>
                             <button onClick={insertEmbed} className="px-4 py-2 bg-primary-500 text-white rounded-xl text-sm">Insert</button>
                         </div>
@@ -963,30 +1377,37 @@ const BimiEditor = ({
             )}
 
             {/* Main Editing Area */}
-            <div className={`flex-1 flex flex-col overflow-hidden relative ${darkMode ? 'bg-gray-900' : 'bg-white'} ${isFullscreen ? (darkMode ? 'p-4 md:p-20 bg-gray-800' : 'p-4 md:p-20 bg-gray-100/50') : ''}`}>
+            <div className={`order-1 flex-1 flex flex-col overflow-hidden relative ${darkMode ? 'bg-gray-900' : 'bg-white'} ${isFullscreen ? (darkMode ? 'p-4 md:p-20 bg-gray-800' : 'p-4 md:p-20 bg-gray-100/50') : ''}`}>
                 <div className={`relative flex-1 flex flex-col ${isFullscreen ? (darkMode ? 'max-w-5xl mx-auto w-full bg-gray-900 shadow-2xl rounded-xl md:rounded-[2rem] border border-gray-700' : 'max-w-5xl mx-auto w-full bg-white shadow-2xl rounded-xl md:rounded-[2rem] border border-gray-100') : ''}`}>
+                    {confidentialMode && (
+                        <div className="mx-4 mt-4 md:mx-6 md:mt-6 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs md:text-sm font-medium">
+                            Confidential mode is ON. Recipients may have restricted forwarding/copying based on final email settings.
+                        </div>
+                    )}
                     <div
                         ref={editorRef}
                         contentEditable={!htmlMode}
                         onInput={handleInput}
                         onPaste={handlePaste}
                         onKeyDown={handleKeyboard}
+                        onMouseDown={() => closeAllPopups()}
                         onFocus={() => setIsFocused(true)}
                         onBlur={() => { 
                             setIsFocused(false); 
                             handleInput();
                         }}
                         onMouseUp={() => {
+                            saveSelection();
                             handleInput();
                             detectTable();
                         }}
-                        onKeyUp={handleKeyboard}
-                        className={`editor-content flex-1 p-4 md:p-14 outline-none text-[15px] md:text-[16px] leading-[1.8] overflow-y-auto custom-content-styles ${darkMode ? 'text-gray-200 bg-gray-900' : 'text-gray-800 bg-white'} ${htmlMode ? 'font-mono text-[13px] bg-[#1a1a1a] text-[#d4d4d4] p-4 md:p-8' : ''}`}
-                        style={{ whiteSpace: htmlMode ? 'pre-wrap' : 'normal', minHeight: isFullscreen ? 'calc(100vh - 300px)' : '400px' }}
+                        onKeyUp={handleEditorKeyUp}
+                        className={`editor-content flex-1 p-3 sm:p-4 md:p-14 outline-none text-[14px] sm:text-[15px] md:text-[16px] leading-[1.8] overflow-y-auto custom-content-styles ${darkMode ? 'text-gray-200 bg-gray-900' : 'text-gray-800 bg-white'} ${htmlMode ? 'font-mono text-[13px] bg-[#1a1a1a] text-[#d4d4d4] p-4 md:p-8' : ''}`}
+                        style={{ whiteSpace: htmlMode ? 'pre-wrap' : 'normal', minHeight: isFullscreen ? 'calc(100vh - 240px)' : 'clamp(220px, 48vh, 460px)', lineHeight: lineSpacing }}
                     ></div>
 
                     {(!value || value === '<p><br></p>' || value === '') && !isFocused && !htmlMode && (
-                        <div className={`absolute top-6 left-6 md:top-14 md:left-14 pointer-events-none italic select-none text-base md:text-lg ${darkMode ? 'text-gray-600' : 'text-gray-300'}`}>
+                        <div className={`absolute top-4 left-4 sm:top-6 sm:left-6 md:top-14 md:left-14 pointer-events-none italic select-none text-sm sm:text-base md:text-lg ${darkMode ? 'text-gray-600' : 'text-gray-300'}`}>
                             {placeholder}
                         </div>
                     )}
@@ -1017,35 +1438,19 @@ const BimiEditor = ({
                 </div>
             </div>
 
-            {/* Enhanced Status Bar */}
-            <div className={`px-4 md:px-6 py-2 md:py-3 border-t flex flex-wrap justify-between items-center gap-2 md:gap-4 text-[9px] md:text-[10px] font-black tracking-widest uppercase select-none ${darkMode ? 'bg-gray-800 border-gray-700 text-gray-500' : 'bg-white border-gray-100 text-gray-400'} ${isFullscreen ? (darkMode ? 'md:px-20 md:py-5 bg-gray-900' : 'md:px-20 md:py-5 bg-white') : ''}`}>
-                <div className="flex items-center gap-3 md:gap-6">
-                    <span className="flex items-center gap-1.5"><Check size={12} className="text-green-500" />Code Editor</span>
-                    <span className="flex items-center gap-3 md:gap-4">
-                        <span className="text-gray-200 dark:text-gray-700 hidden xs:block">|</span>
-                        <span>Words: <b className="text-gray-700 dark:text-gray-300">{stats.words}</b></span>
-                        <span className="hidden sm:block">Chars: <b className="text-gray-700 dark:text-gray-300">{stats.chars}</b></span>
-                    </span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                    <div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-slate-400 rounded-full animate-ping"></div>
-                    READY
-                </div>
-            </div>
-
             {/* Help Dialog */}
             {showHelp && (
                 <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-[200]" onClick={() => setShowHelp(false)}>
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-md w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                    <div className="bg-white rounded-2xl p-4 sm:p-6 w-[min(30rem,calc(100vw-1rem))] shadow-2xl" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">Keyboard Shortcuts</h3>
-                            <button onClick={() => setShowHelp(false)} className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"><X size={18} /></button>
+                            <h3 className="text-lg font-bold text-gray-800">Keyboard Shortcuts</h3>
+                            <button onClick={() => setShowHelp(false)} className="p-1 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {shortcuts.map((item, i) => (
-                                <div key={i} className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-700">
-                                    <span className="text-xs font-mono bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{item.keys}</span>
-                                    <span className="text-xs text-gray-600 dark:text-gray-400">{item.desc}</span>
+                                <div key={i} className="flex justify-between items-center py-1 border-b border-gray-100">
+                                    <span className="text-xs font-mono bg-gray-100 px-2 py-1 rounded">{item.keys}</span>
+                                    <span className="text-xs text-gray-600">{item.desc}</span>
                                 </div>
                             ))}
                         </div>
@@ -1068,17 +1473,10 @@ const BimiEditor = ({
                     transition: background 0.2s;
                     position: relative;
                 }
-                .dark .editor-content td, .dark .editor-content th {
-                    border-color: #4a5568;
-                }
                 .editor-content tr:hover td { background-color: rgba(248, 250, 252, 0.8); }
-                .dark .editor-content tr:hover td { background-color: rgba(45, 55, 72, 0.8); }
                 .editor-content h1 { font-size: 3rem; font-weight: 800; line-height: 1.2; margin-bottom: 2rem; color: #0f172a; }
-                .dark .editor-content h1 { color: #f7fafc; }
                 .editor-content h2 { font-size: 2.25rem; font-weight: 700; line-height: 1.3; margin-bottom: 1.5rem; color: #1e293b; }
-                .dark .editor-content h2 { color: #edf2f7; }
                 .editor-content h3 { font-size: 1.75rem; font-weight: 600; line-height: 1.4; margin-bottom: 1.5rem; color: #2d3748; }
-                .dark .editor-content h3 { color: #e2e8f0; }
                 .editor-content p { margin-bottom: 1.5rem; }
                 .editor-content ul { list-style-type: disc; margin-left: 3rem; margin-bottom: 1.5rem; }
                 .editor-content ol { list-style-type: decimal; margin-left: 3rem; margin-bottom: 1.5rem; }
@@ -1089,7 +1487,6 @@ const BimiEditor = ({
                     font-style: italic;
                     color: #4b5563;
                 }
-                .dark .editor-content blockquote { color: #a0aec0; }
                 .editor-content pre {
                     background: #1a1a1a;
                     color: #d4d4d4;
@@ -1103,7 +1500,6 @@ const BimiEditor = ({
                     border: 0;
                     border-top: 2px dashed #e2e8f0;
                 }
-                .dark .editor-content hr { border-top-color: #4a5568; }
                 .editor-content img { 
                     max-width: 100%; 
                     height: auto; 
@@ -1115,7 +1511,6 @@ const BimiEditor = ({
                 }
                 .editor-content img:hover { transform: scale(1.005); }
                 .editor-content a { color: #64748b; text-decoration: underline; text-underline-offset: 4px; font-weight: 700; }
-                .dark .editor-content a { color: #63b3ed; }
                 
                 /* Table wrapper for horizontal scroll */
                 .editor-content {
@@ -1149,6 +1544,8 @@ const BimiEditor = ({
                     .editor-content h1 { font-size: 2rem !important; margin-bottom: 1rem !important; }
                     .editor-content h2 { font-size: 1.75rem !important; margin-bottom: 1rem !important; }
                     .editor-content h3 { font-size: 1.5rem !important; margin-bottom: 1rem !important; }
+                    .editor-content ul, .editor-content ol { margin-left: 1.75rem !important; }
+                    .editor-content td, .editor-content th { padding: 0.75rem !important; }
                 }
 
                 @media (max-width: 640px) {
@@ -1160,7 +1557,7 @@ const BimiEditor = ({
 };
 
 const ToolbarGroup = ({ children, className = "", darkMode = false }) => (
-    <div className={`flex items-center p-1 rounded-2xl border shadow-sm transition-all hover:border-primary-200 ${darkMode ? 'bg-gray-700 border-gray-600 text-gray-100' : 'bg-white border-gray-200/60 text-gray-600'} ${className}`}>
+    <div className={`flex shrink-0 items-center p-1 rounded-2xl border shadow-sm transition-all hover:border-primary-200 ${darkMode ? 'bg-gray-700 border-gray-600 text-gray-100' : 'bg-white border-gray-200/60 text-gray-600'} ${className}`}>
         {children}
     </div>
 );
@@ -1172,7 +1569,7 @@ const ToolbarButton = ({ children, active, onClick, title, className = "", style
             e.preventDefault();
             onClick();
         }}
-        className={`p-2 rounded-xl transition-all flex items-center justify-center shrink-0 ${active ? (darkMode ? 'bg-primary-900 text-primary-200 ring-1 ring-primary-700 shadow-inner' : 'bg-primary-100 text-primary-700 ring-1 ring-primary-200 shadow-inner') : (darkMode ? 'text-gray-200 hover:bg-gray-600 hover:text-white active:scale-90' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800 active:scale-90')} ${className}`}
+        className={`p-1.5 sm:p-2 rounded-xl transition-all flex items-center justify-center shrink-0 ${active ? (darkMode ? 'bg-primary-900 text-primary-200 ring-1 ring-primary-700 shadow-inner' : 'bg-primary-100 text-primary-700 ring-1 ring-primary-200 shadow-inner') : (darkMode ? 'text-gray-200 hover:bg-gray-600 hover:text-white active:scale-90' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800 active:scale-90')} ${className}`}
         title={title}
         style={style}
     >
@@ -1180,20 +1577,69 @@ const ToolbarButton = ({ children, active, onClick, title, className = "", style
     </button>
 );
 
-const ColorSwatches = ({ activeColor, onSelect, colors }) => (
-    <div className="absolute top-full left-0 mt-2 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-[0_20px_50px_rgba(0,0,0,0.15)] rounded-2xl grid grid-cols-5 gap-1.5 z-[150] animate-in zoom-in-95 duration-200 ring-1 ring-black/5">
-        {colors.map(c => (
-            <button 
-                key={c} 
-                onMouseDown={(e) => {
-                    e.preventDefault();
-                    onSelect(c);
-                }}
-                className={`w-7 h-7 rounded-lg border border-gray-100 dark:border-gray-600 transition-all hover:scale-125 hover:rotate-6 hover:shadow-lg ${activeColor === c ? 'ring-2 ring-slate-400 ring-offset-2 scale-110 z-10' : ''}`} 
-                style={{ backgroundColor: c }} 
-            />
-        ))}
-    </div>
-);
+const ColorSwatches = ({ activeColor, onSelect, colors }) => {
+    const [customColor, setCustomColor] = useState(normalizeHexColor(activeColor) || '#000000');
+
+    useEffect(() => {
+        setCustomColor(normalizeHexColor(activeColor) || '#000000');
+    }, [activeColor]);
+
+    const applyCustomColor = () => {
+        const normalized = normalizeHexColor(customColor);
+        if (!normalized) return;
+        onSelect(normalized);
+    };
+
+    return (
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 mb-2 p-3 w-[min(300px,calc(100vw-1rem))] bg-white border border-gray-200 shadow-[0_24px_50px_rgba(0,0,0,0.18)] rounded-2xl grid grid-cols-5 gap-1.5 z-[280] ring-1 ring-black/5">
+            {colors.map((c) => (
+                <button
+                    key={c}
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                        onSelect(c);
+                    }}
+                    className={`w-8 h-8 rounded-lg border border-gray-100 transition-all hover:scale-110 hover:shadow-md ${activeColor === c ? 'ring-2 ring-slate-400 ring-offset-2' : ''}`}
+                    style={{ backgroundColor: c }}
+                    title={c}
+                />
+            ))}
+            <div className="col-span-5 mt-1 pt-2 border-t border-gray-200">
+                <div className="grid grid-cols-[2rem_minmax(0,1fr)] sm:grid-cols-[2rem_minmax(0,1fr)_auto] gap-2 items-center">
+                    <input
+                        type="color"
+                        value={normalizeHexColor(customColor) || '#000000'}
+                        onChange={(e) => setCustomColor(e.target.value)}
+                        className="h-8 w-8 rounded border border-gray-300 bg-white cursor-pointer"
+                        title="Custom color"
+                    />
+                    <input
+                        type="text"
+                        value={customColor}
+                        onChange={(e) => setCustomColor(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyCustomColor();
+                            }
+                        }}
+                        placeholder="#000000"
+                        className="h-8 w-full min-w-0 px-2 text-xs border border-gray-300 rounded-lg outline-none focus:ring-1 focus:ring-blue-400"
+                    />
+                    <button
+                        type="button"
+                        onMouseDown={(e) => {
+                            e.preventDefault();
+                            applyCustomColor();
+                        }}
+                        className="h-8 px-2.5 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-700 col-span-2 sm:col-span-1"
+                    >
+                        Apply
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
 
 export default BimiEditor;
