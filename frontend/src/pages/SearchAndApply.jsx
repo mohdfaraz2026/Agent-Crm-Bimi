@@ -590,6 +590,12 @@ const SearchAndApply = () => {
     return (
         <div className="p-4 sm:p-6 max-w-[1600px] mx-auto space-y-6 pb-20">
             <PageHeader
+                breadcrumbs={[
+                    { label: 'Dashboard', link: '/dashboard' },
+                    { label: 'Search & Apply' }
+                ]}
+            />
+            <PageHeader
                 title="Search & Apply"
                 subtitle="Explore thousands of programs across global universities and apply in a few clicks."
             />
@@ -1095,7 +1101,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
     if (isStudentLayout) {
         return (
             <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-                <DialogContent className="max-w-[420px] w-full rounded-2xl p-0 bg-white border border-gray-100 shadow-xl overflow-hidden">
+                <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-[420px] max-h-[92vh] rounded-2xl p-0 bg-white border border-gray-100 shadow-xl overflow-y-auto">
                     <DialogTitle className="sr-only">Apply for Program</DialogTitle>
                     <DialogDescription className="sr-only">Submit your application.</DialogDescription>
 
@@ -1108,7 +1114,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                     <div className="p-0">
                         {/* University Header Block */}
                         {uni && (
-                            <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/50 px-6 py-5 border-b border-blue-100/50 flex items-center gap-3.5 mb-2">
+                            <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/50 px-4 sm:px-6 py-5 border-b border-blue-100/50 flex items-center gap-3.5 mb-2">
                                 <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-sm border border-blue-100">
                                     <Building2 className="w-5 h-5 text-blue-600" />
                                 </div>
@@ -1119,7 +1125,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                             </div>
                         )}
 
-                        <div className="px-6 py-4">
+                        <div className="px-4 sm:px-6 py-4">
                             {/* Course title */}
                             <h2 className="text-[20px] font-black text-gray-900 leading-tight mb-4">{course}</h2>
 
@@ -1216,13 +1222,13 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
     return (
         <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
             {/* Wide two-column modal */}
-            <DialogContent className="max-w-[1000px] w-full rounded-2xl p-0 border-0 shadow-2xl overflow-hidden">
+            <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-[1000px] h-[92vh] md:h-auto md:max-h-[90vh] rounded-2xl p-0 border-0 shadow-2xl overflow-hidden">
                 <DialogTitle className="sr-only">Apply for Program</DialogTitle>
                 <DialogDescription className="sr-only">Select a student to apply for the chosen program.</DialogDescription>
-                <div className="flex flex-col md:flex-row" style={{ height: '560px' }}>
+                <div className="flex h-full min-h-0 flex-col md:h-[560px] md:flex-row">
 
                     {/* ── LEFT — Program Details (blue gradient, ~42%) */}
-                    <div className="relative md:w-[42%] flex-shrink-0 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex flex-col px-7 py-8 overflow-hidden">
+                    <div className="relative md:w-[42%] flex-shrink-0 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex flex-col px-4 sm:px-7 py-5 md:py-8 overflow-y-auto max-h-[38vh] md:max-h-none">
                         {/* Decorative blobs */}
                         <div className="absolute -bottom-12 -right-12 w-48 h-48 rounded-full bg-white/5 pointer-events-none" />
                         <div className="absolute -top-8 -left-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
@@ -1319,10 +1325,10 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                     </div>
 
                     {/* ── RIGHT — Student Selection (~58%) — NO outer scroll */}
-                    <div className="flex-1 flex flex-col overflow-hidden bg-white">
+                    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
 
                         {students?.length === 1 ? (
-                            <div className="px-7 pt-10 pb-4 shrink-0 bg-blue-50/30 flex-1 flex flex-col items-center justify-center border-b border-gray-100">
+                            <div className="px-4 sm:px-7 pt-7 md:pt-10 pb-4 shrink-0 bg-blue-50/30 flex-1 flex flex-col items-center justify-center border-b border-gray-100">
                                 <div className="w-16 h-16 bg-blue-100/50 rounded-full flex items-center justify-center mb-4 text-blue-500 shadow-sm border border-blue-100">
                                     <User className="w-8 h-8 opacity-80" />
                                 </div>
@@ -1332,7 +1338,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                         ) : (
                             <>
                                 {/* Static header: title + search */}
-                                <div className="px-7 pt-6 pb-4 shrink-0 border-b border-gray-100">
+                                <div className="px-4 sm:px-7 pt-5 md:pt-6 pb-4 shrink-0 border-b border-gray-100">
                                     <p className="text-sm font-bold text-gray-800 mb-3">Select a student to apply for this program</p>
                                     <div className="relative">
                                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -1359,7 +1365,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                         const isSel = selectedStudent?._id === s._id;
                                         return (
                                             <div key={s._id} onClick={() => handleStudentSelect(s)}
-                                                className={`flex items-center gap-3 px-6 py-3.5 border-b border-gray-50 cursor-pointer transition-all
+                                                className={`flex items-center gap-3 px-4 sm:px-6 py-3.5 border-b border-gray-50 cursor-pointer transition-all
                                                     ${isSel ? 'bg-blue-50' : 'hover:bg-gray-50'}`}>
                                                 {/* Avatar */}
                                                 <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black shrink-0 transition-all
@@ -1389,7 +1395,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
 
                         {/* Selected badge and Apply button — pinned at bottom, never scrolls */}
                         {selectedStudent && (
-                            <div className="px-6 pb-6 pt-4 shrink-0 border-t border-gray-100 bg-white">
+                            <div className="px-4 sm:px-6 pb-4 sm:pb-6 pt-4 shrink-0 border-t border-gray-100 bg-white">
                                 <div className="flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 mb-4">
                                     <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0">
                                         {(selectedStudent.firstName?.[0] || '?').toUpperCase()}

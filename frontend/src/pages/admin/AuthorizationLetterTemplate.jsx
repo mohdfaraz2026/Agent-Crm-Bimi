@@ -1,58 +1,60 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useDeferredValue, useState, useEffect } from 'react';
 import { Save, Loader2, Upload, X, Settings2, ChevronDown, ChevronUp } from 'lucide-react';
 import BimiEditor from '../../components/common/BimiEditor';
 import { useToast } from '../../components/ui/toast';
 import documentTemplateService from '../../services/documentTemplateService';
 import PageHeader from '../../components/layout/PageHeader';
+import {
+    AUTHORIZATION_LETTER_TEMPLATE_NAME,
+    DEFAULT_LAYOUT,
+    DEFAULT_TEMPLATE_FONT_COLOR,
+    buildAuthorizationLetterHtml,
+    normalizeAuthorizationLetterTemplate,
+} from '../../utils/authorizationLetterRenderer';
 
-const TEMPLATE_NAME = 'Authorization Letter';
 const PREVIEW_DRAFT_STORAGE_KEY = 'authorization-letter-preview-draft';
-const DEFAULT_TEMPLATE_FONT_COLOR = '#1a3a6e';
-const VARIABLE_AGENT_NAME = 'Agent Name';
+const VARIABLE_AGENT_NAME = 'AGENT NAME';
+const VARIABLE_AGENT_COMPANY = 'AGENT COMPANY';
 const TEMPLATE_VARIABLES = [
     {
-        token: '{{date}}',
+        token: '{{DATE}}',
         label: 'Date',
         description: 'Manual date from the assignment page. That entered value will render here.',
     },
     {
-        token: '{{agent_name}}',
+        token: '{{AGENT_NAME}}',
         label: 'Agent Name',
         description: 'Selected agent name from the assignment page. That value will render here.',
     },
+    {
+        token: '{{AGENT_COMPANY}}',
+        label: 'Agent Company',
+        description: 'Selected agent company name from the assignment page. That value will render here.',
+    },
 ];
-
-const defaultLayout = {
-    padding:     { top: 75, right: 70, bottom: 50, left: 78 },
-    logo:        { width: 65,  height: 65,  marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-    stamp:       { width: 80,  height: 80,  marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-    signature:   { width: 80,  height: 80,  marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-    headerLeft:  { width: 160, height: 0,   marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-    headerRight: { width: 160, height: 0,   marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-    body:        { width: 0,   height: 0,   marginTop: 14, marginBottom: 0, left: 0, right: 0 },
-    footerLeft:  { width: 0,   height: 0,   marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-    footerRight: { width: 0,   height: 0,   marginTop: 0, marginBottom: 0, left: 0, right: 0 },
-};
 
 const AuthorizationLetterTemplate = () => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving]   = useState(false);
     const [openCss, setOpenCss] = useState(null); // which element's CSS panel is open
     const [form, setForm] = useState({
-        templateName: TEMPLATE_NAME,
+        templateName: AUTHORIZATION_LETTER_TEMPLATE_NAME,
         headerLeft: '', headerRight: '',
         body: '',
         footerLeft: '', footerRight: '',
         signature: '', logo: '', stamp: '',
         fontColor: DEFAULT_TEMPLATE_FONT_COLOR,
-        layout: defaultLayout
+        layout: DEFAULT_LAYOUT
     });
 
     const toast = useToast();
-    const previewRef = useRef();
     const previewVariables = {
+        '{{DATE}}': 'DD.MM.YYYY',
         '{{date}}': 'DD.MM.YYYY',
-        '{{agent_name}}': VARIABLE_AGENT_NAME,
+        '{{AGENT_NAME}}': `<strong>${VARIABLE_AGENT_NAME}</strong>`,
+        '{{agent_name}}': `<strong>${VARIABLE_AGENT_NAME}</strong>`,
+        '{{AGENT_COMPANY}}': VARIABLE_AGENT_COMPANY,
+        '{{agent_company}}': VARIABLE_AGENT_COMPANY,
     };
 
     useEffect(() => { fetchTemplate(); }, []);
@@ -73,13 +75,9 @@ const AuthorizationLetterTemplate = () => {
     const fetchTemplate = async () => {
         try {
             setLoading(true);
-            const res = await documentTemplateService.getTemplateByName(TEMPLATE_NAME);
+            const res = await documentTemplateService.getTemplateByName(AUTHORIZATION_LETTER_TEMPLATE_NAME);
             if (res.success && res.data) {
-                setForm(prev => ({
-                    ...prev,
-                    ...res.data,
-                    layout: { ...defaultLayout, ...(res.data.layout || {}) }
-                }));
+                setForm(normalizeAuthorizationLetterTemplate(res.data));
             }
         } catch (e) {
             if (e.response?.status !== 404) toast.error('Failed to load template');
@@ -121,20 +119,6 @@ const AuthorizationLetterTemplate = () => {
         });
     };
 
-    const replacePreviewVariables = (html) => {
-        if (!html) {
-            return '<span style="color:#ccc;font-style:italic">Letter body will appear here...</span>';
-        }
-
-        return TEMPLATE_VARIABLES.reduce((content, variable) => {
-            const previewValue = previewVariables[variable.token];
-            const replacement = variable.token === '{{agent_name}}'
-                ? `<strong>${previewValue}</strong>`
-                : previewValue;
-            return content.replaceAll(variable.token, replacement);
-        }, html);
-    };
-
     const setLayout = (section, prop, value) => {
         setForm(p => ({
             ...p,
@@ -147,6 +131,8 @@ const AuthorizationLetterTemplate = () => {
 
     const L = form.layout;
     const templateTextColor = form.fontColor || DEFAULT_TEMPLATE_FONT_COLOR;
+    const previewHtml = buildAuthorizationLetterHtml(form, previewVariables);
+    const deferredPreviewHtml = useDeferredValue(previewHtml);
 
     if (loading) return (
         <div className="flex flex-col justify-center items-center py-24 space-y-4">
@@ -312,16 +298,18 @@ const AuthorizationLetterTemplate = () => {
                             <BimiEditor
                                 value={form.body}
                                 onChange={(val) => setField('body')(val)}
-                                placeholder="This is to certify that {{agent_name}}..."
+                                placeholder="This is to certify that {{AGENT_NAME}} from {{AGENT_COMPANY}}..."
                                 className="flex-1 border-none shadow-none"
                             />
                         </div>
                         <p className="text-[11px] text-gray-400">
                             Variables supported in this template:
                             {' '}
-                            <code className="bg-gray-100 px-1 rounded">{'{{agent_name}}'}</code>
+                            <code className="bg-gray-100 px-1 rounded">{'{{AGENT_NAME}}'}</code>
                             {' '}
-                            <code className="bg-gray-100 px-1 rounded">{'{{date}}'}</code>
+                            <code className="bg-gray-100 px-1 rounded">{'{{AGENT_COMPANY}}'}</code>
+                            {' '}
+                            <code className="bg-gray-100 px-1 rounded">{'{{DATE}}'}</code>
                         </p>
                     </div>
 
@@ -396,101 +384,12 @@ const AuthorizationLetterTemplate = () => {
                     <div className="bg-gray-100 rounded-xl border border-gray-200 shadow-lg overflow-hidden"
                         style={{ height: '680px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '16px' }}>
                         <div style={{ transform: 'scale(0.68)', transformOrigin: 'top center', width: '620px', flexShrink: 0 }}>
-                            {/* Actual document */}
-                            <div ref={previewRef} className="bg-white relative overflow-hidden mx-auto"
-                                style={{ width: '620px', minHeight: '877px', fontFamily: 'Times New Roman, serif' }}>
-                                <img src="http://localhost:5050/public/docs/auth-letter/frame.png"
-                                    className="absolute inset-0 w-full h-full object-fill pointer-events-none z-0" alt=""
-                                    onError={e => { e.target.style.display = 'none'; }} />
-
-                                <div className="relative z-10 flex flex-col h-full" style={{
-                                    paddingTop: L.padding?.top ?? 50,
-                                    paddingRight: L.padding?.right ?? 55,
-                                    paddingBottom: L.padding?.bottom ?? 50,
-                                    paddingLeft: L.padding?.left ?? 55
-                                }}>
-                                    {/* Header */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                                        <div style={{ width: L.headerLeft?.width ?? 160, fontSize: '11px', fontWeight: '700', color: templateTextColor, lineHeight: '1.5', textAlign: 'center', whiteSpace: 'pre-line', marginTop: L.headerLeft?.marginTop ?? 0 }}>
-                                            {form.headerLeft || <span style={{ color: '#ccc' }}>Left header text</span>}
-                                        </div>
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: L.logo?.marginTop ?? 0, marginBottom: L.logo?.marginBottom ?? 0 }}>
-                                            {form.logo
-                                                ? <img src={form.logo} alt="Logo" style={{ width: L.logo?.width ?? 65, height: L.logo?.height ?? 65, objectFit: 'contain' }} />
-                                                : <div style={{ width: 65, height: 65, border: '2px dashed #ccc', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#ccc' }}>LOGO</div>}
-                                        </div>
-                                        <div style={{ width: L.headerRight?.width ?? 160, fontSize: '11px', fontWeight: '700', color: templateTextColor, lineHeight: '1.5', textAlign: 'center', whiteSpace: 'pre-line', marginTop: L.headerRight?.marginTop ?? 0 }}>
-                                            {form.headerRight || <span style={{ color: '#ccc' }}>Right header text</span>}
-                                        </div>
-                                    </div>
-
-                                    {/* Separator */}
-                                    <div style={{ height: 2, background: templateTextColor, opacity: 0.35, marginBottom: 16 }} />
-
-                                    {/* Date */}
-                                    <div style={{ fontSize: 12, fontWeight: 700, color: templateTextColor, marginBottom: 12 }}>
-                                        Date: {previewVariables['{{date}}']}
-                                    </div>
-
-                                    {/* Title */}
-                                    <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, color: templateTextColor, letterSpacing: 1, marginBottom: 18, textTransform: 'uppercase' }}>
-                                        Letter of Authorization
-                                    </div>
-
-                                    {/* Body */}
-                                    <div style={{
-                                        fontSize: 12,
-                                        color: templateTextColor,
-                                        lineHeight: 1.75,
-                                        textAlign: 'justify',
-                                        width: L.body?.width ? `${L.body.width}px` : 'auto',
-                                        minHeight: L.body?.height ? `${L.body.height}px` : 'auto',
-                                        marginTop: L.body?.marginTop ?? 14,
-                                        marginBottom: L.body?.marginBottom ?? 0,
-                                        marginLeft: L.body?.left ?? 0,
-                                        marginRight: L.body?.right ?? 0,
-                                        '--tw-prose-body': templateTextColor,
-                                        '--tw-prose-headings': templateTextColor,
-                                        '--tw-prose-bold': templateTextColor,
-                                        '--tw-prose-links': templateTextColor,
-                                        '--tw-prose-counters': templateTextColor,
-                                        '--tw-prose-bullets': templateTextColor,
-                                    }}
-                                        className="prose prose-sm max-w-none [&_strong]:font-black [&_p]:mb-3"
-                                        dangerouslySetInnerHTML={{ __html: replacePreviewVariables(form.body) }}
-                                    />
-
-                                    {/* Footer */}
-                                    <div style={{ marginTop: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-
-                                        {/* Left label */}
-                                        <div style={{ textAlign: 'left', minWidth: 140, marginTop: L.footerLeft?.marginTop ?? 0, marginBottom: L.footerLeft?.marginBottom ?? 0, marginLeft: L.footerLeft?.left ?? 0, marginRight: L.footerLeft?.right ?? 0 }}>
-                                            <div style={{ fontSize: 11, fontWeight: 700, color: templateTextColor, whiteSpace: 'pre-line' }}>
-                                                {form.footerLeft || <span style={{ color: '#ccc' }}>Left label</span>}
-                                            </div>
-                                        </div>
-
-                                        {/* Stamp + Signature overlapping (relative container) */}
-                                        <div style={{ position: 'relative', minWidth: L.stamp?.width ?? 80, height: L.stamp?.height ?? 80, marginTop: L.stamp?.marginTop ?? 0, marginBottom: L.stamp?.marginBottom ?? 0, marginLeft: L.stamp?.left ?? 0, marginRight: L.stamp?.right ?? 0 }}>
-                                            {/* Stamp */}
-                                            {form.stamp
-                                                ? <img src={form.stamp} alt="Stamp" style={{ width: L.stamp?.width ?? 80, height: L.stamp?.height ?? 80, objectFit: 'contain', opacity: 0.85, display: 'block' }} />
-                                                : <div style={{ width: L.stamp?.width ?? 80, height: L.stamp?.height ?? 80, border: '2px dashed #ccc', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#ccc' }}>STAMP</div>}
-                                            {/* Signature — absolutely on top of stamp */}
-                                            {form.signature
-                                                ? <img src={form.signature} alt="Sig" style={{ position: 'absolute', top: L.signature?.marginTop ?? 0, left: L.signature?.left ?? 0, right: L.signature?.right ?? 0, width: L.signature?.width ?? 110, height: L.signature?.height ?? 40, objectFit: 'contain' }} />
-                                                : <div style={{ position: 'absolute', top: L.signature?.marginTop ?? 0, left: L.signature?.left ?? 0, width: L.signature?.width ?? 110, height: L.signature?.height ?? 40, border: '1px dashed #ccc', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#ccc' }}>Signature</div>}
-                                        </div>
-
-                                        {/* Right label */}
-                                        <div style={{ textAlign: 'right', minWidth: 140, marginTop: L.footerRight?.marginTop ?? 0, marginBottom: L.footerRight?.marginBottom ?? 0, marginLeft: L.footerRight?.left ?? 0, marginRight: L.footerRight?.right ?? 0 }}>
-                                            <div style={{ fontSize: 11, fontWeight: 700, color: templateTextColor, whiteSpace: 'pre-line' }}>
-                                                {form.footerRight || <span style={{ color: '#ccc' }}>Right label</span>}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                            <iframe
+                                title="Authorization Letter Live Preview"
+                                srcDoc={deferredPreviewHtml}
+                                className="pointer-events-none block border-0 bg-white"
+                                style={{ width: '620px', height: '877px' }}
+                            />
                         </div>
                     </div>
                 </div>

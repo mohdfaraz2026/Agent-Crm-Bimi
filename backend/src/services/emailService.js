@@ -107,9 +107,16 @@ class EmailService {
     try {
       const platformNameSetting = await Setting.findOne({ key: 'platform_name' });
       const logoSetting = await Setting.findOne({ key: 'logo_light' });
+      
+      let logoUrl = logoSetting?.value || null;
+      if (logoUrl && !logoUrl.startsWith('http')) {
+        const imageBase = process.env.FRONTEND_URL || process.env.BACKEND_URL || 'http://localhost:5173';
+        logoUrl = `${imageBase}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
+      }
+
       return {
         platformName: platformNameSetting?.value || 'University CRM',
-        logo: logoSetting?.value || null
+        logo: logoUrl
       };
     } catch (error) {
       logger.error('Error fetching platform settings', { error: error.message });
@@ -814,49 +821,65 @@ class EmailService {
     return this.sendEmail(agent.email, subject, html);
   }
 
-  async sendAuthorizationLetterEmail(agent, pdfBuffer, customHtmlContent = null) {
-    const { platformName } = await this.getPlatformSettings();
-    const subject = `Official Authorization Letter - ${agent.companyName || platformName}`;
+  /**
+   * Send Official Authorization Letter email to agent
+   */
+  async sendAuthorizationLetterEmail(agent, pdfBuffer) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+    const companyName = agent.companyName || 'Authorized Partner';
+    const currentYear = new Date().getFullYear();
+    const loginUrl = `${process.env.FRONTEND_URL}/login?role=AGENT`;
 
-    // If custom content is provided and it's a full document, send it as is.
-    // Otherwise, wrap it in a container for better email rendering.
-    let html;
-    if (customHtmlContent) {
-      if (customHtmlContent.trim().startsWith('<!DOCTYPE') || customHtmlContent.trim().startsWith('<html')) {
-        html = customHtmlContent;
-      } else {
-        html = `
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <meta charset="UTF-8">
-            <style>
-              body { margin: 0; padding: 20px; background-color: #f3f4f6; font-family: Arial, sans-serif; }
-              .container { max-width: 800px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              ${customHtmlContent}
-              <hr style="border:none; border-top:1px solid #eee; margin: 40px 0;">
-              <p style="font-size: 12px; color: #999; text-align: center;">This is an official document from ${platformName}. Please see the attached PDF for a high-quality printable version.</p>
-            </div>
-          </body>
-          </html>
-        `;
-      }
-    } else {
-      const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
-      const content = `
-        <p>Dear ${fullName},</p>
-        <p>We are pleased to inform you that your <strong>Official Authorization Letter</strong> from <strong>${platformName}</strong> has been issued.</p>
-        <p>Please find the authorization letter attached to this email as a PDF document. We recommend that you download and keep a copy for your records.</p>
-      `;
-      html = this.getEmailLayout(content, platformName, 'Authorization Letter Issued', null, '#4F46E5');
-    }
+    const subject = `Official Authorization Letter - ${companyName} (${currentYear})`;
+
+    const content = `
+      <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${fullName}</strong>,</p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        We are pleased to inform you that your <strong>Official Authorization Letter</strong> for the year 
+        <strong>${currentYear}</strong> has been successfully issued by <strong>${platformName}</strong>.
+      </p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        This letter serves as a formal confirmation of your status as an <strong>authorized partner</strong>. 
+        It reflects our trust in your organization and acknowledges your commitment to maintaining high standards 
+        in international student recruitment and consulting services.
+      </p>
+
+      <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:10px; margin:30px 0;">
+        <h4 style="margin:0 0 12px 0; color:#1e3a8a; font-size:13px; text-transform:uppercase; letter-spacing:0.05em;">
+          Document Details
+        </h4>
+
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Agent ID:</strong> ${agent.uniqueId || 'N/A'}
+        </p>
+
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Company Name:</strong> ${companyName}
+        </p>
+
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Effective From:</strong> ${new Date().toLocaleDateString('en-GB')}
+        </p>
+      </div>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        The official authorization letter is attached to this email in PDF format. 
+        Kindly download and retain a copy for your records. We also recommend displaying it 
+        prominently at your office as proof of your authorized association.
+      </p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        We appreciate your continued partnership and look forward to achieving greater success together.
+      </p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Authorization Letter Issued', logo, '#1e3a8a');
 
     const attachments = [{
-      filename: 'Authorization_Letter.pdf',
+      filename: `Authorization_Letter_${companyName.replace(/\s+/g, '_')}.pdf`,
       content: pdfBuffer,
       contentType: 'application/pdf'
     }];

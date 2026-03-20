@@ -192,23 +192,23 @@ const AgentDashboard = () => {
       )}
 
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
           <p className="text-gray-600 mt-1">
             Welcome back! Here's what's happening today.
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
           <button
             onClick={() => navigate('/students/create')}
-            className="btn btn-primary flex items-center gap-2"
+            className="btn btn-primary flex items-center justify-center gap-2 w-full sm:w-auto"
           >
             <FiPlusCircle /> Add Student
           </button>
           <button
             onClick={() => navigate('/pending-students')}
-            className="btn btn-secondary flex items-center gap-2 border-primary-100"
+            className="btn btn-secondary flex items-center justify-center gap-2 border-primary-100 w-full sm:w-auto"
           >
             <FiActivity /> Apply Now
           </button>

@@ -1,5 +1,6 @@
 const express = require('express');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -13,6 +14,7 @@ const { Setting } = require('./src/models');
 
 const app = express();
 const PORT = parseInt(process.env.PORT, 10) || 5050;
+const HOST = process.env.HOST || '0.0.0.0';
 
 // Security middleware
 app.use(helmet({
@@ -35,6 +37,10 @@ const isNgrokHost = (origin) => {
 
 app.use(cors({
   origin: function (origin, callback) {
+    if (process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
     if (allowedOrigins.indexOf(origin) === -1 && !isNgrokHost(origin)) {
@@ -279,7 +285,13 @@ const startServer = async () => {
     startScheduler();
 
     // Start server
-    const server = app.listen(PORT, () => {
+    const server = app.listen(PORT, HOST, () => {
+      const networkAddresses = Object.values(os.networkInterfaces())
+        .flat()
+        .filter((item) => item && item.family === 'IPv4' && !item.internal)
+        .map((item) => item.address);
+      const primaryNetworkUrl = networkAddresses.length > 0 ? `http://${networkAddresses[0]}:${PORT}` : null;
+
       console.log(`
 ╔═══════════════════════════════════════════════════╗
 ║                                                   ║
@@ -293,6 +305,11 @@ const startServer = async () => {
 ║                                                   ║
 ╚═══════════════════════════════════════════════════╝
       `);
+
+      if (primaryNetworkUrl) {
+        console.log(`\nLAN access: ${primaryNetworkUrl}`);
+        console.log(`API on phone: ${primaryNetworkUrl}/api`);
+      }
     });
 
     // Handle server errors
