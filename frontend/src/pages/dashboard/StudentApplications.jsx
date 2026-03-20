@@ -68,19 +68,19 @@ const StudentApplications = () => {
         return (
             <div key={application._id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden relative">
                 {/* Header Section */}
-                <div className="bg-gray-50/80 border-b border-gray-100 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="text-sm font-bold text-gray-500 bg-white border px-3 py-1 rounded">
+                <div className="bg-gray-50/80 border-b border-gray-100 px-4 sm:px-6 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
+                        <div className="w-fit text-xs sm:text-sm font-bold text-gray-500 bg-white border px-2.5 sm:px-3 py-1 rounded">
                             Application {appNumber}
                         </div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-semibold text-gray-500 min-w-0">
                             <span>{applicationNo}</span>
                             <span className="text-gray-300">•</span>
                             <span>Applied: {new Date(createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
                         </div>
                     </div>
                     <div>
-                        <span className={`text-xs font-black px-3 py-1 rounded-full border uppercase tracking-wider ${isCancelled ? 'bg-red-50 text-red-600 border-red-200' :
+                        <span className={`text-[10px] sm:text-xs font-black px-3 py-1 rounded-full border uppercase tracking-wider ${isCancelled ? 'bg-red-50 text-red-600 border-red-200' :
                             stage === 'Arrival' ? 'bg-green-50 text-green-700 border-green-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                             }`}>
                             {isCancelled ? 'Cancelled' : stage}
@@ -89,55 +89,55 @@ const StudentApplications = () => {
                 </div>
 
                 {/* Main Body */}
-                <div className="p-6">
+                <div className="p-4 sm:p-6">
                     {/* Top Row: University & Program Overview */}
-                    <div className="flex flex-col md:flex-row gap-6 mb-8">
+                    <div className="flex flex-col md:flex-row gap-4 sm:gap-6 mb-6 sm:mb-8">
                         <div className="flex-1 flex gap-4 items-start">
-                            <div className="h-12 w-12 bg-indigo-50 rounded-lg flex items-center justify-center text-indigo-600 border border-indigo-100 shrink-0">
-                                <Building2 size={24} />
+                            <div className="h-10 w-10 sm:h-12 sm:w-12 bg-indigo-50 rounded-lg flex items-center justify-center text-indigo-600 border border-indigo-100 shrink-0">
+                                <Building2 size={20} className="sm:w-6 sm:h-6" />
                             </div>
-                            <div>
-                                <h2 className="text-xl font-bold text-gray-900 leading-tight mb-1">
+                            <div className="min-w-0">
+                                <h2 className="text-base sm:text-xl font-bold text-gray-900 leading-tight mb-1">
                                     {program?.programName || program?.program_name || program?.course_name || 'Unknown Program'}
                                 </h2>
-                                <h3 className="text-sm font-medium text-gray-600 mb-1">
+                                <h3 className="text-xs sm:text-sm font-medium text-gray-600 mb-1 break-words">
                                     {program?.universityName}
                                 </h3>
-                                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-gray-500">
                                     <Globe size={12} className="text-indigo-500" />
                                     {program?.countryName}
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-4 md:gap-8 md:justify-end shrink-0">
-                            <div className="flex flex-col items-start gap-1">
+                        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6 md:justify-end shrink-0 w-full md:w-auto">
+                            <div className="flex flex-col items-start gap-1 min-w-0">
                                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Level</span>
-                                <span className="text-sm font-semibold text-gray-800 flex items-center gap-1 "><GraduationCap size={14} className="text-gray-400" /> {program?.level || 'N/A'}</span>
+                                <span className="text-xs sm:text-sm font-semibold text-gray-800 flex items-center gap-1"><GraduationCap size={14} className="text-gray-400 shrink-0" /> <span className="truncate">{program?.level || 'N/A'}</span></span>
                             </div>
-                            <div className="flex flex-col items-start gap-1">
+                            <div className="flex flex-col items-start gap-1 min-w-0">
                                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Duration</span>
-                                <span className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Clock size={14} className="text-gray-400" /> {program?.duration || 'N/A'}</span>
+                                <span className="text-xs sm:text-sm font-semibold text-gray-800 flex items-center gap-1"><Clock size={14} className="text-gray-400 shrink-0" /> <span className="truncate">{program?.duration || 'N/A'}</span></span>
                             </div>
-                            <div className="flex flex-col items-start gap-1">
+                            <div className="flex flex-col items-start gap-1 min-w-0">
                                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Fee</span>
-                                <span className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Banknote size={14} className="text-gray-400" /> {program?.tuitionFee || program?.fae || program?.fee || 'N/A'}</span>
+                                <span className="text-xs sm:text-sm font-semibold text-gray-800 flex items-center gap-1"><Banknote size={14} className="text-gray-400 shrink-0" /> <span className="truncate">{program?.tuitionFee || program?.fae || program?.fee || 'N/A'}</span></span>
                             </div>
-                            <div className="flex flex-col items-start gap-1">
+                            <div className="flex flex-col items-start gap-1 min-w-0">
                                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Intakes</span>
-                                <span className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Calendar size={14} className="text-gray-400" /> {program?.intake || 'N/A'}</span>
+                                <span className="text-xs sm:text-sm font-semibold text-gray-800 flex items-center gap-1"><Calendar size={14} className="text-gray-400 shrink-0" /> <span className="truncate">{program?.intake || 'N/A'}</span></span>
                             </div>
                         </div>
                     </div>
 
                     {/* Application Progress Bar */}
-                    <div className="bg-gray-50/50 rounded-lg p-5 border border-gray-100">
-                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                    <div className="bg-gray-50/50 rounded-lg p-3 sm:p-5 border border-gray-100">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 sm:mb-6 gap-3 sm:gap-4">
                             <h4 className="text-xs font-black text-gray-500 uppercase tracking-widest flex items-center gap-2">
                                 <Activity size={14} className="text-gray-400" /> Application Progress
                             </h4>
 
-                            <div className="flex items-center gap-4 text-xs font-semibold">
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-semibold">
                                 <span className="flex items-center gap-1 text-gray-500"><CreditCard size={14} /> Payment:</span>
                                 <span className={`px-2 py-0.5 rounded border uppercase ${getPaymentColor(paymentStatus)}`}>
                                     {paymentStatus || 'Unpaid'}
@@ -197,7 +197,7 @@ const StudentApplications = () => {
                         </div>
 
                         {!isCancelled && currentStage && currentStage.subStages?.length > 0 && (
-                            <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col md:flex-row md:items-center gap-4">
+                            <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col md:flex-row md:items-center gap-3 sm:gap-4">
                                 <div className="flex items-center gap-2 text-[11px] font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
                                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                                     Sub-stages for {currentStage.name}
@@ -209,7 +209,7 @@ const StudentApplications = () => {
                                         const subStatus = activeSubIdx === -1 ? 'pending' : activeSubIdx > si ? 'completed' : activeSubIdx === si ? 'active' : 'pending';
 
                                         return (
-                                            <div key={sub._id} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-[10px] font-bold transition-all ${subStatus === 'active' ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm' :
+                                            <div key={sub._id} className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md border text-[10px] font-bold transition-all ${subStatus === 'active' ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm' :
                                                 subStatus === 'completed' ? 'bg-indigo-50 border-indigo-100 text-indigo-500' :
                                                     'bg-white border-gray-200 text-gray-400'
                                                 }`}>
@@ -239,7 +239,7 @@ const StudentApplications = () => {
     }
 
     return (
-        <div className="max-w-7xl mx-auto space-y-6 pb-12">
+        <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-8 sm:pb-12">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -247,14 +247,14 @@ const StudentApplications = () => {
                 ]}
             />
 
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800">My Applications</h1>
-                    <p className="text-gray-500 text-sm mt-1">Track the status and progress of your university applications.</p>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">My Applications</h1>
+                    <p className="text-gray-500 text-xs sm:text-sm mt-1">Track the status and progress of your university applications.</p>
                 </div>
-                <div className="bg-white px-4 py-2 border border-gray-200 rounded-lg shadow-sm flex items-center gap-2">
-                    <span className="text-sm text-gray-500 font-medium">Total Applications:</span>
-                    <span className="text-lg font-bold text-indigo-600">{applications.length}</span>
+                <div className="w-full md:w-auto bg-white px-4 py-2 border border-gray-200 rounded-lg shadow-sm flex items-center justify-between md:justify-start gap-2">
+                    <span className="text-xs sm:text-sm text-gray-500 font-medium">Total Applications:</span>
+                    <span className="text-base sm:text-lg font-bold text-indigo-600">{applications.length}</span>
                 </div>
             </div>
 
@@ -272,19 +272,19 @@ const StudentApplications = () => {
                     </div>
                     <h3 className="text-xl font-semibold text-gray-800">No Applications Yet</h3>
                     <p className="text-gray-500 mt-2 mb-6">You haven't applied to any programs yet.</p>
-                    <Link to="/program-finder" className="inline-flex items-center px-6 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium">
+                    <Link to="/search-and-apply" className="inline-flex items-center px-6 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium">
                         Explore Programs
                         <ArrowRight className="w-4 h-4 ml-2" />
                     </Link>
                 </div>
             ) : (
-                <div className="space-y-12">
+                <div className="space-y-8 sm:space-y-12">
                     {/* Active Applications Section */}
                     {applications.some(a => (a.paymentStatus || '').toLowerCase() === 'paid') && (
-                        <div className="space-y-6">
+                        <div className="space-y-4 sm:space-y-6">
                             <div className="flex items-center gap-3 mb-2">
                                 <div className="h-6 w-1 bg-indigo-600 rounded-full"></div>
-                                <h2 className="text-sm font-black text-slate-800 uppercase tracking-widest">Active Application</h2>
+                                <h2 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-widest">Active Application</h2>
                             </div>
                             {applications
                                 .filter(a => (a.paymentStatus || '').toLowerCase() === 'paid')
@@ -297,10 +297,10 @@ const StudentApplications = () => {
 
                     {/* Application History Section */}
                     {applications.some(a => (a.paymentStatus || '').toLowerCase() !== 'paid') && (
-                        <div className="space-y-6">
+                        <div className="space-y-4 sm:space-y-6">
                             <div className="flex items-center gap-3 mb-2">
                                 <div className="h-6 w-1 bg-slate-400 rounded-full"></div>
-                                <h2 className="text-sm font-black text-slate-500 uppercase tracking-widest">Application History</h2>
+                                <h2 className="text-xs sm:text-sm font-black text-slate-500 uppercase tracking-widest">Application History</h2>
                             </div>
                             {applications
                                 .filter(a => (a.paymentStatus || '').toLowerCase() !== 'paid')

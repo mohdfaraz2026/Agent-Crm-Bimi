@@ -285,6 +285,16 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
   const [referrerName, setReferrerName] = useState("");
   const [referrerRole, setReferrerRole] = useState("");
 
+  // Ensure profile page always opens from top when navigated from dashboard cards/buttons
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+
+    const dashboardScrollRoot = document.querySelector('.h-screen.overflow-x-hidden.overflow-y-auto');
+    if (dashboardScrollRoot) {
+      dashboardScrollRoot.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, []);
+
   // Fetch student data on component mount
   useEffect(() => {
     fetchStudentData();
@@ -628,7 +638,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
         </div>
       </div>
       {/* Top Section - Navigation Pills (Sticky Navigation with Card Styling) */}
-      <div className="sticky top-[45px] z-40 py-4 transition-all">
+      <div className="sticky top-14 md:top-[45px] z-40 py-3 md:py-4 transition-all">
         <div className="max-w-7xl mx-auto px-4 md:px-8">
 
           {/* Card same rahega md+ pe */}
@@ -636,7 +646,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
       bg-white rounded-lg shadow-md border border-gray-100
       animate-in fade-in slide-in-from-top-4 duration-500
       
-      p-3 md:p-5
+      p-2.5 md:p-5
     ">
 
             <div className="
@@ -712,7 +722,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Left Column - Profile Card */}
           <div ref={profileRef} className="lg:w-1/3 xl:w-1/4 scroll-mt-40">
-            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden sticky top-36">
+            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden lg:sticky lg:top-36">
               <div className="h-24 bg-gradient-to-r from-blue-700 to-blue-900"></div>
               <div className="px-6 pb-8">
                 <div className="relative flex justify-center -mt-12 mb-4">
@@ -752,26 +762,26 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                   <h2 className="text-xl font-bold text-gray-900">
                     {studentData.firstName} {studentData.lastName}
                   </h2>
-                  <p className="text-gray-500 text-sm overflow-hidden text-ellipsis whitespace-nowrap">{studentData.email}</p>
+                  <p className="text-gray-500 text-sm break-all">{studentData.email}</p>
                   <div className="mt-4 inline-flex items-center px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">
                     {explicitId ? 'My Student Profile' : 'Portal Student'}
                   </div>
                 </div>
 
                 <div className="mt-8 space-y-4">
-                  <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-3">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-sm border-b border-gray-50 pb-3">
                     <span className="text-gray-500 flex items-center gap-2">
                       <Phone className="w-3.5 h-3.5" /> Phone
                     </span>
-                    <span className="text-gray-900 font-medium font-mono">+{studentData.c_code} {studentData.mobile}</span>
+                    <span className="text-gray-900 font-medium font-mono break-all">+{studentData.c_code} {studentData.mobile}</span>
                   </div>
-                  <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-3">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-sm border-b border-gray-50 pb-3">
                     <span className="text-gray-500 flex items-center gap-2">
                       <User className="w-3.5 h-3.5" /> Gender
                     </span>
                     <span className="text-gray-900 font-medium">{studentData.gender}</span>
                   </div>
-                  <div className="flex justify-between items-center text-sm">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-sm">
                     <span className="text-gray-500 flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5" /> DOB
                     </span>
@@ -844,14 +854,14 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           {/* Right Column - Main Details Content */}
           <div className="lg:w-2/3 xl:w-3/4 space-y-8 pb-20">
             {/* General Information */}
-            <div id="general" ref={generalRef} className="scroll-mt-40">
+            <div id="general" ref={generalRef} className="scroll-mt-36 md:scroll-mt-40">
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                <div className="bg-gray-50 px-8 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <User className="text-blue-600 w-5 h-5" /> Personal Details
                   </h3>
                 </div>
-                <div className="p-8">
+                <div className="p-4 sm:p-8">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <EditableField
                       label="First Name"
@@ -999,7 +1009,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     </div>
                   </div>
 
-                  <div className="mt-10 pt-6 border-t border-gray-100 bg-gray-50/30 -mx-8 px-8 pb-4 rounded-b-2xl">
+                  <div className="mt-10 pt-6 border-t border-gray-100 bg-gray-50/30 -mx-4 sm:-mx-8 px-4 sm:px-8 pb-4 rounded-b-2xl">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-center sm:text-left">
                       <div>
                         <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Status</label>
@@ -1019,14 +1029,14 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
             </div>
 
             {/* Education History */}
-            <div id="education" ref={educationRef} className="scroll-mt-40">
+            <div id="education" ref={educationRef} className="scroll-mt-36 md:scroll-mt-40">
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                <div className="bg-gray-50 px-8 py-4 border-b border-gray-100">
+                <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <GraduationCap className="text-blue-600 w-5 h-5" /> Academic Summary
                   </h3>
                 </div>
-                <div className="p-8">
+                <div className="p-4 sm:p-8">
                   {studentData.academicLevel || studentData.highestLevel || isEditing ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       <EditableField
@@ -1075,14 +1085,14 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
             </div>
 
             {/* Test Scores */}
-            <div id="testScores" ref={testScoresRef} className="scroll-mt-40">
+            <div id="testScores" ref={testScoresRef} className="scroll-mt-36 md:scroll-mt-40">
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                <div className="bg-gray-50 px-8 py-4 border-b border-gray-100">
+                <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <MessageSquare className="text-blue-600 w-5 h-5" /> Proficiency Test Scores
                   </h3>
                 </div>
-                <div className="p-8">
+                <div className="p-4 sm:p-8">
                   {studentData.examType || isEditing ? (
                     <div className="space-y-8">
                       <div className="flex flex-wrap items-center gap-4">
@@ -1168,14 +1178,14 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
             </div>
 
             {/* Background Information */}
-            <div id="backgroundInfo" ref={backgroundRef} className="scroll-mt-40">
+            <div id="backgroundInfo" ref={backgroundRef} className="scroll-mt-36 md:scroll-mt-40">
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                <div className="bg-gray-50 px-8 py-4 border-b border-gray-100">
+                <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <FileText className="text-blue-600 w-5 h-5" /> Background & Visa History
                   </h3>
                 </div>
-                <div className="p-8 space-y-8">
+                <div className="p-4 sm:p-8 space-y-8">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100 flex flex-col h-full">
                       <h5 className="flex items-center gap-2 text-sm font-bold text-gray-900 mb-4">
@@ -1241,9 +1251,9 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
             </div>
 
             {/* Upload Documents (Parity with Agent Module) */}
-            <div id="uploadDocs" ref={uploadRef} className="scroll-mt-40">
+            <div id="uploadDocs" ref={uploadRef} className="scroll-mt-36 md:scroll-mt-40">
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                <div className="bg-gray-50 px-8 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                     <FileText className="text-blue-600 w-5 h-5" /> Document Verification Vault
                   </h3>
@@ -1253,7 +1263,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     </span>
                   )}
                 </div>
-                <div className="p-8">
+                <div className="p-4 sm:p-8">
                   <StudentDocumentUpload
                     student={{ ...studentData, id, _id: id }}
                     onUploadSuccess={fetchStudentData}

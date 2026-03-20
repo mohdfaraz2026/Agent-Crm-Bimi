@@ -1194,7 +1194,7 @@ const PublicStudentRegistration = () => {
                 )}
 
                 {/* Progress Steps */}
-                <div className="bg-white/80 backdrop-blur-md rounded-2xl md:rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 mb-8 border border-white/50 overflow-x-auto">
+                <div className="bg-white/80 backdrop-blur-md rounded-2xl md:rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-3 sm:p-5 md:p-6 mb-6 md:mb-8 border border-white/50 overflow-x-auto">
                     <div className="flex items-center justify-between min-w-[300px] md:min-w-0">
                         {steps.map((step, index) => (
                             <React.Fragment key={step.number}>
@@ -1207,7 +1207,7 @@ const PublicStudentRegistration = () => {
                                         }`}>
                                         {currentStep > step.number ? <Check size={20} /> : <step.icon size={currentStep === step.number ? 24 : 20} />}
                                     </div>
-                                    <span className={`text-[10px] md:text-xs mt-3 font-black uppercase tracking-widest whitespace-nowrap transition-colors duration-300 ${currentStep === step.number ? 'text-indigo-600' : 'text-gray-400'
+                                    <span className={`text-[9px] sm:text-[10px] md:text-xs mt-2 sm:mt-3 font-black uppercase tracking-wide md:tracking-widest whitespace-nowrap text-center leading-tight transition-colors duration-300 ${currentStep === step.number ? 'text-indigo-600' : 'text-gray-400'
                                         }`}>
                                         {step.title}
                                     </span>
@@ -1223,19 +1223,19 @@ const PublicStudentRegistration = () => {
 
                 {/* Form Content */}
                 <div className="bg-white rounded-2xl md:rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.1)] overflow-hidden border border-gray-100 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-                    <div className="p-6 md:p-12">
+                    <div className="p-4 sm:p-6 md:p-12">
                         {/* Step 1: Personal Information */}
                         {currentStep === 1 && (
                             <div ref={generalRef}>
                                 <div className="space-y-6">
-                                    <div className="mb-10">
-                                        <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
-                                            <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
-                                                <User size={28} />
+                                    <div className="mb-6 sm:mb-10">
+                                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
+                                            <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
+                                                <User size={24} className="sm:w-7 sm:h-7" />
                                             </div>
                                             Personal Information
                                         </h3>
-                                        <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 1: Fill in your personal and passport details</p>
+                                        <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 1: Fill in your passport details</p>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
@@ -1575,14 +1575,14 @@ const PublicStudentRegistration = () => {
                         {/* Step 2: Education - Will continue in next message due to length */}
                         {currentStep === 2 && (
                             <div ref={educationRef}>
-                                <div className="mb-10">
-                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
-                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
-                                            <GraduationCap size={28} />
+                                <div className="mb-6 sm:mb-10">
+                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
+                                            <GraduationCap size={24} className="sm:w-7 sm:h-7" />
                                         </div>
                                         Education History
                                     </h3>
-                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 2: Provide your education details</p>
+                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 2: Provide your education details</p>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     {/* Similar fields as CreateStudent form */}
@@ -1663,17 +1663,17 @@ const PublicStudentRegistration = () => {
                         {/* Step 3: Test Scores */}
                         {currentStep === 3 && (
                             <div ref={testScoresRef}>
-                                <div className="mb-10">
-                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
-                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
-                                            <FileText size={28} />
+                                <div className="mb-6 sm:mb-10">
+                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
+                                            <FileText size={24} className="sm:w-7 sm:h-7" />
                                         </div>
                                         Test Scores
                                     </h3>
-                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 3: Enter English proficiency exam scores</p>
+                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 3: Enter English proficiency exam scores</p>
                                 </div>
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-                                    <div className="col-span-2 md:col-span-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+                                    <div className="sm:col-span-1 md:col-span-1">
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
                                             English Exam Type
                                         </label>
@@ -1692,7 +1692,7 @@ const PublicStudentRegistration = () => {
                                         {errors.exam_type && <p className="text-red-500 text-xs mt-1">{errors.exam_type}</p>}
                                     </div>
 
-                                    <div className="col-span-2 md:col-span-2">
+                                    <div className="sm:col-span-2 md:col-span-2">
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
                                             Exam Date
                                         </label>
@@ -1768,7 +1768,7 @@ const PublicStudentRegistration = () => {
                                         {errors.speaking_score && <p className="text-red-500 text-xs mt-1">{errors.speaking_score}</p>}
                                     </div>
 
-                                    <div className="col-span-2 md:col-span-2">
+                                    <div className="sm:col-span-2 md:col-span-2">
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
                                             Overall Score
                                         </label>
@@ -1790,14 +1790,14 @@ const PublicStudentRegistration = () => {
                         {/* Step 4: Background */}
                         {currentStep === 4 && (
                             <div ref={backgroundRef}>
-                                <div className="mb-10">
-                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
-                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
-                                            <Info size={28} />
+                                <div className="mb-6 sm:mb-10">
+                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
+                                            <Info size={24} className="sm:w-7 sm:h-7" />
                                         </div>
                                         Background Information
                                     </h3>
-                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 4: Provide additional background details</p>
+                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 4: Provide additional background details</p>
                                 </div>
                                 <div className="space-y-6">
                                     <div>
@@ -1854,14 +1854,14 @@ const PublicStudentRegistration = () => {
                         {/* Step 5: Documents */}
                         {currentStep === 5 && (
                             <div ref={documentsRef}>
-                                <div className="mb-10">
-                                    <h3 className="text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
-                                        <div className="bg-indigo-50 p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200">
-                                            <UploadCloud size={28} />
+                                <div className="mb-6 sm:mb-10">
+                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
+                                        <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
+                                            <UploadCloud size={24} className="sm:w-7 sm:h-7" />
                                         </div>
                                         Documents Upload
                                     </h3>
-                                    <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-4 opacity-70">Step 5: Upload required documents and ID proof</p>
+                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 5: Upload required documents and ID proof</p>
                                 </div>
 
                                 {/* ID Details Section Removed */}

@@ -1,5 +1,5 @@
 export const AUTHORIZATION_LETTER_TEMPLATE_NAME = 'Authorization Letter';
-export const AUTHORIZATION_LETTER_FRAME_SRC = '/public/docs/auth-letter/frame.png';
+export const AUTHORIZATION_LETTER_FRAME_SRC = '/docs/auth-letter/frame.png';
 export const DEFAULT_TEMPLATE_FONT_COLOR = '#1a3a6e';
 export const DEFAULT_LAYOUT = {
     padding: { top: 75, right: 70, bottom: 50, left: 78 },
