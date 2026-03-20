@@ -153,12 +153,88 @@ const StudentList = () => {
     };
 
     const handleCopyLink = async () => {
+        if (!generatedLink) {
+            toast.error('No registration link found to copy');
+            return;
+        }
+
+        const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+        const legacyCopy = (text) => {
+            const input = document.createElement('input');
+            input.value = text;
+            input.setAttribute('readonly', '');
+            input.style.position = 'fixed';
+            input.style.top = '0';
+            input.style.left = '-9999px';
+            input.style.opacity = '0';
+            document.body.appendChild(input);
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, input.value.length);
+
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (copyErr) {
+                copied = false;
+            }
+
+            document.body.removeChild(input);
+            return copied;
+        };
+
         try {
-            await navigator.clipboard.writeText(generatedLink);
+            if (isMobileDevice) {
+                const copied = legacyCopy(generatedLink);
+                if (copied) {
+                    setLinkCopied(true);
+                    toast.success('Registration link copied!');
+                    setShowLinkDialog(false);
+                    setTimeout(() => setLinkCopied(false), 2000);
+                    return;
+                }
+            }
+
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(generatedLink);
+            } else {
+                throw new Error('Clipboard API unavailable');
+            }
             setLinkCopied(true);
+            toast.success('Registration link copied!');
+            setShowLinkDialog(false);
             setTimeout(() => setLinkCopied(false), 2000);
         } catch (err) {
-            console.error('Failed to copy:', err);
+            try {
+                const copied = legacyCopy(generatedLink);
+
+                if (copied) {
+                    setLinkCopied(true);
+                    toast.success('Registration link copied!');
+                    setShowLinkDialog(false);
+                    setTimeout(() => setLinkCopied(false), 2000);
+                } else {
+                    throw new Error('Fallback copy failed');
+                }
+            } catch (fallbackErr) {
+                console.error('Failed to copy:', err, fallbackErr);
+                if (navigator.share) {
+                    try {
+                        await navigator.share({
+                            title: 'Student Registration Link',
+                            text: 'Use this link to register:',
+                            url: generatedLink,
+                        });
+                        toast.success('Share sheet opened. You can copy the link from there.');
+                        return;
+                    } catch (shareErr) {
+                        console.error('Share API failed:', shareErr);
+                    }
+                }
+                window.prompt('Copy this registration link:', generatedLink);
+                toast.info('Clipboard blocked on this device. Long-press the link box to copy.');
+            }
         }
     };
 
@@ -364,13 +440,20 @@ const StudentList = () => {
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="my-4 p-4 bg-gray-100 rounded-lg border border-gray-300">
-                        <p className="text-sm text-gray-700 break-all font-mono">{generatedLink}</p>
+                        <textarea
+                            readOnly
+                            value={generatedLink}
+                            onFocus={(e) => e.target.select()}
+                            onClick={(e) => e.target.select()}
+                            className="w-full text-sm text-gray-700 font-mono bg-transparent resize-none outline-none min-h-[72px]"
+                        />
                     </div>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setShowLinkDialog(false)}>Close</AlertDialogCancel>
-                        <AlertDialogAction
+                        <button
+                            type="button"
                             onClick={handleCopyLink}
-                            className="bg-indigo-600 hover:bg-indigo-700 flex items-center gap-2"
+                            className="inline-flex h-10 items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 transition-colors"
                         >
                             {linkCopied ? (
                                 <>
@@ -383,7 +466,7 @@ const StudentList = () => {
                                     Copy Link
                                 </>
                             )}
-                        </AlertDialogAction>
+                        </button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

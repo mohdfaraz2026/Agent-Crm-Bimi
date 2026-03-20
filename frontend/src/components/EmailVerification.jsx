@@ -121,8 +121,8 @@ const EmailVerification = ({ email, onVerified }) => {
     if (step === 'verified') {
         return (
             <div className="bg-green-50 border-2 border-green-500 rounded-lg p-4 mt-4">
-                <div className="flex items-center gap-3 text-green-700">
-                    <FiCheckCircle size={24} />
+                <div className="flex items-start sm:items-center gap-3 text-green-700">
+                    <FiCheckCircle size={24} className="shrink-0 mt-0.5 sm:mt-0" />
                     <div>
                         <h3 className="font-semibold">Email Verified!</h3>
                         <p className="text-sm">You can now proceed with registration</p>
@@ -135,17 +135,18 @@ const EmailVerification = ({ email, onVerified }) => {
     return (
         <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4 sm:p-6 mt-4">
             <div className="flex items-start gap-3 mb-4">
-                <FiMail className="text-blue-600 mt-1" size={20} />
+                <FiMail className="text-blue-600 mt-1 shrink-0" size={20} />
                 <div className="flex-1">
                     <h3 className="font-semibold text-blue-900 mb-1">
                         Email Verification Required
                     </h3>
-                    <p className="text-sm text-blue-700 flex items-center gap-2">
-                        We'll send a 6-digit code to <strong>{email}</strong>
+                    <p className="text-sm text-blue-700 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                        <span>We'll send a 6-digit code to</span>
+                        <strong className="break-all">{email}</strong>
                         {step === 'otp_sent' && (
                             <button
                                 onClick={() => setStep('initial')}
-                                className="text-indigo-600 hover:text-indigo-800 text-xs font-bold underline ml-1"
+                                className="text-indigo-600 hover:text-indigo-800 text-xs font-bold underline sm:ml-1 self-start"
                             >
                                 Change
                             </button>
@@ -204,16 +205,16 @@ const EmailVerification = ({ email, onVerified }) => {
 
             {/* Success Message */}
             {success && (
-                <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700 flex items-center gap-2">
-                    <FiCheckCircle />
+                <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700 flex items-start gap-2">
+                    <FiCheckCircle className="mt-0.5 shrink-0" />
                     {success}
                 </div>
             )}
 
             {/* Error Message */}
             {error && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-center gap-2">
-                    <FiAlertCircle />
+                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-start gap-2">
+                    <FiAlertCircle className="mt-0.5 shrink-0" />
                     {error}
                 </div>
             )}

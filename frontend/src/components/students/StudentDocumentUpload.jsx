@@ -176,6 +176,12 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
         if (!deleteConfirm) return;
 
         try {
+            if (isStudent && !isManualMode) {
+                toast.error('Students are not allowed to delete documents.');
+                setDeleteConfirm(null);
+                return;
+            }
+
             if (isManualMode) {
                 // Client-side delete
                 const updated = pendingDocs.filter(d => (d.key || d.label) !== deleteConfirm);
@@ -381,7 +387,7 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
                                             <Download className="w-4 h-4" />
                                         </a>
                                     )}
-                                    {(isAdmin || isStudent || isManualMode) && (
+                                    {(isAdmin || isManualMode) && (
                                         <button onClick={() => setDeleteConfirm(key)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete">
                                             <Trash2 className="w-4 h-4" />
                                         </button>

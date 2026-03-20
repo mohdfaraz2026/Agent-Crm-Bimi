@@ -24,6 +24,7 @@ const StudentForm = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { user } = useSelector((state) => state.auth);
+  const isFastTrackRole = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT].includes(user?.role);
 
   // Use custom hook for countries and phone codes
   const { countries: countriesData, phoneCodes: phoneCode, loading: countriesLoading } = useCountries();
@@ -187,6 +188,18 @@ const StudentForm = () => {
       case 'mobile':
         error = validateMobile(value);
         break;
+      case 'city':
+        error = validateRequired(value, 'City');
+        break;
+      case 'state':
+        error = validateRequired(value, 'State/Province');
+        break;
+      case 'country':
+        error = validateRequired(value, 'Country');
+        break;
+      case 'zipcode':
+        error = validateRequired(value, 'Postal/Zip code');
+        break;
       case 'dob':
         error = validateDate(value, { past: true, label: 'Date of Birth' });
         if (!error && value) {
@@ -258,7 +271,7 @@ const StudentForm = () => {
         break;
       // Optional fields that might need validation if provided
       case 'passport_number':
-        error = validateRequired(value, 'Passport Number');
+        error = '';
         break;
       default:
         break;
@@ -301,12 +314,19 @@ const StudentForm = () => {
 
   const validateStep = (step) => {
     const newErrors = {};
-    const stepFields = {
-      1: ['firstName', 'lastName', 'email', 'mobile', 'dob', 'passport_expiry'],
-      2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
-      3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'],
-      4: ['visa_refusal', 'study_permit']
-    };
+    const stepFields = isFastTrackRole
+      ? {
+        1: ['firstName', 'lastName', 'email', 'mobile', 'city', 'state', 'country', 'zipcode'],
+        2: [],
+        3: [],
+        4: []
+      }
+      : {
+        1: ['firstName', 'lastName', 'email', 'mobile', 'dob', 'passport_expiry'],
+        2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
+        3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'],
+        4: ['visa_refusal', 'study_permit']
+      };
 
     const fieldsToCheck = stepFields[step] || [];
 
@@ -716,46 +736,51 @@ const StudentForm = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">City <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="city"
                     placeholder="Enter city"
                     value={formData.city}
                     onChange={handleChange}
-                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.city ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                   />
+                  {errors.city && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.city}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">State/Province</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">State/Province <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="state"
                     placeholder="Enter state"
                     value={formData.state}
                     onChange={handleChange}
-                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.state ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                   />
+                  {errors.state && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.state}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Country</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Country <span className="text-red-500">*</span></label>
                   <SearchableSelect
                     options={countriesData.map(c => ({ label: c.name, value: c.name }))}
                     value={formData.country}
                     onChange={(val) => handleChange({ target: { name: 'country', value: val } })}
                     placeholder="Select country"
+                    className={errors.country ? 'border-red-500 rounded-lg' : ''}
                   />
+                  {errors.country && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.country}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Postal/Zip Code</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Postal/Zip Code <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="zipcode"
                     placeholder="Enter postal code"
                     value={formData.zipcode}
                     onChange={handleChange}
-                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.zipcode ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                   />
+                  {errors.zipcode && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.zipcode}</p>}
                 </div>
               </div>
             </div>

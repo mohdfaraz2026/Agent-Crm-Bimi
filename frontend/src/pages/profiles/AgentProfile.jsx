@@ -422,7 +422,7 @@ const AgentProfile = () => {
                 )}
 
                 {/* Left Sidebar Card */}
-                <div ref={sectionRefs.overview} className="lg:col-span-4 sticky top-20 w-full space-y-6">
+                <div ref={sectionRefs.overview} className="lg:col-span-4 lg:sticky lg:top-20 w-full space-y-6">
                     <div className="bg-white rounded-2xl shadow-2xl shadow-gray-200/50 border border-gray-100 overflow-hidden w-full">
                         <div className="h-32 bg-gradient-to-br from-blue-600 to-indigo-700 relative">
                             <div className="absolute inset-0 bg-white/10 backdrop-blur-[1px]"></div>
