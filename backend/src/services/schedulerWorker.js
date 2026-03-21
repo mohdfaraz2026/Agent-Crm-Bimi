@@ -2,16 +2,12 @@ const {
     EmailSchedule, 
     EmailHistory, 
     Agent, 
-    AgentUniversityAssignment, 
-    UniversityProgram, 
     Brochure, 
     CommissionDocument,
     Leaflet,
     Setting
 } = require('../models');
 const { sendCustomEmail } = require('../utils/emailService');
-const path = require('path');
-const fs = require('fs');
 
 /**
  * Helper to get the full public URL of an asset
@@ -25,9 +21,6 @@ const getFullUrl = (relativeUrl) => {
     const path = relativeUrl.startsWith('/') ? relativeUrl : `/${relativeUrl}`;
     return `${baseUrl}${path}`;
 };
-
-const isMultipleUniversityEnabled = () =>
-    (process.env.MULTIPLE_UNIVERSITY || '').toString().trim().toLowerCase() === 'true';
 
 /**
  * Gather resource links for a specific agent, grouped by Country > University > Category
@@ -83,6 +76,98 @@ const gatherAttachments = async (agentId, options) => {
     };
 };
 
+const escapeHtml = (value = '') =>
+    String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+const buildResourceCardHtml = (groupedResources, loginUrl) => {
+    const sectionMap = {
+        brochure: { label: 'BROCHURES', icon: '📄', docs: [] },
+        commission: { label: 'COMMISSIONS', icon: '💲', docs: [] }, 
+        leaflet: { label: 'LEAFLETS', icon: '🖻', docs: [] }
+    };
+
+    const resolveSectionKey = (categoryName = '') => {
+        const normalized = categoryName.toLowerCase();
+        if (normalized.includes('commission')) return 'commission';
+        if (normalized.includes('leaflet')) return 'leaflet';
+        return 'brochure';
+    };
+
+    Object.entries(groupedResources).forEach(([countryName, universities]) => {
+        Object.entries(universities).forEach(([universityName, categories]) => {
+            Object.entries(categories).forEach(([categoryName, docs]) => {
+                const sectionKey = resolveSectionKey(categoryName);
+                docs.forEach(doc => {
+                    sectionMap[sectionKey].docs.push({
+                        ...doc,
+                        country: countryName,
+                        university: universityName,
+                        categoryName
+                    });
+                });
+            });
+        });
+    });
+
+    const categorySections = Object.values(sectionMap)
+        .filter(section => section.docs.length > 0)
+        .map(section => `
+        <div class="resource-section">
+            <div class="section-subheader">${section.label} (${section.docs.length})</div>
+            <div class="resource-list">
+            ${section.docs.map(doc => {
+                const title = escapeHtml(doc.title || 'Document');
+                const metadataParts = [];
+                if (doc.university && doc.university !== 'General Resources') metadataParts.push(escapeHtml(doc.university));
+                if (doc.country && doc.country !== 'Other') metadataParts.push(escapeHtml(doc.country));
+                const metadata = metadataParts.join(' • ');
+                const href = doc.url || '#';
+
+                return `
+                    <table class="resource-item-table" width="94%" align="center" cellpadding="0" cellspacing="0" border="0" role="presentation">
+                        <tr>
+                            <td class="item-icon-cell" width="44">
+                                <span class="item-icon">${section.icon}</span>
+                            </td>
+                            <td class="item-content-cell">
+                                <div class="item-text">${title}</div>
+                                ${metadata ? `<div class="item-meta">${metadata}</div>` : ''}
+                            </td>
+                            <td class="item-action-cell" width="36">
+                                <a href="${href}" target="_blank" rel="noopener noreferrer" class="item-eye-link" aria-label="View document">&#128065;&#65038;</a>
+                            </td>
+                        </tr>
+                    </table>
+                `;
+            }).join('')}
+            </div>
+        </div>
+    `).join('');
+
+    const emptySection = `
+        <div class="resource-section">
+            <div class="section-subheader">IMPORTANT RESOURCES (0)</div>
+            <div class="item-meta" style="margin: 0; color: #555;">No documents are available right now.</div>
+        </div>
+    `;
+
+    return `
+        <div class="resources-card">
+            <div class="card-header">IMPORTANT RESOURCES</div>
+            ${categorySections || emptySection}
+            <div class="action-button-container">
+                <a href="${loginUrl}" class="login-button">LOGIN TO YOUR PORTAL →</a>
+            </div>
+        </div>
+        <div class="footer-text">Access all your resources and brochures anytime from the partner dashboard.</div>
+    `;
+};
+
 /**
  * Process a single email schedule
  */
@@ -129,156 +214,33 @@ const processSchedule = async (schedule) => {
                     leafletIds: schedule.leaflets
                 });
 
-                const isMultiUni = isMultipleUniversityEnabled();
+                const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+                const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?role=AGENT`;
+                const defaultBodyText = 'We are pleased to share the latest updates regarding the universities assigned to your agency. Below is the list of universities with their respective details attached for your reference.';
 
-                // 3. Generate Resource Center HTML (Premium Layout)
-                let resourceCenterHtml = '';
-                if (resources.totalDocs > 0) {
-                    resourceCenterHtml = `
-                        <!-- Stats Row (Commented out temporarily) -->
-                        <p style="font-size:11px; color:#a5b4fc; font-weight:900; text-transform:uppercase; margin:25px 0 15px 5px; letter-spacing:0.1em;">🗂️ Important Resources</p>
-                    `;
+                const emailBody = schedule.emailBody || '';
 
-                    if (isMultiUni) {
-                        resourceCenterHtml += Object.entries(resources.grouped).map(([country, unis]) => `
-                            <!-- Country Group -->
-                            <div style="margin-bottom:30px; border:1px solid #e0e7ff; border-radius:12px; overflow:hidden; background:#ffffff; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-                                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1e1b4b;">
-                                    <tr>
-                                        <td style="padding:12px 20px; color:#ffffff; font-size:14px; font-weight:bold;">🌏 ${country}</td>
-                                        <td style="padding:12px 20px; text-align:right;">
-                                            <span style="font-size:10px; color:#ffffff; background:rgba(255,255,255,0.1); padding:2px 8px; border-radius:100px; text-transform:uppercase; font-weight:bold;">${Object.keys(unis).length} Universities</span>
-                                        </td>
-                                    </tr>
-                                </table>
-                                <div style="padding:15px;">
-                                    ${Object.entries(unis).map(([uniName, categories]) => {
-                                        const uniDocsCount = Object.values(categories).reduce((acc, curr) => acc + curr.length, 0);
-                                        return `
-                                        <!-- University Block -->
-                                        <div style="margin-bottom:25px; border-radius:8px; border:1px solid #f1f5f9; background:#ffffff; overflow:hidden;">
-                                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f8fafc; border-bottom:1px solid #f1f5f9;">
-                                                <tr>
-                                                    <td style="padding:12px 15px; font-size:15px; font-weight:800; color:#1e1b4b;">🏛️ ${uniName}</td>
-                                                    <td style="padding:12px 15px; text-align:right; font-size:10px; font-weight:bold; color:#6366f1; text-transform:uppercase;">${uniDocsCount} DOCUMENTS</td>
-                                                </tr>
-                                            </table>
-                                            <div style="padding:15px;">
-                                                ${Object.entries(categories).map(([catName, docs]) => `
-                                                    <!-- Category Table -->
-                                                    <div style="margin-bottom:20px;">
-                                                        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#8b5cf6; color:white; border-radius:8px 8px 0 0;">
-                                                            <tr>
-                                                                <td style="padding:10px 15px; font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:0.02em;">${catName}</td>
-                                                                <td style="padding:10px 15px; text-align:right; font-size:10px; font-weight:bold; opacity:0.9;">${docs.length} FILES</td>
-                                                            </tr>
-                                                        </table>
-                                                        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:white; border:1px solid #ede9fe; border-top:none; border-radius:0 0 8px 8px; border-spacing:0;">
-                                                            <tr style="background:#f5f3ff;">
-                                                                <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; width:45px; border-bottom:1px solid #ede9fe; text-align:center;">SR.</td>
-                                                                <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; width:90px; border-bottom:1px solid #ede9fe;">DATE</td>
-                                                                <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; border-bottom:1px solid #ede9fe;">TITLE</td>
-                                                                <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; text-align:right; width:80px; border-bottom:1px solid #ede9fe;">ACTION</td>
-                                                            </tr>
-                                                            ${docs.map((doc, dIdx) => `
-                                                                <tr>
-                                                                    <td class="responsive-td" style="padding:12px; font-size:12px; color:#64748b; font-weight:bold; border-bottom:1px solid #f5f3ff; text-align:center;">${String(dIdx + 1).padStart(2, '0')}</td>
-                                                                    <td class="responsive-td" style="padding:12px; font-size:11px; color:#64748b; border-bottom:1px solid #f5f3ff;">${doc.date}</td>
-                                                                    <td class="responsive-title" style="padding:12px; font-size:13px; font-weight:700; color:#1e293b; border-bottom:1px solid #f5f3ff;">${doc.title}</td>
-                                                                    <td class="responsive-td" style="padding:12px; text-align:right; border-bottom:1px solid #f5f3ff;">
-                                                                        <a href="${doc.url}" target="_blank" class="responsive-btn" style="display:inline-block; background:#6366f1; color:white; padding:6px 14px; border-radius:6px; font-size:11px; font-weight:bold; text-decoration:none;">View</a>
-                                                                    </td>
-                                                                </tr>
-                                                            `).join('')}
-                                                        </table>
-                                                    </div>
-                                                `).join('')}
-                                            </div>
-                                        </div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                        `).join('');
-                    } else {
-                        // Flatten categories
-                        const flatCategories = {};
-                        Object.values(resources.grouped).forEach(unis => {
-                            Object.values(unis).forEach(categories => {
-                                Object.entries(categories).forEach(([catName, docs]) => {
-                                    if (!flatCategories[catName]) flatCategories[catName] = [];
-                                    flatCategories[catName].push(...docs);
-                                });
-                            });
-                        });
-                        
-                        resourceCenterHtml += `
-                            <div style="margin-bottom:30px; border-radius:8px; border:1px solid #f1f5f9; background:#ffffff; overflow:hidden; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-                                <div style="padding:15px;">
-                                    ${Object.entries(flatCategories).map(([catName, docs]) => `
-                                        <!-- Category Table -->
-                                        <div style="margin-bottom:20px;">
-                                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#8b5cf6; color:white; border-radius:8px 8px 0 0;">
-                                                <tr>
-                                                    <td style="padding:10px 15px; font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:0.02em;">${catName}</td>
-                                                    <td style="padding:10px 15px; text-align:right; font-size:10px; font-weight:bold; opacity:0.9;">${docs.length} FILES</td>
-                                                </tr>
-                                            </table>
-                                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:white; border:1px solid #ede9fe; border-top:none; border-radius:0 0 8px 8px; border-spacing:0;">
-                                                <tr style="background:#f5f3ff;">
-                                                    <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; width:45px; border-bottom:1px solid #ede9fe; text-align:center;">SR.</td>
-                                                    <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; width:90px; border-bottom:1px solid #ede9fe;">DATE</td>
-                                                    <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; border-bottom:1px solid #ede9fe;">TITLE</td>
-                                                    <td class="responsive-th" style="padding:10px 12px; font-size:10px; font-weight:800; color:#a78bfa; text-transform:uppercase; text-align:right; width:80px; border-bottom:1px solid #ede9fe;">ACTION</td>
-                                                </tr>
-                                                ${docs.map((doc, dIdx) => `
-                                                    <tr>
-                                                        <td class="responsive-td" style="padding:12px; font-size:12px; color:#64748b; font-weight:bold; border-bottom:1px solid #f5f3ff; text-align:center;">${String(dIdx + 1).padStart(2, '0')}</td>
-                                                        <td class="responsive-td" style="padding:12px; font-size:11px; color:#64748b; border-bottom:1px solid #f5f3ff;">${doc.date}</td>
-                                                        <td class="responsive-title" style="padding:12px; font-size:13px; font-weight:700; color:#1e293b; border-bottom:1px solid #f5f3ff;">${doc.title}</td>
-                                                        <td class="responsive-td" style="padding:12px; text-align:right; border-bottom:1px solid #f5f3ff;">
-                                                            <a href="${doc.url}" target="_blank" class="responsive-btn" style="display:inline-block; background:#6366f1; color:white; padding:6px 14px; border-radius:6px; font-size:11px; font-weight:bold; text-decoration:none;">View</a>
-                                                        </td>
-                                                    </tr>
-                                                `).join('')}
-                                            </table>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        `;
-                    }
+                let bodyText = emailBody
+                    .replace(/\[AgentName\]/g, fullName)
+                    .replace(/\[UniversityDetails\]/g, '')
+                    .trim();
 
-                    resourceCenterHtml += `
-                        <!-- Bottom CTA -->
-                        <div style="text-align:center; margin-top:45px; margin-bottom:20px;">
-                            <a href="http://localhost:5173/login?role=AGENT" style="display:inline-block; padding:16px 45px; background:#6366f1; color:white; font-size:16px; font-weight:bold; text-decoration:none; border-radius:12px; box-shadow:0 10px 15px -3px rgba(99,102,241,0.3);">LOGIN TO YOUR PORTAL →</a>
-                            <p style="font-size:12px; color:#94a3b8; margin-top:18px; font-style:italic;">Access all your resources and brochures anytime from the partner dashboard.</p>
-                        </div>
-                    `;
-                }
+                if (!bodyText) bodyText = defaultBodyText;
 
-                // Replace placeholders
-                let customBody = (schedule.emailBody || '');
-                customBody = customBody.replace(/\[AgentName\]/g, `<strong>${agent.firstName} ${agent.lastName || ''}</strong>`.trim() || 'Partner');
-                customBody = customBody.replace(/\[UniversityDetails\]/g, resourceCenterHtml);
+                const resourceCenterHtml = buildResourceCardHtml(resources.grouped, loginUrl);
+                const signatureHtml = schedule.mailSignature?.signatureContent
+                    ? `<div style="margin-top: 24px;">${schedule.mailSignature.signatureContent}</div>`
+                    : '';
+                const bodyTextWithBreaks = bodyText.replace(/\n/g, '<br />');
 
-                // Add resource center at the bottom if [UniversityDetails] placeholder wasn't used
-                if (!schedule.emailBody?.includes('[UniversityDetails]') && resourceCenterHtml) {
-                    customBody += resourceCenterHtml;
-                }
-
-                // Append Mail Signature if it exists
-                if (schedule.mailSignature && schedule.mailSignature.signatureContent) {
-                    customBody += `\n<div style="margin-top: 30px;">${schedule.mailSignature.signatureContent}</div>`;
-                }
-
-                // 4. Update the HTML Template for responsiveness and branding
+                // 3. Build final HTML with the requested card layout
                 const finalHtml = `
                     <!DOCTYPE html>
                     <html>
                     <head>
                         <meta charset="UTF-8">
                         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                        <title>${platformName} Partner Resources</title>
                         <style>
                             body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e1b4b; margin: 0; padding: 0; background-color: #f1f5f9; }
                             .wrapper { width: 100%; table-layout: fixed; background-color: #f1f5f9; padding: 40px 0; }
@@ -286,26 +248,41 @@ const processSchedule = async (schedule) => {
                             .header { background-color: #312e81; color: white; padding: 50px 30px; text-align: center; }
                             .logo-icon { font-size: 32px; font-weight: 900; letter-spacing: -0.01em; text-transform: uppercase; margin-bottom: 8px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
                             .logo-text { font-size: 26px; font-weight: 800; color: #ffffff; opacity: 0.95; }
-                            .content { padding: 45px 50px; background-color: #ffffff; }
-                            .email-body { 
-                                font-size: 16px; 
-                                color: #334155; 
-                                line-height: 1.8;
-                                word-break: break-word;
-                                overflow-wrap: break-word;
-                            }
-                            .footer { background-color: #1e1b4b; color: #94a3b8; padding: 35px 30px; text-align: center; font-size: 12px; }
+                            .content { padding: 32px 30px; background-color: #ffffff; }
+
+                            .greeting { font-size: 19px; font-weight: bold; margin-bottom: 10px; color: #000; }
+                            .body-text { font-size: 15px; line-height: 1.65; color: #555; margin-bottom: 25px; }
+                            .resources-card { background: #ffffff; border-radius: 12px; border: 1px solid #eaeaea; overflow: hidden; margin-bottom: 25px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
+                            .card-header { text-align: center; padding: 20px 15px; background: #132440; color: #e1eaf7; border-bottom: 1px solid #eaeaea; font-size: 17px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; }
+                            .resource-section { border-bottom: 1px solid #eaeaea; padding: 15px 15px 10px; }
+                            .resource-section:last-child { border-bottom: none; }
+                            .section-subheader { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #777; margin-bottom: 10px; }
+                            .resource-list { text-align: center; }
+                            .resource-item-table { background: rgba(0,0,0,0.02); border-radius: 8px; margin: 0 auto 10px auto; }
+                            .item-icon-cell { padding: 10px 0 10px 10px; vertical-align: middle; }
+                            .item-content-cell { padding: 10px 8px; text-align: left; vertical-align: middle; }
+                            .item-action-cell { padding: 10px 10px 10px 0; text-align: right; vertical-align: middle; }
+                            .item-icon { display: inline-block; width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 6px; background: rgba(0,0,0,0.05); font-size: 18px; }
+                            .item-text { font-size: 15px; font-weight: 500; color: #222; }
+                            .item-meta { font-size: 12px; color: #777; margin-top: 2px; line-height: 1.45; }
+                            .item-eye-link { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; color: #132440; text-decoration: none; font-size: 13px; font-weight: 700; border: 1px solid #132440; }
+                            .item-eye-link:hover { background: #132440; color: #ffffff; }
+                            .action-button-container { text-align: center; padding: 20px; background: #fafafa; }
+                            .login-button { display: inline-block; padding: 12px 30px; border: 1px solid #132440; color: #132440; text-decoration: none; border-radius: 6px; font-size: 15px; font-weight: bold; transition: background 0.2s ease, color 0.2s ease; }
+                            .login-button:hover { background: #132440; color: #ffffff; }
+                            .footer-text { font-size: 14px; text-align: center; color: #999; line-height: 1.5; padding: 0 10px; }
+                            .footer { background-color: #1e1b4b; color: #94a3b8; padding: 35px 30px; text-align: center; font-size: 14px; }
                             .footer p { margin: 5px 0; }
                             .footer a { color: #6366f1; text-decoration: none; font-weight: bold; }
-                            
+
                             @media only screen and (max-width: 600px) {
-                                .content { padding: 30px 15px !important; }
+                                .content { padding: 22px 14px !important; }
                                 .container { width: 100% !important; border-radius: 0 !important; }
                                 .header { padding: 40px 15px !important; }
-                                .responsive-th { font-size: 11px !important; padding: 12px 6px !important; }
-                                .responsive-td { font-size: 13px !important; padding: 12px 6px !important; }
-                                .responsive-title { font-size: 14px !important; padding: 12px 6px !important; }
-                                .responsive-btn { padding: 8px 12px !important; font-size: 13px !important; }
+                                .resource-section { padding-left: 10px !important; padding-right: 10px !important; }
+                                .resource-item-table { width: 100% !important; }
+                                .item-content-cell { padding-right: 6px !important; }
+                                .item-action-cell { width: 30px !important; padding-right: 8px !important; }
                             }
                         </style>
                     </head>
@@ -315,27 +292,21 @@ const processSchedule = async (schedule) => {
                             <tr>
                                 <td class="header">
                                     <div class="logo-icon">${platformNameUpper}</div>
-                                    <div class="logo-text">${platformNameUpper} UNIVERSITY</div>
                                 </td>
                             </tr>
                             <tr>
                                 <td class="content">
-                                    <div class="email-body">
-                                        ${customBody}
-                                    </div>
-                                    
-                                    <div style="margin-top:50px; border-top:1px solid #f1f5f9; padding-top:30px;">
-                                        <p style="font-size:14px; color:#94a3b8; margin:0;">Best Regards,</p>
-                                        <p style="font-size:18px; font-weight:bold; color:#4f46e5; margin:5px 0 0 0;">${platformName} Team</p>
-                                        <p style="font-size:12px; color:#64748b; margin:2px 0 0 0;">${platformName} University Education Specialist</p>
-                                    </div>
+                                    <div class="greeting">Hello ${escapeHtml(fullName)},</div>
+                                    <div class="body-text">${bodyTextWithBreaks}</div>
+                                    ${resourceCenterHtml}
+                                    ${signatureHtml}
                                 </td>
                             </tr>
                             <tr>
                                 <td class="footer">
                                     <p style="margin-bottom:15px; font-weight:bold; color:#ffffff;">&copy; ${new Date().getFullYear()} ${platformNameUpper}. All Rights Reserved.</p>
                                     <p>This is an automated notification from your partner account.</p>
-                                    <p><a href="http://localhost:5173">Visit our website</a></p>
+                                    <p><a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}">Visit our website</a></p>
                                 </td>
                             </tr>
                         </table>
