@@ -6,14 +6,14 @@ const AgentTable = ({ agents, selectedIds, onToggleSelect, onSelectAll }) => {
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-6">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-                <div className="flex items-center space-x-2">
+            <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-50/50">
+                <div className="flex items-center space-x-2 min-w-0">
                     <User className="w-5 h-5 text-gray-400" />
-                    <h3 className="font-bold text-gray-900">Found {agents.length} Agents</h3>
+                    <h3 className="font-bold text-gray-900 truncate">Found {agents.length} Agents</h3>
                 </div>
                 <button
                     onClick={onSelectAll}
-                    className="flex items-center text-sm font-bold text-indigo-600 hover:text-indigo-700 transition-colors"
+                    className="flex items-center text-sm font-bold text-indigo-600 hover:text-indigo-700 transition-colors self-start sm:self-auto"
                 >
                     {isAllSelected ? (
                         <CheckSquare className="w-5 h-5 mr-1" />
@@ -24,7 +24,56 @@ const AgentTable = ({ agents, selectedIds, onToggleSelect, onSelectAll }) => {
                 </button>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="md:hidden divide-y divide-gray-100">
+                {agents.map((agent) => (
+                    <div
+                        key={agent._id}
+                        className={`p-4 cursor-pointer transition-colors ${selectedIds.includes(agent._id) ? 'bg-indigo-50/50' : 'bg-white'}`}
+                        onClick={() => onToggleSelect(agent._id)}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start space-x-3 min-w-0">
+                                <div className="bg-gray-200 text-gray-600 w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0">
+                                    {agent.firstName.charAt(0)}
+                                </div>
+                                <div className="min-w-0">
+                                    <div className="font-bold text-gray-900 text-base truncate">{agent.firstName} {agent.lastName}</div>
+                                    <div className="text-xs text-gray-400 uppercase tracking-tighter">Verified Agent</div>
+                                </div>
+                            </div>
+                            <div className="shrink-0">
+                                {selectedIds.includes(agent._id) ? (
+                                    <CheckSquare className="w-5 h-5 text-indigo-600" />
+                                ) : (
+                                    <Square className="w-5 h-5 text-gray-300" />
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-1 gap-2 text-sm">
+                            <div className="flex items-center text-gray-600 min-w-0">
+                                <Hash className="w-3 h-3 mr-1 text-gray-400 shrink-0" />
+                                <span className="font-mono text-sm bg-gray-100/70 px-2 py-0.5 rounded border border-gray-200 truncate">{agent.uniqueId || 'NO_ID'}</span>
+                            </div>
+                            <div className="flex items-center text-gray-600 min-w-0">
+                                <Mail className="w-3 h-3 mr-2 text-gray-400 shrink-0" />
+                                <span className="truncate">{agent.email}</span>
+                            </div>
+                            <div className="flex items-center text-gray-600 min-w-0">
+                                <MapPin className="w-3 h-3 mr-1 text-gray-400 shrink-0" />
+                                <span className="truncate">{agent.state}, {agent.country}</span>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+                {agents.length === 0 && (
+                    <div className="px-6 py-10 text-center text-gray-400 italic text-sm">
+                        No agents found matching the filters.
+                    </div>
+                )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[800px]">
                     <thead className="bg-gray-50/50 text-gray-500 text-xs uppercase tracking-widest font-bold">
                         <tr>

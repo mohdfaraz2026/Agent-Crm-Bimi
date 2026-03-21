@@ -26,8 +26,8 @@ const EmailSchedulerService = {
         return response.data;
     },
 
-    getStats: async () => {
-        const response = await apiClient.get('/admin/email-scheduler/get-stats');
+    getStats: async (filters = {}) => {
+        const response = await apiClient.get('/admin/email-scheduler/get-stats', { params: filters });
         return response.data;
     },
     
