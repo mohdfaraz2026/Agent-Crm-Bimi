@@ -16,6 +16,20 @@ const slugify = (text) => {
         .replace(/--+/g, '-');
 };
 
+const escapeRegex = (value = '') => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const resolveUploadAbsolutePath = (fileUrl) => {
+    if (!fileUrl || typeof fileUrl !== 'string') return null;
+    if (/^https?:\/\//i.test(fileUrl)) return null;
+
+    const normalized = fileUrl.replace(/\\/g, '/').replace(/^\/+/, '');
+    const relative = normalized.startsWith('uploads/')
+        ? normalized.slice('uploads/'.length)
+        : normalized;
+
+    return path.join(process.cwd(), 'uploads', relative);
+};
+
 const isMultipleUniversityEnabled = () =>
     (process.env.MULTIPLE_UNIVERSITY || '').toString().trim().toLowerCase() === 'true';
 
@@ -159,9 +173,8 @@ class BrochureController {
             for (const brochure of brochures) {
                 if (brochure.fileUrl) {
                     try {
-                        const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
-                        const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
-                        if (fs.existsSync(absolutePath)) {
+                        const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
+                        if (absolutePath && fs.existsSync(absolutePath)) {
                             fs.unlinkSync(absolutePath);
                             const parentDir = path.dirname(absolutePath);
                             if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
@@ -383,9 +396,8 @@ class BrochureController {
                         for (const b of brochures) {
                             if (b.fileUrl) {
                                 try {
-                                    const normalizedPath = b.fileUrl.startsWith('/uploads/') ? b.fileUrl.replace('/uploads/', '/') : b.fileUrl;
-                                    const absPath = path.join(process.cwd(), 'uploads', normalizedPath);
-                                    if (fs.existsSync(absPath)) {
+                                    const absPath = resolveUploadAbsolutePath(b.fileUrl);
+                                    if (absPath && fs.existsSync(absPath)) {
                                         fs.unlinkSync(absPath);
                                         const parentDir = path.dirname(absPath);
                                         if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
@@ -623,9 +635,8 @@ class BrochureController {
             for (const brochure of brochures) {
                 if (brochure.fileUrl) {
                     try {
-                        const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
-                        const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
-                        if (fs.existsSync(absolutePath)) {
+                        const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
+                        if (absolutePath && fs.existsSync(absolutePath)) {
                             fs.unlinkSync(absolutePath);
                             const parentDir = path.dirname(absolutePath);
                             if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
@@ -761,6 +772,7 @@ class BrochureController {
         try {
             let { upId } = req.params;
             const { brochure_type_id, upName, upCountry } = req.body;
+            let existingUP;
 
             // --- Phase: Custom Programs University ID Resolution ---
             // When user selects a university from Custom Programs in the Upload Doc tab,
@@ -869,67 +881,111 @@ class BrochureController {
                 }
             }
 
-            // --- Phase: Duplicate Title Check ---
-            const { title } = req.body;
-            if (title) {
+            const uploadedFiles = (Array.isArray(req.files) ? req.files : []).filter(
+                (file) => file && (file.fieldname === 'file' || file.fieldname === 'files')
+            );
+            const hasPhysicalFiles = uploadedFiles.length > 0;
+            const titleBase = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+            const defaultTitleBase = titleBase || 'Document';
+
+            // URL-only mode keeps the provided title as-is.
+            if (!hasPhysicalFiles && titleBase) {
                 const existingBrochure = await Brochure.findOne({
                     university_program_id: upId,
-                    title: { $regex: new RegExp(`^${title.trim()}$`, 'i') }
+                    title: { $regex: new RegExp(`^${escapeRegex(titleBase)}$`, 'i') }
                 });
                 if (existingBrochure) {
-                    return ResponseHandler.badRequest(res, `A document with the title "${title}" already exists for this university.`);
+                    return ResponseHandler.badRequest(res, `A document with the title "${titleBase}" already exists for this university.`);
                 }
             }
 
+            // File mode now allows duplicate titles intentionally.
+
             // Strip helper fields not part of Brochure schema
-            delete req.body.upName;
-            delete req.body.upCountry;
-            delete req.body.brochure_type_id; // belongs to UniversityProgram, not Brochure
+            const sanitizedBody = { ...req.body };
+            delete sanitizedBody.upName;
+            delete sanitizedBody.upCountry;
+            delete sanitizedBody.brochure_type_id; // belongs to UniversityProgram, not Brochure
 
-            if (req.body.brochure_category_id === "") delete req.body.brochure_category_id;
-            if (req.body.category_id === "") delete req.body.category_id;
+            if (sanitizedBody.brochure_category_id === "") delete sanitizedBody.brochure_category_id;
+            if (sanitizedBody.category_id === "") delete sanitizedBody.category_id;
 
-            const brochureData = {
-                ...req.body,
+            const baseBrochureData = {
+                ...sanitizedBody,
                 university_program_id: upId,
-                brochure_category_id: req.body.brochure_category_id || req.body.category_id,
-                document_type: req.body.document_type || 'general',
+                brochure_category_id: sanitizedBody.brochure_category_id || sanitizedBody.category_id,
+                document_type: sanitizedBody.document_type || 'general',
             };
 
-            if (req.file) {
-                const brochureTitle = brochureData.title || 'Brochure';
-                const storageInfo = await BrochureController.getDynamicStoragePath(upId, brochureTitle);
+            if (!baseBrochureData.date) delete baseBrochureData.date;
 
-                if (storageInfo) {
-                    const extension = path.extname(req.file.originalname);
-                    let baseFileName = slugify(brochureTitle);
-                    let finalFileName = `${baseFileName}${extension}`;
-                    let finalPath = path.join(storageInfo.absolutePath, finalFileName);
+            if (hasPhysicalFiles) {
+                const createdIds = [];
 
-                    if (fs.existsSync(finalPath)) {
-                        const timestamp = Math.floor(Date.now() / 1000);
-                        finalFileName = `${baseFileName}_${timestamp}${extension}`;
-                        finalPath = path.join(storageInfo.absolutePath, finalFileName);
+                for (let i = 0; i < uploadedFiles.length; i += 1) {
+                    const file = uploadedFiles[i];
+                    const generatedTitle = defaultTitleBase;
+                    const brochureData = {
+                        ...baseBrochureData,
+                        title: generatedTitle
+                    };
+
+                    const storageInfo = await BrochureController.getDynamicStoragePath(upId, generatedTitle);
+
+                    if (storageInfo) {
+                        const extension = path.extname(file.originalname);
+                        let baseFileName = slugify(generatedTitle);
+                        let finalFileName = `${baseFileName}${extension}`;
+                        let finalPath = path.join(storageInfo.absolutePath, finalFileName);
+
+                        if (fs.existsSync(finalPath)) {
+                            const timestamp = Math.floor(Date.now() / 1000);
+                            finalFileName = `${baseFileName}_${timestamp}${extension}`;
+                            finalPath = path.join(storageInfo.absolutePath, finalFileName);
+                        }
+
+                        fs.renameSync(file.path, finalPath);
+                        const fileUrl = `${storageInfo.relativePath}/${finalFileName}`;
+                        brochureData.fileUrl = fileUrl;
+                        brochureData.url = fileUrl;
+                        brochureData.name = finalFileName;
+                    } else {
+                        brochureData.fileUrl = `/uploads/temp/${file.filename}`;
+                        brochureData.url = brochureData.fileUrl;
+                        brochureData.name = file.filename;
                     }
 
-                    fs.renameSync(req.file.path, finalPath);
-                    const fileUrl = `${storageInfo.relativePath}/${finalFileName}`;
-                    brochureData.fileUrl = fileUrl;
-                    brochureData.url = fileUrl; // Sync url field for frontend fallback
-                    brochureData.name = finalFileName;
-                } else {
-                    brochureData.fileUrl = `/uploads/temp/${req.file.filename}`;
-                    brochureData.name = req.file.filename;
+                    const created = await Brochure.create(brochureData);
+                    createdIds.push(created._id);
                 }
-            } else if (brochureData.url) {
+
+                const createdBrochures = await Brochure.find({ _id: { $in: createdIds } })
+                    .populate('brochure_category_id')
+                    .sort({ createdAt: -1 });
+
+                const message = createdBrochures.length > 1
+                    ? `${createdBrochures.length} documents uploaded successfully`
+                    : 'Document uploaded successfully';
+
+                return ResponseHandler.success(
+                    res,
+                    message,
+                    createdBrochures.length === 1 ? createdBrochures[0] : createdBrochures
+                );
+            }
+
+            const brochureData = {
+                ...baseBrochureData,
+                title: titleBase || defaultTitleBase
+            };
+
+            if (brochureData.url) {
                 // URL-only upload — no physical file
                 brochureData.fileUrl = null;
                 brochureData.name = brochureData.title || 'External Link';
             } else {
                 return ResponseHandler.badRequest(res, 'Either a file or a URL is required');
             }
-
-            if (!brochureData.date) delete brochureData.date;
 
             const brochure = await Brochure.create(brochureData);
             const populatedBrochure = await Brochure.findById(brochure._id).populate('brochure_category_id');
@@ -989,9 +1045,8 @@ class BrochureController {
 
                     if (existingBrochure.fileUrl && existingBrochure.fileUrl !== fileUrl) {
                         try {
-                            const normalizedOldPath = existingBrochure.fileUrl.startsWith('/uploads/') ? existingBrochure.fileUrl.replace('/uploads/', '/') : existingBrochure.fileUrl;
-                            const oldAbsolutePath = path.join(process.cwd(), 'uploads', normalizedOldPath);
-                            if (fs.existsSync(oldAbsolutePath)) fs.unlinkSync(oldAbsolutePath);
+                            const oldAbsolutePath = resolveUploadAbsolutePath(existingBrochure.fileUrl);
+                            if (oldAbsolutePath && fs.existsSync(oldAbsolutePath)) fs.unlinkSync(oldAbsolutePath);
                         } catch (err) {
                             logger.error('Error deleting old file during update', { error: err.message });
                         }
@@ -1020,9 +1075,8 @@ class BrochureController {
 
             if (brochure.fileUrl) {
                 try {
-                    const normalizedPath = brochure.fileUrl.startsWith('/uploads/') ? brochure.fileUrl.replace('/uploads/', '/') : brochure.fileUrl;
-                    const absolutePath = path.join(process.cwd(), 'uploads', normalizedPath);
-                    if (fs.existsSync(absolutePath)) {
+                    const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
+                    if (absolutePath && fs.existsSync(absolutePath)) {
                         fs.unlinkSync(absolutePath);
                         const parentDir = path.dirname(absolutePath);
                         if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
