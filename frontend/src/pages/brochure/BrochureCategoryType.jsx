@@ -28,6 +28,7 @@ const SIDEBAR_ITEMS = [
   { id: "type", label: "Document Type", icon: <FiLayers />, color: "purple" },
   { id: "upload", label: "Upload Doc", icon: <FiUploadCloud />, color: "amber" },
 ];
+const MAX_VIDEO_FILE_SIZE = 100 * 1024 * 1024;
 
 const isDocLinkedToType = (doc, type) => {
   const typeId = type?._id || type?.id;
@@ -133,6 +134,15 @@ const BrochureMasterManagement = () => {
   const [selectedUnis, setSelectedUnis] = useState([]);
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
   const [assignmentStats, setAssignmentStats] = useState([]);
+
+  const validateSelectedFile = (file) => {
+    if (!file) return true;
+    if (file.type?.startsWith("video/") && file.size > MAX_VIDEO_FILE_SIZE) {
+      toast.error("Video size 100MB se zyada nahi hona chahiye.");
+      return false;
+    }
+    return true;
+  };
 
 
 
@@ -659,11 +669,18 @@ const BrochureMasterManagement = () => {
                             onChange={e => setUploadFields(p => ({ ...p, title: e.target.value }))} className="form-input" />
                         </div>
                         <div>
-                          <label className="form-label">Physical File Asset <span className="text-slate-400 text-[10px] font-normal">(choose for local upload)</span></label>
+                          <label className="form-label">Physical File Asset <span className="text-slate-400 text-[10px] font-normal">(choose for local upload, video max 100MB)</span></label>
                           <div className="relative">
                             <input id="main-file-upload" type="file"
                               accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
-                              onChange={e => setUploadFields(p => ({ ...p, file: e.target.files[0] }))}
+                              onChange={(e) => {
+                                const selectedFile = e.target.files?.[0];
+                                if (!validateSelectedFile(selectedFile)) {
+                                  e.target.value = "";
+                                  return;
+                                }
+                                setUploadFields(p => ({ ...p, file: selectedFile }));
+                              }}
                               className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                             <div className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${uploadFields.file ? "bg-indigo-50 border-blue-300 text-indigo-700" : "bg-slate-50 border-slate-200 text-slate-400"}`}>
                               <FiFile size={14} />
@@ -1225,7 +1242,14 @@ const BrochureMasterManagement = () => {
                                             <input
                                               type="file"
                                               accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
-                                              onChange={e => setInlineForm(p => ({ ...p, file: e.target.files[0] }))}
+                                              onChange={(e) => {
+                                                const selectedFile = e.target.files?.[0];
+                                                if (!validateSelectedFile(selectedFile)) {
+                                                  e.target.value = "";
+                                                  return;
+                                                }
+                                                setInlineForm(p => ({ ...p, file: selectedFile }));
+                                              }}
                                               className="absolute inset-0 opacity-0 cursor-pointer z-10"
                                             />
                                             <div className={`flex items-center gap-2 px-4 py-2.5 border rounded-lg text-sm font-bold transition-all ${inlineForm.file ? "bg-indigo-50 border-indigo-200 text-indigo-600" : "bg-white border border-indigo-100 text-slate-400 group-hover:bg-slate-50"}`}>
@@ -1233,6 +1257,7 @@ const BrochureMasterManagement = () => {
                                               <span className="truncate">{inlineForm.file?.name || "Choose file"}</span>
                                             </div>
                                           </div>
+                                          <p className="text-[10px] text-slate-400 font-semibold ml-1">Video max size: 100MB</p>
                                         </div>
 
                                       </div>
@@ -1488,13 +1513,20 @@ const BrochureMasterManagement = () => {
                   <input type="text" value={editForm.title} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} className="form-input" />
                 </div>
                 <div>
-                  <label className="form-label">Replace Physical File <span className="text-slate-400 font-normal text-[10px]">(leave empty to keep existing)</span></label>
+                  <label className="form-label">Replace Physical File <span className="text-slate-400 font-normal text-[10px]">(leave empty to keep existing, video max 100MB)</span></label>
                   <div className="relative">
                     <input
                       ref={editFileRef}
                       type="file"
                       accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
-                      onChange={e => setEditForm(p => ({ ...p, file: e.target.files[0] }))}
+                      onChange={(e) => {
+                        const selectedFile = e.target.files?.[0];
+                        if (!validateSelectedFile(selectedFile)) {
+                          e.target.value = "";
+                          return;
+                        }
+                        setEditForm(p => ({ ...p, file: selectedFile }));
+                      }}
                       className="absolute inset-0 opacity-0 cursor-pointer z-10"
                     />
                     <div className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${editForm.file ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-slate-50 border-slate-200 text-slate-400'}`}>

@@ -3,7 +3,7 @@ const router = express.Router();
 const BrochureController = require('../controllers/brochureController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { roleMiddleware, roles } = require('../middlewares/roleMiddleware');
-const documentUpload = require('../middlewares/documentUploadMiddleware');
+const brochureUpload = require('../middlewares/brochureUploadMiddleware');
 
 // Frontend Config (API enabled flag)
 router.get('/config', authMiddleware, BrochureController.getConfig);
@@ -46,9 +46,8 @@ router.delete('/programs/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS),
 // Brochures / Documents
 router.get('/all-documents', authMiddleware, BrochureController.getAllBrochures);
 router.get('/ups/:upId/brochures', authMiddleware, BrochureController.getBrochuresByUP);
-router.post('/ups/:upId/brochures', authMiddleware, roleMiddleware(roles.ALL_ADMINS), documentUpload.single('file'), BrochureController.createBrochure);
-router.put('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), documentUpload.single('file'), BrochureController.updateBrochure);
+router.post('/ups/:upId/brochures', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.single('file'), BrochureController.createBrochure);
+router.put('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.single('file'), BrochureController.updateBrochure);
 router.delete('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.deleteBrochure);
 
 module.exports = router;
-

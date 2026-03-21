@@ -1098,13 +1098,13 @@ const AllApplicationsList = () => {
                             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                             Refresh Results
                         </button>
-                        
+
                         {(localSearch || filters.startDate || filters.endDate || filters.paymentStatus || filters.program || filters.nationality || filters.country || filters.university) && (
                             <div className="flex flex-wrap gap-2">
                                 <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mr-1">Active:</span>
-                                {filters.search && <span className="px-2 py-0.5 bg-primary-50 text-primary-700 rounded-md text-[10px] font-bold border border-primary-100 flex items-center gap-1.5">Search <button onClick={() => { setLocalSearch(''); setFilters({...filters, search: ''}); setTempFilters({...tempFilters, search: ''}); }}><X size={10}/></button></span>}
-                                {filters.paymentStatus && <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-[10px] font-bold border border-emerald-100 flex items-center gap-1.5">Status <button onClick={() => { setFilters({...filters, paymentStatus: ''}); setTempFilters({...tempFilters, paymentStatus: ''}); }}><X size={10}/></button></span>}
-                                {filters.program && <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded-md text-[10px] font-bold border border-amber-100 flex items-center gap-1.5">Program <button onClick={() => { setFilters({...filters, program: ''}); setTempFilters({...tempFilters, program: ''}); }}><X size={10}/></button></span>}
+                                {filters.search && <span className="px-2 py-0.5 bg-primary-50 text-primary-700 rounded-md text-[10px] font-bold border border-primary-100 flex items-center gap-1.5">Search <button onClick={() => { setLocalSearch(''); setFilters({ ...filters, search: '' }); setTempFilters({ ...tempFilters, search: '' }); }}><X size={10} /></button></span>}
+                                {filters.paymentStatus && <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-[10px] font-bold border border-emerald-100 flex items-center gap-1.5">Status <button onClick={() => { setFilters({ ...filters, paymentStatus: '' }); setTempFilters({ ...tempFilters, paymentStatus: '' }); }}><X size={10} /></button></span>}
+                                {filters.program && <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded-md text-[10px] font-bold border border-amber-100 flex items-center gap-1.5">Program <button onClick={() => { setFilters({ ...filters, program: '' }); setTempFilters({ ...tempFilters, program: '' }); }}><X size={10} /></button></span>}
                             </div>
                         )}
                     </div>
@@ -1346,13 +1346,13 @@ const AllApplicationsList = () => {
                         </p>
                         {(localSearch || filters.stage || filters.paymentStatus || filters.startDate || filters.endDate || filters.program || filters.university || filters.nationality) && (
                             <button
-                                onClick={() => { 
-                                    setLocalSearch(''); 
-                                    setFilters({ 
+                                onClick={() => {
+                                    setLocalSearch('');
+                                    setFilters({
                                         stage: '', paymentStatus: '', search: '', startDate: '', endDate: '',
                                         program: '', nationality: '', country: '', state: '', city: '',
                                         university: ''
-                                    }); 
+                                    });
                                 }}
                                 className="mt-4 px-4 py-2 bg-primary-50 text-primary-600 font-medium rounded-lg hover:bg-primary-100 transition-colors"
                             >
