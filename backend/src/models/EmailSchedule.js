@@ -81,7 +81,12 @@ const emailScheduleSchema = new mongoose.Schema({
     groupId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'EmailSchedule'
-    }
+    },
+    customAttachments: [{
+        fileName: String,
+        path: String,
+        originalName: String
+    }]
 }, {
     timestamps: true
 });

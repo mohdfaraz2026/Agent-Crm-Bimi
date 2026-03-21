@@ -55,7 +55,8 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         mailSignature: '',
         brochures: [],
         commissions: [],
-        leaflets: []
+        leaflets: [],
+        customAttachments: []
     });
 
     useEffect(() => {
@@ -215,6 +216,13 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         });
         
         setChunkSettings(newSettings);
+    };
+
+    const handleFileAttach = (file) => {
+        setGlobalSettings(prev => ({
+            ...prev,
+            customAttachments: [...prev.customAttachments, file]
+        }));
     };
 
     const handleScheduleAll = () => {
@@ -554,6 +562,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                                 onChange={(val) => setGlobalSettings(prev => ({ ...prev, emailBody: val }))}
                                 placeholder="Write your message here..."
                                 className="h-full border-none shadow-none"
+                                onFileAttach={handleFileAttach}
                             />
                         </div>
 

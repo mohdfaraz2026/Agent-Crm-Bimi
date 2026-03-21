@@ -66,6 +66,27 @@ const bulkAgentsUpload = upload.single('file');
 router.post('/bulk', authMiddleware, roleMiddleware(roles.ALL_ADMINS), bulkAgentsUpload, AgentController.bulkUploadAgents);
 
 /**
+ * @route   GET /api/agents/bulk/jobs
+ * @desc    Get all bulk upload email jobs list
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/jobs', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getAllBulkEmailJobs);
+
+/**
+ * @route   GET /api/agents/bulk/jobs/:jobId/progress
+ * @desc    Get bulk upload invitation email progress
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/jobs/:jobId/progress', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getBulkUploadEmailProgress);
+
+/**
+ * @route   POST /api/agents/bulk/jobs/:jobId/resend
+ * @desc    Resend failed emails for a bulk job
+ * @access  Private (Admin, Super Admin)
+ */
+router.post('/bulk/jobs/:jobId/resend', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.resendFailedEmails);
+
+/**
  * @route   GET /api/agents/:id
  * @desc    Get agent by ID
  * @access  Private (Admin, Super Admin, Own Agent)

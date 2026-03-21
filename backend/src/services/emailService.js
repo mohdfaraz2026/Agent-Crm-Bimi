@@ -156,8 +156,7 @@ class EmailService {
           <!-- Header -->
           <tr>
             <td class="email-header" align="center" style="background: linear-gradient(135deg, ${headerColor} 0%, #312E81 100%); padding:48px 24px;">
-              ${logo ? `<img src="${logo}" alt="${platformName}" style="max-height:60px;max-width:200px;margin:0 auto 16px auto;">` : ''}
-              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${platformName}</h1>
+              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${platformName}, Kyrgyzstan</h1>
             </td>
           </tr>
           <!-- Body -->
@@ -466,6 +465,45 @@ class EmailService {
     `;
 
     const html = this.getEmailLayout(content, platformName, 'Account Approved', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send bulk partner invitation email for uploaded agents.
+   */
+  async sendBulkPartnerInvitationEmail(agent) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = 'Partnership Opportunity with Bishkek International Medical Institute (BIMI)';
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+    const registrationUrl = 'https://www.bimi.unibridgecrm.com/agent-register';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>We are pleased to introduce <strong>Bishkek International Medical Institute (BIMI), Kyrgyzstan</strong>, a well-established medical university located in Bishkek, established in 2019. The institute offers a high-quality MBBS program with modern infrastructure, experienced faculty, and a student-friendly international environment.</p>
+      <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:18px 20px;margin:24px 0;">
+        <p style="margin:0 0 10px 0;font-size:15px;font-weight:700;color:#132440;">Why BIMI?</p>
+        <ul style="margin:0;padding-left:20px;color:#334155;line-height:1.8;">
+          <li>Established in 2019</li>
+          <li>WHO Listed</li>
+          <li>Affordable tuition fee - <strong>USD 3000 per year</strong></li>
+          <li>English-medium MBBS program</li>
+          <li>Advanced facilities and clinical exposure</li>
+          <li>Strong support system for international students</li>
+        </ul>
+      </div>
+      <p>We are currently expanding our network of trusted partners and would like to invite you to register on the official BIMI partner portal to explore collaboration opportunities.</p>
+      <p>Kindly complete your registration using the link below to get started:</p>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${registrationUrl}" style="display:inline-block;background:#132440;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:8px;font-weight:700;font-size:14px;">Register on BIMI Partner Portal</a>
+      </div>
+      <p style="word-break:break-all;margin-top:-8px;font-size:13px;color:#475569;text-align:center;">
+        <a href="${registrationUrl}" style="color:#132440;text-decoration:none;">${registrationUrl}</a>
+      </p>
+      <p>Once registered, our team will connect with you to guide you through the process and provide complete support.</p>
+      <p>We look forward to building a strong and successful partnership with you.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Partnership Invitation', logo, '#132440');
     return this.sendEmail(agent.email, subject, html);
   }
 

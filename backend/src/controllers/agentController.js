@@ -1,4 +1,4 @@
-const { Agent, User, Student, Application } = require('../models');
+const { Agent, User, Student, Application, BulkAgentEmailJob } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
@@ -1039,6 +1039,10 @@ class AgentController {
         return ResponseHandler.badRequest(res, 'No file uploaded');
       }
 
+      const requestedInterval = Number.parseInt(req.body?.intervalMinutes, 10);
+      const intervalMinutes = Number.isFinite(requestedInterval) && requestedInterval > 0 ? requestedInterval : 2;
+      const intervalMs = intervalMinutes * 60 * 1000;
+
       const xlsx = require('xlsx');
       const workbook = xlsx.readFile(req.file.path);
       const sheetName = workbook.SheetNames[0];
@@ -1052,6 +1056,7 @@ class AgentController {
       let successCount = 0;
       let failureCount = 0;
       const errors = [];
+      const createdAgentsForEmail = [];
 
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
@@ -1071,6 +1076,14 @@ class AgentController {
 
           if (!firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
             errors.push(`Row ${rowNum}: Missing required core fields (First Name, Last Name, Email, Legal Company Name, Country, State, City, PIN Code, Country Code, Phone Number).`);
+            failureCount++;
+            continue;
+          }
+
+          // Email validation
+          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+          if (!emailRegex.test(email)) {
+            errors.push(`Row ${rowNum}: Invalid email format "${email}".`);
             failureCount++;
             continue;
           }
@@ -1140,14 +1153,7 @@ class AgentController {
           };
 
           const newAgent = await Agent.create(agentData);
-          
-          setImmediate(async () => {
-             try {
-               await emailService.sendPasswordSetupEmail(newAgent, setupToken);
-             } catch(err) {
-               logger.error(`Bulk upload email failed for ${email}`, err);
-             }
-          });
+          createdAgentsForEmail.push({ agent: newAgent, email: newAgent.email });
 
           successCount++;
         } catch (err) {
@@ -1157,14 +1163,119 @@ class AgentController {
         }
       }
 
+      let emailJob = null;
+      if (createdAgentsForEmail.length > 0) {
+        // Clear previous bulk email history as requested
+        await BulkAgentEmailJob.deleteMany({});
+
+        emailJob = await BulkAgentEmailJob.create({
+          createdBy: req.user.id,
+          totalEmails: createdAgentsForEmail.length,
+          sentCount: 0,
+          failedCount: 0,
+          pendingCount: createdAgentsForEmail.length,
+          intervalMinutes,
+          status: 'processing',
+          startedAt: new Date(),
+          // Populate per-agent recipient records
+          recipients: createdAgentsForEmail.map(({ agent }) => ({
+            email: agent.email,
+            name: `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || agent.email,
+            status: 'pending',
+            errorMessage: null,
+            processedAt: null,
+          })),
+        });
+
+        createdAgentsForEmail.forEach(({ agent, email }, index) => {
+          const delayMs = index * intervalMs;
+          setTimeout(async () => {
+            try {
+              // Timeout safeguard: interval + 2 minutes (safe zone)
+              const safeZoneMinutes = intervalMinutes + 2;
+              const timeoutMs = safeZoneMinutes * 60 * 1000;
+              
+              const timeoutPromise = new Promise((_, reject) => 
+                setTimeout(() => reject(new Error(`Email send timed out (${safeZoneMinutes} min safe zone reached)`)), timeoutMs)
+              );
+
+              await Promise.race([
+                emailService.sendBulkPartnerInvitationEmail(agent),
+                timeoutPromise
+              ]);
+
+              const updatedJob = await BulkAgentEmailJob.findByIdAndUpdate(
+                emailJob._id,
+                {
+                  $inc: { sentCount: 1, pendingCount: -1 },
+                  $set: {
+                    lastProcessedAt: new Date(),
+                    'recipients.$[elem].status': 'sent',
+                    'recipients.$[elem].processedAt': new Date(),
+                  },
+                },
+                {
+                  new: true,
+                  select: 'pendingCount sentCount failedCount status',
+                  arrayFilters: [{ 'elem.email': email }],
+                }
+              );
+
+              await AgentController.finalizeBulkEmailJobIfDone(emailJob._id, updatedJob);
+            } catch (err) {
+              logger.error(`Bulk upload invitation email failed for ${email}`, { error: err.message });
+
+              const updatedJob = await BulkAgentEmailJob.findByIdAndUpdate(
+                emailJob._id,
+                {
+                  $inc: { failedCount: 1, pendingCount: -1 },
+                  $set: {
+                    lastProcessedAt: new Date(),
+                    'recipients.$[elem].status': 'failed',
+                    'recipients.$[elem].errorMessage': err.message || 'Unknown email error',
+                    'recipients.$[elem].processedAt': new Date(),
+                  },
+                  $push: {
+                    failures: {
+                      email,
+                      error: err.message || 'Unknown email error',
+                      at: new Date(),
+                    },
+                  },
+                },
+                {
+                  new: true,
+                  select: 'pendingCount sentCount failedCount status',
+                  arrayFilters: [{ 'elem.email': email }],
+                }
+              );
+
+              await AgentController.finalizeBulkEmailJobIfDone(emailJob._id, updatedJob);
+            }
+          }, delayMs);
+        });
+      }
+
       await AuditService.logCreate(req.user, 'Agent(Bulk)', null, {
         successCount,
-        failureCount
+        failureCount,
+        intervalMinutes
       }, req);
 
-      return ResponseHandler.success(res, `Bulk upload processing complete. Successful: ${successCount}, Failed: ${failureCount}`, {
+      return ResponseHandler.success(res, `Bulk upload processing complete. Successful: ${successCount}, Failed: ${failureCount}. Emails scheduled every ${intervalMinutes} minute(s).`, {
         successCount,
         failureCount,
+        intervalMinutes,
+        emailJobId: emailJob?._id || null,
+        emailProgress: emailJob
+          ? {
+              totalEmails: emailJob.totalEmails,
+              sentCount: emailJob.sentCount,
+              failedCount: emailJob.failedCount,
+              pendingCount: emailJob.pendingCount,
+              status: emailJob.status,
+            }
+          : null,
         errors
       });
 
@@ -1180,6 +1291,193 @@ class AgentController {
         }
       }
     }
+  }
+
+  /**
+   * Get bulk upload email progress
+   * GET /api/agents/bulk/jobs/:jobId/progress
+   */
+  static async getBulkUploadEmailProgress(req, res) {
+    try {
+      const { jobId } = req.params;
+      const job = await BulkAgentEmailJob.findById(jobId).lean();
+
+      if (!job) {
+        return ResponseHandler.notFound(res, 'Bulk email progress job not found');
+      }
+
+      const total = job.totalEmails || 0;
+      const processed = (job.sentCount || 0) + (job.failedCount || 0);
+      const progressPercent = total === 0 ? 100 : Math.min(100, Math.round((processed / total) * 100));
+
+      return ResponseHandler.success(res, 'Bulk email progress fetched successfully', {
+        ...job,
+        progressPercent,
+      });
+    } catch (error) {
+      logger.error('Get bulk upload email progress error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get bulk email progress', error);
+    }
+  }
+
+  /**
+   * Get all bulk email jobs list
+   * GET /api/agents/bulk/jobs
+   */
+  static async getAllBulkEmailJobs(req, res) {
+    try {
+      const { page = 1, limit = 20 } = req.query;
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+
+      const [jobs, total] = await Promise.all([
+        BulkAgentEmailJob.find()
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(parseInt(limit))
+          .lean(),
+        BulkAgentEmailJob.countDocuments(),
+      ]);
+
+      const jobsWithProgress = jobs.map((job) => {
+        const processed = (job.sentCount || 0) + (job.failedCount || 0);
+        const progressPercent = job.totalEmails === 0
+          ? 100
+          : Math.min(100, Math.round((processed / job.totalEmails) * 100));
+        return { ...job, progressPercent };
+      });
+
+      return ResponseHandler.paginated(res, 'Bulk email jobs fetched successfully', jobsWithProgress, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalItems: total,
+      });
+    } catch (error) {
+      logger.error('Get all bulk email jobs error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get bulk email jobs', error);
+    }
+  }
+
+  /**
+   * Resend failed emails for a bulk job
+   * POST /api/agents/bulk/jobs/:jobId/resend
+   */
+  static async resendFailedEmails(req, res) {
+    try {
+      const { jobId } = req.params;
+      const { email } = req.body; // Optional: resend specifically for this email
+
+      const job = await BulkAgentEmailJob.findById(jobId);
+      if (!job) {
+        return ResponseHandler.notFound(res, 'Bulk email job not found');
+      }
+
+      // Filter recipients to resend
+      let toResend = job.recipients.filter(r => r.status === 'failed');
+      if (email) {
+        toResend = toResend.filter(r => r.email === email);
+      }
+
+      if (toResend.length === 0) {
+        return ResponseHandler.badRequest(res, 'No failed emails found to resend');
+      }
+
+      // Update job status to processing if it was completed
+      if (job.status !== 'processing') {
+        job.status = 'processing';
+        await job.save();
+      }
+
+      // Process resends
+      // We'll use a small interval (e.g., 5 seconds) to avoid rate limiting but keep it faster than bulk
+      const intervalMs = 5000; 
+
+      toResend.forEach((recipient, index) => {
+        const delayMs = index * intervalMs;
+        setTimeout(async () => {
+          try {
+            // Find the agent in DB to get full details
+            const agent = await Agent.findOne({ email: recipient.email });
+            if (!agent) throw new Error('Agent not found in database');
+
+            // Timeout safeguard for resend: 2 minutes safe zone
+            const safeZoneMinutes = 2;
+            const timeoutMs = safeZoneMinutes * 60 * 1000;
+            
+            const timeoutPromise = new Promise((_, reject) => 
+              setTimeout(() => reject(new Error(`Resend timed out (${safeZoneMinutes} min safe zone reached)`)), timeoutMs)
+            );
+
+            await Promise.race([
+              emailService.sendBulkPartnerInvitationEmail(agent),
+              timeoutPromise
+            ]);
+
+            // Update recipient status to sent
+            await BulkAgentEmailJob.updateOne(
+              { _id: jobId, 'recipients.email': recipient.email },
+              {
+                $set: {
+                  'recipients.$.status': 'sent',
+                  'recipients.$.errorMessage': null,
+                  'recipients.$.processedAt': new Date(),
+                  lastProcessedAt: new Date(),
+                },
+                $inc: { sentCount: 1, failedCount: -1 }
+              }
+            );
+          } catch (err) {
+            logger.error(`Resend failed for ${recipient.email}: ${err.message}`);
+            // Update recipient error message
+            await BulkAgentEmailJob.updateOne(
+              { _id: jobId, 'recipients.email': recipient.email },
+              {
+                $set: {
+                  'recipients.$.errorMessage': err.message,
+                  'recipients.$.processedAt': new Date(),
+                  lastProcessedAt: new Date(),
+                }
+              }
+            );
+          } finally {
+            // Check if job is finished
+            const updatedJob = await BulkAgentEmailJob.findById(jobId).select('pendingCount sentCount failedCount status totalEmails');
+            const processed = (updatedJob.sentCount || 0) + (updatedJob.failedCount || 0);
+            if (processed === updatedJob.totalEmails) {
+                await AgentController.finalizeBulkEmailJobIfDone(jobId, updatedJob);
+            }
+          }
+        }, delayMs);
+      });
+
+      return ResponseHandler.success(res, `Resending ${toResend.length} failed email(s) initiated.`);
+    } catch (error) {
+      logger.error('Resend failed emails error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to resend emails', error);
+    }
+  }
+
+  static async finalizeBulkEmailJobIfDone(jobId, updatedJobSnapshot = null) {
+    const jobSnapshot = updatedJobSnapshot || await BulkAgentEmailJob.findById(jobId).select('pendingCount sentCount failedCount status');
+    if (!jobSnapshot || jobSnapshot.pendingCount > 0) {
+      return;
+    }
+
+    let finalStatus = 'completed';
+    if (jobSnapshot.failedCount > 0 && jobSnapshot.sentCount > 0) {
+      finalStatus = 'completed_with_failures';
+    } else if (jobSnapshot.failedCount > 0 && jobSnapshot.sentCount === 0) {
+      finalStatus = 'failed';
+    }
+
+    if (jobSnapshot.status === finalStatus) {
+      return;
+    }
+
+    await BulkAgentEmailJob.findByIdAndUpdate(jobId, {
+      status: finalStatus,
+      completedAt: new Date(),
+      lastProcessedAt: new Date(),
+    });
   }
 }
 

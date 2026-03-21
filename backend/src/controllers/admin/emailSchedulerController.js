@@ -108,7 +108,8 @@ exports.scheduleEmails = async (req, res) => {
             mailSignature,
             emailSubject, 
             emailBody,
-            repeatDays 
+            repeatDays,
+            customAttachments
         } = req.body;
 
         if (!chunks || !Array.isArray(chunks)) {
@@ -142,6 +143,7 @@ exports.scheduleEmails = async (req, res) => {
                     mailSignature: mailSignature || null,
                     emailSubject,
                     emailBody,
+                    customAttachments: customAttachments || [],
                     repeatDays: repeatDays || 0,
                     status: 'pending'
                 });

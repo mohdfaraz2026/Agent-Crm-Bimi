@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -25,6 +25,8 @@ import {
   DialogFooter,
 } from '../../components/ui/dialog';
 import { useToast } from '../../components/ui/toast';
+
+const BULK_EMAIL_PROGRESS_STORAGE_KEY = 'agents-bulk-last-email-job-id';
 
 const AgentList = () => {
   const toast = useToast();
@@ -62,9 +64,15 @@ const AgentList = () => {
   // Bulk Upload Modal State
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [bulkFile, setBulkFile] = useState(null);
+  const [bulkIntervalMinutes, setBulkIntervalMinutes] = useState(2);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [bulkError, setBulkError] = useState('');
   const [bulkResult, setBulkResult] = useState(null);
+  const [bulkEmailJobId, setBulkEmailJobId] = useState(null);
+  const [isBulkProgressModalOpen, setIsBulkProgressModalOpen] = useState(false);
+  const [bulkProgressLoading, setBulkProgressLoading] = useState(false);
+  const [bulkProgressError, setBulkProgressError] = useState('');
+  const [bulkProgressData, setBulkProgressData] = useState(null);
 
   // Delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -102,6 +110,27 @@ const AgentList = () => {
     }
   };
 
+  const fetchBulkUploadProgress = async (jobId = bulkEmailJobId, silent = false) => {
+    if (!jobId) return;
+
+    if (!silent) {
+      setBulkProgressLoading(true);
+      setBulkProgressError('');
+    }
+
+    try {
+      const resp = await agentService.getBulkUploadProgress(jobId);
+      setBulkProgressData(resp.data || null);
+      setBulkProgressError('');
+    } catch (err) {
+      setBulkProgressError(err.response?.data?.message || 'Failed to fetch bulk email progress');
+    } finally {
+      if (!silent) {
+        setBulkProgressLoading(false);
+      }
+    }
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
@@ -112,6 +141,28 @@ const AgentList = () => {
   useEffect(() => {
     fetchAgents(1);
   }, [debouncedSearch, statusFilter]);
+
+  useEffect(() => {
+    try {
+      const savedJobId = localStorage.getItem(BULK_EMAIL_PROGRESS_STORAGE_KEY);
+      if (savedJobId) {
+        setBulkEmailJobId(savedJobId);
+      }
+    } catch (err) {
+      console.error('Unable to restore last bulk email progress job id', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!bulkEmailJobId) return undefined;
+
+    fetchBulkUploadProgress(bulkEmailJobId);
+    const pollTimer = setInterval(() => {
+      fetchBulkUploadProgress(bulkEmailJobId, true);
+    }, 5000);
+
+    return () => clearInterval(pollTimer);
+  }, [bulkEmailJobId]);
 
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= pagination.totalPages) {
@@ -239,16 +290,27 @@ const AgentList = () => {
       return;
     }
 
+    const parsedInterval = Number.parseInt(bulkIntervalMinutes, 10);
+    const normalizedInterval = Number.isFinite(parsedInterval) && parsedInterval > 0 ? parsedInterval : 2;
+
     setBulkLoading(true);
     setBulkError('');
     setBulkResult(null);
 
     const formData = new FormData();
     formData.append('file', bulkFile);
+    formData.append('intervalMinutes', String(normalizedInterval));
 
     try {
       const resp = await agentService.bulkUpload(formData);
       setBulkResult(resp.data);
+      const latestJobId = resp?.data?.emailJobId || null;
+      if (latestJobId) {
+        setBulkEmailJobId(latestJobId);
+        setBulkProgressData(resp?.data?.emailProgress || null);
+        setBulkProgressError('');
+        localStorage.setItem(BULK_EMAIL_PROGRESS_STORAGE_KEY, latestJobId);
+      }
       toast.success(resp.message || 'Bulk upload completed');
       fetchAgents(1); // Refresh list to show newly added agents
     } catch (err) {
@@ -261,8 +323,15 @@ const AgentList = () => {
   const closeBulkModal = () => {
     setIsBulkModalOpen(false);
     setBulkFile(null);
+    setBulkIntervalMinutes(2);
     setBulkError('');
     setBulkResult(null);
+  };
+
+  const openBulkProgressModal = () => {
+    if (!bulkEmailJobId) return;
+    setIsBulkProgressModalOpen(true);
+    fetchBulkUploadProgress(bulkEmailJobId);
   };
 
   const handleTogglePermission = async () => {
@@ -328,6 +397,7 @@ const AgentList = () => {
           </button>
         </div>
       </div>
+
 
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
@@ -791,7 +861,16 @@ const AgentList = () => {
       </Dialog>
 
       {/* Bulk Upload Dialog */}
-      <Dialog open={isBulkModalOpen} onOpenChange={setIsBulkModalOpen}>
+      <Dialog
+        open={isBulkModalOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            setIsBulkModalOpen(true);
+            return;
+          }
+          closeBulkModal();
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Bulk Add Agents</DialogTitle>
@@ -829,6 +908,13 @@ const AgentList = () => {
                   <ul className="text-sm text-emerald-700 space-y-1">
                     <li><span className="font-semibold">Successful:</span> {bulkResult.successCount} agents</li>
                     <li><span className="font-semibold">Failed:</span> {bulkResult.failureCount} agents</li>
+                    {bulkResult.emailProgress && (
+                      <>
+                        <li><span className="font-semibold">Email Sent:</span> {bulkResult.emailProgress.sentCount}</li>
+                        <li><span className="font-semibold">Email Pending:</span> {bulkResult.emailProgress.pendingCount}</li>
+                        <li><span className="font-semibold">Email Failed:</span> {bulkResult.emailProgress.failedCount}</li>
+                      </>
+                    )}
                   </ul>
                   {bulkResult.errors && bulkResult.errors.length > 0 && (
                     <div className="mt-3">
@@ -854,6 +940,32 @@ const AgentList = () => {
                   />
                   <p className="text-xs text-gray-500 mt-2">
                     Maximum file size: 5MB. Make sure to use the template format.
+                  </p>
+                </div>
+              )}
+
+              {!bulkResult && bulkFile && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Set Interval (Minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={bulkIntervalMinutes}
+                    onChange={(e) => {
+                      const value = Number.parseInt(e.target.value, 10);
+                      if (Number.isNaN(value)) {
+                        setBulkIntervalMinutes('');
+                        return;
+                      }
+                      setBulkIntervalMinutes(Math.max(1, value));
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  />
+                  <p className="text-xs text-gray-500 mt-2">
+                    Default is 2 minutes. Each next email will be sent after this interval.
                   </p>
                 </div>
               )}
@@ -888,6 +1000,118 @@ const AgentList = () => {
               )}
             </DialogFooter>
           </form>
+
+          {/* View Email Status link — always shown at bottom of bulk modal */}
+          <div className="border-t pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                closeBulkModal();
+                navigate('/agents/email-status');
+              }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-sm font-semibold transition-colors"
+            >
+              <BarChart3 size={15} />
+              View Bulk Upload Progress
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isBulkProgressModalOpen} onOpenChange={setIsBulkProgressModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Email Delivery Progress</DialogTitle>
+            <DialogDescription>
+              Track sent, pending, and failed invitation emails for this bulk upload.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {bulkProgressError && (
+              <div className="bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded text-sm">
+                {bulkProgressError}
+              </div>
+            )}
+
+            {bulkProgressLoading && !bulkProgressData && (
+              <div className="flex items-center justify-center py-8 text-sm text-gray-600">
+                <Loader2 size={18} className="animate-spin mr-2" />
+                Loading progress...
+              </div>
+            )}
+
+            {bulkProgressData && (
+              <>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
+                    <p className="text-xs text-gray-600">Sent</p>
+                    <p className="text-lg font-bold text-emerald-700">{bulkProgressData.sentCount}</p>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+                    <p className="text-xs text-gray-600">Pending</p>
+                    <p className="text-lg font-bold text-amber-700">{bulkProgressData.pendingCount}</p>
+                  </div>
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
+                    <p className="text-xs text-gray-600">Failed</p>
+                    <p className="text-lg font-bold text-red-700">{bulkProgressData.failedCount}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs text-gray-600 mb-1">
+                    <span>Total: {bulkProgressData.totalEmails}</span>
+                    <span>{bulkProgressData.progressPercent || 0}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div
+                      className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${bulkProgressData.progressPercent || 0}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="text-xs text-gray-600">
+                  <p><span className="font-semibold">Status:</span> {bulkProgressData.status}</p>
+                  {bulkProgressData.intervalMinutes && (
+                    <p><span className="font-semibold">Interval:</span> {bulkProgressData.intervalMinutes} minute(s)</p>
+                  )}
+                </div>
+
+                {bulkProgressData.failures?.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-red-700 mb-1">Failed Emails</p>
+                    <div className="max-h-36 overflow-y-auto border rounded-md p-2 bg-red-50">
+                      {bulkProgressData.failures.map((item, idx) => (
+                        <div key={`${item.email}-${idx}`} className="text-xs text-red-700 mb-1">
+                          {item.email}: {item.error}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <DialogFooter className="border-t pt-4">
+            <button
+              type="button"
+              onClick={() => fetchBulkUploadProgress(bulkEmailJobId)}
+              disabled={!bulkEmailJobId || bulkProgressLoading}
+              className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm font-medium disabled:opacity-50 flex items-center gap-2"
+            >
+              <RefreshCw size={14} className={bulkProgressLoading ? 'animate-spin' : ''} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsBulkProgressModalOpen(false)}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+            >
+              Close
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
