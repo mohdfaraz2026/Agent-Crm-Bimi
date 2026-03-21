@@ -98,7 +98,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         if (template) {
             setGlobalSettings(prev => ({
                 ...prev,
-                emailSubject: template.name,
+                emailSubject: template.subject || template.name,
                 emailBody: template.content
             }));
             toast.success(`Template "${template.name}" applied`);

@@ -33,6 +33,11 @@ const mailTemplateSchema = new mongoose.Schema(
             trim: true,
         },
         // --- Shared ---
+        subject: {
+            type: String,
+            required: [true, 'Template subject is required'],
+            trim: true,
+        },
         content: {
             type: String,
             required: [true, 'Template content is required'],

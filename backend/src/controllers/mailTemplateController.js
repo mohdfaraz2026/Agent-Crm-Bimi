@@ -5,7 +5,7 @@ const logger = require('../utils/logger');
 class MailTemplateController {
     static async createTemplate(req, res) {
         try {
-            const { name, description, templateType, country, universityId, programId, customProgramName, content } = req.body;
+            const { name, description, templateType, country, universityId, programId, customProgramName, subject, content } = req.body;
 
             // Validate required fields based on template type
             if (templateType === 'program' && (!country || !universityId || !programId)) {
@@ -13,6 +13,9 @@ class MailTemplateController {
             }
             if (templateType === 'custom' && !customProgramName?.trim()) {
                 return ResponseHandler.badRequest(res, 'Program name is required for Custom Templates.');
+            }
+            if (!subject?.trim()) {
+                return ResponseHandler.badRequest(res, 'Template subject is required.');
             }
 
             const existingTemplate = await MailTemplate.findOne({
@@ -31,6 +34,7 @@ class MailTemplateController {
                 universityId,
                 programId,
                 customProgramName,
+                subject,
                 content,
                 createdBy: req.userId
             });
@@ -137,7 +141,7 @@ class MailTemplateController {
 
     static async updateTemplate(req, res) {
         try {
-            const { name, description, templateType, country, universityId, programId, customProgramName, content, status } = req.body;
+            const { name, description, templateType, country, universityId, programId, customProgramName, subject, content, status } = req.body;
 
             const template = await MailTemplate.findOne({ _id: req.params.id, createdBy: req.userId });
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
@@ -150,10 +154,13 @@ class MailTemplateController {
                 });
                 if (existing) return ResponseHandler.badRequest(res, 'Another template with this name already exists.');
             }
+            if (!subject?.trim()) {
+                return ResponseHandler.badRequest(res, 'Template subject is required.');
+            }
 
             const updatedTemplate = await MailTemplate.findByIdAndUpdate(
                 req.params.id,
-                { name, description, templateType, country, universityId, programId, customProgramName, content, status },
+                { name, description, templateType, country, universityId, programId, customProgramName, subject, content, status },
                 { new: true }
             );
 

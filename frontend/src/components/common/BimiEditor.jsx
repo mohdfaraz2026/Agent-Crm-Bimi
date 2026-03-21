@@ -999,7 +999,7 @@ const BimiEditor = ({
             <input type="file" ref={attachmentInputRef} onChange={handleAttachmentUpload} className="hidden" />
 
             {/* Compose Toolbar (Bottom Dock) */}
-            <div ref={toolbarRef} className={`order-2 sticky bottom-0 flex flex-col border-t border-gray-100 bg-white/95 backdrop-blur-md z-[320] p-1.5 md:p-2 gap-1.5 md:gap-2 overflow-visible ${darkMode ? 'bg-gray-800/95 border-gray-700' : '!bg-white/95 !border-gray-100'}`}>
+            <div ref={toolbarRef} className={`order-2 sticky bottom-0 flex flex-col border-t border-gray-100 bg-white/95 backdrop-blur-md z-[30] p-1.5 md:p-2 gap-1.5 md:gap-2 overflow-visible ${darkMode ? 'bg-gray-800/95 border-gray-700' : '!bg-white/95 !border-gray-100'}`}>
                 {showFormattingBar && (
                 <div className={`relative overflow-visible flex flex-wrap items-center gap-1 md:gap-1.5 rounded-2xl md:rounded-[28px] border px-1.5 sm:px-2 md:px-2.5 py-1.5 shadow-sm ${darkMode ? 'border-gray-700 bg-gray-700/80' : 'border-[#d9dfea] bg-[#e9edf5]'}`}>
                     <ToolbarButton darkMode={darkMode} onClick={undo} title="Undo"><Undo size={17} /></ToolbarButton>
@@ -1022,7 +1022,7 @@ const BimiEditor = ({
                             <ChevronDown size={13} className="ml-1 opacity-70" />
                         </ToolbarButton>
                         {showFontPicker && (
-                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] min-w-[170px] max-w-[calc(100vw-1rem)]">
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[35] min-w-[170px] max-w-[calc(100vw-1rem)]">
                                 {fonts.map(f => (
                                     <button
                                         key={f}
@@ -1053,7 +1053,7 @@ const BimiEditor = ({
                             <ChevronDown size={13} className="ml-1 opacity-70" />
                         </ToolbarButton>
                         {showFontSizePicker && (
-                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] min-w-[220px] max-w-[calc(100vw-1rem)]">
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[35] min-w-[220px] max-w-[calc(100vw-1rem)]">
                                 <div className="max-h-[180px] overflow-y-auto pr-1">
                                     {fontSizes.map(s => (
                                         <button
@@ -1157,7 +1157,7 @@ const BimiEditor = ({
                             <ChevronDown size={13} className="ml-1 opacity-70" />
                         </ToolbarButton>
                         {showAlignMenu && (
-                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-1.5 bg-white border border-gray-200 shadow-xl rounded-xl z-[160] max-w-[calc(100vw-1rem)]">
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-1.5 bg-white border border-gray-200 shadow-xl rounded-xl z-[35] max-w-[calc(100vw-1rem)]">
                                 <div className="flex items-center gap-1">
                                     <ToolbarButton darkMode={darkMode} onClick={() => { execAction('justifyLeft'); setShowAlignMenu(false); }} title="Align Left"><AlignLeft size={15} /></ToolbarButton>
                                     <ToolbarButton darkMode={darkMode} onClick={() => { execAction('justifyCenter'); setShowAlignMenu(false); }} title="Align Center"><AlignCenter size={15} /></ToolbarButton>
@@ -1181,7 +1181,7 @@ const BimiEditor = ({
                             <ChevronDown size={13} className="ml-1 opacity-70" />
                         </ToolbarButton>
                         {showLineSpacingMenu && (
-                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] min-w-[130px] max-w-[calc(100vw-1rem)]">
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[35] min-w-[130px] max-w-[calc(100vw-1rem)]">
                                 {lineSpacingOptions.map((value) => (
                                     <button
                                         key={value}
@@ -1215,7 +1215,7 @@ const BimiEditor = ({
                             <ChevronDown size={16} />
                         </ToolbarButton>
                         {showMoreMenu && (
-                            <div className="absolute bottom-full right-0 max-md:left-1/2 max-md:right-auto max-md:-translate-x-1/2 mb-2 w-[min(13rem,calc(100vw-1rem))] bg-white border border-gray-200 shadow-xl rounded-2xl z-[170] p-2">
+                            <div className="absolute bottom-full right-0 max-md:left-1/2 max-md:right-auto max-md:-translate-x-1/2 mb-2 w-[min(13rem,calc(100vw-1rem))] bg-white border border-gray-200 shadow-xl rounded-2xl z-[36] p-2">
                                 <button onMouseDown={(e) => { e.preventDefault(); insertBlockquote(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Blockquote</button>
                                 <button onMouseDown={(e) => { e.preventDefault(); insertCodeBlock(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Code Block</button>
                                 <button onMouseDown={(e) => { e.preventDefault(); insertHR(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Horizontal Line</button>
@@ -1255,7 +1255,7 @@ const BimiEditor = ({
                             <Smile size={17} />
                         </ToolbarButton>
                         {showEmojiPicker && (
-                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-3 bg-white border border-gray-200 shadow-xl rounded-2xl z-[160] grid grid-cols-8 gap-1 w-[min(320px,calc(100vw-1rem))] max-h-[260px] overflow-y-auto">
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-3 bg-white border border-gray-200 shadow-xl rounded-2xl z-[35] grid grid-cols-8 gap-1 w-[min(320px,calc(100vw-1rem))] max-h-[260px] overflow-y-auto">
                                 {emojis.map(emoji => (
                                     <button
                                         key={emoji}
@@ -1287,7 +1287,7 @@ const BimiEditor = ({
                             <MoreVertical size={17} />
                         </ToolbarButton>
                         {showComposeMoreMenu && (
-                            <div className="absolute bottom-full right-0 max-md:left-1/2 max-md:right-auto max-md:-translate-x-1/2 mb-2 w-[min(13rem,calc(100vw-1rem))] bg-white border border-gray-200 shadow-xl rounded-2xl z-[170] p-2">
+                            <div className="absolute bottom-full right-0 max-md:left-1/2 max-md:right-auto max-md:-translate-x-1/2 mb-2 w-[min(13rem,calc(100vw-1rem))] bg-white border border-gray-200 shadow-xl rounded-2xl z-[36] p-2">
                                 <button onMouseDown={(e) => { e.preventDefault(); execAction('removeFormat'); setShowComposeMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Remove formatting</button>
                                 <button onMouseDown={(e) => { e.preventDefault(); insertSpecialChar('©'); setShowComposeMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Insert symbol</button>
                                 <button onMouseDown={(e) => { e.preventDefault(); saveToHistory(); setShowComposeMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Save draft snapshot</button>
@@ -1304,7 +1304,7 @@ const BimiEditor = ({
 
             {/* History Slider */}
             {showHistorySlider && (
-                <div className="fixed md:absolute top-16 md:top-[110px] left-1/2 -translate-x-1/2 z-[340] bg-white border border-gray-200 rounded-2xl shadow-2xl p-4 w-[min(24rem,calc(100vw-1rem))]">
+                <div className="fixed md:absolute top-16 md:top-[110px] left-1/2 -translate-x-1/2 z-[40] bg-white border border-gray-200 rounded-2xl shadow-2xl p-4 w-[min(24rem,calc(100vw-1rem))]">
                     <div className="flex justify-between items-center mb-3">
                         <span className="text-sm font-bold">Version History</span>
                         <button onClick={() => setShowHistorySlider(false)}><X size={16} /></button>
@@ -1329,7 +1329,7 @@ const BimiEditor = ({
 
             {/* Accessibility Panel */}
             {showAccessibilityPanel && (
-                <div className="fixed md:absolute top-16 md:top-[110px] left-1/2 md:left-auto right-auto md:right-4 -translate-x-1/2 md:translate-x-0 z-[340] bg-white border border-gray-200 rounded-2xl shadow-2xl p-4 w-[min(20rem,calc(100vw-1rem))]">
+                <div className="fixed md:absolute top-16 md:top-[110px] left-1/2 md:left-auto right-auto md:right-4 -translate-x-1/2 md:translate-x-0 z-[40] bg-white border border-gray-200 rounded-2xl shadow-2xl p-4 w-[min(20rem,calc(100vw-1rem))]">
                     <div className="flex justify-between items-center mb-3">
                         <span className="text-sm font-bold flex items-center gap-1"><AlertTriangle size={14} /> Accessibility Check</span>
                         <button onClick={() => setShowAccessibilityPanel(false)}><X size={16} /></button>
@@ -1348,7 +1348,7 @@ const BimiEditor = ({
 
             {/* Embed Modal */}
             {showEmbedModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[250]" onClick={() => setShowEmbedModal(false)}>
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[40]" onClick={() => setShowEmbedModal(false)}>
                     <div className="bg-white rounded-2xl p-4 sm:p-6 w-[min(28rem,calc(100vw-1rem))] shadow-2xl" onClick={(e) => e.stopPropagation()}>
                         <h3 className="text-lg font-bold mb-4">Insert Media</h3>
                         <div className="flex gap-2 mb-4">
@@ -1416,7 +1416,7 @@ const BimiEditor = ({
                     {selectedElement && !htmlMode && (
                         <div 
                             ref={resizeOverlayRef}
-                            className="absolute pointer-events-none border-2 border-primary-500 z-[50]"
+                            className="absolute pointer-events-none border-2 border-primary-500 z-[25]"
                             style={{
                                 left: selectedElement.offsetLeft + (isFullscreen ? 0 : 0),
                                 top: selectedElement.offsetTop + (isFullscreen ? 0 : 0),
@@ -1440,7 +1440,7 @@ const BimiEditor = ({
 
             {/* Help Dialog */}
             {showHelp && (
-                <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-[200]" onClick={() => setShowHelp(false)}>
+                <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-[40]" onClick={() => setShowHelp(false)}>
                     <div className="bg-white rounded-2xl p-4 sm:p-6 w-[min(30rem,calc(100vw-1rem))] shadow-2xl" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-lg font-bold text-gray-800">Keyboard Shortcuts</h3>
@@ -1591,7 +1591,7 @@ const ColorSwatches = ({ activeColor, onSelect, colors }) => {
     };
 
     return (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 mb-2 p-3 w-[min(300px,calc(100vw-1rem))] bg-white border border-gray-200 shadow-[0_24px_50px_rgba(0,0,0,0.18)] rounded-2xl grid grid-cols-5 gap-1.5 z-[280] ring-1 ring-black/5">
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 mb-2 p-3 w-[min(300px,calc(100vw-1rem))] bg-white border border-gray-200 shadow-[0_24px_50px_rgba(0,0,0,0.18)] rounded-2xl grid grid-cols-5 gap-1.5 z-[38] ring-1 ring-black/5">
             {colors.map((c) => (
                 <button
                     key={c}

@@ -51,6 +51,7 @@ const UniversityTemplates = () => {
         universityId: '',
         programId: '',
         customProgramName: '',
+        subject: '',
         content: ''
     });
 
@@ -203,6 +204,7 @@ const UniversityTemplates = () => {
                 universityId: template.universityId?._id || template.universityId || '',
                 programId: template.programId?._id || template.programId || '',
                 customProgramName: template.customProgramName || '',
+                subject: template.subject || '',
                 content: template.content || ''
             });
             setSelectedTemplate(template);
@@ -270,6 +272,7 @@ const UniversityTemplates = () => {
                 universityId: '',
                 programId: '',
                 customProgramName: '',
+                subject: '',
                 content: ''
             });
             setSelectedTemplate(null);
@@ -306,6 +309,9 @@ const UniversityTemplates = () => {
 
         if (!formData.content.trim() || formData.content === '<p><br></p>') {
             return toast.warning('Template content is required.');
+        }
+        if (!formData.subject?.trim()) {
+            return toast.warning('Template subject is required.');
         }
 
         try {
@@ -364,7 +370,7 @@ const UniversityTemplates = () => {
 
     // Render List View
     const renderListView = () => (
-        <div className="max-w-7xl mx-auto space-y-6">
+        <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -372,31 +378,31 @@ const UniversityTemplates = () => {
                 ]}
             />
 
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800">University Templates</h1>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">University Templates</h1>
                     <p className="text-gray-500 text-sm mt-1">Manage program-specific and custom email templates.</p>
                 </div>
                 <button
                     onClick={() => handleOpenForm()}
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-blue-100 active:scale-95"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm sm:text-base transition-all shadow-lg shadow-blue-100 active:scale-95"
                 >
                     <Plus className="w-5 h-5 stroke-[3]" />
                     Create {activeTab === 'program' ? 'Program' : 'Custom'} Template
                 </button>
             </div>
 
-            <div className="flex p-1 bg-gray-100 rounded-xl w-full md:w-fit border border-gray-200">
+            <div className="flex p-1 bg-gray-100 rounded-xl w-full md:w-fit border border-gray-200 overflow-x-auto no-scrollbar">
                 <button
                     onClick={() => setActiveTab('program')}
-                    className={`flex-1 md:flex-none flex items-center justify-center gap-3 px-8 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'program' ? 'bg-white text-slate-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+                    className={`flex-1 md:flex-none min-w-[150px] flex items-center justify-center gap-2 sm:gap-3 px-4 sm:px-8 py-2.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'program' ? 'bg-white text-slate-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
                 >
                     <Grid className="w-4 h-4" />
                     Program Templates
                 </button>
                 <button
                     onClick={() => setActiveTab('custom')}
-                    className={`flex-1 md:flex-none flex items-center justify-center gap-3 px-8 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === 'custom' ? 'bg-white text-slate-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+                    className={`flex-1 md:flex-none min-w-[150px] flex items-center justify-center gap-2 sm:gap-3 px-4 sm:px-8 py-2.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'custom' ? 'bg-white text-slate-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
                 >
                     <Type className="w-4 h-4" />
                     Custom Templates
@@ -409,7 +415,7 @@ const UniversityTemplates = () => {
                     <p className="text-gray-500 font-medium">Loading templates...</p>
                 </div>
             ) : filteredTemplates.length === 0 ? (
-                <div className="bg-white rounded-xl border border-gray-200 p-16 text-center shadow-sm">
+                <div className="bg-white rounded-xl border border-gray-200 p-8 sm:p-16 text-center shadow-sm">
                     <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
                         <AlertCircle className="w-10 h-10 text-slate-400" />
                     </div>
@@ -423,10 +429,10 @@ const UniversityTemplates = () => {
                     </button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                     {filteredTemplates.map((template) => (
                         <div key={template._id} className="group bg-white rounded-2xl border border-gray-200 transition-all shadow-sm flex flex-col overflow-hidden hover:border-primary-300 hover:shadow-md">
-                            <div className="p-6 flex-1 flex flex-col">
+                            <div className="p-4 sm:p-6 flex-1 flex flex-col">
                                 <div className="flex justify-between items-start mb-4">
                                     <div className="p-2 bg-slate-50 rounded-lg shrink-0">
                                         {template.templateType === 'program' ? <Grid className="w-4 h-4 text-slate-600" /> : <Type className="w-4 h-4 text-slate-600" />}
@@ -440,27 +446,28 @@ const UniversityTemplates = () => {
                                             className="cursor-pointer p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-xl transition-colors border border-blue-100"
                                             title="Preview Template"
                                         >
-                                            <Eye className="w-6 h-6" />
+                                            <Eye className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </button>
                                         <button 
                                             onClick={() => handleOpenForm(template)} 
                                             className="cursor-pointer p-2 text-gray-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors border border-gray-100"
                                             title="Edit Template"
                                         >
-                                            <Edit2 className="w-6 h-6" />
+                                            <Edit2 className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </button>
                                         <button 
                                             onClick={() => handleDeleteClick(template)} 
                                             className="cursor-pointer p-2 text-red-400 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors border border-red-50"
                                             title="Delete Template"
                                         >
-                                            <Trash2 className="w-6 h-6" />
+                                            <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </button>
                                     </div>
                                 </div>
                                 <h3 className="font-bold text-gray-900 text-lg mb-2 truncate">{template.name}</h3>
                                 
                                 <div className="space-y-1.5 mb-5 text-[11px] font-medium text-gray-500">
+                                    <div className="text-sm truncate text-slate-900">Subject: <span className="font-bold">{template.subject || 'N/A'}</span></div>
                                     {template.templateType === 'program' ? (
                                         <>
                                             <div className=" text-sm truncate text-slate-900">Country: <span className="text-gray-900">{template.country}</span></div>
@@ -488,7 +495,7 @@ const UniversityTemplates = () => {
 
     // Render Form View
     const renderFormView = () => (
-        <div className="max-w-7xl mx-auto space-y-6">
+        <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -497,24 +504,34 @@ const UniversityTemplates = () => {
                 onBack={handleBackToList}
             />
 
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800">
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">
                         {selectedTemplate ? 'Edit Template' : `New ${activeTab === 'program' ? 'Program' : 'Custom'} Template`}
                     </h1>
                     <p className="text-gray-500 text-sm mt-1">Define your university email template</p>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-28">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 pb-20 sm:pb-28">
                 <div className="lg:col-span-4 space-y-6">
-                    <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm space-y-6">
+                    <div className="bg-white p-4 sm:p-6 rounded-2xl border border-gray-200 shadow-sm space-y-6">
                             <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
                                 <div className="w-1.5 h-1.5 bg-slate-600 rounded-full"></div> Target Program
                             </h3>
                             {/* Name and Description removed as requested */}
 
                         <div className="pt-6 border-t border-gray-100 space-y-4 text-sm">
+                            <div>
+                                <label className="block text-[11px] font-bold text-gray-500 mb-1.5 uppercase">Email Subject</label>
+                                <input
+                                    type="text"
+                                    value={formData.subject}
+                                    onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none font-bold"
+                                    placeholder="Enter template subject"
+                                />
+                            </div>
                             <h3 className="font-bold text-gray-800">Targeting</h3>
                             {activeTab === 'program' ? (
                                 <div className="space-y-4">
@@ -578,25 +595,25 @@ const UniversityTemplates = () => {
 
                 <div className="lg:col-span-8">
                     {isPreview ? (
-                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden min-h-[500px]">
-                            <div className="bg-blue-600 px-6 py-4 flex justify-between items-center text-white">
+                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden min-h-[420px] sm:min-h-[500px]">
+                            <div className="bg-blue-600 px-4 sm:px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-white">
                                <span className="text-sm font-bold tracking-tight uppercase flex items-center gap-2">
                                    <div className="w-2.5 h-2.5 bg-green-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(74,222,128,0.5)]"></div>
                                    Live Preview Mode
                                </span>
                                <button onClick={() => setIsPreview(false)} className="text-xs font-bold text-slate-100 hover:text-white flex items-center gap-1.5"><ArrowLeft className="w-3.5 h-3.5" /> Back to Edit</button>
                            </div>
-                           <div className="p-8 md:p-12 bg-gray-50 min-h-[500px]">
-                               <div className="max-w-3xl mx-auto bg-white border border-gray-100 shadow-xl rounded-xl p-8 md:p-10">
+                           <div className="p-4 sm:p-8 md:p-12 bg-gray-50 min-h-[420px] sm:min-h-[500px]">
+                               <div className="max-w-3xl mx-auto bg-white border border-gray-100 shadow-xl rounded-xl p-4 sm:p-8 md:p-10">
                                    <div 
-                                       className="prose prose-sm max-w-none text-gray-800 email-content-preview [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-2"
+                                       className="prose prose-sm max-w-none text-gray-800 email-content-preview break-words [&_table]:w-full [&_table]:border-collapse [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:p-2"
                                        dangerouslySetInnerHTML={{ __html: renderPreviewContent(formData.content) || '<p class="italic text-gray-400">Empty Content</p>' }}
                                    />
                                </div>
                            </div>
                         </div>
                     ) : (
-                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden min-h-[600px] flex flex-col">
+                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden min-h-[480px] sm:min-h-[600px] flex flex-col">
                             <BimiEditor
                                 value={formData.content}
                                 onChange={(val) => setFormData({ ...formData, content: val })}
@@ -634,17 +651,17 @@ const UniversityTemplates = () => {
 
             {/* Preview Dialog */}
             <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[90vh] overflow-y-auto p-3 sm:p-6">
                     <DialogHeader>
                         <DialogTitle>Template Preview</DialogTitle>
                         <DialogDescription>
                             Preview of <span className="font-bold text-gray-900">{templateToPreview?.name}</span>
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="p-6 bg-gray-50 border border-gray-100 rounded-xl mt-4">
-                        <div className="max-w-3xl mx-auto bg-white border border-gray-100 shadow-sm rounded-xl p-8">
+                    <div className="p-3 sm:p-6 bg-gray-50 border border-gray-100 rounded-xl mt-2 sm:mt-4">
+                        <div className="max-w-3xl mx-auto bg-white border border-gray-100 shadow-sm rounded-xl p-4 sm:p-8">
                             <div 
-                                className="prose prose-sm max-w-none text-gray-800 email-content-preview [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-2"
+                                className="prose prose-sm max-w-none text-gray-800 email-content-preview break-words [&_table]:w-full [&_table]:border-collapse [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:p-2"
                                 dangerouslySetInnerHTML={{ __html: renderPreviewContent(templateToPreview?.content) || '<p class="italic text-gray-400">No content found</p>' }}
                             />
                         </div>
