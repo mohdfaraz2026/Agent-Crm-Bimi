@@ -32,11 +32,14 @@ const TEMPLATE_VARIABLES = [
         description: 'Selected agent company name from the assignment page. That value will render here.',
     },
 ];
+const PREVIEW_FRAME_WIDTH = 620;
+const PREVIEW_FRAME_HEIGHT = 877;
 
 const AuthorizationLetterTemplate = () => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving]   = useState(false);
     const [openCss, setOpenCss] = useState(null); // which element's CSS panel is open
+    const [previewScale, setPreviewScale] = useState(0.68);
     const [form, setForm] = useState({
         templateName: AUTHORIZATION_LETTER_TEMPLATE_NAME,
         headerLeft: '', headerRight: '',
@@ -58,6 +61,19 @@ const AuthorizationLetterTemplate = () => {
     };
 
     useEffect(() => { fetchTemplate(); }, []);
+    useEffect(() => {
+        const updatePreviewScale = () => {
+            const width = window.innerWidth;
+            if (width < 420) setPreviewScale(0.42);
+            else if (width < 640) setPreviewScale(0.5);
+            else if (width < 1024) setPreviewScale(0.58);
+            else if (width < 1440) setPreviewScale(0.64);
+            else setPreviewScale(0.68);
+        };
+        updatePreviewScale();
+        window.addEventListener('resize', updatePreviewScale);
+        return () => window.removeEventListener('resize', updatePreviewScale);
+    }, []);
 
     useEffect(() => {
         if (loading) return;
@@ -133,6 +149,7 @@ const AuthorizationLetterTemplate = () => {
     const templateTextColor = form.fontColor || DEFAULT_TEMPLATE_FONT_COLOR;
     const previewHtml = buildAuthorizationLetterHtml(form, previewVariables);
     const deferredPreviewHtml = useDeferredValue(previewHtml);
+    const previewViewportHeight = Math.max(400, Math.round(PREVIEW_FRAME_HEIGHT * previewScale) + 32);
 
     if (loading) return (
         <div className="flex flex-col justify-center items-center py-24 space-y-4">
@@ -142,17 +159,17 @@ const AuthorizationLetterTemplate = () => {
     );
 
     return (
-        <div className="max-w-screen-2xl mx-auto space-y-5 pb-10">
+        <div className="max-w-screen-2xl mx-auto px-3 sm:px-4 xl:px-0 space-y-5 pb-10">
             <PageHeader breadcrumbs={[{ label: 'Dashboard', link: '/dashboard' }, { label: 'Authorization Letter Template' }]} />
 
             {/* Top Bar */}
-            <div className="flex justify-between items-center bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800">Authorization Letter Builder</h1>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">Authorization Letter Builder</h1>
                     <p className="text-gray-500 text-sm mt-0.5">Edit left, preview right — updates live</p>
                 </div>
                 <button onClick={handleSave} disabled={saving}
-                    className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-8 py-2.5 rounded-xl font-bold transition-all disabled:opacity-50">
+                    className="w-full sm:w-auto justify-center flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 sm:px-8 py-2.5 rounded-xl font-bold transition-all disabled:opacity-50">
                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                     Save Template
                 </button>
@@ -163,7 +180,7 @@ const AuthorizationLetterTemplate = () => {
 
                 {/* ══ LEFT: Controls ══ */}
                 <div className="space-y-4">
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
                         <div>
                             <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Global Typography</p>
                             <p className="text-xs text-gray-500 mt-1">One color setting for the entire authorization letter text.</p>
@@ -194,7 +211,7 @@ const AuthorizationLetterTemplate = () => {
 
                     {/* Root Padding */}
                     <CssPanel label="Document Padding (Content Inset)" open={openCss === 'padding'} onToggle={() => setOpenCss(v => v === 'padding' ? null : 'padding')}>
-                        <div className="grid grid-cols-4 gap-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             {['top','right','bottom','left'].map(side => (
                                 <NumInput key={side} label={side} value={L.padding?.[side] ?? 50}
                                     onChange={v => setLayout('padding', side, v)} />
@@ -203,9 +220,9 @@ const AuthorizationLetterTemplate = () => {
                     </CssPanel>
 
                     {/* Header */}
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
                         <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Header</p>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-500 uppercase">Left Text</label>
                                 <textarea rows={2} value={form.headerLeft} onChange={setField('headerLeft')}
@@ -252,7 +269,7 @@ const AuthorizationLetterTemplate = () => {
                     </div>
 
                     {/* Body (BimiEditor) */}
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-3">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-3">
                         <div className="flex items-center justify-between">
                             <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Letter Body</p>
                             <CssToggleInline label="body" open={openCss==='body'} onToggle={() => setOpenCss(v=>v==='body'?null:'body')}>
@@ -274,7 +291,7 @@ const AuthorizationLetterTemplate = () => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {TEMPLATE_VARIABLES.map((variable) => (
                                     <div key={variable.token} className="rounded-xl border border-blue-100 bg-white p-3 shadow-sm">
-                                        <div className="flex items-start justify-between gap-3">
+                                    <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                                             <div>
                                                 <p className="text-sm font-bold text-gray-900">{variable.label}</p>
                                                 <code className="mt-1 inline-flex rounded-md bg-blue-100 px-2 py-1 text-[11px] font-bold text-blue-800">
@@ -314,9 +331,9 @@ const AuthorizationLetterTemplate = () => {
                     </div>
 
                     {/* Footer */}
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
                         <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Footer</p>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-500 mb-1 uppercase">Left Label</label>
                                 <textarea rows={2} value={form.footerLeft} onChange={setField('footerLeft')}
@@ -346,7 +363,7 @@ const AuthorizationLetterTemplate = () => {
                                 </CssToggleInline>
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <ImageUploadField label="Stamp / Seal" field="stamp" value={form.stamp}
                                     onChange={(e) => handleImage('stamp', e)} onRemove={() => setForm(p=>({...p,stamp:''}))} />
@@ -376,19 +393,19 @@ const AuthorizationLetterTemplate = () => {
                 </div>
 
                 {/* ══ RIGHT: Live Preview (scaled to fit) ══ */}
-                <div className="sticky top-6">
+                <div className="xl:sticky xl:top-6">
                     <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-3">
                         Live Preview
                     </p>
                     {/* Scaled wrapper — preview is 620px wide, scale down to ~430px */}
                     <div className="bg-gray-100 rounded-xl border border-gray-200 shadow-lg overflow-hidden"
-                        style={{ height: '680px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '16px' }}>
-                        <div style={{ transform: 'scale(0.68)', transformOrigin: 'top center', width: '620px', flexShrink: 0 }}>
+                        style={{ height: `${previewViewportHeight}px`, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '16px' }}>
+                        <div style={{ transform: `scale(${previewScale})`, transformOrigin: 'top center', width: `${PREVIEW_FRAME_WIDTH}px`, flexShrink: 0 }}>
                             <iframe
                                 title="Authorization Letter Live Preview"
                                 srcDoc={deferredPreviewHtml}
                                 className="pointer-events-none block border-0 bg-white"
-                                style={{ width: '620px', height: '877px' }}
+                                style={{ width: `${PREVIEW_FRAME_WIDTH}px`, height: `${PREVIEW_FRAME_HEIGHT}px` }}
                             />
                         </div>
                     </div>
@@ -419,7 +436,7 @@ const CssToggleInline = ({ label, open, onToggle, children }) => (
             <Settings2 className="w-3 h-3" /> Apply Style {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
         {open && (
-            <div className="mt-2 p-3 bg-gray-50 rounded-lg border border-gray-200 grid grid-cols-2 gap-2">
+            <div className="mt-2 p-3 bg-gray-50 rounded-lg border border-gray-200 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {children}
             </div>
         )}
