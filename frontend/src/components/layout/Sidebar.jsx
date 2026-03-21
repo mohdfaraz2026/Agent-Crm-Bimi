@@ -163,9 +163,10 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Documents Templates",
             icon: FiFileText,
-            activePrefixes: ["/templates/authorization-letter"],
+            activePrefixes: ["/templates/authorization-letter", "/templates/addmission-letter", "/templates/admission-letter"],
             subItems: [
               { path: "/templates/authorization-letter", label: "Authorisation Letter" },
+              { path: "/templates/addmission-letter", label: "Addmission Letter" },
             ],
           },
           {
@@ -301,9 +302,10 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Documents Templates",
             icon: FiFileText,
-            activePrefixes: ["/templates/authorization-letter"],
+            activePrefixes: ["/templates/authorization-letter", "/templates/addmission-letter", "/templates/admission-letter"],
             subItems: [
               { path: "/templates/authorization-letter", label: "Authorisation Letter" },
+              { path: "/templates/addmission-letter", label: "Addmission Letter" },
               // { path: "", label: "Applications Receipt" },
               // { path: "", label: "Students" },
             ],

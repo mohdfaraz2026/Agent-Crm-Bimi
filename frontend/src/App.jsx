@@ -46,6 +46,7 @@ import DepartmentManagement from "./pages/application-stages/DepartmentManagemen
 import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
 import UniversityTemplates from "./pages/mail/UniversityTemplates";
 import AuthorizationLetterTemplate from "./pages/admin/AuthorizationLetterTemplate";
+import AddmissionLetterTemplate from "./pages/admin/AddmissionLetterTemplate";
 import AuthorizationLetterPreview from "./pages/admin/AuthorizationLetterPreview";
 
 // Agent Pages
@@ -342,6 +343,22 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AuthorizationLetterTemplate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="templates/addmission-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AddmissionLetterTemplate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="templates/admission-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AddmissionLetterTemplate />
             </ProtectedRoute>
           }
         />
