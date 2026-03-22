@@ -199,20 +199,22 @@ const processSchedule = async (schedule) => {
 
                 if (!isOneTime && lastHistory && lastHistory.nextEligibleAt > now) {
                     skipCount++;
-                    results.push({ agentId, status: 'skip' });
+                    results.push({ agentId, status: 'SKIP', reason: 'Not yet eligible (repeat cooldown)', nextEligibleAt: lastHistory.nextEligibleAt, timestamp: new Date().toISOString() });
                     continue;
                 }
 
                 const agent = await Agent.findById(agentId);
                 if (!agent || !agent.email) {
                     errorCount++;
-                    results.push({ agentId, status: 'fail', error: 'Agent not found or no email' });
+                    results.push({ agentId, status: 'FAILED', reason: 'Agent not found or no email', timestamp: new Date().toISOString() });
+                    console.error(`[SchedulerWorker] FAILED: Agent ${agentId} — not found or missing email`);
                     continue;
                 }
 
                 if (!isValidEmail(agent.email)) {
                     errorCount++;
-                    results.push({ agentId, status: 'fail', error: `Invalid email format: ${agent.email}` });
+                    results.push({ agentId, status: 'FAILED', reason: `Invalid email format: ${agent.email}`, timestamp: new Date().toISOString() });
+                    console.error(`[SchedulerWorker] FAILED: Agent ${agentId} (${agent.email}) — invalid email format`);
                     continue;
                 }
 
@@ -334,7 +336,14 @@ const processSchedule = async (schedule) => {
                     
                     if (emailResult && emailResult.success) {
                         successCount++;
-                        results.push({ agentId, status: 'pass' });
+                        results.push({
+                            agentId,
+                            email: agent.email,
+                            status: 'SUCCESS',
+                            messageId: emailResult.messageId,
+                            timestamp: new Date().toISOString()
+                        });
+                        console.log(`[SchedulerWorker] SUCCESS: ${agent.email} | MessageId: ${emailResult.messageId}`);
                         
                         // Record history
                         const nextEligibleAt = new Date();
@@ -346,18 +355,36 @@ const processSchedule = async (schedule) => {
                             nextEligibleAt
                         });
                     } else {
-                        throw new Error(emailResult?.message || 'SMTP logic failure');
+                        // sendCustomEmail returned { success: false } without throwing
+                        const reason = emailResult?.reason || emailResult?.message || 'SMTP logic failure: email not accepted';
+                        throw new Error(reason);
                     }
                 } catch (sendError) {
-                    console.error(`SMTP ERROR for ${agent.email}:`, sendError);
+                    const errorMsg = sendError.message === 'SYSTEM_TIMEOUT'
+                        ? 'System timeout (180s) — SMTP server not responding'
+                        : sendError.message;
+                    const isRejection = sendError.code === 'EMAIL_REJECTED' || sendError.code === 'EMAIL_NOT_ACCEPTED';
+                    const resultStatus = isRejection ? 'FAILED' : 'ERROR';
+                    console.error(`[SchedulerWorker] ${resultStatus} for ${agent.email}: ${errorMsg}`);
                     errorCount++;
-                    const errorMsg = sendError.message === 'SYSTEM_TIMEOUT' ? 'System timeout (180s) - SMTP server not responding' : sendError.message;
-                    results.push({ agentId, status: 'fail', error: errorMsg });
+                    results.push({
+                        agentId,
+                        email: agent.email,
+                        status: resultStatus,
+                        reason: errorMsg,
+                        code: sendError.code || undefined,
+                        timestamp: new Date().toISOString()
+                    });
                 }
             } catch (err) {
-                console.error(`Error processing agent ${agentId} for schedule ${schedule._id}:`, err);
+                console.error(`[SchedulerWorker] ERROR processing agent ${agentId} for schedule ${schedule._id}:`, err.message);
                 errorCount++;
-                results.push({ agentId, status: 'fail', error: err.message });
+                results.push({
+                    agentId,
+                    status: 'ERROR',
+                    reason: err.message,
+                    timestamp: new Date().toISOString()
+                });
             }
         }
 

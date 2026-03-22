@@ -284,6 +284,10 @@ const startServer = async () => {
     const { startScheduler } = require('./src/services/schedulerWorker');
     startScheduler();
 
+    // Start Bulk Upload Worker (BullMQ)
+    const { startBulkUploadWorker } = require('./src/services/bulkUploadWorker');
+    startBulkUploadWorker();
+
     // Start server
     const server = app.listen(PORT, HOST, () => {
       const networkAddresses = Object.values(os.networkInterfaces())

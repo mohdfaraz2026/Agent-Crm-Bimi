@@ -48,19 +48,35 @@ class EmailService {
   async sendEmail(to, subject, html, attachments = []) {
     const MAX_RETRIES = 3;
     const BASE_DELAY_MS = 2000; // 2s, 4s, 8s
+    const timestamp = new Date().toISOString();
+
+    // 1. Validate email format before attempting SMTP
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(to)) {
+      const formatError = new Error(`Invalid email format: ${to}`);
+      formatError.code = 'INVALID_EMAIL_FORMAT';
+      formatError.email = to;
+      logger.error('Email send skipped — invalid format', { to, subject, timestamp });
+      throw formatError;
+    }
 
     // Transient error codes/messages that are worth retrying
     const isTransient = (err) => {
       const msg = (err.message || '').toLowerCase();
       const code = err.code || '';
       return (
-        msg.includes('timeout') ||
-        msg.includes('etimedout') ||
-        msg.includes('econnreset') ||
-        msg.includes('econnrefused') ||
-        msg.includes('enotfound') ||
-        msg.includes('socket hang up') ||
-        ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ESOCKET'].includes(code)
+        code !== 'INVALID_EMAIL_FORMAT' &&
+        code !== 'EMAIL_REJECTED' &&
+        code !== 'EMAIL_NOT_ACCEPTED' &&
+        (
+          msg.includes('timeout') ||
+          msg.includes('etimedout') ||
+          msg.includes('econnreset') ||
+          msg.includes('econnrefused') ||
+          msg.includes('enotfound') ||
+          msg.includes('socket hang up') ||
+          ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ESOCKET'].includes(code)
+        )
       );
     };
 
@@ -71,10 +87,36 @@ class EmailService {
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
         const info = await transporter.sendMail(mailOptions);
+
+        // 2. Check if SMTP server explicitly rejected the recipient — do NOT retry rejections
+        if (info.rejected && info.rejected.length > 0) {
+          const rejectedList = info.rejected.join(', ');
+          const rejectionError = new Error(`Email rejected by SMTP server for: ${rejectedList}`);
+          rejectionError.code = 'EMAIL_REJECTED';
+          rejectionError.rejected = info.rejected;
+          rejectionError.accepted = info.accepted || [];
+          rejectionError.messageId = info.messageId;
+          logger.error('Email rejected by SMTP server — marking as FAILED', {
+            to, subject, attempt, rejected: info.rejected, messageId: info.messageId, timestamp
+          });
+          throw rejectionError;
+        }
+
+        // 3. Ensure at least one recipient was accepted
+        if (!info.accepted || info.accepted.length === 0) {
+          const notAcceptedError = new Error('Email not accepted by SMTP server (no accepted recipients)');
+          notAcceptedError.code = 'EMAIL_NOT_ACCEPTED';
+          notAcceptedError.messageId = info.messageId;
+          logger.error('Email not accepted by SMTP server — marking as FAILED', {
+            to, subject, attempt, messageId: info.messageId, timestamp
+          });
+          throw notAcceptedError;
+        }
+
         if (attempt > 1) {
-          logger.info('Email sent successfully after retry', { to, subject, attempt, messageId: info.messageId });
+          logger.info('Email sent successfully after retry', { to, subject, attempt, messageId: info.messageId, accepted: info.accepted, timestamp });
         } else {
-          logger.info('Email sent successfully', { to, subject, messageId: info.messageId });
+          logger.info('Email sent successfully', { to, subject, messageId: info.messageId, accepted: info.accepted, timestamp });
         }
         return info;
       } catch (error) {
@@ -82,16 +124,16 @@ class EmailService {
         const transient = isTransient(error);
 
         if (!transient || attempt === MAX_RETRIES) {
-          // Permanent error or exhausted retries — give up
+          // Permanent error (invalid format, SMTP rejection) or exhausted retries — give up
           logger.error('Error sending email (no more retries)', {
-            to, subject, attempt, error: error.message
+            to, subject, attempt, error: error.message, code: error.code, timestamp
           });
           throw error;
         }
 
         const delayMs = BASE_DELAY_MS * Math.pow(2, attempt - 1); // 2s, 4s, 8s
         logger.warn(`Email transient error, retrying in ${delayMs / 1000}s...`, {
-          to, subject, attempt, error: error.message
+          to, subject, attempt, error: error.message, timestamp
         });
         await new Promise(resolve => setTimeout(resolve, delayMs));
       }

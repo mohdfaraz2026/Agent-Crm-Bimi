@@ -301,14 +301,36 @@ const sendAgentStaffWelcomeEmail = async (email, loginUrl) => {
 };
 
 /**
+ * Validate email address format
+ * @param {string} email
+ * @returns {boolean}
+ */
+const isValidEmailFormat = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+/**
  * Send a custom email with optional attachments
  * @param {string} to - Recipient email
  * @param {string} subject - Email subject
  * @param {string} body - Email HTML body
  * @param {Array} attachments - Nodemailer attachments array
+ * @returns {{ success: boolean, messageId?: string, reason?: string, accepted?: string[], rejected?: string[] }}
  */
 const sendCustomEmail = async (to, subject, body, attachments = []) => {
-  console.log(`EmailService Attempt: To=${to}, Subject="${subject}", Attachments=${attachments.length}`);
+  const timestamp = new Date().toISOString();
+  console.log(`[${timestamp}] EmailService Attempt: To=${to}, Subject="${subject}", Attachments=${attachments.length}`);
+
+  // 1. Validate email format before attempting SMTP
+  if (!isValidEmailFormat(to)) {
+    console.warn(`[${timestamp}] EmailService INVALID FORMAT: "${to}" — skipping send.`);
+    return {
+      success: false,
+      status: 'FAILED',
+      reason: 'Invalid email format',
+      email: to,
+      timestamp,
+    };
+  }
+
   try {
     const platformSetting = await Setting.findOne({ key: 'platform_name' });
     const platformName = platformSetting?.value || 'Britannica';
@@ -322,10 +344,45 @@ const sendCustomEmail = async (to, subject, body, attachments = []) => {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log('EmailService SUCCESS:', info.messageId);
-    return { success: true, messageId: info.messageId };
+
+    // 2. Check if SMTP server explicitly rejected the recipient
+    if (info.rejected && info.rejected.length > 0) {
+      const rejectedList = info.rejected.join(', ');
+      console.error(`[${timestamp}] EmailService REJECTED by SMTP server: ${rejectedList} | MessageId: ${info.messageId}`);
+      return {
+        success: false,
+        status: 'FAILED',
+        reason: `Email rejected by SMTP server for: ${rejectedList}`,
+        rejected: info.rejected,
+        accepted: info.accepted || [],
+        messageId: info.messageId,
+        timestamp,
+      };
+    }
+
+    // 3. Ensure at least one recipient was accepted
+    if (!info.accepted || info.accepted.length === 0) {
+      console.error(`[${timestamp}] EmailService NOT ACCEPTED: No recipients accepted by SMTP for ${to} | MessageId: ${info.messageId}`);
+      return {
+        success: false,
+        status: 'FAILED',
+        reason: 'Email not accepted by SMTP server (no accepted recipients)',
+        accepted: [],
+        messageId: info.messageId,
+        timestamp,
+      };
+    }
+
+    console.log(`[${timestamp}] EmailService SUCCESS: To=${to} | MessageId: ${info.messageId} | Accepted: ${info.accepted.join(', ')}`);
+    return {
+      success: true,
+      status: 'SUCCESS',
+      messageId: info.messageId,
+      accepted: info.accepted,
+      timestamp,
+    };
   } catch (error) {
-    console.error('EmailService SMTP ERROR:', error);
+    console.error(`[${timestamp}] EmailService ERROR for ${to}: ${error.message}`);
     throw error;
   }
 };
