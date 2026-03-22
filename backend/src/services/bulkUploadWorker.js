@@ -216,4 +216,15 @@ function isTransientError(err) {
   );
 }
 
-module.exports = { startBulkUploadWorker, finalizeBulkEmailJobIfDone, processJobManually };
+/**
+ * Stop the BullMQ worker for processing bulk agent upload jobs.
+ */
+async function stopBulkUploadWorker() {
+  if (workerInstance) {
+    await workerInstance.close();
+    workerInstance = null;
+    logger.info('🛑 Bulk Upload Worker Stopped');
+  }
+}
+
+module.exports = { startBulkUploadWorker, stopBulkUploadWorker, finalizeBulkEmailJobIfDone, processJobManually };

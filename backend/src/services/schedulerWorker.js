@@ -440,14 +440,17 @@ const processSchedule = async (schedule) => {
     }
 };
 
+let schedulerInterval = null;
+
 /**
  * Start the scheduler worker loop
  */
 const startScheduler = () => {
+    if (schedulerInterval) return;
     console.log('🚀 Email Scheduler Worker Started');
     
     // Run every 1 minute
-    setInterval(async () => {
+    schedulerInterval = setInterval(async () => {
         try {
             // A. Cleanup stuck jobs (Status: processing for > 5 mins)
             const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
@@ -501,4 +504,15 @@ const startScheduler = () => {
     }, 60000); // 60 seconds
 };
 
-module.exports = { startScheduler };
+/**
+ * Stop the scheduler worker loop
+ */
+const stopScheduler = () => {
+    if (schedulerInterval) {
+        clearInterval(schedulerInterval);
+        schedulerInterval = null;
+        console.log('🛑 Email Scheduler Worker Stopped');
+    }
+};
+
+module.exports = { startScheduler, stopScheduler };

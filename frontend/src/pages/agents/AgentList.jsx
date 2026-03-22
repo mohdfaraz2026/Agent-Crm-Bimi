@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -1041,27 +1041,42 @@ const AgentList = () => {
               )}
 
               {bulkResult && (
-                <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-lg">
-                  <h4 className="text-emerald-800 font-bold mb-2">Upload Complete!</h4>
-                  <ul className="text-sm text-emerald-700 space-y-1">
-                    <li><span className="font-semibold">Successful:</span> {bulkResult.successCount} agents</li>
-                    <li><span className="font-semibold">Failed:</span> {bulkResult.failureCount} agents</li>
-                    {bulkResult.emailProgress && (
-                      <>
-                        <li><span className="font-semibold">Email Sent:</span> {bulkResult.emailProgress.sentCount}</li>
-                        <li><span className="font-semibold">Email Pending:</span> {bulkResult.emailProgress.pendingCount}</li>
-                        <li><span className="font-semibold">Email Failed:</span> {bulkResult.emailProgress.failedCount}</li>
-                      </>
-                    )}
-                  </ul>
-                  {bulkResult.errors && bulkResult.errors.length > 0 && (
-                    <div className="mt-3">
-                      <p className="text-xs font-bold text-red-600 mb-1">Errors encountered:</p>
-                      <ul className="text-xs text-red-600 list-disc pl-4 space-y-1 max-h-32 overflow-y-auto">
-                        {bulkResult.errors.map((err, i) => <li key={i}>{err}</li>)}
-                      </ul>
+                <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-xl shadow-sm">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
+                      <Check size={20} />
+                    </div>
+                    <h4 className="text-emerald-900 font-bold text-lg">Import Successful</h4>
+                  </div>
+                  
+                  <p className="text-emerald-800 font-semibold mb-2">
+                    {bulkResult.validCount || 0} agents have been imported successfully.
+                  </p>
+
+                  {bulkResult.skippedCount > 0 && (
+                    <div className="mt-3 p-3 bg-amber-50 border border-amber-100 rounded-lg">
+                      <p className="text-amber-800 text-sm font-bold flex items-center gap-2">
+                        <AlertTriangle size={14} />
+                        {bulkResult.skippedCount} row(s) were skipped due to errors.
+                      </p>
+                      {bulkResult.invalidRows && bulkResult.invalidRows.length > 0 && (
+                        <ul className="mt-2 text-xs text-amber-700 list-disc pl-4 space-y-1 max-h-32 overflow-y-auto">
+                          {bulkResult.invalidRows.slice(0, 10).map((err, i) => (
+                            <li key={i}>Row {err.rowNum}: {err.error}</li>
+                          ))}
+                          {bulkResult.invalidRows.length > 10 && (
+                            <li className="list-none font-bold mt-1">...and {bulkResult.invalidRows.length - 10} more</li>
+                          )}
+                        </ul>
+                      )}
                     </div>
                   )}
+
+                  <div className="mt-4 pt-4 border-t border-emerald-100">
+                    <p className="text-emerald-700 text-xs font-medium">
+                      Emails are being sent in the background. You can track progress below.
+                    </p>
+                  </div>
                 </div>
               )}
 
