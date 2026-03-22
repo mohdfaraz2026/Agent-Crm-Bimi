@@ -43,6 +43,13 @@ router.put('/me', authMiddleware, roleMiddleware(['AGENT', 'AGENT_STAFF']), Agen
 router.get('/dashboard/stats', authMiddleware, roleMiddleware(['AGENT', 'AGENT_STAFF']), AgentController.getDashboardStats);
 
 /**
+ * @route   GET /api/agents/locations/unique
+ * @desc    Get unique agent locations (country, state, city)
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/locations/unique', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getUniqueLocations);
+
+/**
  * @route   GET /api/agents/pending
  * @desc    Get pending agents
  * @access  Private (Admin, Super Admin)

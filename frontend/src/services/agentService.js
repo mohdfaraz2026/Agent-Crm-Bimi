@@ -7,6 +7,12 @@ export const agentService = {
     return response.data;
   },
 
+  // Get unique agent locations
+  getUniqueLocations: async (params = {}) => {
+    const response = await apiClient.get('/agents/locations/unique', { params });
+    return response.data;
+  },
+
   // Get pending agents
   getPendingAgents: async () => {
     const response = await apiClient.get('/agents/pending');

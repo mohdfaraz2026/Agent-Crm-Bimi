@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -81,9 +81,57 @@ const AgentList = () => {
   const [permissionConfirm, setPermissionConfirm] = useState(null);
 
   // Filter state
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filterInputs, setFilterInputs] = useState({
+    search: '',
+    country: '',
+    state: '',
+    city: ''
+  });
+  const [appliedFilters, setAppliedFilters] = useState({
+    search: '',
+    country: '',
+    state: '',
+    city: ''
+  });
   const [statusFilter, setStatusFilter] = useState('approved');
+
+  const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+
+  useEffect(() => {
+    const fetchLocations = async () => {
+      try {
+        const res = await agentService.getUniqueLocations({
+          country: filterInputs.country,
+          state: filterInputs.state
+        });
+        if (res?.success) {
+          setLocations(res.data);
+        }
+      } catch (err) {
+        console.error('Failed to fetch agent locations', err);
+      }
+    };
+    fetchLocations();
+  }, [filterInputs.country, filterInputs.state]);
+
+  const handleCountryChange = (e) => {
+    const value = e.target.value;
+    setFilterInputs({
+      ...filterInputs,
+      country: value,
+      state: '',
+      city: ''
+    });
+  };
+
+  const handleStateChange = (e) => {
+    const value = e.target.value;
+    setFilterInputs({
+      ...filterInputs,
+      state: value,
+      city: ''
+    });
+  };
 
   const fetchAgents = async (page = 1) => {
     try {
@@ -91,7 +139,10 @@ const AgentList = () => {
       const data = await agentService.getAgents({
         page,
         limit: pagination.limit,
-        search: debouncedSearch,
+        search: appliedFilters.search,
+        country: appliedFilters.country,
+        state: appliedFilters.state,
+        city: appliedFilters.city,
         status: statusFilter === 'all' ? '' : statusFilter,
       });
       setAgents(data.data || []);
@@ -131,16 +182,19 @@ const AgentList = () => {
     }
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchTerm);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
+  const handleApplyFilter = () => {
+    setAppliedFilters({ ...filterInputs });
+  };
+
+  const handleResetFilter = () => {
+    const emptyFilters = { search: '', country: '', state: '', city: '' };
+    setFilterInputs(emptyFilters);
+    setAppliedFilters(emptyFilters);
+  };
 
   useEffect(() => {
     fetchAgents(1);
-  }, [debouncedSearch, statusFilter]);
+  }, [appliedFilters, statusFilter]);
 
   useEffect(() => {
     try {
@@ -406,29 +460,113 @@ const AgentList = () => {
       )}
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col md:flex-row gap-4 items-center">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col gap-4">
+        {/* Top Row: Status (and other metadata if needed) */}
+        <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Filter size={18} className="text-blue-600" />
+            <h2 className="text-lg font-semibold text-gray-900">Advanced Filters</h2>
+          </div>
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <span className="text-sm font-bold text-gray-500 whitespace-nowrap">Status:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-semibold text-gray-700 min-w-[150px]"
+            >
+              <option value="all">All Status</option>
+              <option value="approved">Approved</option>
+              <option value="pending">Pending</option>
+              <option value="declined">Declined</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Location Filters Row */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Country</label>
+            <select
+              value={filterInputs.country}
+              onChange={handleCountryChange}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            >
+              <option value="">All Countries</option>
+              {locations.countries.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">State</label>
+            <select
+              value={filterInputs.state}
+              onChange={handleStateChange}
+              disabled={!filterInputs.country}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <option value="">All States</option>
+              {locations.states.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">City</label>
+            <select
+              value={filterInputs.city}
+              onChange={(e) => setFilterInputs({ ...filterInputs, city: e.target.value })}
+              disabled={!filterInputs.state}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <option value="">All Cities</option>
+              {locations.cities.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {/* Search Bar Row */}
+        <div className="relative group">
+          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+            <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+          </div>
           <input
             type="text"
-            placeholder="Search agents by name, email, company or city..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all text-sm"
+            placeholder="Search agents by name, email, company or unique ID..."
+            value={filterInputs.search}
+            onChange={(e) => setFilterInputs({ ...filterInputs, search: e.target.value })}
+            className="block w-full pl-11 pr-32 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all shadow-sm"
           />
+          <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+            <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
+              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <span className="text-sm font-bold text-gray-500 whitespace-nowrap">Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-semibold text-gray-700 min-w-[150px]"
-          >
-            <option value="all">All Status</option>
-            <option value="approved">Approved</option>
-            <option value="pending">Pending</option>
-            <option value="declined">Declined</option>
-          </select>
+
+        {/* Action Buttons and Info Box */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={handleApplyFilter}
+              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all text-sm shadow-md shadow-blue-100 cursor-pointer flex items-center gap-2"
+            >
+              <Check size={16} />
+              Apply Filters
+            </button>
+            <button
+              onClick={handleResetFilter}
+              className="px-6 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-all text-sm shadow-sm cursor-pointer flex items-center gap-2"
+            >
+              <RefreshCw size={16} />
+              Reset Filters
+            </button>
+          </div>
+
+          <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-start text-blue-700 text-xs font-medium">
+            <Search size={14} className="mr-2 mt-0.5 shrink-0" />
+            <span>
+              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city)
+                ? 'Search results will be restricted to the selected Country, State, and City.'
+                : 'Since no location filters are selected, searching will run across all approved agents globally.'}
+            </span>
+          </div>
         </div>
       </div>
 

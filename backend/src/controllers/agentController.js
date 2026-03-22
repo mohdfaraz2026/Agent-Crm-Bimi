@@ -18,13 +18,17 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city } = req.query;
       const skip = (page - 1) * limit;
 
       const query = { approvalStatus: 'approved' };
       if (status) {
         query.approvalStatus = status;
       }
+      
+      if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
+      if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
+      if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
 
       if (search) {
         query.$or = [
@@ -1353,6 +1357,46 @@ class AgentController {
     }
   }
 
+  /**
+   * Get unique countries, states, and cities of approved agents
+   * GET /api/agents/locations/unique
+   */
+  static async getUniqueLocations(req, res) {
+    try {
+      const { country, state } = req.query;
+      
+      const baseQuery = { approvalStatus: 'approved' };
+      
+      const stateQuery = { ...baseQuery };
+      if (country) {
+          stateQuery.country = country;
+      }
+      
+      const cityQuery = { ...stateQuery };
+      if (state) {
+          cityQuery.state = state;
+      }
+
+      const [countries, states, cities] = await Promise.all([
+        Agent.distinct('country', baseQuery),
+        Agent.distinct('state', stateQuery),
+        Agent.distinct('city', cityQuery)
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          countries: countries.filter(Boolean).sort(),
+          states: states.filter(Boolean).sort(),
+          cities: cities.filter(Boolean).sort()
+        }
+      });
+    } catch (error) {
+      logger.error('Get unique locations error', { error: error.message });
+      // Fallback if ResponseHandler isn't available or doesn't support this
+      return res.status(500).json({ success: false, message: 'Failed to fetch unique locations' });
+    }
+  }
 }
 
 module.exports = AgentController;
