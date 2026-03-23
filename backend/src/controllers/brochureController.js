@@ -16,8 +16,6 @@ const slugify = (text) => {
         .replace(/--+/g, '-');
 };
 
-const escapeRegex = (value = '') => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const resolveUploadAbsolutePath = (fileUrl) => {
     if (!fileUrl || typeof fileUrl !== 'string') return null;
     if (/^https?:\/\//i.test(fileUrl)) return null;
@@ -888,18 +886,7 @@ class BrochureController {
             const titleBase = typeof req.body.title === 'string' ? req.body.title.trim() : '';
             const defaultTitleBase = titleBase || 'Document';
 
-            // URL-only mode keeps the provided title as-is.
-            if (!hasPhysicalFiles && titleBase) {
-                const existingBrochure = await Brochure.findOne({
-                    university_program_id: upId,
-                    title: { $regex: new RegExp(`^${escapeRegex(titleBase)}$`, 'i') }
-                });
-                if (existingBrochure) {
-                    return ResponseHandler.badRequest(res, `A document with the title "${titleBase}" already exists for this university.`);
-                }
-            }
-
-            // File mode now allows duplicate titles intentionally.
+            // Duplicate titles are intentionally allowed.
 
             // Strip helper fields not part of Brochure schema
             const sanitizedBody = { ...req.body };
@@ -1007,18 +994,6 @@ class BrochureController {
 
             const existingBrochure = await Brochure.findById(id);
             if (!existingBrochure) return ResponseHandler.notFound(res, 'Document not found');
-
-            // --- Phase: Duplicate Title Check on Update ---
-            if (updateData.title && updateData.title.trim().toLowerCase() !== existingBrochure.title?.toLowerCase()) {
-                const duplicate = await Brochure.findOne({
-                    _id: { $ne: id },
-                    university_program_id: existingBrochure.university_program_id,
-                    title: { $regex: new RegExp(`^${updateData.title.trim()}$`, 'i') }
-                });
-                if (duplicate) {
-                    return ResponseHandler.badRequest(res, `Another document with the title "${updateData.title}" already exists for this university.`);
-                }
-            }
 
             if (req.file) {
                 const brochureTitle = updateData.title || existingBrochure.title || 'Brochure';

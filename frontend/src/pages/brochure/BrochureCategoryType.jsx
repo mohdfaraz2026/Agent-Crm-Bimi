@@ -15,7 +15,7 @@ import { useToast } from "../../components/ui/toast";
 import { getFullUrl } from "../../utils/helpers";
 import AgentAssignmentModal from "./components/AgentAssignmentModal";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialog, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import {
@@ -102,6 +102,9 @@ const BrochureMasterManagement = () => {
   const [uploadCascade, setUploadCascade] = useState({ country: "", universityId: "", universityName: "", type: "" });
   const [uploadFields, setUploadFields] = useState({ title: "", files: [], source: "", url: "" });
   const [uploading, setUploading] = useState(false);
+  const [fileSelectionConfirm, setFileSelectionConfirm] = useState(null); // { files, source }
+  const [isFileSelectionConfirmed, setIsFileSelectionConfirmed] = useState(true);
+  const [uploadSourcePickerOpen, setUploadSourcePickerOpen] = useState(false);
 
   // ── Hierarchy expand state ──
   const [deleteItem, setDeleteItem] = useState(null); // {type, id, label}
@@ -144,6 +147,26 @@ const BrochureMasterManagement = () => {
     return true;
   };
 
+  const applyMainFilesSelection = (files, source = "files") => {
+    setUploadFields(p => ({ ...p, files, source }));
+    setIsFileSelectionConfirmed(true);
+  };
+
+  const resetMainUploadInputs = () => {
+    const fileInput = document.getElementById("main-file-upload");
+    const folderInput = document.getElementById("main-folder-upload");
+    if (fileInput) fileInput.value = "";
+    if (folderInput) folderInput.value = "";
+  };
+
+  const handleCancelFileSelectionConfirm = () => {
+    const targetInputId = fileSelectionConfirm?.source === "folder" ? "main-folder-upload" : "main-file-upload";
+    const targetInput = document.getElementById(targetInputId);
+    if (targetInput) targetInput.value = "";
+    setIsFileSelectionConfirmed(true);
+    setFileSelectionConfirm(null);
+  };
+
   const handleMainFilesSelection = (fileList, source = "files") => {
     const files = Array.from(fileList || []);
     if (!files.length) {
@@ -154,7 +177,79 @@ const BrochureMasterManagement = () => {
     const invalidFile = files.find((file) => !validateSelectedFile(file));
     if (invalidFile) return;
 
-    setUploadFields(p => ({ ...p, files, source }));
+    const shouldConfirmSelection = source === "folder" || files.length > 1;
+    if (shouldConfirmSelection) {
+      setIsFileSelectionConfirmed(false);
+      setFileSelectionConfirm({ files, source });
+      return;
+    }
+
+    applyMainFilesSelection(files, source);
+  };
+
+  const openMainFilePicker = () => {
+    setUploadSourcePickerOpen(false);
+    const fileInput = document.getElementById("main-file-upload");
+    if (!fileInput) return;
+    fileInput.value = "";
+    fileInput.click();
+  };
+
+  const collectFilesFromDirectoryHandle = async (directoryHandle) => {
+    const files = [];
+
+    const walkDirectory = async (handle, prefix = "") => {
+      // `values()` is async iterable over files/directories in File System Access API.
+      for await (const entry of handle.values()) {
+        if (entry.kind === "file") {
+          const file = await entry.getFile();
+          const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+          try {
+            Object.defineProperty(file, "webkitRelativePath", { value: relativePath });
+          } catch {
+            // Ignore if browser prevents redefining properties on File object.
+          }
+          files.push(file);
+          continue;
+        }
+
+        if (entry.kind === "directory") {
+          const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+          await walkDirectory(entry, nextPrefix);
+        }
+      }
+    };
+
+    await walkDirectory(directoryHandle);
+    return files;
+  };
+
+  const openMainFolderPicker = async () => {
+    setUploadSourcePickerOpen(false);
+
+    const hasDirectoryPicker = typeof window !== "undefined" && typeof window.showDirectoryPicker === "function";
+    if (hasDirectoryPicker) {
+      try {
+        const directoryHandle = await window.showDirectoryPicker();
+        const files = await collectFilesFromDirectoryHandle(directoryHandle);
+
+        if (!files.length) {
+          toast.error("Selected folder is empty.");
+          return;
+        }
+
+        handleMainFilesSelection(files, "folder");
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        // Fall through to hidden folder input fallback for unsupported/blocked cases.
+      }
+    }
+
+    const folderInput = document.getElementById("main-folder-upload");
+    if (!folderInput) return;
+    folderInput.value = "";
+    folderInput.click();
   };
 
 
@@ -359,6 +454,15 @@ const BrochureMasterManagement = () => {
       return;
     }
 
+    // Safety net: for folder/multi-file selection, require explicit user confirmation.
+    if ((uploadFields.files?.length > 0) && !isFileSelectionConfirmed) {
+      setFileSelectionConfirm({
+        files: uploadFields.files,
+        source: uploadFields.source || "files",
+      });
+      return;
+    }
+
     const upId = selectedUpId;
     if (!upId) {
       toast.error("Please select a university");
@@ -393,10 +497,8 @@ const BrochureMasterManagement = () => {
       toast.success(uploadedCount > 1 ? `${uploadedCount} documents uploaded` : "Document uploaded");
       setUploadFields({ title: "", files: [], source: "", url: "" });
       setUploadCascade({ country: "", universityId: "", universityName: "", type: "" });
-      const fileInput = document.getElementById("main-file-upload");
-      const folderInput = document.getElementById("main-folder-upload");
-      if (fileInput) fileInput.value = "";
-      if (folderInput) folderInput.value = "";
+      setIsFileSelectionConfirmed(true);
+      resetMainUploadInputs();
       await fetchAll();
     } catch (err) { toast.error(err?.response?.data?.message || "Upload failed"); }
     finally { setUploading(false); }
@@ -593,7 +695,7 @@ const BrochureMasterManagement = () => {
                   </button>
                 </form>
                 <DataTable
-                  columns={["#", "Type Name", "Universities", "Status", "Actions"]}
+                  columns={["#", "Type Name", "Universities", "Docs", "Status", "Actions"]}
                   rows={types.map((t, i) => {
                     // Calculate unique universities that have documents of this type
                     const typeDocs = allDocs.filter(d => isDocLinkedToType(d, t));
@@ -603,7 +705,10 @@ const BrochureMasterManagement = () => {
                     );
 
                     return [
-                      i + 1, t.name, <CountBadge key="cnt" count={uniqueUnis.size} />,
+                      i + 1,
+                      t.name,
+                      <CountBadge key="uni-cnt" count={uniqueUnis.size} />,
+                      <CountBadge key="doc-cnt" count={typeDocs.length} />,
                       <StatusBadge key="s" status={t.status || "active"} />,
                       <div key="act" className="flex items-center gap-2">
                         <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
@@ -693,37 +798,36 @@ const BrochureMasterManagement = () => {
                           <label className="form-label">Physical File Asset <span className="text-slate-400 text-[10px] font-normal">(select files or whole folder, video max 100MB per file)</span></label>
                           <div className={`p-3 rounded-lg border transition-all ${uploadFields.files?.length ? "bg-indigo-50 border-blue-300" : "bg-slate-50 border-slate-200"}`}>
                             <div className="flex flex-wrap items-center gap-2">
-                              <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors">
-                                <FiFile size={13} />
-                                Select Files
-                                <input
-                                  id="main-file-upload"
-                                  type="file"
-                                  multiple
-                                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
-                                  onChange={(e) => {
-                                    handleMainFilesSelection(e.target.files, "files");
-                                  }}
-                                  className="hidden"
-                                />
-                              </label>
-
-                              <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors">
-                                <FiFolder size={13} />
-                                Select Folder
-                                <input
-                                  id="main-folder-upload"
-                                  type="file"
-                                  multiple
-                                  webkitdirectory=""
-                                  directory=""
-                                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
-                                  onChange={(e) => {
-                                    handleMainFilesSelection(e.target.files, "folder");
-                                  }}
-                                  className="hidden"
-                                />
-                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setUploadSourcePickerOpen(true)}
+                                className="inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
+                              >
+                                <FiUploadCloud size={13} />
+                                Select Files / Folder
+                              </button>
+                              <input
+                                id="main-file-upload"
+                                type="file"
+                                multiple
+                                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                                onChange={(e) => {
+                                  handleMainFilesSelection(e.target.files, "files");
+                                }}
+                                className="hidden"
+                              />
+                              <input
+                                id="main-folder-upload"
+                                type="file"
+                                multiple
+                                webkitdirectory="true"
+                                directory="true"
+                                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                                onChange={(e) => {
+                                  handleMainFilesSelection(e.target.files, "folder");
+                                }}
+                                className="hidden"
+                              />
                             </div>
 
                             <div className={`mt-3 flex items-start gap-2 text-sm font-medium ${uploadFields.files?.length ? "text-indigo-700" : "text-slate-400"}`}>
@@ -1611,6 +1715,81 @@ const BrochureMasterManagement = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* ── Upload Source Picker Dialog ── */}
+      <Dialog open={uploadSourcePickerOpen} onOpenChange={setUploadSourcePickerOpen}>
+        <DialogContent className="rounded-lg sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-slate-900">Select Upload Source</DialogTitle>
+            <DialogDescription>Choose whether you want to pick files directly or select a folder.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
+            <button
+              type="button"
+              onClick={openMainFilePicker}
+              className="flex flex-col items-center justify-center gap-2 px-4 py-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-all text-slate-700"
+            >
+              <FiFile size={18} />
+              <span className="text-sm font-bold">Select Files</span>
+            </button>
+            <button
+              type="button"
+              onClick={openMainFolderPicker}
+              className="flex flex-col items-center justify-center gap-2 px-4 py-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-all text-slate-700"
+            >
+              <FiFolder size={18} />
+              <span className="text-sm font-bold">Select Folder</span>
+            </button>
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setUploadSourcePickerOpen(false)}
+              className="px-4 py-2 border border-slate-200 rounded-lg text-sm font-bold hover:bg-slate-50 transition-all"
+            >
+              Cancel
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── File Selection Confirm Dialog ── */}
+      <AlertDialog
+        open={!!fileSelectionConfirm}
+        onOpenChange={(open) => {
+          if (!open) handleCancelFileSelectionConfirm();
+        }}
+      >
+        <AlertDialogContent className="rounded-lg max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-slate-900">Confirm File Selection</AlertDialogTitle>
+            <AlertDialogDescription className="pt-2">
+              {fileSelectionConfirm?.source === "folder"
+                ? `This folder contains ${fileSelectionConfirm?.files?.length || 0} file(s). Do you want to add them for upload?`
+                : `You selected ${fileSelectionConfirm?.files?.length || 0} files. Do you want to add them for upload?`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4 gap-2">
+            <AlertDialogCancel
+              className="rounded-lg border-slate-200"
+              onClick={handleCancelFileSelectionConfirm}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <button
+              onClick={() => {
+                if (fileSelectionConfirm?.files?.length) {
+                  applyMainFilesSelection(fileSelectionConfirm.files, fileSelectionConfirm.source);
+                }
+                setFileSelectionConfirm(null);
+              }}
+              className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-bold transition-all active:scale-95"
+            >
+              Yes, Add Files
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ── Delete Confirm Dialog ── */}
       <AlertDialog open={!!deleteItem} onOpenChange={o => { if (!o) { setDeleteItem(null); setShowStrongWarning(false); } }}>
