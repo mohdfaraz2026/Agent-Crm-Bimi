@@ -8,6 +8,10 @@ const eventUpload = require('../middlewares/eventUploadMiddleware');
 router.use(authMiddleware);
 
 router.get('/eligible-agents', roleMiddleware(roles.ALL_ADMINS), EventController.getEligibleAgents);
+router.get('/eligible-students', roleMiddleware(roles.ALL_ADMINS), EventController.getEligibleStudents);
+router.get('/student-locations', roleMiddleware(roles.ALL_ADMINS), EventController.getStudentUniqueLocations);
+
+
 
 router.post(
   '/',

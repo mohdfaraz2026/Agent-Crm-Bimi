@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { Event, Agent, Student } = require('../models');
+const User = require('../models/User');
 const ResponseHandler = require('../utils/responseHandler');
 const logger = require('../utils/logger');
 const fs = require('fs');
@@ -177,9 +178,10 @@ class EventController {
       const description = String(req.body.description || '').trim();
       const scheduleDate = req.body.scheduleDate;
       const targetUrl = String(req.body.targetUrl || req.body.url || '').trim();
-      const includeAgents = parseBoolean(req.body.includeAgents, true);
+      const includeAgents = parseBoolean(req.body.includeAgents, false);
       const includeStudents = parseBoolean(req.body.includeStudents, false);
       const agentIds = parseAgentIds(req.body.agentIds);
+      const studentIds = parseAgentIds(req.body.studentIds); // reuse same helper for ObjectId validation
 
       if (!title || !description || !scheduleDate || !targetUrl) {
         return ResponseHandler.badRequest(
@@ -204,22 +206,30 @@ class EventController {
         return ResponseHandler.badRequest(res, 'Invalid schedule date');
       }
 
-      if (!agentIds.length) {
-        return ResponseHandler.badRequest(res, 'Please select at least one agent');
-      }
+      // Validate based on mode
+      if (includeAgents) {
+        if (!agentIds.length) {
+          return ResponseHandler.badRequest(res, 'Please select at least one agent when targeting agents');
+        }
 
-      const approvedAgents = await Agent.find({
-        _id: { $in: agentIds },
-        approvalStatus: 'approved',
-      })
-        .select('_id')
-        .lean();
+        const approvedAgents = await Agent.find({
+          _id: { $in: agentIds },
+          approvalStatus: 'approved',
+        })
+          .select('_id')
+          .lean();
 
-      if (approvedAgents.length !== agentIds.length) {
-        return ResponseHandler.badRequest(
-          res,
-          'Some selected agents are invalid or not approved'
-        );
+        if (approvedAgents.length !== agentIds.length) {
+          return ResponseHandler.badRequest(
+            res,
+            'Some selected agents are invalid or not approved'
+          );
+        }
+      } else if (includeStudents) {
+        // Direct student targeting mode
+        if (!studentIds.length) {
+          return ResponseHandler.badRequest(res, 'Please select at least one student when targeting students directly');
+        }
       }
 
       const imageUrl = req.file ? `/uploads/events/${req.file.filename}` : '';
@@ -231,7 +241,8 @@ class EventController {
         targetUrl,
         includeAgents,
         includeStudents,
-        agentIds,
+        agentIds: includeAgents ? agentIds : [],
+        studentIds: !includeAgents && includeStudents ? studentIds : [],
         imageUrl,
         createdBy: req.userId,
       });
@@ -266,9 +277,16 @@ class EventController {
         includeStudents,
         startDate,
         endDate,
+        timeStatus,
       } = req.query;
 
       const query = {};
+
+      if (timeStatus === 'upcoming') {
+        query.scheduleDate = { $gte: new Date() };
+      } else if (timeStatus === 'past') {
+        query.scheduleDate = { $lt: new Date() };
+      }
 
       if (isTruthyString(search)) {
         const safeSearch = escapeRegex(search.trim());
@@ -347,6 +365,107 @@ class EventController {
     }
   }
 
+  static async getEligibleStudents(req, res) {
+    try {
+      const { page, limit } = normalizePagination(req.query.page, req.query.limit, 200);
+      const search = String(req.query.search || '').trim();
+      const allStudents = parseBoolean(req.query.allStudents, false);
+      const country = String(req.query.country || '').trim();
+      const state = String(req.query.state || '').trim();
+      const city = String(req.query.city || '').trim();
+
+      let query = { isCompleted: true, status: 'active' };
+
+      if (!allStudents) {
+        // Only admin/superadmin-added students
+        const adminUsers = await User.find({ role: { $in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'active' })
+          .select('_id').lean();
+        const adminUserIds = adminUsers.map((u) => u._id);
+        query.$or = [
+          { addedByModel: 'User', addedBy: { $in: adminUserIds } },
+          { addedByRole: { $in: ['ADMIN', 'SUPER_ADMIN'] } },
+        ];
+      }
+
+      // Apply location filters
+      if (country) query.country = country;
+      if (state) query.state = state;
+      if (city) query.city = city;
+
+      if (search) {
+        const safeSearch = escapeRegex(search);
+        const searchCond = {
+          $or: [
+            { firstName: { $regex: safeSearch, $options: 'i' } },
+            { lastName: { $regex: safeSearch, $options: 'i' } },
+            { email: { $regex: safeSearch, $options: 'i' } },
+            { uniqueId: { $regex: safeSearch, $options: 'i' } },
+          ],
+        };
+        if (query.$or) {
+          query = { ...query, $and: [{ $or: query.$or }, searchCond] };
+          delete query.$or;
+        } else {
+          Object.assign(query, searchCond);
+        }
+      }
+
+      const skip = (page - 1) * limit;
+      const [students, totalItems] = await Promise.all([
+        Student.find(query)
+          .select('_id uniqueId firstName lastName email country city addedByRole')
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Student.countDocuments(query),
+      ]);
+
+      return ResponseHandler.paginated(res, 'Students retrieved successfully', students, {
+        page,
+        limit,
+        totalItems,
+      });
+    } catch (error) {
+      logger.error('Get eligible students error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to fetch students', error);
+    }
+  }
+
+
+  static async getStudentUniqueLocations(req, res) {
+    try {
+      const country = String(req.query.country || '').trim();
+      const state = String(req.query.state || '').trim();
+
+      const baseQuery = { isCompleted: true, status: 'active' };
+
+      const stateQuery = { ...baseQuery };
+      if (country) stateQuery.country = country;
+
+      const cityQuery = { ...stateQuery };
+      if (state) cityQuery.state = state;
+
+      const [countries, states, cities] = await Promise.all([
+        Student.distinct('country', baseQuery),
+        Student.distinct('state', stateQuery),
+        Student.distinct('city', cityQuery),
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          countries: countries.filter(Boolean).sort(),
+          states: states.filter(Boolean).sort(),
+          cities: cities.filter(Boolean).sort(),
+        },
+      });
+    } catch (error) {
+      logger.error('Get student unique locations error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to fetch student locations' });
+    }
+  }
+
   static async getEligibleAgents(req, res) {
     try {
       const { page, limit } = normalizePagination(req.query.page, req.query.limit, 200);
@@ -397,11 +516,18 @@ class EventController {
         return ResponseHandler.badRequest(res, 'Agent context not found');
       }
 
+      const { timeStatus } = req.query;
       const query = {
         isActive: true,
         includeAgents: true,
         agentIds: mongoose.Types.ObjectId.isValid(agentId) ? agentId : null,
       };
+
+      if (timeStatus === 'upcoming') {
+        query.scheduleDate = { $gte: new Date() };
+      } else if (timeStatus === 'past') {
+        query.scheduleDate = { $lt: new Date() };
+      }
 
       if (search) {
         const safeSearch = escapeRegex(search);
@@ -411,9 +537,11 @@ class EventController {
         ];
       }
 
+      const sortOrder = timeStatus === 'past' ? -1 : 1;
+
       const [events, totalItems] = await Promise.all([
         Event.find(query)
-          .sort({ scheduleDate: 1, createdAt: -1 })
+          .sort({ scheduleDate: sortOrder, createdAt: -1 })
           .skip(skip)
           .limit(limit)
           .lean(),
@@ -447,31 +575,59 @@ class EventController {
       }
 
       const linkedAgentIds = await resolveStudentLinkedAgentIds(student);
-      if (!linkedAgentIds.length) {
-        return ResponseHandler.paginated(res, 'My events retrieved successfully', [], {
-          page,
-          limit,
-          totalItems: 0,
+      const studentId = req.userId;
+
+      const { timeStatus } = req.query;
+
+      // Build OR condition:
+      // 1. Events targeting agents -> this student's linked agents
+      // 2. Events targeting students directly -> this student's ID in studentIds
+      const orConditions = [];
+
+      if (linkedAgentIds.length) {
+        orConditions.push({
+          isActive: true,
+          includeStudents: true,
+          includeAgents: true,
+          agentIds: { $in: linkedAgentIds },
         });
       }
 
-      const query = {
+      // Direct admin targeting
+      orConditions.push({
         isActive: true,
         includeStudents: true,
-        agentIds: { $in: linkedAgentIds },
-      };
+        includeAgents: false,
+        studentIds: mongoose.Types.ObjectId.isValid(studentId) ? studentId : null,
+      });
 
+      const dateFilter = {};
+      if (timeStatus === 'upcoming') {
+        dateFilter.scheduleDate = { $gte: new Date() };
+      } else if (timeStatus === 'past') {
+        dateFilter.scheduleDate = { $lt: new Date() };
+      }
+
+      let searchFilter = {};
       if (search) {
         const safeSearch = escapeRegex(search);
-        query.$or = [
+        searchFilter.$or = [
           { title: { $regex: safeSearch, $options: 'i' } },
           { description: { $regex: safeSearch, $options: 'i' } },
         ];
       }
 
+      const query = {
+        ...dateFilter,
+        ...searchFilter,
+        $or: orConditions,
+      };
+
+      const sortOrder = timeStatus === 'past' ? -1 : 1;
+
       const [events, totalItems] = await Promise.all([
         Event.find(query)
-          .sort({ scheduleDate: 1, createdAt: -1 })
+          .sort({ scheduleDate: sortOrder, createdAt: -1 })
           .skip(skip)
           .limit(limit)
           .lean(),
@@ -506,9 +662,10 @@ class EventController {
       const description = String(req.body.description || '').trim();
       const scheduleDate = req.body.scheduleDate;
       const targetUrl = String(req.body.targetUrl || req.body.url || '').trim();
-      const includeAgents = parseBoolean(req.body.includeAgents, true);
+      const includeAgents = parseBoolean(req.body.includeAgents, false);
       const includeStudents = parseBoolean(req.body.includeStudents, false);
       const agentIds = parseAgentIds(req.body.agentIds);
+      const studentIds = parseAgentIds(req.body.studentIds);
 
       if (!title || !description || !scheduleDate || !targetUrl) {
         return ResponseHandler.badRequest(
@@ -533,22 +690,28 @@ class EventController {
         return ResponseHandler.badRequest(res, 'Invalid schedule date');
       }
 
-      if (!agentIds.length) {
-        return ResponseHandler.badRequest(res, 'Please select at least one agent');
-      }
+      if (includeAgents) {
+        if (!agentIds.length) {
+          return ResponseHandler.badRequest(res, 'Please select at least one agent when targeting agents');
+        }
 
-      const approvedAgents = await Agent.find({
-        _id: { $in: agentIds },
-        approvalStatus: 'approved',
-      })
-        .select('_id')
-        .lean();
+        const approvedAgents = await Agent.find({
+          _id: { $in: agentIds },
+          approvalStatus: 'approved',
+        })
+          .select('_id')
+          .lean();
 
-      if (approvedAgents.length !== agentIds.length) {
-        return ResponseHandler.badRequest(
-          res,
-          'Some selected agents are invalid or not approved'
-        );
+        if (approvedAgents.length !== agentIds.length) {
+          return ResponseHandler.badRequest(
+            res,
+            'Some selected agents are invalid or not approved'
+          );
+        }
+      } else if (includeStudents) {
+        if (!studentIds.length) {
+          return ResponseHandler.badRequest(res, 'Please select at least one student when targeting students directly');
+        }
       }
 
       let imageUrl = existingEvent.imageUrl || '';
@@ -565,7 +728,8 @@ class EventController {
       existingEvent.targetUrl = targetUrl;
       existingEvent.includeAgents = includeAgents;
       existingEvent.includeStudents = includeStudents;
-      existingEvent.agentIds = agentIds;
+      existingEvent.agentIds = includeAgents ? agentIds : [];
+      existingEvent.studentIds = !includeAgents && includeStudents ? studentIds : [];
       existingEvent.imageUrl = imageUrl;
 
       await existingEvent.save();

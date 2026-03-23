@@ -19,23 +19,23 @@ const Modal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
+        className="fixed inset-0 bg-slate-900/60 backdrop-blur-[4px] transition-all duration-300 animate-in fade-in"
         onClick={onClose}
       ></div>
 
       {/* Modal */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div
-          className={`relative bg-white rounded-lg shadow-xl w-full ${sizeClasses[size]} transform transition-all`}
+          className={`relative bg-white rounded-xl shadow-2xl w-full ${sizeClasses[size]} transform transition-all duration-300 animate-in zoom-in-95 slide-in-from-bottom-4`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           {title && (
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+              <h3 className="text-lg font-semibold">{title}</h3>
               {showCloseButton && (
                 <button
                   onClick={onClose}
@@ -58,7 +58,7 @@ const Modal = ({
 Modal.Footer = ({ children, className = "" }) => {
   return (
     <div
-      className={`px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end space-x-3 ${className}`}
+      className={`px-6 py-4 bg-gray-50 border-t border-gray-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 ${className}`}
     >
       {children}
     </div>

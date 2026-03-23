@@ -960,13 +960,14 @@ function AppContent() {
           }
         />
         <Route
-          path="agent/my-events"
+          path="agent/events-and-webinar"
           element={
             <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF]}>
               <AgentMyEvents />
             </ProtectedRoute>
           }
         />
+        <Route path="agent/my-events" element={<Navigate to="/agent/events-and-webinar" replace />} />
         <Route path="agent/staff" element={<Navigate to="/agent/team" replace />} />
 
         {/* Student Specific Routes */}
@@ -979,13 +980,14 @@ function AppContent() {
           }
         />
         <Route
-          path="my-events"
+          path="events-and-webinar"
           element={
             <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
               <StudentMyEvents />
             </ProtectedRoute>
           }
         />
+        <Route path="my-events" element={<Navigate to="/events-and-webinar" replace />} />
       </Route>
 
       {/* 404 */}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiCalendar, FiEdit2, FiFilter, FiPlus, FiRefreshCw, FiSearch, FiTrash2 } from 'react-icons/fi';
+import { FiCalendar, FiEdit2, FiExternalLink, FiPlus, FiRefreshCw, FiSearch, FiTrash2, FiUsers } from 'react-icons/fi';
+import { Check, RefreshCw, Search, Filter } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import eventService from '../../services/eventService';
 import agentService from '../../services/agentService';
@@ -17,6 +18,7 @@ const EventList = () => {
   const [filterInputs, setFilterInputs] = useState({ search: '', country: '', state: '', city: '' });
   const [appliedFilters, setAppliedFilters] = useState({ search: '', country: '', state: '', city: '' });
   const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+  const [timeStatus, setTimeStatus] = useState('upcoming');
 
   const fetchEvents = async (page = 1) => {
     try {
@@ -28,6 +30,7 @@ const EventList = () => {
         country: appliedFilters.country,
         state: appliedFilters.state,
         city: appliedFilters.city,
+        timeStatus,
       });
 
       setEvents(res?.data || []);
@@ -46,7 +49,7 @@ const EventList = () => {
 
   useEffect(() => {
     fetchEvents(1);
-  }, [appliedFilters]);
+  }, [appliedFilters, timeStatus]);
 
   useEffect(() => {
     const fetchLocations = async () => {
@@ -120,175 +123,243 @@ const EventList = () => {
         ]}
       />
 
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+      {/* Header Section */}
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">Event Management</h1>
-          <p className="text-sm text-slate-500 font-medium">Create and manage events for agents and students.</p>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Event Management</h1>
+          <p className="text-slate-500 font-medium mt-1">Create and manage webinars for agents and students.</p>
         </div>
 
-        <button
-          onClick={() => navigate('/events/create')}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold"
-        >
-          <FiPlus size={16} />
-          Create Event
-        </button>
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5">
-        <div className="flex items-center gap-2 mb-3">
-          <FiFilter className="text-blue-600" />
-          <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider">Filters</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="text-xs font-semibold text-slate-500">Search</label>
-            <div className="relative mt-1">
-              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-              <input
-                type="text"
-                value={filterInputs.search}
-                onChange={(e) => setFilterInputs((prev) => ({ ...prev, search: e.target.value }))}
-                placeholder="Title / description"
-                className="w-full border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm"
-              />
-            </div>
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-4 w-full xl:w-auto">
+          {/* Tabs */}
+          <div className="flex p-1 bg-slate-200/50 rounded-xl w-full lg:w-fit overflow-x-auto no-scrollbar">
+            {[
+              { id: 'upcoming', label: 'Upcoming' },
+              { id: 'past', label: 'History' }
+            ].map((tab) => (
+              <button key={tab.id} onClick={() => setTimeStatus(tab.id)}
+                className={`flex-1 lg:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                  timeStatus === tab.id ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}>
+                {tab.label}
+              </button>
+            ))}
           </div>
 
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <button onClick={() => navigate('/events/create')}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-95">
+              <FiPlus size={18} /> Create New Event
+            </button>
+            <button onClick={() => fetchEvents(pagination.page)}
+              className="p-3 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 transition-colors text-slate-600 shadow-sm" title="Refresh List">
+              <FiRefreshCw size={20} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Filter Card (matches AgentList.jsx) ── */}
+      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-8 flex flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <Filter size={18} className="text-blue-600" />
+          <h2 className="text-lg font-semibold text-gray-900">Advanced Filters</h2>
+        </div>
+
+        {/* Location grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
           <div>
-            <label className="text-xs font-semibold text-slate-500">Country</label>
-            <select
-              value={filterInputs.country}
-              onChange={(e) => handleCountryChange(e.target.value)}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
-            >
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Country</label>
+            <select value={filterInputs.country} onChange={(e) => handleCountryChange(e.target.value)}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700">
               <option value="">All Countries</option>
-              {locations.countries.map((country) => (
-                <option key={country} value={country}>{country}</option>
-              ))}
+              {locations.countries.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-
           <div>
-            <label className="text-xs font-semibold text-slate-500">State</label>
-            <select
-              value={filterInputs.state}
-              onChange={(e) => handleStateChange(e.target.value)}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
-            >
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">State</label>
+            <select value={filterInputs.state} onChange={(e) => handleStateChange(e.target.value)}
+              disabled={!filterInputs.country}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
               <option value="">All States</option>
-              {locations.states.map((state) => (
-                <option key={state} value={state}>{state}</option>
-              ))}
+              {locations.states.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
-
           <div>
-            <label className="text-xs font-semibold text-slate-500">City</label>
-            <select
-              value={filterInputs.city}
-              onChange={(e) => setFilterInputs((prev) => ({ ...prev, city: e.target.value }))}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
-            >
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">City</label>
+            <select value={filterInputs.city} onChange={(e) => setFilterInputs((p) => ({ ...p, city: e.target.value }))}
+              disabled={!filterInputs.state}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
               <option value="">All Cities</option>
-              {locations.cities.map((city) => (
-                <option key={city} value={city}>{city}</option>
-              ))}
+              {locations.cities.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
         </div>
 
-        <div className="flex gap-2 mt-4">
-          <button
-            onClick={handleApplyFilters}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
-          >
-            Apply
-          </button>
-          <button
-            onClick={handleResetFilters}
-            className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700"
-          >
-            Reset
-          </button>
+        {/* Full-width search bar */}
+        <div className="relative group">
+          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+            <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+          </div>
+          <input type="text"
+            placeholder="Search events by title or description..."
+            value={filterInputs.search}
+            onChange={(e) => setFilterInputs((p) => ({ ...p, search: e.target.value }))}
+            onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
+            className="block w-full pl-11 pr-32 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all shadow-sm"
+          />
+          <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+            <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
+              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
+            </span>
+          </div>
+        </div>
+
+        {/* Buttons */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={handleApplyFilters}
+              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all text-sm shadow-md shadow-blue-100 cursor-pointer flex items-center gap-2">
+              <Check size={16} /> Apply Filters
+            </button>
+            <button type="button" onClick={handleResetFilters}
+              className="px-6 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-all text-sm shadow-sm cursor-pointer flex items-center gap-2">
+              <RefreshCw size={16} /> Reset Filters
+            </button>
+          </div>
+          <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-start text-blue-700 text-xs font-medium">
+            <Search size={14} className="mr-2 mt-0.5 shrink-0" />
+            <span>
+              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city)
+                ? 'Search results will be restricted to the selected Country, State, and City.'
+                : 'Since no location filters are selected, searching will run across all events globally.'}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <div className="text-sm font-semibold text-slate-600">Total Events: {pagination.total}</div>
-          <button
-            onClick={() => fetchEvents(pagination.page)}
-            className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900"
-          >
-            <FiRefreshCw size={14} /> Refresh
-          </button>
+      {/* Events Table Section */}
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/30">
+          <span className="text-sm font-bold text-slate-600 uppercase tracking-widest">
+            Total Results: <span className="text-blue-600 ml-1">{pagination.total}</span>
+          </span>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-slate-500">Loading events...</div>
+          <div className="py-20 text-center">
+             <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+             <p className="text-slate-500 font-medium">Loading events...</p>
+          </div>
         ) : events.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">No events found.</div>
+          <div className="py-20 text-center">
+            <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
+              <FiCalendar className="text-slate-300" size={40} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900">No events found</h3>
+            <p className="text-slate-500 mt-2">Try adjusting your filters or search keywords.</p>
+          </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-slate-50">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50/50">
                 <tr>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Title</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Schedule</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Audience</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Agents</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Created By</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Actions</th>
+                  <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Event Info</th>
+                  <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Schedule</th>
+                  <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Audience</th>
+                  <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Assigned Agents</th>
+                  <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Author</th>
+                  <th className="px-6 py-4 text-right text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100">
                 {events.map((event) => (
-                  <tr key={event._id} className="border-t border-slate-100">
-                    <td className="px-4 py-3 align-top">
-                      <div className="font-semibold text-slate-800">{event.title}</div>
-                      <div className="text-xs text-slate-500 mt-1 line-clamp-2">{event.description}</div>
-                      {event.targetUrl ? (
+                  <tr key={event._id} className="hover:bg-slate-50/50 transition-colors group">
+                    <td className="px-6 py-4 max-w-xs">
+                      <div className="font-bold text-slate-900 line-clamp-1">{event.title}</div>
+                      <div className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                        {event.description?.replace(/<[^>]*>?/gm, '') || ''}
+                      </div>
+                      {event.targetUrl && (
                         <a
                           href={event.targetUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-xs text-blue-600 hover:underline mt-1 inline-block"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 mt-2 transition-colors"
                         >
-                          Open URL
+                          External Link <FiExternalLink size={10} />
                         </a>
-                      ) : null}
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{formatDateTime(event.scheduleDate)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {event.includeAgents ? (
-                          <span className="px-2 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">Agent</span>
-                        ) : null}
-                        {event.includeStudents ? (
-                          <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">Student</span>
-                        ) : null}
+                    <td className="px-6 py-4">
+                      {new Date(event.scheduleDate) < new Date() ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-black tracking-wider bg-red-50 text-red-600 uppercase border border-red-100">
+                            Ended
+                          </span>
+                          <span className="text-sm font-bold text-red-600 leading-tight">
+                            {formatDateTime(event.scheduleDate).split(',')[0]}
+                          </span>
+                          <span className="text-xs text-red-500 font-medium">
+                            {formatDateTime(event.scheduleDate).split(',')[1]}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col justify-center h-full gap-0.5">
+                          <span className="text-sm font-bold text-slate-700 leading-tight">
+                            {formatDateTime(event.scheduleDate).split(',')[0]}
+                          </span>
+                          <span className="text-xs text-slate-500 font-medium">
+                            {formatDateTime(event.scheduleDate).split(',')[1]}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {event.includeAgents && (
+                          <span className="px-2.5 py-1 rounded-md bg-blue-50 text-blue-600 text-[10px] font-black uppercase tracking-wider border border-blue-100">
+                            Agents
+                          </span>
+                        )}
+                        {event.includeStudents && (
+                          <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-wider border border-emerald-100">
+                            Students
+                          </span>
+                        )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{event.assignedAgentCount || 0}</td>
-                    <td className="px-4 py-3 text-slate-700">
-                      <div className="font-medium">{event.createdBy?.name || 'N/A'}</div>
-                      <div className="text-xs text-slate-500">{event.createdBy?.role || ''}</div>
-                    </td>
-                    <td className="px-4 py-3">
+                    <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
+                         <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+                            <FiUsers className="text-slate-500" size={14} />
+                         </div>
+                         <span className="text-sm font-bold text-slate-700">{event.assignedAgentCount || 0}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-slate-800">{event.createdBy?.name || 'N/A'}</span>
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                          {event.createdBy?.role || 'SYSTEM'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => navigate(`/events/${event._id}/edit`)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold"
+                          className="p-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                          title="Edit Event"
                         >
-                          <FiEdit2 size={12} /> Edit
+                          <FiEdit2 size={14} />
                         </button>
                         <button
                           onClick={() => handleDeleteEvent(event._id, event.title)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold"
+                          className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                          title="Delete Event"
                         >
-                          <FiTrash2 size={12} /> Delete
+                          <FiTrash2 size={14} />
                         </button>
                       </div>
                     </td>
@@ -299,27 +370,44 @@ const EventList = () => {
           </div>
         )}
 
-        {pagination.totalPages > 1 ? (
-          <div className="p-3 border-t border-slate-100 flex items-center justify-end gap-2">
-            <button
-              disabled={pagination.page <= 1}
-              onClick={() => fetchEvents(pagination.page - 1)}
-              className="px-3 py-1.5 border border-slate-200 rounded-md text-sm disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <span className="text-sm text-slate-600">
-              Page {pagination.page} / {pagination.totalPages}
+        {pagination.totalPages > 1 && (
+          <div className="px-6 py-6 border-t border-slate-100 flex items-center justify-between bg-slate-50/30">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+              Page {pagination.page} of {pagination.totalPages}
             </span>
-            <button
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => fetchEvents(pagination.page + 1)}
-              className="px-3 py-1.5 border border-slate-200 rounded-md text-sm disabled:opacity-50"
-            >
-              Next
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                disabled={pagination.page <= 1}
+                onClick={() => fetchEvents(pagination.page - 1)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold bg-white hover:bg-slate-50 disabled:opacity-30 transition-all shadow-sm"
+              >
+                Previous
+              </button>
+              <div className="flex items-center gap-1">
+                {[...Array(pagination.totalPages)].map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => fetchEvents(i + 1)}
+                    className={`w-10 h-10 rounded-xl text-sm font-bold transition-all ${
+                      pagination.page === i + 1
+                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                        : 'bg-white text-slate-600 border border-slate-200 hover:border-blue-400'
+                    }`}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+              <button
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => fetchEvents(pagination.page + 1)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold bg-white hover:bg-slate-50 disabled:opacity-30 transition-all shadow-sm"
+              >
+                Next
+              </button>
+            </div>
           </div>
-        ) : null}
+        )}
       </div>
 
       <div className="mt-5 flex items-center gap-2 text-xs text-slate-500">
