@@ -353,6 +353,7 @@ class StudentController {
           email: student.email,
           mobile: student.phone,
           phone: student.phone,
+          countryCode: student.countryCode || student.c_code || '',
           gender: student.gender,
           nationality: student.nationality,
           country: student.country,

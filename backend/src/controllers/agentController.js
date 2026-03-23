@@ -1,4 +1,4 @@
-const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob } = require('../models');
+const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
@@ -75,6 +75,14 @@ class AgentController {
 
       const count = await Agent.countDocuments(query);
       const agentIds = agents.map((agent) => agent._id);
+      const allCountries = await CountryDetail.find({}).select('name phone').lean();
+      const countryDialCodeMap = new Map();
+      allCountries.forEach((country) => {
+        const key = String(country?.name || '').trim().toLowerCase();
+        const dialCode = country?.phone?.[0];
+        if (!key || dialCode === undefined || dialCode === null) return;
+        countryDialCodeMap.set(key, `+${String(dialCode).trim()}`);
+      });
 
       const issuedLetters = await AuthorizationLetter.find({
         agentId: { $in: agentIds },
@@ -111,8 +119,20 @@ class AgentController {
           const issuedAuthorizationLetter = issuedLetterMap.get(String(agent._id)) || '';
           const authorizationLetterUrl = manualAuthorizationLetter || issuedAuthorizationLetter || '';
 
+          const agentObj = agent.toObject();
+          const existingCountryCode = String(agentObj.countryCode || '').trim();
+          if (!existingCountryCode) {
+            const countryKey = String(agentObj.country || '').trim().toLowerCase();
+            const mappedCountryCode = countryDialCodeMap.get(countryKey) || '';
+            const phoneDigits = String(agentObj.phone || '').replace(/\D/g, '');
+            const fallbackCountryCode = mappedCountryCode || (phoneDigits.length === 10 ? '+91' : '');
+            if (fallbackCountryCode) {
+              agentObj.countryCode = fallbackCountryCode;
+            }
+          }
+
           return {
-            ...agent.toObject(),
+            ...agentObj,
             activityStatus,
             applicationCount30Days: appCount,
             hasAuthorizationLetter: Boolean(authorizationLetterUrl),
@@ -268,7 +288,8 @@ class AgentController {
   static async createAgent(req, res) {
     try {
       const {
-        firstName, lastName, email, phone, company_name, companyName
+        firstName, lastName, email, phone, company_name, companyName,
+        countryCode, alternatePhone, alternateCountryCode
       } = req.body;
 
       const finalCompanyName = company_name || companyName;
@@ -295,6 +316,9 @@ class AgentController {
         lastName,
         email,
         phone,
+        countryCode,
+        alternatePhone,
+        alternateCountryCode,
         companyName: finalCompanyName,
         password: crypto.randomBytes(16).toString('hex'), // Temporary password
         passwordSetupToken: hashedToken,
@@ -353,7 +377,8 @@ class AgentController {
 
       // Define allowed fields to update (prevent updating sensitive fields like password, _id, etc.)
       const allowedFields = [
-        'firstName', 'lastName', 'email', 'phone', 'alternatePhone', 'designation',
+        'firstName', 'lastName', 'email', 'phone', 'countryCode',
+        'alternatePhone', 'alternateCountryCode', 'designation',
         'experience', 'qualification', 'companyName', 'companyType',
         'registrationNumber', 'establishedYear', 'website', 'address',
         'city', 'state', 'pincode', 'country', 'specialization',
@@ -368,7 +393,12 @@ class AgentController {
         first_name: 'firstName',
         last_name: 'lastName',
         phone: 'phone',
+        country_code: 'countryCode',
+        countryCode: 'countryCode',
         alternate_phone: 'alternatePhone',
+        alternatePhone: 'alternatePhone',
+        alternate_country_code: 'alternateCountryCode',
+        alternateCountryCode: 'alternateCountryCode',
         designation: 'designation',
         experience: 'experience',
         qualification: 'qualification',

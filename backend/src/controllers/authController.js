@@ -491,7 +491,8 @@ class AuthController {
         ifsc_code,
         swift_code,
         website,
-        registration_number
+        registration_number,
+        countryCode
       } = req.body;
 
       // Note: Frontend likely sends 'companyRegistrationNumber' or similar. 
@@ -540,6 +541,7 @@ class AuthController {
         swift_code,
         website,
         registrationNumber: registration_number, // Map snake_case to model field camelCase
+        countryCode,
         status: 'inactive',
         approvalStatus: AGENT_APPROVAL_STATUS.PENDING,
       });

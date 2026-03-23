@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle } from 'lucide-react';
+import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -20,6 +20,118 @@ import agentService from '../../services/agentService';
 import authService from '../../services/authService';
 import { useToast } from '../../components/ui/toast';
 import { ROLES } from '../../utils/constants';
+
+const sanitizeDigits = (value = '') => String(value || '').replace(/\D/g, '');
+
+const normalizeCountryCode = (countryCode = '') => {
+    const raw = String(countryCode || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('+')) return sanitizeDigits(raw);
+    if (raw.startsWith('00')) return sanitizeDigits(raw.slice(2));
+    return sanitizeDigits(raw);
+};
+
+const getStudentCountryCode = (student = {}) => {
+    const candidates = [
+        student?.countryCode,
+        student?.country_code,
+        student?.countrycode,
+        student?.c_code,
+        student?.phoneCountryCode,
+        student?.phone_country_code,
+        student?.dialCode,
+        student?.dial_code,
+        student?.countryDialCode,
+        student?.country_dial_code,
+    ];
+
+    for (const candidate of candidates) {
+        const normalized = normalizeCountryCode(candidate);
+        if (normalized) return normalized;
+    }
+
+    return '';
+};
+
+const getStudentPhone = (student = {}) =>
+    String(
+        student?.phone ??
+        student?.mobile ??
+        student?.phoneNumber ??
+        student?.phone_number ??
+        ''
+    ).trim();
+
+const buildDisplayPhone = (student = {}) => {
+    const phoneRaw = getStudentPhone(student);
+    const phoneDigits = sanitizeDigits(phoneRaw);
+    const ccDigits = getStudentCountryCode(student);
+
+    if (!phoneRaw && !phoneDigits) return 'N/A';
+    if (!ccDigits) {
+        if (phoneRaw.startsWith('+')) return `+${phoneDigits}`;
+        if (phoneRaw.startsWith('00')) return `+${sanitizeDigits(phoneRaw.slice(2))}`;
+        if (phoneDigits.length > 10) return `+${phoneDigits}`;
+        return phoneRaw || phoneDigits;
+    }
+
+    let localNumber = phoneRaw || phoneDigits;
+    if (phoneDigits && phoneDigits.startsWith(ccDigits) && phoneDigits.length > ccDigits.length + 5) {
+        const strippedLocal = phoneDigits.slice(ccDigits.length);
+        if (strippedLocal) localNumber = strippedLocal;
+    }
+
+    return `+${ccDigits}${localNumber ? ` ${localNumber}` : ''}`.trim();
+};
+
+const buildInternationalPhone = (countryCode, phone) => {
+    const rawPhone = String(phone || '').trim();
+    if (!rawPhone) return '';
+
+    const cc = normalizeCountryCode(countryCode);
+    const allDigits = sanitizeDigits(rawPhone);
+    if (!allDigits) return '';
+
+    if (cc) {
+        let local = allDigits.replace(/^0+/, '');
+        if (local.startsWith(cc) && local.length > cc.length + 5) {
+            local = local.slice(cc.length);
+        }
+        return local ? `+${cc}${local}` : '';
+    }
+
+    if (rawPhone.startsWith('+')) return `+${allDigits}`;
+    if (rawPhone.startsWith('00')) return `+${sanitizeDigits(rawPhone.slice(2))}`;
+    if (allDigits.length > 10) return `+${allDigits}`;
+    return '';
+};
+
+const buildStudentContactLinks = (student = {}) => {
+    const email = String(student?.email || '').trim();
+    const phoneRaw = getStudentPhone(student);
+    const phoneDigits = sanitizeDigits(phoneRaw);
+    const ccDigits = getStudentCountryCode(student);
+    const intlPhone = buildInternationalPhone(ccDigits, phoneRaw);
+    const whatsappPhone = intlPhone ? intlPhone.replace('+', '') : '';
+    const displayPhone = buildDisplayPhone(student);
+
+    const studentName = String(
+        `${student?.firstName || ''} ${student?.lastName || ''}`.trim() ||
+        student?.name ||
+        ''
+    ).trim() || 'Student';
+    const whatsappText = encodeURIComponent(`Hello ${studentName},`);
+
+    return {
+        displayPhone: displayPhone || 'N/A',
+        email: email || 'N/A',
+        hasPhone: Boolean(phoneDigits || intlPhone),
+        hasEmail: Boolean(email),
+        telHref: intlPhone ? `tel:${intlPhone}` : (phoneDigits ? `tel:${phoneDigits}` : ''),
+        whatsappHref: whatsappPhone ? `https://api.whatsapp.com/send?phone=${whatsappPhone}&text=${whatsappText}` : '',
+        mailHref: email ? `mailto:${email}` : '',
+    };
+};
 
 const StudentList = () => {
     const navigate = useNavigate();
@@ -42,6 +154,7 @@ const StudentList = () => {
     const [showLinkDialog, setShowLinkDialog] = useState(false);
     const [generatedLink, setGeneratedLink] = useState('');
     const [linkCopied, setLinkCopied] = useState(false);
+    const [contactAction, setContactAction] = useState(null); // { type: 'phone' | 'email', student: Object }
     const [deleteConfirm, setDeleteConfirm] = useState(null);
     const [deleteError, setDeleteError] = useState(null);
     const [pagination, setPagination] = useState({
@@ -105,6 +218,7 @@ const StudentList = () => {
 
     // Search and filtering is now handled server-side for performance
     const filteredStudents = students;
+    const contactLinks = buildStudentContactLinks(contactAction?.student);
 
     const handleApplyFilters = () => {
         setPagination(prev => ({ ...prev, page: 1 }));
@@ -544,7 +658,9 @@ const StudentList = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredStudents.map((student, index) => (
+                                    {filteredStudents.map((student, index) => {
+                                        const rowContactLinks = buildStudentContactLinks(student);
+                                        return (
                                         <tr key={student._id || student.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                                 #{(pagination.page - 1) * pagination.limit + index + 1}
@@ -565,8 +681,20 @@ const StudentList = () => {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="text-sm text-gray-900">{student.email || 'N/A'}</div>
-                                                <div className="text-xs text-gray-500">{student.mobile || 'N/A'}</div>
+                                                <div
+                                                    className="flex items-center gap-1.5 text-sm text-gray-900 hover:text-blue-600 cursor-pointer transition-colors"
+                                                    onClick={() => setContactAction({ type: 'email', student })}
+                                                >
+                                                    <Mail size={14} className="text-gray-400" />
+                                                    <span>{rowContactLinks.email}</span>
+                                                </div>
+                                                <div
+                                                    className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 cursor-pointer transition-colors"
+                                                    onClick={() => setContactAction({ type: 'phone', student })}
+                                                >
+                                                    <Phone size={14} className="text-gray-400" />
+                                                    <span>{rowContactLinks.displayPhone}</span>
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                                 {student.nationality || 'N/A'}
@@ -684,7 +812,8 @@ const StudentList = () => {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))}
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>
@@ -716,6 +845,121 @@ const StudentList = () => {
                     </div>
                 )
             }
+
+            {/* Contact Action AlertDialog */}
+            <AlertDialog open={!!contactAction} onOpenChange={() => setContactAction(null)}>
+                <AlertDialogContent
+                    className="w-[95%] sm:max-w-lg rounded-2xl p-4 sm:p-6 overflow-hidden"
+                    onPointerDownOutside={() => setContactAction(null)}
+                    onEscapeKeyDown={() => setContactAction(null)}
+                >
+                    <AlertDialogHeader>
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className={`p-2 rounded-lg ${contactAction?.type === 'phone' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                                {contactAction?.type === 'phone' ? <Smartphone size={24} /> : <Mail size={24} />}
+                            </div>
+                            <AlertDialogTitle className="text-lg sm:text-xl font-bold">
+                                {contactAction?.type === 'phone' ? 'Contact Student' : 'Email Student'}
+                            </AlertDialogTitle>
+                        </div>
+                        <AlertDialogDescription className="text-gray-600 text-sm">
+                            Choose how you would like to reach {contactAction?.student?.firstName} {contactAction?.student?.lastName}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+
+                    <div className="py-4">
+                        <div className="p-3 sm:p-4 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                                <p className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-wider">
+                                    {contactAction?.type === 'phone' ? 'Phone Number' : 'Email Address'}
+                                </p>
+                                <p className="text-xs sm:text-sm font-semibold text-gray-900 mt-0.5 break-all">
+                                    {contactAction?.type === 'phone' ? contactLinks.displayPhone : contactLinks.email}
+                                </p>
+                            </div>
+                            <div className={`p-2 rounded-full flex-shrink-0 ${contactAction?.type === 'phone' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'}`}>
+                                {contactAction?.type === 'phone' ? <Phone size={16} /> : <Mail size={16} />}
+                            </div>
+                        </div>
+                    </div>
+
+                    <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-end gap-3 px-1 sm:px-0">
+                        <AlertDialogCancel className="w-full sm:w-auto order-3 sm:order-1 rounded-xl border-2 border-gray-100 hover:bg-gray-50 text-gray-600 font-bold py-2 sm:py-2.5 transition-all text-sm cursor-pointer shadow-sm mt-0">
+                            Cancel
+                        </AlertDialogCancel>
+
+                        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto order-1 sm:order-2">
+                            {contactAction?.type === 'phone' ? (
+                                <>
+                                    <AlertDialogAction
+                                        asChild
+                                        className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl py-5 sm:py-6 font-bold transition-all shadow-lg shadow-indigo-100 cursor-pointer border-none"
+                                    >
+                                        <a
+                                            href={contactLinks.telHref || '#'}
+                                            onClick={(e) => {
+                                                if (!contactLinks.hasPhone) {
+                                                    e.preventDefault();
+                                                    toast.error('Valid phone number not available for this student.');
+                                                    return;
+                                                }
+                                                setContactAction(null);
+                                            }}
+                                            className="flex items-center justify-center gap-2 px-3 sm:px-5"
+                                        >
+                                            <Phone size={18} />
+                                            <span className="truncate">Make a Call</span>
+                                        </a>
+                                    </AlertDialogAction>
+                                    <AlertDialogAction
+                                        asChild
+                                        className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white rounded-xl py-5 sm:py-6 font-bold transition-all shadow-lg shadow-green-100 cursor-pointer border-none"
+                                    >
+                                        <a
+                                            href={contactLinks.whatsappHref || '#'}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(e) => {
+                                                if (!contactLinks.hasPhone) {
+                                                    e.preventDefault();
+                                                    toast.error('Valid phone number not available for WhatsApp.');
+                                                    return;
+                                                }
+                                                setContactAction(null);
+                                            }}
+                                            className="flex items-center justify-center gap-2 px-3 sm:px-5"
+                                        >
+                                            <MessageSquare size={18} />
+                                            <span className="truncate">Send WhatsApp</span>
+                                        </a>
+                                    </AlertDialogAction>
+                                </>
+                            ) : (
+                                <AlertDialogAction
+                                    asChild
+                                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-5 sm:py-6 font-bold transition-all shadow-lg shadow-blue-100 cursor-pointer border-none"
+                                >
+                                    <a
+                                        href={contactLinks.mailHref || '#'}
+                                        onClick={(e) => {
+                                            if (!contactLinks.hasEmail) {
+                                                e.preventDefault();
+                                                toast.error('Valid email address not available for this student.');
+                                                return;
+                                            }
+                                            setContactAction(null);
+                                        }}
+                                        className="flex items-center justify-center gap-2 px-3 sm:px-5"
+                                    >
+                                        <Mail size={18} />
+                                        <span className="truncate">Send Mail</span>
+                                    </a>
+                                </AlertDialogAction>
+                            )}
+                        </div>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             {/* Delete Confirmation AlertDialog */}
             <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
