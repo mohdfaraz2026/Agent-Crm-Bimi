@@ -16,7 +16,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { Users, Plus, Mail, CheckCircle2, XCircle, Trash2, ShieldCheck, Loader2, Lock, Unlock, Edit, Copy, Link2 } from 'lucide-react';
+import { Users, Plus, Mail, CheckCircle2, XCircle, Trash2, ShieldCheck, Loader2, Lock, Unlock, Edit, Copy } from 'lucide-react';
 import { format } from 'date-fns';
 
 const AgentStaffList = () => {
@@ -26,6 +26,10 @@ const AgentStaffList = () => {
     const [staffList, setStaffList] = useState([]);
     const [loading, setLoading] = useState(true);
     const [copyingTeamLink, setCopyingTeamLink] = useState(false);
+    const [showAddOptions, setShowAddOptions] = useState(false);
+    const [showLinkDialog, setShowLinkDialog] = useState(false);
+    const [generatedLink, setGeneratedLink] = useState('');
+    const [linkCopied, setLinkCopied] = useState(false);
 
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [editStaff, setEditStaff] = useState(null);
@@ -102,7 +106,7 @@ const AgentStaffList = () => {
         return null;
     };
 
-    const handleCopyTeamLink = async () => {
+    const handleShareLink = async () => {
         setCopyingTeamLink(true);
         try {
             const referralCode = await resolveAgentReferralCode();
@@ -113,19 +117,45 @@ const AgentStaffList = () => {
             }
 
             const teamLink = `${window.location.origin}/team-registration?ref=${referralCode}`;
-            await navigator.clipboard.writeText(teamLink);
-            toast.success('Team join link copied!');
+            setGeneratedLink(teamLink);
+            setShowAddOptions(false);
+            setShowLinkDialog(true);
+            setLinkCopied(false);
         } catch (error) {
-            console.error('Failed to copy team link:', error);
-            toast.error('Failed to copy link. Please try again.');
+            console.error('Failed to generate team link:', error);
+            toast.error('Failed to generate share link. Please try again.');
         } finally {
             setCopyingTeamLink(false);
         }
     };
 
-    const teamJoinLink = user?.uniqueId
-        ? `${window.location.origin}/team-registration?ref=${user.uniqueId}`
-        : 'Agent uniqueId not available yet. Click "Copy Team Link" to auto-refresh.';
+    const handleCreateManually = () => {
+        setShowAddOptions(false);
+        handleAdd();
+    };
+
+    const handleCopyLink = async () => {
+        if (!generatedLink) {
+            toast.error('No team registration link found to copy');
+            return;
+        }
+
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(generatedLink);
+            } else {
+                throw new Error('Clipboard API unavailable');
+            }
+            setLinkCopied(true);
+            toast.success('Team registration link copied!');
+            setShowLinkDialog(false);
+            setTimeout(() => setLinkCopied(false), 2000);
+        } catch (error) {
+            console.error('Failed to copy team link:', error);
+            window.prompt('Copy this team registration link:', generatedLink);
+            toast.info('Clipboard blocked on this device. Copy the link manually.');
+        }
+    };
 
     return (
         <div className="p-6 max-w-7xl mx-auto">
@@ -148,52 +178,12 @@ const AgentStaffList = () => {
 
                 <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                     <button
-                        onClick={handleCopyTeamLink}
-                        disabled={copyingTeamLink}
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 font-semibold rounded-xl transition-all"
-                    >
-                        {copyingTeamLink ? <Loader2 size={16} className="animate-spin" /> : <Copy size={16} />}
-                        Copy Team Link
-                    </button>
-                    <button
-                        onClick={handleAdd}
+                        onClick={() => setShowAddOptions(true)}
                         className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-200"
                     >
                         <Plus size={18} />
-                        Invite Team Member
+                        Add Team Member
                     </button>
-                </div>
-            </div>
-
-            <div className="mb-6 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-2xl p-4 sm:p-5">
-                <div className="flex flex-col gap-3">
-                    <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                            <Link2 size={18} />
-                        </div>
-                        <div>
-                            <h2 className="text-sm sm:text-base font-bold text-gray-900">Team Join Share Link</h2>
-                            <p className="text-xs sm:text-sm text-gray-600">
-                                Share this link so team members can register directly under your account.
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                            type="text"
-                            readOnly
-                            value={teamJoinLink}
-                            className="w-full px-3 py-2.5 bg-white border border-indigo-200 rounded-lg text-xs sm:text-sm text-indigo-700 font-mono"
-                        />
-                        <button
-                            onClick={handleCopyTeamLink}
-                            disabled={copyingTeamLink}
-                            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold disabled:opacity-70"
-                        >
-                            {copyingTeamLink ? <Loader2 size={14} className="animate-spin" /> : <Copy size={14} />}
-                            Copy
-                        </button>
-                    </div>
                 </div>
             </div>
 
@@ -315,7 +305,7 @@ const AgentStaffList = () => {
                         <h3 className="text-lg font-bold text-gray-900 mb-2">No Team Members Yet</h3>
                         <p className="text-gray-500 max-w-sm mx-auto mb-6">Build your team by inviting colleagues to help manage student applications.</p>
                         <button
-                            onClick={() => setIsAddModalOpen(true)}
+                            onClick={() => setShowAddOptions(true)}
                             className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold rounded-lg transition-all"
                         >
                             <Plus size={18} />
@@ -334,6 +324,65 @@ const AgentStaffList = () => {
                 }}
                 onSuccess={fetchStaff}
             />
+
+            {/* Add Team Member Dialog */}
+            <AlertDialog open={showAddOptions} onOpenChange={setShowAddOptions}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Add Team Member</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Choose how you would like to add a new team member.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleShareLink}
+                            className="bg-indigo-600 hover:bg-indigo-700"
+                        >
+                            {copyingTeamLink ? 'Generating...' : 'Share Link'}
+                        </AlertDialogAction>
+                        <AlertDialogAction
+                            onClick={handleCreateManually}
+                            className="bg-green-600 hover:bg-green-700 cursor-pointer"
+                        >
+                            Invite Manually
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Share Link Dialog */}
+            <AlertDialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Team Registration Link</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Share this link with team members to register directly under your account.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="my-4 p-4 bg-gray-100 rounded-lg border border-gray-300">
+                        <textarea
+                            readOnly
+                            value={generatedLink}
+                            onFocus={(e) => e.target.select()}
+                            onClick={(e) => e.target.select()}
+                            className="w-full text-sm text-gray-700 font-mono bg-transparent resize-none outline-none min-h-[72px]"
+                        />
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setShowLinkDialog(false)}>Close</AlertDialogCancel>
+                        <button
+                            type="button"
+                            onClick={handleCopyLink}
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 transition-colors"
+                        >
+                            <Copy size={18} />
+                            {linkCopied ? 'Copied!' : 'Copy Link'}
+                        </button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             {/* Delete Confirmation */}
             <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
