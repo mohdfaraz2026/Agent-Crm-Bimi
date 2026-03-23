@@ -5,14 +5,22 @@ import { FiSearch, FiDownload, FiEye, FiBook, FiLayers, FiFolder, FiCopy, FiFile
 import { useToast } from '../../components/ui/toast';
 import { format } from 'date-fns';
 import PageHeader from '../../components/layout/PageHeader';
+import { useLocation } from 'react-router-dom';
 
 const AgentBrochures = () => {
     const toast = useToast();
+    const location = useLocation();
+    const initialOpenPath = location.state?.openPath || {};
     const [universityPrograms, setUniversityPrograms] = useState([]);
     const [brochures, setBrochures] = useState([]);
     const [filteredBrochures, setFilteredBrochures] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const [currentPath, setCurrentPath] = useState({
+        country: initialOpenPath.country || null,
+        university: initialOpenPath.university || null,
+        type: initialOpenPath.type || null
+    });
 
     useEffect(() => {
         fetchInitialData();
@@ -100,7 +108,6 @@ const AgentBrochures = () => {
     };
 
     // Pure File Manager Navigation State
-    const [currentPath, setCurrentPath] = useState({ country: null, university: null, type: null });
     const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
 
     // Extract Unique Countries directly from brochures
@@ -117,8 +124,12 @@ const AgentBrochures = () => {
         if (!currentPath.country) return [];
         const unis = new Map();
         brochures.forEach(b => {
-            if (b.country === currentPath.country && b.university_program_id) {
-                unis.set(b.university_program_id, b.universityName || 'Unknown University');
+            const uniRaw = b.university_program_id;
+            const uniId = typeof uniRaw === 'object' && uniRaw !== null ? (uniRaw._id || uniRaw.id) : uniRaw;
+            const uniName = b.universityName || (typeof uniRaw === 'object' && uniRaw !== null ? uniRaw.name : null) || 'Unknown University';
+
+            if (b.country === currentPath.country && uniId) {
+                unis.set(uniId, uniName);
             }
         });
         return Array.from(unis.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -145,15 +156,22 @@ const AgentBrochures = () => {
 
         filteredBrochures.forEach(brochure => {
             const country = brochure.country || 'Other';
-            const uniId = brochure.university_program_id;
-            const uniName = brochure.universityName || 'Unknown University';
+            const uniRaw = brochure.university_program_id;
+            const uniId = typeof uniRaw === 'object' && uniRaw !== null ? (uniRaw._id || uniRaw.id) : uniRaw;
+            const uniName = brochure.universityName || (typeof uniRaw === 'object' && uniRaw !== null ? uniRaw.name : null) || 'Unknown University';
             const docType = brochure.document_type || 'General';
 
             // Filter by current path
             if (currentPath.country && country !== currentPath.country) return;
             if (currentPath.university && uniId !== currentPath.university) return;
 
-            if (!currentPath.university) {
+            if (currentPath.type) {
+                // Open files directly when a document type is preselected.
+                if (docType === currentPath.type) {
+                    if (!groups.files) groups.files = [];
+                    groups.files.push(brochure);
+                }
+            } else if (!currentPath.university) {
                 // Count unique document types (Categories) per university
                 if (!groups[uniId]) {
                     groups[uniId] = { name: uniName, count: 0 };
@@ -161,15 +179,9 @@ const AgentBrochures = () => {
                 }
                 uniqueTracker[uniId].add(docType);
                 groups[uniId].count = uniqueTracker[uniId].size;
-            } else if (!currentPath.type) {
+            } else {
                 // Show document types in selected university
                 groups[docType] = (groups[docType] || 0) + 1;
-            } else {
-                // Show files in selected document type
-                if (docType === currentPath.type) {
-                    if (!groups.files) groups.files = [];
-                    groups.files.push(brochure);
-                }
             }
         });
         return groups;
@@ -314,7 +326,7 @@ const AgentBrochures = () => {
                 ) : (
                     <div className="">
                         {/* University List Rendering */}
-                        {!currentPath.university && (
+                        {!currentPath.university && !currentPath.type && (
                             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                                 <div className="hidden md:block overflow-x-auto">
                                     <table className="w-full text-left text-sm min-w-[720px]">

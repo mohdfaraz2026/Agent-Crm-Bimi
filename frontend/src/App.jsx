@@ -922,13 +922,14 @@ function AppContent() {
           }
         />
         <Route
-          path="agent/staff"
+          path="agent/team"
           element={
             <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
               <AgentStaffList />
             </ProtectedRoute>
           }
         />
+        <Route path="agent/staff" element={<Navigate to="/agent/team" replace />} />
 
         {/* Student Specific Routes */}
         <Route

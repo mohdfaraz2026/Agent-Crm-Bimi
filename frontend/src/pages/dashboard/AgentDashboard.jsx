@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
@@ -12,8 +12,7 @@ import {
   FiGrid,
   FiBook,
   FiEye,
-  FiDownload,
-  FiCopy
+  FiFolder
 } from "react-icons/fi";
 import {
   BarChart,
@@ -33,7 +32,6 @@ import Loading from "../../components/common/Loading";
 import agentService from "../../services/agentService";
 import counsellorService from "../../services/counsellorService";
 import brochureService from "../../services/brochureService";
-import { getFullUrl } from "../../utils/helpers";
 import { useToast } from "../../components/ui/toast";
 
 const AgentDashboard = () => {
@@ -135,6 +133,69 @@ const AgentDashboard = () => {
     { name: "May", applications: 0 },
     { name: "Jun", applications: 0 },
   ];
+  const isMultipleUniversityEnabled =
+    String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
+      .trim()
+      .toLowerCase() === "true";
+
+  const groupedRecentBrochures = useMemo(() => {
+    const groups = {};
+
+    recentBrochures.forEach((doc) => {
+      const upRaw = doc.university_program_id;
+      const up = upRaw && typeof upRaw === "object" ? upRaw : null;
+      const uniName = up?.name || doc.universityName || "BIMI Materials";
+      const uniId =
+        (typeof upRaw === "string" ? upRaw : null) ||
+        up?._id ||
+        up?.id ||
+        doc.universityId ||
+        doc.university_id ||
+        uniName;
+      const typeName = doc.document_type || "General";
+
+      if (!groups[uniId]) {
+        groups[uniId] = {
+          id: uniId,
+          name: uniName,
+          types: {},
+          totalDocs: 0,
+        };
+      }
+
+      if (!groups[uniId].types[typeName]) {
+        groups[uniId].types[typeName] = [];
+      }
+
+      groups[uniId].types[typeName].push(doc);
+      groups[uniId].totalDocs += 1;
+    });
+
+    return Object.values(groups);
+  }, [recentBrochures]);
+
+  const directTypeFolders = useMemo(() => {
+    const folders = {};
+
+    recentBrochures.forEach((doc) => {
+      const typeName = doc.document_type || "General";
+      if (!folders[typeName]) {
+        folders[typeName] = {
+          count: 0,
+          docs: [],
+        };
+      }
+
+      folders[typeName].count += 1;
+      folders[typeName].docs.push(doc);
+    });
+
+    return Object.entries(folders).map(([typeName, data]) => ({
+      typeName,
+      count: data.count,
+      docs: data.docs,
+    }));
+  }, [recentBrochures]);
 
   const StatCard = ({ icon: Icon, label, value, color, trend, link }) => (
     <Card className="hover:shadow-md transition-shadow">
@@ -276,107 +337,6 @@ const AgentDashboard = () => {
         </div>
       </Card>
 
-      {/* Charts */}
-      <div className="space-y-6">
-        {/* Applications Trend - Full Width */}
-        <Card title="Applications Trend">
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart data={applicationTrendData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Legend verticalAlign="bottom" height={36} />
-                <Bar dataKey="applications" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        {/* Side-by-Side Pie Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Application Status Distribution */}
-          <Card title="Application Stages Overview">
-            <div className="h-80 relative flex flex-col">
-              <div className="flex-1">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <PieChart>
-                    <Pie
-                      data={statusDistributionData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={true}
-                      label={({ name, percent }) => {
-                        const truncatedName = name.length > 15 ? name.substring(0, 12) + '...' : name;
-                        return `${(percent * 100).toFixed(0)}% ${truncatedName}`;
-                      }}
-                      outerRadius={65}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {statusDistributionData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value, name) => [value, name]} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              {/* Improved Legend for Pie Chart */}
-              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto">
-                {statusDistributionData.map((item, index) => (
-                  <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]">
-                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                    <span className="text-xs text-gray-600 truncate">
-                      {item.name}: {item.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          {/* Student Distribution (Nationality) */}
-          <Card title="Student Distribution (By Nationality)">
-            <div className="h-80 flex flex-col">
-              <div className="flex-1">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <PieChart>
-                    <Pie
-                      data={data.nationalityDistribution || []}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={true}
-                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}% ${name}`}
-                      outerRadius={65}
-                      fill="#6366f1"
-                      dataKey="value"
-                    >
-                      {(data.nationalityDistribution || []).map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              {/* Legend for Nationality Pie Chart */}
-              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto pb-2">
-                {(data.nationalityDistribution || []).map((item, index) => (
-                  <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
-                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9] }} />
-                    <span className="text-sm font-medium text-gray-700 truncate">
-                      {item.name}: {item.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Card>
-        </div>
-      </div>
-
       <Card
         title="Recent Brochures"
         headerAction={
@@ -385,75 +345,99 @@ const AgentDashboard = () => {
           </Link>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="table table-sm">
-            <thead className="bg-[#f8fafc] border-y border-slate-200">
-              <tr>
-                <th className="w-16 font-black text-slate-800 uppercase tracking-widest text-[12px] py-4 text-center">ID</th>
-                <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Name</th>
-                <th className="font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Date</th>
-                <th className="text-center font-black text-slate-800 uppercase tracking-widest text-[12px] py-4">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentBrochures.length > 0 ? (
-                recentBrochures.map((brochure, index) => (
-                  <tr key={brochure._id}>
-                    <td className="font-mono text-base text-slate-500 text-center">#{index + 1}</td>
-                    <td>
-                      <div className="font-bold text-gray-900 text-base">{brochure.title}</div>
-                      <div className="text-sm text-slate-500 truncate max-w-[250px] font-medium">
-                        {brochure.university_program_id?.name || 'BIMI Materials'}
-                      </div>
-                    </td>
-                    <td className="text-base text-gray-700 font-bold">
-                      {new Date(brochure.createdAt || brochure.updatedAt).toLocaleDateString()}
-                    </td>
-                    <td className="text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <a
-                          href={getFullUrl(brochure.fileUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white border-none h-8 min-h-0 px-3 text-[11px] font-bold flex items-center gap-1"
-                        >
-                          <FiEye size={13} /> View
-                        </a>
-                        <button
-                          onClick={() => {
-                            const link = document.createElement('a');
-                            link.href = getFullUrl(brochure.fileUrl);
-                            link.setAttribute('download', brochure.title || 'brochure');
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                          }}
-                          className="btn btn-xs bg-emerald-600 hover:bg-emerald-700 text-white border-none h-8 min-h-0 px-3 text-[11px] font-bold flex items-center gap-1"
-                        >
-                          <FiDownload size={13} /> Download
-                        </button>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(getFullUrl(brochure.fileUrl));
-                            toast.success("Link copied!");
-                          }}
-                          className="btn btn-xs bg-slate-600 hover:bg-slate-700 text-white border-none h-8 min-h-0 px-3 text-[11px] font-bold flex items-center gap-1"
-                        >
-                          <FiCopy size={13} /> Copy
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="4" className="text-center py-8 text-gray-500 italic">
-                    No recent brochures found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          {recentBrochures.length > 0 ? (
+            isMultipleUniversityEnabled ? (
+              groupedRecentBrochures.map((university) => (
+                <div key={university.id} className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FiBook className="text-indigo-600 shrink-0" />
+                      <span className="font-bold text-slate-800 truncate">{university.name}</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+                      {university.totalDocs} docs
+                    </span>
+                  </div>
+
+                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {Object.entries(university.types).map(([typeName, docs]) => (
+                      <button
+                        key={`${university.id}-${typeName}`}
+                        onClick={() => {
+                          const firstDoc = docs?.[0] || {};
+                          const upRaw = firstDoc.university_program_id;
+                          const up = upRaw && typeof upRaw === "object" ? upRaw : null;
+
+                          navigate('/agent/brochures', {
+                            state: {
+                              openPath: {
+                                country: up?.country || firstDoc.country || null,
+                                university:
+                                  (typeof upRaw === "string" ? upRaw : null) ||
+                                  up?._id ||
+                                  up?.id ||
+                                  university.id ||
+                                  null,
+                                type: typeName,
+                              },
+                            },
+                          });
+                        }}
+                        className="group bg-[#f8fafc] rounded-3xl border border-slate-200 p-5 text-left hover:bg-white hover:shadow-md transition-all"
+                      >
+                        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4">
+                          <FiFolder size={30} />
+                        </div>
+                        <h3 className="text-lg font-black text-slate-800 leading-tight line-clamp-2">
+                          {typeName}
+                        </h3>
+                        <p className="mt-2 text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-slate-300" />
+                          {docs.length} Files
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {directTypeFolders.map((folder) => (
+                  <button
+                    key={folder.typeName}
+                    onClick={() =>
+                      navigate('/agent/brochures', {
+                        state: {
+                          openPath: {
+                            country: null,
+                            university: null,
+                            type: folder.typeName,
+                          },
+                        },
+                      })
+                    }
+                    className="group bg-[#f8fafc] rounded-3xl border border-slate-200 p-5 text-left hover:bg-white hover:shadow-md transition-all"
+                  >
+                    <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4">
+                      <FiFolder size={30} />
+                    </div>
+                    <h3 className="text-lg font-black text-slate-800 leading-tight line-clamp-2">
+                      {folder.typeName}
+                    </h3>
+                    <p className="mt-2 text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-slate-300" />
+                      {folder.count} Files
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )
+          ) : (
+            <div className="text-center py-8 text-gray-500 italic">
+              No recent brochures found
+            </div>
+          )}
         </div>
       </Card>
 
@@ -575,6 +559,107 @@ const AgentDashboard = () => {
             </table>
           </div>
         </Card>
+      </div>
+
+      {/* Charts */}
+      <div className="space-y-6">
+        {/* Applications Trend - Full Width */}
+        <Card title="Applications Trend">
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <BarChart data={applicationTrendData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" />
+                <YAxis />
+                <Tooltip />
+                <Legend verticalAlign="bottom" height={36} />
+                <Bar dataKey="applications" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        {/* Side-by-Side Pie Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Application Status Distribution */}
+          <Card title="Application Stages Overview">
+            <div className="h-80 relative flex flex-col">
+              <div className="flex-1">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <PieChart>
+                    <Pie
+                      data={statusDistributionData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={true}
+                      label={({ name, percent }) => {
+                        const truncatedName = name.length > 15 ? name.substring(0, 12) + '...' : name;
+                        return `${(percent * 100).toFixed(0)}% ${truncatedName}`;
+                      }}
+                      outerRadius={65}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {statusDistributionData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value, name) => [value, name]} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              {/* Improved Legend for Pie Chart */}
+              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto">
+                {statusDistributionData.map((item, index) => (
+                  <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]">
+                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                    <span className="text-xs text-gray-600 truncate">
+                      {item.name}: {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+
+          {/* Student Distribution (Nationality) */}
+          <Card title="Student Distribution (By Nationality)">
+            <div className="h-80 flex flex-col">
+              <div className="flex-1">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <PieChart>
+                    <Pie
+                      data={data.nationalityDistribution || []}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={true}
+                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}% ${name}`}
+                      outerRadius={65}
+                      fill="#6366f1"
+                      dataKey="value"
+                    >
+                      {(data.nationalityDistribution || []).map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              {/* Legend for Nationality Pie Chart */}
+              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto pb-2">
+                {(data.nationalityDistribution || []).map((item, index) => (
+                  <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
+                    <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9] }} />
+                    <span className="text-sm font-medium text-gray-700 truncate">
+                      {item.name}: {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );
