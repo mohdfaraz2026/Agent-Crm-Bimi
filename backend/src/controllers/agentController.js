@@ -1,4 +1,4 @@
-const { Agent, User, Student, Application, BulkAgentEmailJob } = require('../models');
+const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
@@ -10,6 +10,32 @@ const { AGENT_APPROVAL_STATUS } = require('../utils/constants');
 const { generateAgentCode } = require('../utils/agentCodeGenerator');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
+
+const normalizeDocumentKey = (value = '') =>
+  String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const getAuthorizationLetterFromDocuments = (documents) => {
+  if (!documents) return '';
+
+  const entries = documents instanceof Map
+    ? Array.from(documents.entries())
+    : Object.entries(documents || {});
+
+  for (const [key, value] of entries) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+
+    const normalizedKey = normalizeDocumentKey(key);
+    if (normalizedKey === 'authorization_letter' || normalizedKey === 'authorisation_letter') {
+      return value.trim();
+    }
+  }
+
+  return '';
+};
 
 class AgentController {
   /**
@@ -48,6 +74,23 @@ class AgentController {
         .sort({ createdAt: -1 });
 
       const count = await Agent.countDocuments(query);
+      const agentIds = agents.map((agent) => agent._id);
+
+      const issuedLetters = await AuthorizationLetter.find({
+        agentId: { $in: agentIds },
+        status: 'issued'
+      })
+        .sort({ createdAt: -1 })
+        .select('agentId documentUrl')
+        .lean();
+
+      const issuedLetterMap = new Map();
+      issuedLetters.forEach((letter) => {
+        const key = String(letter.agentId);
+        if (!issuedLetterMap.has(key) && letter.documentUrl) {
+          issuedLetterMap.set(key, letter.documentUrl);
+        }
+      });
 
       // Add activity status based on applications in last 30 days
       const thirtyDaysAgo = new Date();
@@ -64,10 +107,21 @@ class AgentController {
           if (appCount >= 5) activityStatus = 'Active';
           else if (appCount >= 2) activityStatus = 'Moderate';
 
+          const manualAuthorizationLetter = getAuthorizationLetterFromDocuments(agent.documents);
+          const issuedAuthorizationLetter = issuedLetterMap.get(String(agent._id)) || '';
+          const authorizationLetterUrl = manualAuthorizationLetter || issuedAuthorizationLetter || '';
+
           return {
             ...agent.toObject(),
             activityStatus,
-            applicationCount30Days: appCount
+            applicationCount30Days: appCount,
+            hasAuthorizationLetter: Boolean(authorizationLetterUrl),
+            authorizationLetterUrl: authorizationLetterUrl || null,
+            authorizationLetterSource: manualAuthorizationLetter
+              ? 'profile'
+              : issuedAuthorizationLetter
+                ? 'issued'
+                : null
           };
         })
       );
@@ -137,7 +191,28 @@ class AgentController {
         return ResponseHandler.notFound(res, 'Agent not found');
       }
 
-      return ResponseHandler.success(res, 'Agent retrieved successfully', { agent });
+      const manualAuthorizationLetter = getAuthorizationLetterFromDocuments(agent.documents);
+      const latestIssuedAuthorizationLetter = await AuthorizationLetter.findOne({
+        agentId: agent._id,
+        status: 'issued'
+      })
+        .sort({ createdAt: -1 })
+        .select('documentUrl')
+        .lean();
+
+      const issuedAuthorizationLetter = latestIssuedAuthorizationLetter?.documentUrl || '';
+      const authorizationLetterUrl = manualAuthorizationLetter || issuedAuthorizationLetter || '';
+
+      const agentData = agent.toObject();
+      agentData.hasAuthorizationLetter = Boolean(authorizationLetterUrl);
+      agentData.authorizationLetterUrl = authorizationLetterUrl || null;
+      agentData.authorizationLetterSource = manualAuthorizationLetter
+        ? 'profile'
+        : issuedAuthorizationLetter
+          ? 'issued'
+          : null;
+
+      return ResponseHandler.success(res, 'Agent retrieved successfully', { agent: agentData });
     } catch (error) {
       logger.error('Get agent error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to get agent', error);

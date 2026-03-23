@@ -322,6 +322,124 @@ exports.acceptInvitation = async (req, res) => {
     }
 };
 
+/**
+ * @desc    Validate agent team referral link
+ * @route   GET /api/agent-staff/team-referral/:referralCode
+ * @access  Public
+ */
+exports.getTeamReferralDetails = async (req, res) => {
+    try {
+        const referralCode = (req.params.referralCode || '').trim();
+
+        if (!referralCode) {
+            return res.status(400).json({ success: false, message: 'Referral code is required.' });
+        }
+
+        const agent = await Agent.findOne({
+            uniqueId: referralCode,
+            status: 'active',
+            approvalStatus: 'approved',
+            canLogin: { $ne: false }
+        }).select('firstName lastName companyName uniqueId');
+
+        if (!agent) {
+            return res.status(404).json({
+                success: false,
+                message: 'This team invite link is invalid or no longer active.'
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: {
+                agentName: agent.companyName || agent.fullName || `${agent.firstName || ''} ${agent.lastName || ''}`.trim(),
+                agentUniqueId: agent.uniqueId
+            }
+        });
+    } catch (error) {
+        console.error('Error in getTeamReferralDetails:', error);
+        res.status(500).json({ success: false, message: 'Server error while validating team invite link.' });
+    }
+};
+
+/**
+ * @desc    Register team member using public referral link
+ * @route   POST /api/agent-staff/team-register
+ * @access  Public
+ */
+exports.registerTeamFromReferral = async (req, res) => {
+    try {
+        const { referralCode, firstName, lastName, email, password } = req.body;
+
+        if (!referralCode || !firstName || !lastName || !email || !password) {
+            return res.status(400).json({ success: false, message: 'Please provide all required fields.' });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
+        }
+
+        const agent = await Agent.findOne({
+            uniqueId: referralCode.trim(),
+            status: 'active',
+            approvalStatus: 'approved',
+            canLogin: { $ne: false }
+        }).select('_id firstName lastName companyName uniqueId');
+
+        if (!agent) {
+            return res.status(404).json({
+                success: false,
+                message: 'This team invite link is invalid or no longer active.'
+            });
+        }
+
+        const emailLower = email.toLowerCase().trim();
+        const existingUser = await User.findOne({ email: emailLower });
+        const existingAgent = await Agent.findOne({ email: emailLower });
+        const existingAgentStaff = await AgentStaff.findOne({ email: emailLower });
+
+        if (existingUser || existingAgent || existingAgentStaff) {
+            return res.status(400).json({ success: false, message: 'Email address is already in use.' });
+        }
+
+        const uniqueId = await generateStaffCode();
+
+        const staff = await AgentStaff.create({
+            agent_id: agent._id,
+            createdBy: agent._id,
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: emailLower,
+            password,
+            uniqueId,
+            role: 'AGENT_STAFF',
+            status: 'active',
+            acceptedAt: new Date(),
+            invitedAt: new Date()
+        });
+
+        const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const loginLink = `${frontEndUrl}/login?role=AGENT`;
+        await sendAgentStaffWelcomeEmail(staff.email, loginLink);
+
+        res.status(201).json({
+            success: true,
+            message: 'Team account created successfully. You can now log in.',
+            data: {
+                _id: staff._id,
+                firstName: staff.firstName,
+                lastName: staff.lastName,
+                email: staff.email,
+                uniqueId: staff.uniqueId,
+                agentName: agent.companyName || `${agent.firstName || ''} ${agent.lastName || ''}`.trim()
+            }
+        });
+    } catch (error) {
+        console.error('Error in registerTeamFromReferral:', error);
+        res.status(500).json({ success: false, message: 'Server error while creating team account.' });
+    }
+};
+
 
 // ==========================================
 // STAFF: Profile Management

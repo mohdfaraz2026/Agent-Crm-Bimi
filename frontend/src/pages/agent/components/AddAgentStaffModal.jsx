@@ -50,10 +50,10 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                 if (!updateData.password) delete updateData.password;
 
                 await agentStaffService.updateStaff(editStaff._id, updateData);
-                toast.success('Staff updated successfully!');
+                toast.success('Team member updated successfully!');
             } else {
                 await agentStaffService.inviteStaff(formData);
-                toast.success('Staff invitation sent successfully!');
+                toast.success('Team invitation sent successfully!');
             }
 
             // Reset form
@@ -69,7 +69,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
 
             onClose();
         } catch (error) {
-            toast.error(error?.response?.data?.message || `Failed to ${editStaff ? 'update' : 'invite'} staff member.`);
+            toast.error(error?.response?.data?.message || `Failed to ${editStaff ? 'update' : 'invite'} team member.`);
         } finally {
             setLoading(false);
         }
@@ -82,7 +82,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                 <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-white">
                     <div>
                         <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                            {editStaff ? 'Edit Staff Member' : 'Invite Staff Member'}
+                            {editStaff ? 'Edit Team Member' : 'Invite Team Member'}
                         </h2>
                         <p className="text-sm text-gray-500 mt-1">
                             {editStaff
@@ -139,7 +139,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                                     onChange={handleChange}
                                     required
                                     disabled={!!editStaff}
-                                    placeholder="staff@example.com"
+                                    placeholder="team.member@example.com"
                                     className={`w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm outline-none placeholder:text-gray-400 ${editStaff ? 'bg-gray-50/50 text-gray-500 cursor-not-allowed' : ''}`}
                                 />
                             </div>

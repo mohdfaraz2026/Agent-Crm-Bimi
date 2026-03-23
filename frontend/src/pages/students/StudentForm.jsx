@@ -208,9 +208,7 @@ const StudentForm = () => {
         }
         break;
       case 'passport_expiry':
-        if (!value) {
-          error = 'Passport expiry date is required';
-        } else {
+        if (value) {
           error = validateDate(value, { label: 'Passport' });
           if (!error) {
             const date = new Date(value);
@@ -322,7 +320,7 @@ const StudentForm = () => {
         4: []
       }
       : {
-        1: ['firstName', 'lastName', 'email', 'mobile', 'dob', 'passport_expiry'],
+        1: ['firstName', 'lastName', 'email', 'mobile', 'dob'],
         2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
         3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'],
         4: ['visa_refusal', 'study_permit']

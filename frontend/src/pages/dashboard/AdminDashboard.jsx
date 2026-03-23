@@ -194,7 +194,7 @@ const AdminDashboard = () => {
                             value={safeStats.totalAgentStaff || 0}
                             color="bg-teal-500"
                             trend={null}
-                            link="/agent/staff"
+                            link="/agent/team"
                         />
                     </>
                 )}

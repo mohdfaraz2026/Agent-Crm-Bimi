@@ -51,5 +51,16 @@ export const agentStaffService = {
     acceptInvitation: async (data) => {
         const response = await apiClient.post('/agent-staff/accept-invitation', data);
         return response.data;
+    },
+
+    // Public team-link onboarding
+    getTeamReferralDetails: async (referralCode) => {
+        const response = await apiClient.get(`/agent-staff/team-referral/${referralCode}`);
+        return response.data;
+    },
+
+    registerTeamFromReferral: async (data) => {
+        const response = await apiClient.post('/agent-staff/team-register', data);
+        return response.data;
     }
 };

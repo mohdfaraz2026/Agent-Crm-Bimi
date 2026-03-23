@@ -25,6 +25,9 @@ const validateRequest = (req, res, next) => {
 // Get invitation details via token
 router.get('/invitation/:token', agentStaffController.getInvitationDetails);
 
+// Validate team referral link
+router.get('/team-referral/:referralCode', agentStaffController.getTeamReferralDetails);
+
 // Accept invitation & set password
 router.post(
     '/accept-invitation',
@@ -34,6 +37,20 @@ router.post(
     ],
     validateRequest,
     agentStaffController.acceptInvitation
+);
+
+// Register team member from public referral link
+router.post(
+    '/team-register',
+    [
+        body('referralCode').trim().notEmpty().withMessage('Referral code is required'),
+        body('firstName').trim().notEmpty().withMessage('First Name is required'),
+        body('lastName').trim().notEmpty().withMessage('Last Name is required'),
+        body('email').isEmail().withMessage('Valid email is required'),
+        body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+    ],
+    validateRequest,
+    agentStaffController.registerTeamFromReferral
 );
 
 // ==========================================
