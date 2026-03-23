@@ -28,9 +28,25 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
     const [missingDocFiles, setMissingDocFiles] = useState({});
     const [uploadingMissingDoc, setUploadingMissingDoc] = useState({});
 
-    // Calculate missing documents
-    const uploadedKeys = agent?.documents ? Object.keys(agent.documents).filter(key => agent.documents[key]) : [];
-    const missingDocs = REQUIRED_AGENT_DOCUMENTS.filter(doc => !uploadedKeys.includes(doc.key));
+    // Safe document data extraction
+    const docs = agent?.documents || {};
+    const rawKeys = typeof docs.get === 'function' ? Array.from(docs.keys()) : Object.keys(docs);
+    const uploadedKeys = rawKeys.filter(key => {
+        const val = typeof docs.get === 'function' ? docs.get(key) : docs[key];
+        return Boolean(val);
+    });
+
+    const normalizeDocKey = (str) => String(str).toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+    // Injected documents (like issued letters that aren't in the documents map)
+    const normalizedKeys = uploadedKeys.map(k => normalizeDocKey(k));
+    const authVariants = ['authorizationletter', 'authorisationletter'];
+    const hasManualAuth = normalizedKeys.some(k => authVariants.includes(k));
+    const hasIssuedAuth = agent?.authorizationLetterUrl && !hasManualAuth;
+    
+    const displayKeys = hasIssuedAuth ? [...uploadedKeys, 'SYSTEM_ISSUED_AUTH_LETTER'] : uploadedKeys;
+
+    const missingDocs = REQUIRED_AGENT_DOCUMENTS.filter(doc => !normalizedKeys.includes(normalizeDocKey(doc.key)));
 
     const handleFileSelect = (e) => {
         const selectedFile = e.target.files[0];
@@ -158,9 +174,16 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
                                 type="text"
                                 value={docName}
                                 onChange={(e) => {
-                                    setDocName(e.target.value);
-                                    // If user types manually, clear the smart key to avoid mismatch
-                                    if (docKey && e.target.value !== REQUIRED_AGENT_DOCUMENTS.find(d => d.key === docKey)?.label) {
+                                    const val = e.target.value;
+                                    setDocName(val);
+                                    
+                                    // Smart selection: if typed name matches a required doc label, set the key
+                                    const match = REQUIRED_AGENT_DOCUMENTS.find(d => 
+                                        d.label.toLowerCase() === val.toLowerCase().trim()
+                                    );
+                                    if (match) {
+                                        setDocKey(match.key);
+                                    } else if (docKey) {
                                         setDocKey('');
                                     }
                                 }}
@@ -261,14 +284,31 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
 
             {/* 3. Uploaded Documents List */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {uploadedKeys.length > 0 ? (
-                    uploadedKeys.map((key) => {
-                        const url = agent.documents[key];
+                {displayKeys.length > 0 ? (
+                    displayKeys.map((key) => {
+                        const isSystemIssued = key === 'SYSTEM_ISSUED_AUTH_LETTER';
+                        const url = isSystemIssued 
+                            ? agent.authorizationLetterUrl 
+                            : (typeof docs.get === 'function' ? docs.get(key) : docs[key]);
+                            
                         if (!url) return null;
-
+                        
                         const fullUrl = getFullUrl(url);
-                        const isRequired = REQUIRED_AGENT_DOCUMENTS.some(d => d.key === key);
-                        const label = REQUIRED_AGENT_DOCUMENTS.find(d => d.key === key)?.label || key.replace(/([A-Z])/g, ' $1').trim();
+                        const normalizedKey = isSystemIssued ? 'authorizationletter' : normalizeDocKey(key);
+                        const isRequired = REQUIRED_AGENT_DOCUMENTS.some(d => normalizeDocKey(d.key) === normalizedKey);
+                        const isAuthLetter = authVariants.includes(normalizedKey);
+                        
+                        let label = isSystemIssued ? 'Issued Authorization Letter' : '';
+                        if (!label) {
+                            const found = REQUIRED_AGENT_DOCUMENTS.find(d => normalizeDocKey(d.key) === normalizedKey);
+                            if (found) {
+                                label = found.label;
+                            } else if (isAuthLetter) {
+                                label = 'Authorization Letter';
+                            } else {
+                                label = key;
+                            }
+                        }
 
                         return (
                             <div key={key} className="group flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl hover:border-blue-200 hover:shadow-sm transition-all">
@@ -279,7 +319,11 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
                                     <div className="min-w-0">
                                         <p className="text-xs font-bold text-gray-900 truncate">{label}</p>
                                         <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mt-0.5 flex items-center gap-1">
-                                            {isRequired ? <span className="text-emerald-600 flex items-center gap-0.5"><Shield className="w-3 h-3" /> Verified</span> : 'Optional Document'}
+                                            {(isRequired || isAuthLetter) ? (
+                                                <span className={`${isSystemIssued ? 'text-indigo-600' : 'text-emerald-600'} flex items-center gap-0.5`}>
+                                                    <Shield className="w-3 h-3" /> {isSystemIssued ? 'Official' : 'Verified'}
+                                                </span>
+                                            ) : 'Optional Document'}
                                         </p>
                                     </div>
                                 </div>
@@ -290,7 +334,7 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
                                     <a href={fullUrl} download className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Download">
                                         <Download className="w-4 h-4" />
                                     </a>
-                                    {isAdmin && (
+                                    {isAdmin && !isSystemIssued && (
                                         <button onClick={() => setDeleteConfirm(key)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete">
                                             <Trash2 className="w-4 h-4" />
                                         </button>

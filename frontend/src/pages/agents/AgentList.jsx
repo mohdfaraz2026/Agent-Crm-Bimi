@@ -4,7 +4,7 @@ import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -59,9 +59,124 @@ const getAuthorizationLetterPath = (agent) => {
   return '';
 };
 
+const sanitizeDigits = (value = '') => String(value || '').replace(/\D/g, '');
+
+const normalizeCountryCode = (countryCode = '') => {
+  const raw = String(countryCode || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('+')) return sanitizeDigits(raw);
+  if (raw.startsWith('00')) return sanitizeDigits(raw.slice(2));
+  return sanitizeDigits(raw);
+};
+
+const getAgentCountryCode = (agent = {}) => {
+  const candidates = [
+    agent?.countryCode,
+    agent?.country_code,
+    agent?.countrycode,
+    agent?.c_code,
+    agent?.phoneCountryCode,
+    agent?.phone_country_code,
+    agent?.dialCode,
+    agent?.dial_code,
+    agent?.countryDialCode,
+    agent?.country_dial_code,
+  ];
+
+  for (const candidate of candidates) {
+    const normalized = normalizeCountryCode(candidate);
+    if (normalized) return normalized;
+  }
+
+  return '';
+};
+
+const getAgentPhone = (agent = {}) =>
+  String(
+    agent?.phone ??
+    agent?.phoneNumber ??
+    agent?.phone_number ??
+    agent?.mobile ??
+    ''
+  ).trim();
+
+const buildDisplayPhone = (agent = {}) => {
+  const phoneRaw = getAgentPhone(agent);
+  const phoneDigits = sanitizeDigits(phoneRaw);
+  const ccDigits = getAgentCountryCode(agent);
+
+  if (!phoneRaw && !phoneDigits) return 'N/A';
+  if (!ccDigits) {
+    if (phoneRaw.startsWith('+')) return `+${phoneDigits}`;
+    if (phoneRaw.startsWith('00')) return `+${sanitizeDigits(phoneRaw.slice(2))}`;
+    if (phoneDigits.length > 10) return `+${phoneDigits}`;
+    return phoneRaw || phoneDigits;
+  }
+
+  let localNumber = phoneRaw || phoneDigits;
+
+  if (phoneDigits && phoneDigits.startsWith(ccDigits) && phoneDigits.length > ccDigits.length + 5) {
+    const strippedLocal = phoneDigits.slice(ccDigits.length);
+    if (strippedLocal) localNumber = strippedLocal;
+  }
+
+  return `+${ccDigits}${localNumber ? ` ${localNumber}` : ''}`.trim();
+};
+
+const buildInternationalPhone = (countryCode, phone) => {
+  const rawPhone = String(phone || '').trim();
+  if (!rawPhone) return '';
+
+  const cc = normalizeCountryCode(countryCode);
+  const allDigits = sanitizeDigits(rawPhone);
+  if (!allDigits) return '';
+
+  if (cc) {
+    let local = allDigits.replace(/^0+/, '');
+    // If phone already includes country code, avoid duplicating it in links.
+    if (local.startsWith(cc) && local.length > cc.length + 5) {
+      local = local.slice(cc.length);
+    }
+    return local ? `+${cc}${local}` : '';
+  }
+
+  if (rawPhone.startsWith('+')) return `+${allDigits}`;
+  if (rawPhone.startsWith('00')) return `+${sanitizeDigits(rawPhone.slice(2))}`;
+
+  // If code is stored inside phone itself (e.g. 9198...), use as international.
+  if (allDigits.length > 10) return `+${allDigits}`;
+
+  // No country code available in reliable format.
+  return '';
+};
+
+const buildContactLinks = (agent = {}) => {
+  const email = String(agent?.email || '').trim();
+  const phoneRaw = getAgentPhone(agent);
+  const phoneDigits = sanitizeDigits(phoneRaw);
+  const ccDigits = getAgentCountryCode(agent);
+  const intlPhone = buildInternationalPhone(ccDigits, phoneRaw);
+  const whatsappPhone = intlPhone ? intlPhone.replace('+', '') : '';
+  const displayPhone = buildDisplayPhone(agent);
+
+  const agentName = String(agent?.firstName || '').trim() || 'there';
+  const whatsappText = encodeURIComponent(`Hello ${agentName}, I would like to connect with you.`);
+
+  return {
+    displayPhone: displayPhone || 'N/A',
+    email: email || 'N/A',
+    hasPhone: Boolean(phoneDigits || intlPhone),
+    hasEmail: Boolean(email),
+    telHref: intlPhone ? `tel:${intlPhone}` : (phoneDigits ? `tel:${phoneDigits}` : ''),
+    whatsappHref: whatsappPhone ? `https://api.whatsapp.com/send?phone=${whatsappPhone}&text=${whatsappText}` : '',
+    mailHref: email ? `mailto:${email}` : '',
+  };
+};
+
 const AgentList = () => {
   const toast = useToast();
   const navigate = useNavigate();
+  const [contactAction, setContactAction] = useState(null); // { type: 'phone' | 'email', agent: Object }
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -454,6 +569,8 @@ const AgentList = () => {
     );
   }
 
+  const contactLinks = buildContactLinks(contactAction?.agent);
+
   return (
     <div className="p-6">
       <PageHeader
@@ -620,6 +737,7 @@ const AgentList = () => {
                 {agents.map((agent, index) => {
                   const authorizationLetterPath = getAuthorizationLetterPath(agent);
                   const hasAuthorizationLetter = Boolean(authorizationLetterPath);
+                  const rowContactLinks = buildContactLinks(agent);
 
                   return (
                   <tr key={agent._id} className="hover:bg-gray-50">
@@ -651,13 +769,19 @@ const AgentList = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 text-sm text-gray-700">
+                        <div 
+                          className="flex items-center gap-1.5 text-sm text-gray-700 hover:text-blue-600 cursor-pointer transition-colors"
+                          onClick={() => setContactAction({ type: 'email', agent })}
+                        >
                           <Mail size={14} className="text-gray-400" />
                           <span>{agent.email}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                        <div
+                          className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 cursor-pointer transition-colors"
+                          onClick={() => setContactAction({ type: 'phone', agent })}
+                        >
                           <Phone size={14} className="text-gray-400" />
-                          <span>{agent.phone}</span>
+                          <span>{rowContactLinks.displayPhone}</span>
                         </div>
                       </div>
                     </td>
@@ -1391,9 +1515,126 @@ const AgentList = () => {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Contact Action AlertDialog */}
+      {/* Contact Action AlertDialog */}
+      <AlertDialog open={!!contactAction} onOpenChange={() => setContactAction(null)}>
+        <AlertDialogContent 
+          className="w-[95%] sm:max-w-lg rounded-2xl p-4 sm:p-6 overflow-hidden"
+          onPointerDownOutside={() => setContactAction(null)}
+          onEscapeKeyDown={() => setContactAction(null)}
+        >
+          <AlertDialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className={`p-2 rounded-lg ${contactAction?.type === 'phone' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                {contactAction?.type === 'phone' ? <Smartphone size={24} /> : <Mail size={24} />}
+              </div>
+              <AlertDialogTitle className="text-lg sm:text-xl font-bold">
+                {contactAction?.type === 'phone' ? 'Contact Agent' : 'Email Agent'}
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-gray-600 text-sm">
+              Choose how you would like to reach {contactAction?.agent?.firstName} {contactAction?.agent?.lastName}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="py-4">
+            <div className="p-3 sm:p-4 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-wider">
+                  {contactAction?.type === 'phone' ? 'Phone Number' : 'Email Address'}
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-gray-900 mt-0.5 break-all">
+                  {contactAction?.type === 'phone' 
+                    ? contactLinks.displayPhone
+                    : contactLinks.email}
+                </p>
+              </div>
+              <div className={`p-2 rounded-full flex-shrink-0 ${contactAction?.type === 'phone' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'}`}>
+                {contactAction?.type === 'phone' ? <Phone size={16} /> : <Mail size={16} />}
+              </div>
+            </div>
+          </div>
+
+          <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-end gap-3 px-1 sm:px-0">
+            <AlertDialogCancel className="w-full sm:w-auto order-3 sm:order-1 rounded-xl border-2 border-gray-100 hover:bg-gray-50 text-gray-600 font-bold py-2 sm:py-2.5 transition-all text-sm cursor-pointer shadow-sm mt-0">
+              Cancel
+            </AlertDialogCancel>
+            
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto order-1 sm:order-2">
+              {contactAction?.type === 'phone' ? (
+                <>
+                  <AlertDialogAction
+                    asChild
+                    className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl py-5 sm:py-6 font-bold transition-all shadow-lg shadow-indigo-100 cursor-pointer border-none"
+                  >
+                    <a 
+                      href={contactLinks.telHref || '#'}
+                      onClick={(e) => {
+                        if (!contactLinks.hasPhone) {
+                          e.preventDefault();
+                          toast.error('Valid phone number not available for this agent.');
+                          return;
+                        }
+                        setContactAction(null);
+                      }}
+                      className="flex items-center justify-center gap-2 px-3 sm:px-5"
+                    >
+                      <Phone size={18} />
+                      <span className="truncate">Make a Call</span>
+                    </a>
+                  </AlertDialogAction>
+                  <AlertDialogAction
+                    asChild
+                    className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white rounded-xl py-5 sm:py-6 font-bold transition-all shadow-lg shadow-green-100 cursor-pointer border-none"
+                  >
+                    <a 
+                      href={contactLinks.whatsappHref || '#'}
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (!contactLinks.hasPhone) {
+                          e.preventDefault();
+                          toast.error('Valid phone number not available for WhatsApp.');
+                          return;
+                        }
+                        setContactAction(null);
+                      }}
+                      className="flex items-center justify-center gap-2 px-3 sm:px-5"
+                    >
+                      <MessageSquare size={18} />
+                      <span className="truncate">Send WhatsApp</span>
+                    </a>
+                  </AlertDialogAction>
+                </>
+              ) : (
+                <AlertDialogAction
+                  asChild
+                  className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-5 sm:py-6 font-bold transition-all shadow-lg shadow-blue-100 cursor-pointer border-none"
+                >
+                  <a 
+                    href={contactLinks.mailHref || '#'}
+                    onClick={(e) => {
+                      if (!contactLinks.hasEmail) {
+                        e.preventDefault();
+                        toast.error('Valid email address not available for this agent.');
+                        return;
+                      }
+                      setContactAction(null);
+                    }}
+                    className="flex items-center justify-center gap-2 px-3 sm:px-5"
+                  >
+                    <Mail size={18} />
+                    <span className="truncate">Send Mail</span>
+                  </a>
+                </AlertDialogAction>
+              )}
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 };
-
 
 export default AgentList;

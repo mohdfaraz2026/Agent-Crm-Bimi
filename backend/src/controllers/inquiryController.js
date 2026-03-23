@@ -21,7 +21,9 @@ class InquiryController {
                 lastName,
                 email,
                 phone,
+                countryCode,
                 alternatePhone,
+                alternateCountryCode,
                 companyName,
                 companyType,
                 registrationNumber,
@@ -53,6 +55,11 @@ class InquiryController {
                 documents, // Expecting array of objects
                 role = 'AGENT' // Default to AGENT for backward compatibility
             } = req.body;
+
+            const normalizedCountryCode = String(countryCode ?? req.body.country_code ?? '').trim();
+            const normalizedAlternateCountryCode = String(
+                alternateCountryCode ?? req.body.alternate_country_code ?? ''
+            ).trim();
 
             const Model = role === 'COUNSELLOR' ? Counsellor : Agent;
 
@@ -138,7 +145,9 @@ class InquiryController {
                 firstName,
                 lastName,
                 phone,
+                countryCode: normalizedCountryCode,
                 alternatePhone,
+                alternateCountryCode: normalizedAlternateCountryCode,
                 designation,
                 experience,
                 qualification,

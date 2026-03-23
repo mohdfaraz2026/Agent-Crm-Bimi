@@ -60,6 +60,7 @@ import PendingAgents from "./pages/agents/PendingAgents";
 import AdminCreateAgent from "./pages/agents/AdminCreateAgent";
 import AgentBrochures from "./pages/agent/AgentBrochures";
 import AgentStaffList from "./pages/agent/AgentStaffList";
+import AgentMyEvents from "./pages/agent/MyEvents";
 import CounsellorList from "./pages/counsellors/CounsellorList";
 import CounsellorDetailView from "./pages/counsellors/CounsellorDetailView";
 import PendingCounsellors from "./pages/counsellors/PendingCounsellors";
@@ -80,6 +81,7 @@ import StudentList from "./pages/students/StudentList";
 import CreateStudent from "./pages/students/CreateStudent";
 import StudentForm from "./pages/students/StudentForm";
 import StudentDetails from "./pages/students/StudentDetails";
+import StudentMyEvents from "./pages/students/MyEvents";
 
 // Public Pages
 import StudentTestForm from "./pages/students/StudentTestForm";
@@ -108,6 +110,8 @@ import AgentCommissions from "./pages/agent/AgentCommissions";
 // Payout Pages
 import PendingPayout from "./pages/payouts/PendingPayout";
 import PaidPayout from "./pages/payouts/PaidPayout";
+import EventList from "./pages/events/EventList";
+import CreateEvent from "./pages/events/CreateEvent";
 
 // Audit Log Pages
 import AuditLogList from "./pages/audit-logs/AuditLogList";
@@ -456,6 +460,30 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AgentDetailView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="events"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <EventList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="events/create"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CreateEvent />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="events/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CreateEvent />
             </ProtectedRoute>
           }
         />
@@ -931,6 +959,14 @@ function AppContent() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="agent/my-events"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF]}>
+              <AgentMyEvents />
+            </ProtectedRoute>
+          }
+        />
         <Route path="agent/staff" element={<Navigate to="/agent/team" replace />} />
 
         {/* Student Specific Routes */}
@@ -939,6 +975,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
               <StudentApplications />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="my-events"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
+              <StudentMyEvents />
             </ProtectedRoute>
           }
         />
