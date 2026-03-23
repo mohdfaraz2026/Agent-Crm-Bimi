@@ -78,6 +78,36 @@ const SectionHeader = ({ title, icon: Icon }) => (
     </div>
 );
 
+const normalizeDocumentKey = (value = '') =>
+    String(value)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+
+const getAuthorizationLetterPath = (agent) => {
+    if (typeof agent?.authorizationLetterUrl === 'string' && agent.authorizationLetterUrl.trim()) {
+        return agent.authorizationLetterUrl.trim();
+    }
+
+    const docs = agent?.documents;
+    if (!docs) return '';
+
+    const entries = typeof docs.get === 'function'
+        ? Array.from(docs.entries())
+        : Object.entries(docs || {});
+
+    for (const [key, value] of entries) {
+        if (typeof value !== 'string' || !value.trim()) continue;
+        const normalizedKey = normalizeDocumentKey(key);
+        if (normalizedKey === 'authorization_letter' || normalizedKey === 'authorisation_letter') {
+            return value.trim();
+        }
+    }
+
+    return '';
+};
+
 const AgentDetailView = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -246,6 +276,9 @@ const AgentDetailView = () => {
             setMissingDocs(missing);
         }
     }, [agent]);
+
+    const authorizationLetterPath = getAuthorizationLetterPath(agent);
+    const hasAuthorizationLetter = Boolean(authorizationLetterPath);
 
     if (loading && !agent) {
         return (
@@ -603,6 +636,29 @@ const AgentDetailView = () => {
                                         <DataField label="Agent Unique ID" value={agent.uniqueId} name="uniqueId" isEditing={false} onChange={() => { }} mono />
                                     </div>
                                 )}
+                                <div className="md:col-span-2 space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                                        Authorization Letter
+                                    </label>
+                                    <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3">
+                                        <span className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${hasAuthorizationLetter
+                                            ? 'bg-blue-50 text-blue-700 border-blue-100'
+                                            : 'bg-gray-50 text-gray-600 border-gray-100'
+                                            }`}>
+                                            {hasAuthorizationLetter ? 'Issued' : 'Not Issued'}
+                                        </span>
+                                        {hasAuthorizationLetter && (
+                                            <a
+                                                href={getFullUrl(authorizationLetterPath)}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                                            >
+                                                View Letter <ExternalLink className="w-3.5 h-3.5" />
+                                            </a>
+                                        )}
+                                    </div>
+                                </div>
                                 <DataField label="First Name" value={editData.firstName} name="firstName" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Last Name" value={editData.lastName} name="lastName" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Primary Email" value={editData.email} name="email" isEditing={isEditing} onChange={handleEditChange} mono />

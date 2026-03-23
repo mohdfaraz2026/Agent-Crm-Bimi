@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
+import { getFullUrl } from '../../utils/helpers';
 import {
   Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle
 } from 'lucide-react';
@@ -27,6 +28,36 @@ import {
 import { useToast } from '../../components/ui/toast';
 
 const BULK_EMAIL_PROGRESS_STORAGE_KEY = 'agents-bulk-last-email-job-id';
+
+const normalizeDocumentKey = (value = '') =>
+  String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const getAuthorizationLetterPath = (agent) => {
+  if (typeof agent?.authorizationLetterUrl === 'string' && agent.authorizationLetterUrl.trim()) {
+    return agent.authorizationLetterUrl.trim();
+  }
+
+  const docs = agent?.documents;
+  if (!docs) return '';
+
+  const entries = typeof docs.get === 'function'
+    ? Array.from(docs.entries())
+    : Object.entries(docs || {});
+
+  for (const [key, value] of entries) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+    const normalizedKey = normalizeDocumentKey(key);
+    if (normalizedKey === 'authorization_letter' || normalizedKey === 'authorisation_letter') {
+      return value.trim();
+    }
+  }
+
+  return '';
+};
 
 const AgentList = () => {
   const toast = useToast();
@@ -581,11 +612,16 @@ const AgentList = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Authorization Letter</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {agents.map((agent, index) => (
+                {agents.map((agent, index) => {
+                  const authorizationLetterPath = getAuthorizationLetterPath(agent);
+                  const hasAuthorizationLetter = Boolean(authorizationLetterPath);
+
+                  return (
                   <tr key={agent._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
                       <span className="text-gray-400 text-xs font-medium">#{(pagination.page - 1) * pagination.limit + index + 1}</span>
@@ -654,6 +690,29 @@ const AgentList = () => {
                         {agent.activityStatus || 'Inactive'}
                       </span>
                     </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${hasAuthorizationLetter
+                            ? 'bg-blue-50 text-blue-700 border-blue-100'
+                            : 'bg-gray-50 text-gray-600 border-gray-100'
+                            }`}
+                        >
+                          {hasAuthorizationLetter ? 'Issued' : 'Not Issued'}
+                        </span>
+                        {hasAuthorizationLetter && (
+                          <a
+                            href={getFullUrl(authorizationLetterPath)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:text-blue-800 transition-colors"
+                            title="View Authorization Letter"
+                          >
+                            <ExternalLink size={14} />
+                          </a>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-3">
                         <button
@@ -678,7 +737,7 @@ const AgentList = () => {
                       </div>
                     </td>
                   </tr>
-                ))}
+                )})}
               </tbody>
             </table>
           </div>

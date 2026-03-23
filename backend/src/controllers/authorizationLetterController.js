@@ -104,6 +104,17 @@ class AuthorizationLetterController {
             const relativePath = `uploads/documents/issued-documents/authoriztion/${folderName}/${filename}`;
             const savedPath = await pdfService.savePdfToFile(pdfBuffer, relativePath);
 
+            // Optionally attach issued letter into agent profile documents map
+            // so profile-level document checks can treat it as an issued authorization letter.
+            if (issueDocument !== false) {
+                if (!agent.documents || typeof agent.documents.set !== 'function') {
+                    agent.documents = new Map(Object.entries(agent.documents || {}));
+                }
+                agent.documents.set('authorization_letter', savedPath);
+                agent.markModified('documents');
+                await agent.save();
+            }
+
             // 6. Save Record to DB
             const authorizationLetter = new AuthorizationLetter({
                 agentId: agent._id,
