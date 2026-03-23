@@ -7,6 +7,12 @@ export const agentService = {
     return response.data;
   },
 
+  // Get unique agent locations
+  getUniqueLocations: async (params = {}) => {
+    const response = await apiClient.get('/agents/locations/unique', { params });
+    return response.data;
+  },
+
   // Get pending agents
   getPendingAgents: async () => {
     const response = await apiClient.get('/agents/pending');
@@ -121,6 +127,24 @@ export const agentService = {
         'Content-Type': 'multipart/form-data',
       },
     });
+    return response.data;
+  },
+
+  // Get bulk upload email progress
+  getBulkUploadProgress: async (jobId) => {
+    const response = await apiClient.get(`/agents/bulk/jobs/${jobId}/progress`);
+    return response.data;
+  },
+
+  // Get all bulk email jobs
+  getAllBulkEmailJobs: async (params = {}) => {
+    const response = await apiClient.get('/agents/bulk/jobs', { params });
+    return response.data;
+  },
+
+  // Resend failed emails
+  resendFailedEmails: async (jobId, data = {}) => {
+    const response = await apiClient.post(`/agents/bulk/jobs/${jobId}/resend`, data);
     return response.data;
   },
 };

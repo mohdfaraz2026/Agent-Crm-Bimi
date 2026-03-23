@@ -7,7 +7,7 @@ const mongoose = require('mongoose');
  */
 exports.filterAgents = async (req, res) => {
     try {
-        const { alphabet, state, uniqueIdStart, uniqueIdEnd, country, search } = req.body;
+        const { alphabet, state, city, uniqueIdStart, uniqueIdEnd, country, search } = req.body;
         
         let query = { 
             approvalStatus: 'approved',
@@ -32,6 +32,10 @@ exports.filterAgents = async (req, res) => {
             query.state = state;
         }
 
+        if (city) {
+            query.city = city;
+        }
+
         if (country) {
             query.country = country;
         }
@@ -42,7 +46,7 @@ exports.filterAgents = async (req, res) => {
             if (uniqueIdEnd) query.uniqueId.$lte = uniqueIdEnd;
         }
 
-        const agents = await Agent.find(query).select('firstName lastName email uniqueId state country');
+        const agents = await Agent.find(query).select('firstName lastName email uniqueId state city country');
         
         res.status(200).json({
             success: true,
@@ -104,7 +108,8 @@ exports.scheduleEmails = async (req, res) => {
             mailSignature,
             emailSubject, 
             emailBody,
-            repeatDays 
+            repeatDays,
+            customAttachments
         } = req.body;
 
         if (!chunks || !Array.isArray(chunks)) {
@@ -138,6 +143,7 @@ exports.scheduleEmails = async (req, res) => {
                     mailSignature: mailSignature || null,
                     emailSubject,
                     emailBody,
+                    customAttachments: customAttachments || [],
                     repeatDays: repeatDays || 0,
                     status: 'pending'
                 });
@@ -254,19 +260,60 @@ exports.getSchedules = async (req, res) => {
  */
 exports.getFilterStats = async (req, res) => {
     try {
+        const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+        const country = normalizeText(req.query.country);
+        const state = normalizeText(req.query.state);
+        const city = normalizeText(req.query.city);
+        const normalizeTextField = (fieldPath) => ({
+            $trim: { input: { $ifNull: [fieldPath, ''] } }
+        });
+
         const baseMatch = { 
             approvalStatus: 'approved',
             status: 'active'
         };
 
-        const stateStats = await Agent.aggregate([
+        const stateMatch = { ...baseMatch };
+        if (country) {
+            stateMatch.country = country;
+        }
+
+        const cityMatch = { ...stateMatch };
+        if (state) {
+            cityMatch.state = state;
+        }
+
+        const alphabetMatch = { ...cityMatch };
+        if (city) {
+            alphabetMatch.city = city;
+        }
+
+        const countryStats = await Agent.aggregate([
             { $match: baseMatch },
-            { $group: { _id: "$state", count: { $sum: 1 } } },
+            { $project: { normalizedValue: normalizeTextField('$country') } },
+            { $match: { normalizedValue: { $ne: '' } } },
+            { $group: { _id: "$normalizedValue", count: { $sum: 1 } } },
+            { $sort: { _id: 1 } }
+        ]);
+
+        const stateStats = await Agent.aggregate([
+            { $match: stateMatch },
+            { $project: { normalizedValue: normalizeTextField('$state') } },
+            { $match: { normalizedValue: { $ne: '' } } },
+            { $group: { _id: "$normalizedValue", count: { $sum: 1 } } },
+            { $sort: { _id: 1 } }
+        ]);
+
+        const cityStats = await Agent.aggregate([
+            { $match: cityMatch },
+            { $project: { normalizedValue: normalizeTextField('$city') } },
+            { $match: { normalizedValue: { $ne: '' } } },
+            { $group: { _id: "$normalizedValue", count: { $sum: 1 } } },
             { $sort: { _id: 1 } }
         ]);
 
         const alphabetStats = await Agent.aggregate([
-            { $match: baseMatch },
+            { $match: alphabetMatch },
             { 
                 $project: { 
                     firstChar: { $toUpper: { $substr: ["$firstName", 0, 1] } } 
@@ -278,7 +325,9 @@ exports.getFilterStats = async (req, res) => {
 
         res.status(200).json({
             success: true,
-            states: stateStats.map(s => ({ name: s._id || 'Unknown', count: s.count })),
+            countries: countryStats.map(c => ({ name: c._id, count: c.count })),
+            states: stateStats.map(s => ({ name: s._id, count: s.count })),
+            cities: cityStats.map(c => ({ name: c._id, count: c.count })),
             alphabets: alphabetStats.map(a => ({ char: a._id || '?', count: a.count }))
         });
     } catch (error) {

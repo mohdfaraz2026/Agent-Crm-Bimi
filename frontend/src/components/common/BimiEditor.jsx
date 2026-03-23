@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import apiClient from '../../services/apiClient';
 import { 
     Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, 
     List, ListOrdered, Link, Image as ImageIcon, Table as TableIcon,
@@ -56,7 +57,8 @@ const BimiEditor = ({
     onChange, 
     placeholder = "Start typing your masterpiece...", 
     className = "",
-    primaryColor = "#4b5563" // default slate gray (was blue)
+    primaryColor = "#4b5563", // default slate gray (was blue)
+    onFileAttach
 }) => {
     const editorRef = useRef(null);
     const containerRef = useRef(null);
@@ -681,13 +683,37 @@ const BimiEditor = ({
         fileInputRef.current.value = '';
     };
 
-    const handleAttachmentUpload = (e) => {
+    const handleAttachmentUpload = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const safeFileName = file.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const attachmentChip = `<span contenteditable="false" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;margin:2px 0;border:1px solid #d1d5db;border-radius:9999px;background:#f8fafc;font-size:13px;">📎 ${safeFileName}</span>&nbsp;`;
-        execAction('insertHTML', attachmentChip);
-        attachmentInputRef.current.value = '';
+        
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            // Upload to the new endpoint
+            const response = await apiClient.post('/admin/email-scheduler/upload-attachment', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            
+            if (response.data.success) {
+                const uploadedFile = response.data.file;
+                const safeFileName = uploadedFile.originalName.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const attachmentChip = `<span contenteditable="false" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;margin:2px 0;border:1px solid #d1d5db;border-radius:9999px;background:#f8fafc;font-size:13px;color:#1e293b;font-weight:500;">📎 ${safeFileName}</span>&nbsp;`;
+                
+                execAction('insertHTML', attachmentChip);
+                
+                // Notify parent about the attachment
+                if (onFileAttach) {
+                    onFileAttach(uploadedFile);
+                }
+            }
+        } catch (error) {
+            console.error('Attachment upload failed:', error);
+            alert('Failed to upload attachment. Please try again.');
+        } finally {
+            attachmentInputRef.current.value = '';
+        }
     };
 
     // Drag and drop image

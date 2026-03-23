@@ -5,7 +5,8 @@ const {
     Brochure, 
     CommissionDocument,
     Leaflet,
-    Setting
+    Setting,
+    BulkAgentEmailJob
 } = require('../models');
 const { sendCustomEmail } = require('../utils/emailService');
 
@@ -20,6 +21,13 @@ const getFullUrl = (relativeUrl) => {
     const baseUrl = process.env.BACKEND_URL || 'http://localhost:5050';
     const path = relativeUrl.startsWith('/') ? relativeUrl : `/${relativeUrl}`;
     return `${baseUrl}${path}`;
+};
+
+/**
+ * Basic email validation
+ */
+const isValidEmail = (email) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
 
 /**
@@ -191,23 +199,26 @@ const processSchedule = async (schedule) => {
 
                 if (!isOneTime && lastHistory && lastHistory.nextEligibleAt > now) {
                     skipCount++;
-                    results.push({ agentId, status: 'skip' });
+                    results.push({ agentId, status: 'SKIP', reason: 'Not yet eligible (repeat cooldown)', nextEligibleAt: lastHistory.nextEligibleAt, timestamp: new Date().toISOString() });
                     continue;
                 }
 
                 const agent = await Agent.findById(agentId);
                 if (!agent || !agent.email) {
                     errorCount++;
-                    results.push({ agentId, status: 'fail', error: 'Agent not found or no email' });
+                    results.push({ agentId, status: 'FAILED', reason: 'Agent not found or no email', timestamp: new Date().toISOString() });
+                    console.error(`[SchedulerWorker] FAILED: Agent ${agentId} — not found or missing email`);
                     continue;
                 }
 
-                // Fetch platform name from settings
-                const platformSetting = await Setting.findOne({ key: 'platform_name' });
-                const platformName = platformSetting?.value || 'Britannica';
-                const platformNameUpper = platformName.toUpperCase();
+                if (!isValidEmail(agent.email)) {
+                    errorCount++;
+                    results.push({ agentId, status: 'FAILED', reason: `Invalid email format: ${agent.email}`, timestamp: new Date().toISOString() });
+                    console.error(`[SchedulerWorker] FAILED: Agent ${agentId} (${agent.email}) — invalid email format`);
+                    continue;
+                }
 
-                // 2. Gather resource links instead of physical attachments
+                // ... (rest of the gathering and HTML construction)
                 const resources = await gatherAttachments(agentId, {
                     brochureIds: schedule.brochures,
                     commissionIds: schedule.commissions,
@@ -219,12 +230,7 @@ const processSchedule = async (schedule) => {
                 const defaultBodyText = 'We are pleased to share the latest updates regarding the universities assigned to your agency. Below is the list of universities with their respective details attached for your reference.';
 
                 const emailBody = schedule.emailBody || '';
-
-                let bodyText = emailBody
-                    .replace(/\[AgentName\]/g, fullName)
-                    .replace(/\[UniversityDetails\]/g, '')
-                    .trim();
-
+                let bodyText = emailBody.replace(/\[AgentName\]/g, fullName).replace(/\[UniversityDetails\]/g, '').trim();
                 if (!bodyText) bodyText = defaultBodyText;
 
                 const resourceCenterHtml = buildResourceCardHtml(resources.grouped, loginUrl);
@@ -233,7 +239,6 @@ const processSchedule = async (schedule) => {
                     : '';
                 const bodyTextWithBreaks = bodyText.replace(/\n/g, '<br />');
 
-                // 3. Build final HTML with the requested card layout
                 const finalHtml = `
                     <!DOCTYPE html>
                     <html>
@@ -315,37 +320,71 @@ const processSchedule = async (schedule) => {
                     </html>
                 `;
 
-                // 5. Send custom email with 0 attachments (since we use links now)
+                // 5. Send custom email with attachments & 3min TIMEOUT
                 try {
-                    const emailResult = await sendCustomEmail(
-                        agent.email,
-                        schedule.emailSubject,
-                        finalHtml,
-                        [] // No physical attachments
-                    );
-                    console.log(`Email Sent Result: Success=${emailResult?.success}, MessageId=${emailResult?.messageId}`);
+                    const nodemailerAttachments = (schedule.customAttachments || []).map(att => ({
+                        filename: att.originalName,
+                        path: att.path
+                    }));
+
+                    const sendWithTimeout = Promise.race([
+                        sendCustomEmail(agent.email, schedule.emailSubject, finalHtml, nodemailerAttachments),
+                        new Promise((_, reject) => setTimeout(() => reject(new Error('SYSTEM_TIMEOUT')), 180000))
+                    ]);
+
+                    const emailResult = await sendWithTimeout;
+                    
+                    if (emailResult && emailResult.success) {
+                        successCount++;
+                        results.push({
+                            agentId,
+                            email: agent.email,
+                            status: 'SUCCESS',
+                            messageId: emailResult.messageId,
+                            timestamp: new Date().toISOString()
+                        });
+                        console.log(`[SchedulerWorker] SUCCESS: ${agent.email} | MessageId: ${emailResult.messageId}`);
+                        
+                        // Record history
+                        const nextEligibleAt = new Date();
+                        nextEligibleAt.setDate(nextEligibleAt.getDate() + (schedule.repeatDays || 0));
+                        await EmailHistory.create({
+                            agentId,
+                            scheduleId: schedule._id,
+                            sentAt: now,
+                            nextEligibleAt
+                        });
+                    } else {
+                        // sendCustomEmail returned { success: false } without throwing
+                        const reason = emailResult?.reason || emailResult?.message || 'SMTP logic failure: email not accepted';
+                        throw new Error(reason);
+                    }
                 } catch (sendError) {
-                    console.error(`SMTP ERROR for ${agent.email}:`, sendError);
-                    throw sendError; // Re-throw to be caught by the outer loop
+                    const errorMsg = sendError.message === 'SYSTEM_TIMEOUT'
+                        ? 'System timeout (180s) — SMTP server not responding'
+                        : sendError.message;
+                    const isRejection = sendError.code === 'EMAIL_REJECTED' || sendError.code === 'EMAIL_NOT_ACCEPTED';
+                    const resultStatus = isRejection ? 'FAILED' : 'ERROR';
+                    console.error(`[SchedulerWorker] ${resultStatus} for ${agent.email}: ${errorMsg}`);
+                    errorCount++;
+                    results.push({
+                        agentId,
+                        email: agent.email,
+                        status: resultStatus,
+                        reason: errorMsg,
+                        code: sendError.code || undefined,
+                        timestamp: new Date().toISOString()
+                    });
                 }
-
-                // Record history
-                const nextEligibleAt = new Date();
-                nextEligibleAt.setDate(nextEligibleAt.getDate() + (schedule.repeatDays || 0));
-
-                await EmailHistory.create({
-                    agentId,
-                    scheduleId: schedule._id,
-                    sentAt: now,
-                    nextEligibleAt
-                });
-
-                successCount++;
-                results.push({ agentId, status: 'pass' });
             } catch (err) {
-                console.error(`Error processing agent ${agentId} for schedule ${schedule._id}:`, err);
+                console.error(`[SchedulerWorker] ERROR processing agent ${agentId} for schedule ${schedule._id}:`, err.message);
                 errorCount++;
-                results.push({ agentId, status: 'fail', error: err.message });
+                results.push({
+                    agentId,
+                    status: 'ERROR',
+                    reason: err.message,
+                    timestamp: new Date().toISOString()
+                });
             }
         }
 
@@ -380,6 +419,7 @@ const processSchedule = async (schedule) => {
                     brochures: schedule.brochures,
                     commissions: schedule.commissions,
                     leaflets: schedule.leaflets,
+                    customAttachments: schedule.customAttachments,
                     mailSignature: schedule.mailSignature?._id || schedule.mailSignature,
                     groupId: schedule.groupId || schedule._id,
                     status: 'pending'
@@ -400,15 +440,53 @@ const processSchedule = async (schedule) => {
     }
 };
 
+let schedulerInterval = null;
+
 /**
  * Start the scheduler worker loop
  */
 const startScheduler = () => {
+    if (schedulerInterval) return;
     console.log('🚀 Email Scheduler Worker Started');
     
     // Run every 1 minute
-    setInterval(async () => {
+    schedulerInterval = setInterval(async () => {
         try {
+            // A. Cleanup stuck jobs (Status: processing for > 5 mins)
+            const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
+            const stuckJobs = await EmailSchedule.find({
+                status: 'processing',
+                updatedAt: { $lt: fiveMinsAgo }
+            });
+
+            for (const stuckJob of stuckJobs) {
+                console.warn(`System timeout: Marking stuck job ${stuckJob._id} as failed.`);
+                stuckJob.status = 'failed';
+                stuckJob.errorLog = 'System timeout: Job was processing for more than 5 minutes and was auto-terminated.';
+                await stuckJob.save();
+            }
+
+            // A2. Cleanup stuck BulkAgentEmailJobs (Status: processing for > 15 mins - larger buffer for bulk)
+            const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
+            const stuckBulkJobs = await BulkAgentEmailJob.find({
+                status: 'processing',
+                updatedAt: { $lt: fifteenMinsAgo }
+            });
+
+            for (const stuckBulkJob of stuckBulkJobs) {
+                console.warn(`System timeout: Marking stuck bulk job ${stuckBulkJob._id} as failed.`);
+                stuckBulkJob.status = 'failed';
+                // Mark all pending recipients as failed too
+                stuckBulkJob.recipients.forEach(r => {
+                    if (r.status === 'pending') {
+                        r.status = 'failed';
+                        r.errorMessage = 'System timeout: Job auto-terminated.';
+                    }
+                });
+                await stuckBulkJob.save();
+            }
+
+            // B. Process pending jobs
             const pendingSchedules = await EmailSchedule.find({
                 status: 'pending',
                 scheduledTime: { $lte: new Date() }
@@ -426,4 +504,15 @@ const startScheduler = () => {
     }, 60000); // 60 seconds
 };
 
-module.exports = { startScheduler };
+/**
+ * Stop the scheduler worker loop
+ */
+const stopScheduler = () => {
+    if (schedulerInterval) {
+        clearInterval(schedulerInterval);
+        schedulerInterval = null;
+        console.log('🛑 Email Scheduler Worker Stopped');
+    }
+};
+
+module.exports = { startScheduler, stopScheduler };

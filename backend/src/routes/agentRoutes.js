@@ -43,6 +43,13 @@ router.put('/me', authMiddleware, roleMiddleware(['AGENT', 'AGENT_STAFF']), Agen
 router.get('/dashboard/stats', authMiddleware, roleMiddleware(['AGENT', 'AGENT_STAFF']), AgentController.getDashboardStats);
 
 /**
+ * @route   GET /api/agents/locations/unique
+ * @desc    Get unique agent locations (country, state, city)
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/locations/unique', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getUniqueLocations);
+
+/**
  * @route   GET /api/agents/pending
  * @desc    Get pending agents
  * @access  Private (Admin, Super Admin)
@@ -64,6 +71,27 @@ router.get('/bulk/template', authMiddleware, roleMiddleware(roles.ALL_ADMINS), A
 const { upload } = require('../config/multer');
 const bulkAgentsUpload = upload.single('file');
 router.post('/bulk', authMiddleware, roleMiddleware(roles.ALL_ADMINS), bulkAgentsUpload, AgentController.bulkUploadAgents);
+
+/**
+ * @route   GET /api/agents/bulk/jobs
+ * @desc    Get all bulk upload email jobs list
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/jobs', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getAllBulkEmailJobs);
+
+/**
+ * @route   GET /api/agents/bulk/jobs/:jobId/progress
+ * @desc    Get bulk upload invitation email progress
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/jobs/:jobId/progress', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getBulkUploadEmailProgress);
+
+/**
+ * @route   POST /api/agents/bulk/jobs/:jobId/resend
+ * @desc    Resend failed emails for a bulk job
+ * @access  Private (Admin, Super Admin)
+ */
+router.post('/bulk/jobs/:jobId/resend', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.resendFailedEmails);
 
 /**
  * @route   GET /api/agents/:id

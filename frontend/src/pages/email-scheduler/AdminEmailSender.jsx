@@ -18,6 +18,8 @@ import {
 } from '../../components/ui/alert-dialog';
 import { Lock, Unlock } from 'lucide-react';
 
+const DEFAULT_FILTERS = { search: '', country: '', state: '', city: '', alphabet: '' };
+
 const AdminEmailSender = () => {
     const toast = useToast();
     const [loading, setLoading] = useState(false);
@@ -27,7 +29,7 @@ const AdminEmailSender = () => {
     const [activeTab, setActiveTab] = useState('sender');
     const [schedules, setSchedules] = useState([]);
     const [chunkSize, setChunkSize] = useState(50); 
-    const [filters, setFilters] = useState({ alphabet: '', state: '', country: 'India' });
+    const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [expandedChunks, setExpandedChunks] = useState([]);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
 
@@ -46,14 +48,17 @@ const AdminEmailSender = () => {
     }, []);
 
     useEffect(() => {
-        const timer = setTimeout(() => {
-            performSearch(filters);
-        }, 300);
-        return () => clearTimeout(timer);
-    }, [filters, performSearch]);
+        performSearch(DEFAULT_FILTERS);
+    }, [performSearch]);
 
-    const handleFilterChange = (newFilters) => {
+    const handleFilterApply = (newFilters) => {
         setFilters(newFilters);
+        performSearch(newFilters);
+    };
+
+    const handleFilterReset = (resetFilters = DEFAULT_FILTERS) => {
+        setFilters(resetFilters);
+        performSearch(resetFilters);
     };
 
     const handleToggleSelect = (id) => {
@@ -349,7 +354,7 @@ const AdminEmailSender = () => {
     };
 
     const renderSchedulesTable = (filteredSchedules, isRepeatedTab = false) => (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <div className="bg-white rounded-lg sm:rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[1000px]">
                 <thead className="bg-gray-50 border-b">
                     <tr>
@@ -517,12 +522,12 @@ const AdminEmailSender = () => {
                             </tr>
                             {expandedChunks.includes(item._id) && (
                                 <tr>
-                                    <td colSpan={isRepeatedTab ? "10" : "8"} className="px-8 py-6 bg-gray-50/50">
+                                    <td colSpan={isRepeatedTab ? "10" : "8"} className="px-3 sm:px-8 py-4 sm:py-6 bg-gray-50/50">
                                         <div className="space-y-6">
                                             {/* Critical Execution Logs (Skips/Errors) */}
                                             {item.results && item.results.some(r => r.status !== 'pass') && (
                                                 <div className="bg-white rounded-xl border border-red-100 shadow-sm overflow-hidden">
-                                                    <div className="bg-red-50 px-4 py-3 border-b border-red-100 flex items-center justify-between">
+                                                    <div className="bg-red-50 px-4 py-3 border-b border-red-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                                         <div className="flex items-center space-x-2">
                                                             <AlertCircle className="w-4 h-4 text-red-500" />
                                                             <h4 className="text-sm font-bold text-red-800 uppercase tracking-wider">Critical Execution Logs (Issues)</h4>
@@ -568,7 +573,7 @@ const AdminEmailSender = () => {
                                             {/* Included Documents Section */}
                                             {(item.brochures?.length > 0 || item.commissions?.length > 0 || item.leaflets?.length > 0) && (
                                                 <div className="bg-white rounded-xl border border-indigo-100 shadow-sm overflow-hidden mb-6">
-                                                    <div className="bg-indigo-50/50 px-4 py-3 border-b border-indigo-100 flex items-center justify-between">
+                                                    <div className="bg-indigo-50/50 px-4 py-3 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                                         <div className="flex items-center space-x-2">
                                                             <FileText className="w-4 h-4 text-indigo-600" />
                                                             <h4 className="text-sm font-bold text-indigo-900 uppercase tracking-wider">Included Resources & Documents</h4>
@@ -621,19 +626,19 @@ const AdminEmailSender = () => {
                                                 </div>
                                             )}
 
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                                 <div className="flex items-center space-x-2">
                                                     <List className="w-4 h-4 text-indigo-600" />
                                                     <h4 className="text-sm font-bold text-gray-900 uppercase">Full Recipients List</h4>
                                                 </div>
-                                                <div className="flex gap-4">
+                                                <div className="flex flex-wrap gap-2 sm:gap-4">
                                                     <div className="text-xs font-bold text-green-600 bg-green-50 px-2.5 py-1 rounded-md border border-green-100">Success: {item.errorLog?.match(/Success: (\d+)/)?.[1] || 0}</div>
                                                     <div className="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1 rounded-md border border-red-100">Failed: {item.errorLog?.match(/Errors: (\d+)/)?.[1] || 0}</div>
                                                     <div className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">Skipped: {item.errorLog?.match(/Skipped: (\d+)/)?.[1] || 0}</div>
                                                 </div>
                                             </div>
                                             <div className="overflow-x-auto bg-white rounded-xl border border-gray-200">
-                                                <table className="w-full text-left border-collapse">
+                                                <table className="w-full text-left border-collapse min-w-[780px]">
                                                     <thead className="bg-gray-100 border-b">
                                                         <tr>
                                                             <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-16 text-center whitespace-nowrap">S.N.</th>
@@ -725,7 +730,7 @@ const AdminEmailSender = () => {
                     })}
                     {filteredSchedules.length === 0 && (
                         <tr>
-                            <td colSpan="8" className="px-6 py-12 text-center text-gray-400 italic font-medium">No records found matching this category.</td>
+                            <td colSpan={isRepeatedTab ? "10" : "8"} className="px-6 py-12 text-center text-gray-400 italic font-medium">No records found matching this category.</td>
                         </tr>
                     )}
                 </tbody>
@@ -734,8 +739,8 @@ const AdminEmailSender = () => {
     );
 
     return (
-        <div className="p-6 bg-white min-h-screen">
-            <div className="mb-6 flex items-center justify-between border-b pb-4">
+        <div className="p-3 sm:p-6 bg-white min-h-screen">
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 flex items-center">
                         <Mail className="w-6 h-6 mr-2 text-indigo-600" />
@@ -745,41 +750,48 @@ const AdminEmailSender = () => {
                 </div>
             </div>
 
-            <div className="flex border-b mb-6 bg-gray-50/50 p-1 rounded-t-lg">
-                {[
-                    { id: 'sender', name: 'Campaign Builder', icon: List },
-                    { id: 'pending', name: 'Pending Emails', icon: Timer },
-                    { id: 'repeated', name: 'Repeated Mails', icon: History },
-                    { id: 'history', name: 'Execution Logs', icon: History }
-                ].map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`flex items-center px-6 py-2.5 font-bold text-sm transition-all rounded-md ${
-                            activeTab === tab.id 
-                            ? 'bg-white shadow-sm text-indigo-600' 
-                            : 'text-gray-500 hover:text-gray-700'
-                        }`}
-                    >
-                        <tab.icon className="w-4 h-4 mr-2" />
-                        {tab.name}
-                        {tab.id === 'pending' && schedules.filter(s => (s.status === 'pending' || s.status === 'processing')).length > 0 && (
-                            <span className="ml-2 bg-indigo-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
-                                {schedules.filter(s => (s.status === 'pending' || s.status === 'processing')).length}
-                            </span>
-                        )}
-                        {tab.id === 'repeated' && schedules.filter(s => parseInt(s.repeatDays) > 0).length > 0 && (
-                            <span className="ml-2 bg-purple-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
-                                {schedules.filter(s => parseInt(s.repeatDays) > 0).length}
-                            </span>
-                        )}
-                    </button>
-                ))}
+            <div className="mb-6 overflow-x-auto">
+                <div className="flex min-w-max border-b bg-gray-50/50 p-1 rounded-t-lg">
+                    {[
+                        { id: 'sender', name: 'Campaign Builder', icon: List },
+                        { id: 'pending', name: 'Pending Emails', icon: Timer },
+                        { id: 'repeated', name: 'Repeated Mails', icon: History },
+                        { id: 'history', name: 'Execution Logs', icon: History }
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`flex items-center px-3 sm:px-6 py-2.5 font-bold text-sm sm:text-sm transition-all rounded-md whitespace-nowrap ${
+                                activeTab === tab.id 
+                                ? 'bg-white shadow-sm text-indigo-600' 
+                                : 'text-gray-500 hover:text-gray-700'
+                            }`}
+                        >
+                            <tab.icon className="w-4 h-4 mr-2" />
+                            {tab.name}
+                            {tab.id === 'pending' && schedules.filter(s => (s.status === 'pending' || s.status === 'processing')).length > 0 && (
+                                <span className="ml-2 bg-indigo-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
+                                    {schedules.filter(s => (s.status === 'pending' || s.status === 'processing')).length}
+                                </span>
+                            )}
+                            {tab.id === 'repeated' && schedules.filter(s => parseInt(s.repeatDays) > 0).length > 0 && (
+                                <span className="ml-2 bg-purple-600 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
+                                    {schedules.filter(s => parseInt(s.repeatDays) > 0).length}
+                                </span>
+                            )}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             {activeTab === 'sender' && (
                 <div className="space-y-6">
-                    <AgentFilters onChange={handleFilterChange} loading={loading} />
+                    <AgentFilters
+                        onApply={handleFilterApply}
+                        onReset={handleFilterReset}
+                        loading={loading}
+                        initialFilters={filters}
+                    />
 
                     <AgentTable 
                         agents={agents} 
@@ -789,7 +801,7 @@ const AdminEmailSender = () => {
                     />
 
                     {selectedIds.length > 0 && chunks.length === 0 && (
-                        <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="bg-gray-50 rounded-xl p-4 sm:p-6 border border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
                             <div className="flex items-center space-x-4">
                                 <Users className="w-6 h-6 text-gray-400" />
                                 <div>
@@ -797,19 +809,19 @@ const AdminEmailSender = () => {
                                     <p className="text-xs text-gray-500 font-medium">Split your campaign into manageable delivery groups.</p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-4 w-full md:w-auto">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 sm:gap-4 w-full lg:w-auto">
                                 <div className="flex flex-col">
                                     <label className="text-[10px] font-bold uppercase text-gray-400 mb-1 ml-1">Group Size</label>
                                     <input
                                         type="number"
                                         value={chunkSize}
                                         onChange={(e) => setChunkSize(e.target.value)}
-                                        className="bg-white border border-gray-300 rounded-lg px-3 py-2 w-24 text-sm font-bold"
+                                        className="bg-white border border-gray-300 rounded-lg px-3 py-2 w-full sm:w-24 text-sm font-bold"
                                     />
                                 </div>
                                 <button
                                     onClick={handleGenerateChunks}
-                                    className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-bold text-sm mt-5"
+                                    className="w-full sm:w-auto px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-bold text-sm sm:mt-0"
                                 >
                                     Generate Groups
                                 </button>
@@ -823,7 +835,7 @@ const AdminEmailSender = () => {
 
             {activeTab === 'pending' && (
                 <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <h2 className="text-lg font-bold text-gray-900">Upcoming Email Queues (One-time)</h2>
                         <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
                     </div>
@@ -833,7 +845,7 @@ const AdminEmailSender = () => {
 
             {activeTab === 'repeated' && (
                 <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <h2 className="text-lg font-bold text-gray-900">Active Recurring Campaigns</h2>
                         <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
                     </div>
@@ -843,7 +855,7 @@ const AdminEmailSender = () => {
 
             {activeTab === 'history' && (
                 <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <h2 className="text-lg font-bold text-gray-900">Past Execution Records</h2>
                         <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
                     </div>
@@ -852,7 +864,7 @@ const AdminEmailSender = () => {
             )}
             {/* Premium Delete Confirmation AlertDialog */}
             <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
-                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md">
+                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md w-[95vw] sm:w-full">
                     <div className="h-2 w-full bg-red-500" />
                     <div className="p-6">
                         <AlertDialogHeader>

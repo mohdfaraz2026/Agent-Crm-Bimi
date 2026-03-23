@@ -48,19 +48,35 @@ class EmailService {
   async sendEmail(to, subject, html, attachments = []) {
     const MAX_RETRIES = 3;
     const BASE_DELAY_MS = 2000; // 2s, 4s, 8s
+    const timestamp = new Date().toISOString();
+
+    // 1. Validate email format before attempting SMTP
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(to)) {
+      const formatError = new Error(`Invalid email format: ${to}`);
+      formatError.code = 'INVALID_EMAIL_FORMAT';
+      formatError.email = to;
+      logger.error('Email send skipped — invalid format', { to, subject, timestamp });
+      throw formatError;
+    }
 
     // Transient error codes/messages that are worth retrying
     const isTransient = (err) => {
       const msg = (err.message || '').toLowerCase();
       const code = err.code || '';
       return (
-        msg.includes('timeout') ||
-        msg.includes('etimedout') ||
-        msg.includes('econnreset') ||
-        msg.includes('econnrefused') ||
-        msg.includes('enotfound') ||
-        msg.includes('socket hang up') ||
-        ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ESOCKET'].includes(code)
+        code !== 'INVALID_EMAIL_FORMAT' &&
+        code !== 'EMAIL_REJECTED' &&
+        code !== 'EMAIL_NOT_ACCEPTED' &&
+        (
+          msg.includes('timeout') ||
+          msg.includes('etimedout') ||
+          msg.includes('econnreset') ||
+          msg.includes('econnrefused') ||
+          msg.includes('enotfound') ||
+          msg.includes('socket hang up') ||
+          ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ESOCKET'].includes(code)
+        )
       );
     };
 
@@ -71,10 +87,36 @@ class EmailService {
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
         const info = await transporter.sendMail(mailOptions);
+
+        // 2. Check if SMTP server explicitly rejected the recipient — do NOT retry rejections
+        if (info.rejected && info.rejected.length > 0) {
+          const rejectedList = info.rejected.join(', ');
+          const rejectionError = new Error(`Email rejected by SMTP server for: ${rejectedList}`);
+          rejectionError.code = 'EMAIL_REJECTED';
+          rejectionError.rejected = info.rejected;
+          rejectionError.accepted = info.accepted || [];
+          rejectionError.messageId = info.messageId;
+          logger.error('Email rejected by SMTP server — marking as FAILED', {
+            to, subject, attempt, rejected: info.rejected, messageId: info.messageId, timestamp
+          });
+          throw rejectionError;
+        }
+
+        // 3. Ensure at least one recipient was accepted
+        if (!info.accepted || info.accepted.length === 0) {
+          const notAcceptedError = new Error('Email not accepted by SMTP server (no accepted recipients)');
+          notAcceptedError.code = 'EMAIL_NOT_ACCEPTED';
+          notAcceptedError.messageId = info.messageId;
+          logger.error('Email not accepted by SMTP server — marking as FAILED', {
+            to, subject, attempt, messageId: info.messageId, timestamp
+          });
+          throw notAcceptedError;
+        }
+
         if (attempt > 1) {
-          logger.info('Email sent successfully after retry', { to, subject, attempt, messageId: info.messageId });
+          logger.info('Email sent successfully after retry', { to, subject, attempt, messageId: info.messageId, accepted: info.accepted, timestamp });
         } else {
-          logger.info('Email sent successfully', { to, subject, messageId: info.messageId });
+          logger.info('Email sent successfully', { to, subject, messageId: info.messageId, accepted: info.accepted, timestamp });
         }
         return info;
       } catch (error) {
@@ -82,16 +124,16 @@ class EmailService {
         const transient = isTransient(error);
 
         if (!transient || attempt === MAX_RETRIES) {
-          // Permanent error or exhausted retries — give up
+          // Permanent error (invalid format, SMTP rejection) or exhausted retries — give up
           logger.error('Error sending email (no more retries)', {
-            to, subject, attempt, error: error.message
+            to, subject, attempt, error: error.message, code: error.code, timestamp
           });
           throw error;
         }
 
         const delayMs = BASE_DELAY_MS * Math.pow(2, attempt - 1); // 2s, 4s, 8s
         logger.warn(`Email transient error, retrying in ${delayMs / 1000}s...`, {
-          to, subject, attempt, error: error.message
+          to, subject, attempt, error: error.message, timestamp
         });
         await new Promise(resolve => setTimeout(resolve, delayMs));
       }
@@ -156,8 +198,7 @@ class EmailService {
           <!-- Header -->
           <tr>
             <td class="email-header" align="center" style="background: linear-gradient(135deg, ${headerColor} 0%, #312E81 100%); padding:48px 24px;">
-              ${logo ? `<img src="${logo}" alt="${platformName}" style="max-height:60px;max-width:200px;margin:0 auto 16px auto;">` : ''}
-              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${platformName}</h1>
+              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${platformName}, Kyrgyzstan</h1>
             </td>
           </tr>
           <!-- Body -->
@@ -466,6 +507,45 @@ class EmailService {
     `;
 
     const html = this.getEmailLayout(content, platformName, 'Account Approved', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
+
+  /**
+   * Send bulk partner invitation email for uploaded agents.
+   */
+  async sendBulkPartnerInvitationEmail(agent) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = 'Partnership Opportunity with Bishkek International Medical Institute (BIMI)';
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+    const registrationUrl = 'https://www.bimi.unibridgecrm.com/agent-register';
+
+    const content = `
+      <p>Dear ${fullName},</p>
+      <p>We are pleased to introduce <strong>Bishkek International Medical Institute (BIMI), Kyrgyzstan</strong>, a well-established medical university located in Bishkek, established in 2019. The institute offers a high-quality MBBS program with modern infrastructure, experienced faculty, and a student-friendly international environment.</p>
+      <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:18px 20px;margin:24px 0;">
+        <p style="margin:0 0 10px 0;font-size:15px;font-weight:700;color:#132440;">Why BIMI?</p>
+        <ul style="margin:0;padding-left:20px;color:#334155;line-height:1.8;">
+          <li>Established in 2019</li>
+          <li>WHO Listed</li>
+          <li>Affordable tuition fee - <strong>USD 3000 per year</strong></li>
+          <li>English-medium MBBS program</li>
+          <li>Advanced facilities and clinical exposure</li>
+          <li>Strong support system for international students</li>
+        </ul>
+      </div>
+      <p>We are currently expanding our network of trusted partners and would like to invite you to register on the official BIMI partner portal to explore collaboration opportunities.</p>
+      <p>Kindly complete your registration using the link below to get started:</p>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${registrationUrl}" style="display:inline-block;background:#132440;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:8px;font-weight:700;font-size:14px;">Register on BIMI Partner Portal</a>
+      </div>
+      <p style="word-break:break-all;margin-top:-8px;font-size:13px;color:#475569;text-align:center;">
+        <a href="${registrationUrl}" style="color:#132440;text-decoration:none;">${registrationUrl}</a>
+      </p>
+      <p>Once registered, our team will connect with you to guide you through the process and provide complete support.</p>
+      <p>We look forward to building a strong and successful partnership with you.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Partnership Invitation', logo, '#132440');
     return this.sendEmail(agent.email, subject, html);
   }
 

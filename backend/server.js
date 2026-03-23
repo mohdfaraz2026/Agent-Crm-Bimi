@@ -281,8 +281,12 @@ const startServer = async () => {
     await connectDB();
 
     // Start Email Scheduler
-    const { startScheduler } = require('./src/services/schedulerWorker');
+    const { startScheduler, stopScheduler } = require('./src/services/schedulerWorker');
     startScheduler();
+
+    // Start Bulk Upload Worker (BullMQ)
+    const { startBulkUploadWorker, stopBulkUploadWorker } = require('./src/services/bulkUploadWorker');
+    startBulkUploadWorker();
 
     // Start server
     const server = app.listen(PORT, HOST, () => {
@@ -325,19 +329,53 @@ const startServer = async () => {
         throw err;
       }
     });
+
+    return server;
   } catch (error) {
     console.error('❌ Failed to start server:', error);
     process.exit(1);
   }
 };
 
-// Handle unhandled rejections
-process.on('unhandledRejection', (err) => {
-  console.error('Unhandled Promise Rejection:', err);
-  process.exit(1);
-});
+    // Start the server
+    const serverInstance = startServer();
 
-// Start the server
-startServer();
+    // Graceful shutdown handler
+    const gracefulShutdown = async (signal) => {
+        console.log(`\nReceived ${signal}. Starting graceful shutdown...`);
+        
+        // 1. Close the HTTP server first (stop accepting new requests)
+        if (serverInstance && serverInstance.close) {
+            serverInstance.close(() => {
+                console.log('HTTP server closed.');
+            });
+        }
 
-module.exports = app;
+        try {
+            // 2. Stop workers
+            const { stopScheduler } = require('./src/services/schedulerWorker');
+            const { stopBulkUploadWorker } = require('./src/services/bulkUploadWorker');
+            
+            stopScheduler();
+            await stopBulkUploadWorker();
+
+            // 3. Close DB connection
+            const mongoose = require('mongoose');
+            if (mongoose.connection.readyState !== 0) {
+                await mongoose.connection.close();
+                console.log('MongoDB connection closed.');
+            }
+
+            console.log('Graceful shutdown complete. Exiting.');
+            process.exit(0);
+        } catch (err) {
+            console.error('Error during graceful shutdown:', err);
+            process.exit(1);
+        }
+    };
+
+    // Register shutdown signals
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+
+    module.exports = app;

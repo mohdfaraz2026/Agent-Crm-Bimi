@@ -100,7 +100,7 @@ const BrochureMasterManagement = () => {
   // ── Form states ──
   const [typeName, setTypeName] = useState("");
   const [uploadCascade, setUploadCascade] = useState({ country: "", universityId: "", universityName: "", type: "" });
-  const [uploadFields, setUploadFields] = useState({ title: "", file: null, url: "" });
+  const [uploadFields, setUploadFields] = useState({ title: "", files: [], source: "", url: "" });
   const [uploading, setUploading] = useState(false);
 
   // ── Hierarchy expand state ──
@@ -142,6 +142,19 @@ const BrochureMasterManagement = () => {
       return false;
     }
     return true;
+  };
+
+  const handleMainFilesSelection = (fileList, source = "files") => {
+    const files = Array.from(fileList || []);
+    if (!files.length) {
+      setUploadFields(p => ({ ...p, files: [], source: "" }));
+      return;
+    }
+
+    const invalidFile = files.find((file) => !validateSelectedFile(file));
+    if (invalidFile) return;
+
+    setUploadFields(p => ({ ...p, files, source }));
   };
 
 
@@ -341,7 +354,7 @@ const BrochureMasterManagement = () => {
 
   const handleMainUpload = async (e) => {
     e.preventDefault();
-    if (!uploadFields.file && !uploadFields.url.trim()) {
+    if (!(uploadFields.files?.length > 0) && !uploadFields.url.trim()) {
       toast.error("Please attach a file or enter a URL");
       return;
     }
@@ -355,8 +368,13 @@ const BrochureMasterManagement = () => {
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append("title", uploadFields.title || uploadFields.file?.name || "Document");
-      if (uploadFields.file) fd.append("file", uploadFields.file);
+      const titleBase = uploadFields.title?.trim() || "Document";
+      fd.append("title", titleBase);
+
+      if (uploadFields.files?.length > 0) {
+        uploadFields.files.forEach((file) => fd.append("files", file));
+      }
+
       if (uploadFields.url.trim()) fd.append("url", uploadFields.url.trim());
 
       // Auto-assign document_type from the selected Brochure Type name
@@ -371,11 +389,14 @@ const BrochureMasterManagement = () => {
       fd.append("upCountry", uploadCascade.country);
 
       await brochureService.createBrochure(upId, fd);
-      toast.success("Document uploaded");
-      setUploadFields({ title: "", file: null, url: "" });
+      const uploadedCount = uploadFields.files?.length || 1;
+      toast.success(uploadedCount > 1 ? `${uploadedCount} documents uploaded` : "Document uploaded");
+      setUploadFields({ title: "", files: [], source: "", url: "" });
       setUploadCascade({ country: "", universityId: "", universityName: "", type: "" });
-      const fi = document.getElementById("main-file-upload");
-      if (fi) fi.value = "";
+      const fileInput = document.getElementById("main-file-upload");
+      const folderInput = document.getElementById("main-folder-upload");
+      if (fileInput) fileInput.value = "";
+      if (folderInput) folderInput.value = "";
       await fetchAll();
     } catch (err) { toast.error(err?.response?.data?.message || "Upload failed"); }
     finally { setUploading(false); }
@@ -669,22 +690,57 @@ const BrochureMasterManagement = () => {
                             onChange={e => setUploadFields(p => ({ ...p, title: e.target.value }))} className="form-input" />
                         </div>
                         <div>
-                          <label className="form-label">Physical File Asset <span className="text-slate-400 text-[10px] font-normal">(choose for local upload, video max 100MB)</span></label>
-                          <div className="relative">
-                            <input id="main-file-upload" type="file"
-                              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
-                              onChange={(e) => {
-                                const selectedFile = e.target.files?.[0];
-                                if (!validateSelectedFile(selectedFile)) {
-                                  e.target.value = "";
-                                  return;
-                                }
-                                setUploadFields(p => ({ ...p, file: selectedFile }));
-                              }}
-                              className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-                            <div className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${uploadFields.file ? "bg-indigo-50 border-blue-300 text-indigo-700" : "bg-slate-50 border-slate-200 text-slate-400"}`}>
-                              <FiFile size={14} />
-                              <span className="truncate">{uploadFields.file?.name || "Choose file..."}</span>
+                          <label className="form-label">Physical File Asset <span className="text-slate-400 text-[10px] font-normal">(select files or whole folder, video max 100MB per file)</span></label>
+                          <div className={`p-3 rounded-lg border transition-all ${uploadFields.files?.length ? "bg-indigo-50 border-blue-300" : "bg-slate-50 border-slate-200"}`}>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors">
+                                <FiFile size={13} />
+                                Select Files
+                                <input
+                                  id="main-file-upload"
+                                  type="file"
+                                  multiple
+                                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                                  onChange={(e) => {
+                                    handleMainFilesSelection(e.target.files, "files");
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+
+                              <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors">
+                                <FiFolder size={13} />
+                                Select Folder
+                                <input
+                                  id="main-folder-upload"
+                                  type="file"
+                                  multiple
+                                  webkitdirectory=""
+                                  directory=""
+                                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,image/*,video/*"
+                                  onChange={(e) => {
+                                    handleMainFilesSelection(e.target.files, "folder");
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+
+                            <div className={`mt-3 flex items-start gap-2 text-sm font-medium ${uploadFields.files?.length ? "text-indigo-700" : "text-slate-400"}`}>
+                              <FiFile size={14} className="mt-0.5 shrink-0" />
+                              {uploadFields.files?.length ? (
+                                <div className="min-w-0">
+                                  <div className="font-bold">
+                                    {uploadFields.files.length} file(s) selected{uploadFields.source ? ` from ${uploadFields.source}` : ""}.
+                                  </div>
+                                  <div className="text-xs text-indigo-500 mt-1 truncate">
+                                    {uploadFields.files.slice(0, 3).map((f) => f.name).join(", ")}
+                                    {uploadFields.files.length > 3 ? ` +${uploadFields.files.length - 3} more` : ""}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span>Select files or select a folder...</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -699,7 +755,7 @@ const BrochureMasterManagement = () => {
                           className="form-input"
                         />
                       </div>
-                      {!uploadFields.file && !uploadFields.url.trim() && (
+                      {!(uploadFields.files?.length > 0) && !uploadFields.url.trim() && (
                         <p className="text-xs text-amber-500">⚠ Please attach a file or enter a URL — at least one is required.</p>
                       )}
                     </div>
@@ -707,7 +763,7 @@ const BrochureMasterManagement = () => {
 
                   {uploadCascade.universityId && (
                     <div className="flex justify-end">
-                      <button type="submit" disabled={uploading || (!uploadFields.file && !uploadFields.url.trim())}
+                      <button type="submit" disabled={uploading || (!(uploadFields.files?.length > 0) && !uploadFields.url.trim())}
                         className="btn-primary disabled:opacity-50">
                         {uploading ? <span className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" /> : <FiCheckCircle />}
                         {uploading ? "Uploading..." : "Upload Document"}

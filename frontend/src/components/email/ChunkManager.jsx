@@ -55,7 +55,8 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         mailSignature: '',
         brochures: [],
         commissions: [],
-        leaflets: []
+        leaflets: [],
+        customAttachments: []
     });
 
     useEffect(() => {
@@ -217,6 +218,13 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         setChunkSettings(newSettings);
     };
 
+    const handleFileAttach = (file) => {
+        setGlobalSettings(prev => ({
+            ...prev,
+            customAttachments: [...prev.customAttachments, file]
+        }));
+    };
+
     const handleScheduleAll = () => {
         const selectedToSchedule = chunkSettings.filter(c => c.selected);
         
@@ -256,7 +264,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
     return (
         <div className="space-y-6">
             {/* Simple Auto Schedule Controls */}
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+            <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200">
                 <div className="flex items-center space-x-2 mb-4">
                     <Zap className="w-5 h-5 text-indigo-600" />
                     <h2 className="text-lg font-bold text-gray-900">Auto-Scheduler</h2>
@@ -287,7 +295,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
 
                     <button
                         onClick={applyAutoSchedule}
-                        className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center text-sm"
+                        className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center text-sm w-full md:w-auto"
                     >
                         Apply Timeline
                     </button>
@@ -295,7 +303,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             </div>
 
             {/* Chunks List */}
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200 overflow-visible">
+            <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200 overflow-visible">
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center space-x-2">
                         <Layers className="w-5 h-5 text-indigo-600" />
@@ -328,7 +336,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
 
                             <div 
                                 onClick={() => chunk.selected && openPicker(index)}
-                                className={`flex items-center space-x-3 px-4 py-2 rounded-lg border transition-all cursor-pointer min-w-[220px] ${
+                                className={`w-full sm:w-auto flex items-center space-x-3 px-4 py-2 rounded-lg border transition-all cursor-pointer sm:min-w-[220px] ${
                                     chunk.selected 
                                     ? 'bg-white border-gray-300 hover:border-indigo-400 shadow-sm' 
                                     : 'bg-gray-50 border-gray-100 cursor-not-allowed'
@@ -353,7 +361,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Left Column: Metadata & Attachments */}
                 <div className="lg:col-span-5 space-y-6">
-                    <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                    <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200">
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="text-base font-bold text-gray-900">Email Metadata</h3>
                             <div className="flex items-center space-x-1">
@@ -434,7 +442,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                     </div>
 
                     {/* Manual Attachments Selection */}
-                    <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                    <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200">
                         <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-100">
                             <h3 className="text-base font-bold text-gray-900">Attachments</h3>
                             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Shared Documents</span>
@@ -539,8 +547,8 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
 
                 {/* Right Column: Email Body & Preview */}
                 <div className="lg:col-span-7">
-                    <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200 h-full flex flex-col">
-                        <div className="flex items-center justify-between mb-4">
+                    <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200 h-full flex flex-col">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                             <div className="flex items-center space-x-2">
                                 <FileText className="w-5 h-5 text-indigo-600" />
                                 <h3 className="text-base font-bold text-gray-900">Compose Email Message</h3>
@@ -548,12 +556,13 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                             <span className="text-[10px] text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded uppercase">Rich HTML Content</span>
                         </div>
                         
-                        <div className="flex-1 min-h-[400px] border border-gray-200 rounded-xl overflow-hidden bg-gray-50/30">
+                        <div className="flex-1 min-h-[320px] sm:min-h-[400px] border border-gray-200 rounded-xl overflow-hidden bg-gray-50/30">
                             <BimiEditor
                                 value={globalSettings.emailBody || defaultTemplate}
                                 onChange={(val) => setGlobalSettings(prev => ({ ...prev, emailBody: val }))}
                                 placeholder="Write your message here..."
                                 className="h-full border-none shadow-none"
+                                onFileAttach={handleFileAttach}
                             />
                         </div>
 
@@ -581,7 +590,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                 <button
                     onClick={handleScheduleAll}
                     disabled={loading || !globalSettings.emailSubject}
-                    className="flex items-center px-8 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-bold text-base disabled:opacity-50"
+                    className="w-full sm:w-auto flex items-center justify-center px-8 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-bold text-base disabled:opacity-50"
                 >
                     {loading ? <Clock className="w-5 h-5 animate-spin mr-2" /> : <CheckCircle2 className="w-5 h-5 mr-2" />}
                     Confirm & Schedule All
@@ -589,7 +598,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             </div>
             
             <AlertDialog open={!!validationAlert} onOpenChange={() => setValidationAlert(null)}>
-                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-sm">
+                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-sm w-[95vw] sm:w-full">
                     <div className="h-1.5 w-full bg-indigo-500" />
                     <div className="p-6">
                         <AlertDialogHeader>
@@ -619,7 +628,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
 
             {/* Premium Date Time Picker Modal */}
             <Dialog open={pickerModal.open} onOpenChange={(open) => setPickerModal({ ...pickerModal, open })}>
-                <DialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md">
+                <DialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md w-[95vw] sm:w-full">
                     <div className="bg-indigo-600 p-6 text-white">
                         <div className="flex items-center justify-between mb-2">
                             <div className="flex items-center space-x-2">
@@ -716,9 +725,9 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             </Dialog>
             {/* Attachment Picker Modal */}
             <Dialog open={attachmentModal.open} onOpenChange={(open) => setAttachmentModal({ ...attachmentModal, open })}>
-                <DialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-2xl">
-                    <div className="p-6 border-b border-gray-100 bg-gray-50">
-                        <div className="flex items-center justify-between mb-4">
+                <DialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-2xl w-[95vw] sm:w-full">
+                    <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50">
+                        <div className="flex items-center justify-between gap-2 mb-4">
                             <h3 className="text-lg font-bold text-gray-900 uppercase tracking-wide">
                                 {attachmentModal.type === 'brochures' ? 'Brochures' : 
                                  attachmentModal.type === 'leaflets' ? 'Leaflets' : 'Commission Sheets'}
@@ -743,7 +752,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                         </div>
                     </div>
 
-                    <div className="p-6">
+                    <div className="p-4 sm:p-6">
                         <div className="max-h-[350px] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
                             {(attachmentModal.type === 'brochures' ? allBrochures : 
                               attachmentModal.type === 'leaflets' ? allLeaflets : allCommissions)
@@ -803,13 +812,13 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                         </div>
                     </div>
 
-                    <DialogFooter className="p-6 pt-2 border-t border-gray-50 flex items-center justify-between">
+                    <DialogFooter className="p-4 sm:p-6 pt-2 border-t border-gray-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="text-xs font-bold text-gray-400 uppercase tracking-widest">
                             {globalSettings[attachmentModal.type]?.length || 0} Selection(s)
                         </div>
                         <button 
                             onClick={() => setAttachmentModal({ ...attachmentModal, open: false })}
-                            className="px-6 py-2.5 rounded-xl bg-gray-900 text-white font-bold hover:bg-black transition-all shadow-lg shadow-gray-100 text-sm"
+                            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gray-900 text-white font-bold hover:bg-black transition-all shadow-lg shadow-gray-100 text-sm"
                         >
                             Confirm & Close
                         </button>

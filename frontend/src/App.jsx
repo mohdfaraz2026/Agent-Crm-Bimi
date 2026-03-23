@@ -51,6 +51,7 @@ import AuthorizationLetterPreview from "./pages/admin/AuthorizationLetterPreview
 
 // Agent Pages
 import AgentList from "./pages/agents/AgentList";
+import AgentEmailStatus from "./pages/agents/AgentEmailStatus";
 
 import AgentDetailView from "./pages/agents/AgentDetailView";
 import Settings from './pages/admin/Settings';
@@ -437,6 +438,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AdminCreateAgent />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agents/email-status"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentEmailStatus />
             </ProtectedRoute>
           }
         />

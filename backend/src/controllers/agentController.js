@@ -1,8 +1,10 @@
-const { Agent, User, Student, Application } = require('../models');
+const { Agent, User, Student, Application, BulkAgentEmailJob } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
+const { addBulkAgentJob } = require('../services/bulkUploadQueue');
+const { isRedisAvailable } = require('../services/redisClient');
 const logger = require('../utils/logger');
 const { AGENT_APPROVAL_STATUS } = require('../utils/constants');
 const { generateAgentCode } = require('../utils/agentCodeGenerator');
@@ -16,13 +18,17 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city } = req.query;
       const skip = (page - 1) * limit;
 
       const query = { approvalStatus: 'approved' };
       if (status) {
         query.approvalStatus = status;
       }
+      
+      if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
+      if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
+      if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
 
       if (search) {
         query.$or = [
@@ -1030,15 +1036,21 @@ class AgentController {
   }
 
   /**
-   * Bulk upload agents
+   * Bulk upload agents (queue-based)
    * POST /api/agents/bulk
    */
   static async bulkUploadAgents(req, res) {
+    const fs = require('fs');
     try {
       if (!req.file) {
         return ResponseHandler.badRequest(res, 'No file uploaded');
       }
 
+      const requestedInterval = Number.parseInt(req.body?.intervalMinutes, 10);
+      const intervalMinutes = Number.isFinite(requestedInterval) && requestedInterval > 0 ? requestedInterval : 2;
+      const intervalMs = intervalMinutes * 60 * 1000;
+
+      // ── 1. Parse Excel file ──────────────────────────────────────────────
       const xlsx = require('xlsx');
       const workbook = xlsx.readFile(req.file.path);
       const sheetName = workbook.SheetNames[0];
@@ -1046,88 +1058,83 @@ class AgentController {
       const data = xlsx.utils.sheet_to_json(worksheet, { defval: '' });
 
       if (!data || data.length === 0) {
-        return ResponseHandler.badRequest(res, 'Uploaded file is empty or invalid format');
+        return ResponseHandler.badRequest(res, 'Uploaded file is empty or has no data rows');
       }
 
-      let successCount = 0;
-      let failureCount = 0;
-      const errors = [];
+      // ── 2. Pre-validate all rows ─────────────────────────────────────────
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const validRows = [];
+      const invalidRows = [];
+      const seenEmails = new Set();
 
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         const rowNum = i + 2; // +1 for 0-index, +1 for header
-        
-        try {
-          const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
-          const lastName = String(row['Last Name *'] || row['Last Name'] || row['lastName'] || '').trim();
-          const email = String(row['Email Address *'] || row['Email Address'] || row['Email'] || row['email'] || '').trim();
-          const companyName = String(row['Legal Company Name *'] || row['Legal Company Name'] || row['Company Name'] || row['companyName'] || '').trim();
-          const country = String(row['Country *'] || row['Country'] || row['country'] || '').trim();
-          const state = String(row['State *'] || row['State'] || row['state'] || '').trim();
-          const city = String(row['City *'] || row['City'] || row['city'] || '').trim();
-          const pincode = String(row['PIN Code *'] || row['PIN Code'] || row['pincode'] || '').trim();
-          const countryCode = String(row['Country Code *'] || row['Country Code'] || row['countryCode'] || '').trim();
-          const phone = String(row['Phone Number *'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
 
-          if (!firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
-            errors.push(`Row ${rowNum}: Missing required core fields (First Name, Last Name, Email, Legal Company Name, Country, State, City, PIN Code, Country Code, Phone Number).`);
-            failureCount++;
-            continue;
-          }
+        const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
+        const lastName  = String(row['Last Name *']  || row['Last Name']  || row['lastName']  || '').trim();
+        const email     = String(row['Email Address *'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
+        const companyName = String(row['Legal Company Name *'] || row['Legal Company Name'] || row['Company Name'] || row['companyName'] || '').trim();
+        const country   = String(row['Country *'] || row['Country'] || row['country'] || '').trim();
+        const state     = String(row['State *']   || row['State']   || row['state']   || '').trim();
+        const city      = String(row['City *']    || row['City']    || row['city']    || '').trim();
+        const pincode   = String(row['PIN Code *'] || row['PIN Code'] || row['pincode'] || '').trim();
+        const countryCode = String(row['Country Code *'] || row['Country Code'] || row['countryCode'] || '').trim();
+        const phone     = String(row['Phone Number *'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
 
-          const existingAgent = await Agent.findOne({ email: email.toLowerCase() });
-          if (existingAgent) {
-            errors.push(`Row ${rowNum}: Email ${email} already exists.`);
-            failureCount++;
-            continue;
-          }
+        // Required field check
+        if (!firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
+          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Name, Email, Company, Country, State, City, PIN, Phone)' });
+          continue;
+        }
 
-          const uniqueId = await generateAgentCode();
-          const setupToken = crypto.randomBytes(32).toString('hex');
-          const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
-          const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        // Email format
+        if (!emailRegex.test(email)) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid email format` });
+          continue;
+        }
 
-          const parseNum = (val, isFloat = false) => {
-             if (val === '' || val === null || val === undefined) return undefined;
-             const num = isFloat ? parseFloat(val) : parseInt(val, 10);
-             return isNaN(num) ? undefined : num;
-          };
+        // Duplicate within file
+        if (seenEmails.has(email)) {
+          invalidRows.push({ row: rowNum, email, reason: 'Duplicate email within this file' });
+          continue;
+        }
+        seenEmails.add(email);
 
-          const agentData = {
-            uniqueId,
-            firstName,
-            lastName,
-            email: email.toLowerCase(),
-            countryCode,
-            phone,
-            alternateCountryCode: String(row['Alternate Country Code'] || row['alternateCountryCode'] || '').trim(),
-            alternatePhone: String(row['Alternate Phone Optional'] || row['Alternate Phone'] || row['alternatePhone'] || '').trim(),
-            designation: String(row['Designation'] || row['designation'] || '').trim(),
-            experience: String(row['Years of Experience'] || row['experience'] || '').trim(),
-            qualification: String(row['Highest Qualification'] || row['qualification'] || '').trim(),
-            
+        const parseNum = (val) => {
+          const num = parseInt(val, 10);
+          return isNaN(num) ? undefined : num;
+        };
+
+        validRows.push({
+          rowNum,
+          email,
+          name: `${firstName} ${lastName}`.trim(),
+          agentData: {
+            firstName, lastName,
+            email,
+            countryCode, phone,
+            alternateCountryCode: String(row['Alternate Country Code'] || '').trim(),
+            alternatePhone: String(row['Alternate Phone Optional'] || '').trim(),
+            designation: String(row['Designation'] || '').trim(),
+            experience: String(row['Years of Experience'] || '').trim(),
+            qualification: String(row['Highest Qualification'] || '').trim(),
             companyName,
-            companyType: String(row['Company Type'] || row['companyType'] || '').trim(),
-            registrationNumber: String(row['Registration Number'] || row['registrationNumber'] || '').trim(),
-            establishedYear: parseNum(row['Year Established'] || row['establishedYear']),
-            website: String(row['Company Website'] || row['website'] || '').trim(),
-            address: String(row['Office Address'] || row['address'] || '').trim(),
-            city,
-            state,
-            pincode,
-            country,
-            
-            currentStudents: String(row['Student Base'] || row['currentStudents'] || '').trim(),
-            teamSize: String(row['Team Size'] || row['teamSize'] || '').trim(),
-            annualRevenue: String(row['Annual Revenue'] || row['annualRevenue'] || '').trim(),
-            
-            partnershipType: String(row['Partnership Type'] || row['partnershipType'] || '').trim(),
-            expectedStudents: String(row['Students Target/Year'] || row['expectedStudents'] || '').trim(),
-            marketingBudget: String(row['Annual Marketing Budget'] || row['marketingBudget'] || '').trim(),
-            whyPartner: String(row['Why partner with us?'] || row['whyPartner'] || '').trim(),
-            references: String(row['Professional References'] || row['references'] || '').trim(),
-            additionalInfo: String(row['Any Additional Info'] || row['additionalInfo'] || '').trim(),
-            
+            companyType: String(row['Company Type'] || '').trim(),
+            registrationNumber: String(row['Registration Number'] || '').trim(),
+            establishedYear: parseNum(row['Year Established']),
+            website: String(row['Company Website'] || '').trim(),
+            address: String(row['Office Address'] || '').trim(),
+            city, state, pincode, country,
+            currentStudents: String(row['Student Base'] || '').trim(),
+            teamSize: String(row['Team Size'] || '').trim(),
+            annualRevenue: String(row['Annual Revenue'] || '').trim(),
+            partnershipType: String(row['Partnership Type'] || '').trim(),
+            expectedStudents: String(row['Students Target/Year'] || '').trim(),
+            marketingBudget: String(row['Annual Marketing Budget'] || '').trim(),
+            whyPartner: String(row['Why partner with us?'] || '').trim(),
+            references: String(row['Professional References'] || '').trim(),
+            additionalInfo: String(row['Any Additional Info'] || '').trim(),
             canLogin: true,
             status: 'active',
             approvalStatus: 'approved',
@@ -1135,50 +1142,259 @@ class AgentController {
             approvedBy: req.user.id,
             isPasswordSet: false,
             password: crypto.randomBytes(16).toString('hex'),
-            passwordSetupToken: hashedToken,
-            passwordSetupExpires: tokenExpires,
-          };
+          },
+        });
+      }
 
-          const newAgent = await Agent.create(agentData);
-          
-          setImmediate(async () => {
-             try {
-               await emailService.sendPasswordSetupEmail(newAgent, setupToken);
-             } catch(err) {
-               logger.error(`Bulk upload email failed for ${email}`, err);
-             }
-          });
+      // ── 3. Respond early if no valid rows ────────────────────────────────
+      if (validRows.length === 0) {
+        return ResponseHandler.badRequest(res, 'No valid rows found. All rows had validation errors.', { invalidRows });
+      }
 
-          successCount++;
-        } catch (err) {
-            logger.error(`Row ${rowNum} save error: `, err.message);
-            errors.push(`Row ${rowNum}: Error saving agent - ${err.message}`);
-            failureCount++;
+      // ── 4. Create BulkAgentEmailJob in DB ────────────────────────────────
+      await BulkAgentEmailJob.deleteMany({});
+
+      const emailJob = await BulkAgentEmailJob.create({
+        createdBy: req.user.id,
+        totalEmails: validRows.length,
+        sentCount: 0,
+        failedCount: 0,
+        emailFailedCount: 0,
+        pendingCount: validRows.length,
+        skippedCount: invalidRows.length,
+        intervalMinutes,
+        status: 'pending',
+        startedAt: new Date(),
+        invalidRows,
+        recipients: validRows.map(({ email, name }) => ({
+          email,
+          name,
+          status: 'pending',
+          errorMessage: null,
+          processedAt: null,
+        })),
+      });
+
+      // ── 5. Push valid rows to BullMQ queue with interval delays ──────────
+      let queueErrors = 0;
+      for (let i = 0; i < validRows.length; i++) {
+        const { email, name, agentData } = validRows[i];
+        const delayMs = i * intervalMs;
+        try {
+          await addBulkAgentJob(
+            `bulk-${emailJob._id}-${email}`,
+            { agentData, emailJobId: emailJob._id.toString(), email, name },
+            delayMs
+          );
+        } catch (qErr) {
+          logger.error(`[BulkUpload] Failed to queue job for ${email}: ${qErr.message}`);
+          queueErrors++;
         }
       }
 
+      // Mark job as processing
+      await BulkAgentEmailJob.findByIdAndUpdate(emailJob._id, { status: 'processing' });
+
       await AuditService.logCreate(req.user, 'Agent(Bulk)', null, {
-        successCount,
-        failureCount
+        validCount: validRows.length,
+        skippedCount: invalidRows.length,
+        intervalMinutes,
       }, req);
 
-      return ResponseHandler.success(res, `Bulk upload processing complete. Successful: ${successCount}, Failed: ${failureCount}`, {
-        successCount,
-        failureCount,
-        errors
-      });
+      // ── 6. Return immediately — processing happens in background ─────────
+      return ResponseHandler.success(
+        res,
+        `Bulk upload queued. ${validRows.length} agents will be processed one every ${intervalMinutes} minute(s). ${invalidRows.length} row(s) skipped due to errors.`,
+        {
+          emailJobId: emailJob._id,
+          validCount: validRows.length,
+          skippedCount: invalidRows.length,
+          intervalMinutes,
+          estimatedCompletionMinutes: validRows.length * intervalMinutes,
+          invalidRows,
+          queueErrors,
+        }
+      );
 
     } catch (error) {
       logger.error('Bulk upload agents error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to process bulk upload', error);
     } finally {
-      // Clean up the uploaded temporary file
       if (req.file && req.file.path) {
         const fs = require('fs');
-        if (fs.existsSync(req.file.path)) {
-          fs.unlinkSync(req.file.path);
+        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      }
+    }
+  }
+
+  /**
+   * Get bulk upload email progress
+   * GET /api/agents/bulk/jobs/:jobId/progress
+   */
+  static async getBulkUploadEmailProgress(req, res) {
+    try {
+      const { jobId } = req.params;
+      const job = await BulkAgentEmailJob.findById(jobId).lean();
+
+      if (!job) {
+        return ResponseHandler.notFound(res, 'Bulk email progress job not found');
+      }
+
+      const total = job.totalEmails || 0;
+      const processed = (job.sentCount || 0) + (job.failedCount || 0) + (job.emailFailedCount || 0);
+      const progressPercent = total === 0 ? 100 : Math.min(100, Math.round((processed / total) * 100));
+
+      return ResponseHandler.success(res, 'Bulk email progress fetched successfully', {
+        ...job,
+        progressPercent,
+        processed,
+      });
+    } catch (error) {
+      logger.error('Get bulk upload email progress error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get bulk email progress', error);
+    }
+  }
+
+  /**
+   * Get all bulk email jobs list
+   * GET /api/agents/bulk/jobs
+   */
+  static async getAllBulkEmailJobs(req, res) {
+    try {
+      const { page = 1, limit = 20 } = req.query;
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+
+      const [jobs, total] = await Promise.all([
+        BulkAgentEmailJob.find()
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(parseInt(limit))
+          .lean(),
+        BulkAgentEmailJob.countDocuments(),
+      ]);
+
+      const jobsWithProgress = jobs.map((job) => {
+        const processed = (job.sentCount || 0) + (job.failedCount || 0) + (job.emailFailedCount || 0);
+        const progressPercent = job.totalEmails === 0
+          ? 100
+          : Math.min(100, Math.round((processed / job.totalEmails) * 100));
+        return { ...job, progressPercent, processed };
+      });
+
+      return ResponseHandler.paginated(res, 'Bulk email jobs fetched successfully', jobsWithProgress, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalItems: total,
+      });
+    } catch (error) {
+      logger.error('Get all bulk email jobs error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get bulk email jobs', error);
+    }
+  }
+
+  /**
+   * Resend failed emails for a bulk job (Queue-based)
+   * POST /api/agents/bulk/jobs/:jobId/resend
+   */
+  static async resendFailedEmails(req, res) {
+    try {
+      const { jobId } = req.params;
+      const { email } = req.body; 
+
+      const job = await BulkAgentEmailJob.findById(jobId);
+      if (!job) {
+        return ResponseHandler.notFound(res, 'Bulk email job not found');
+      }
+
+      // Filter recipients to resend (both failed and email_failed)
+      let toResend = job.recipients.filter(r => ['failed', 'email_failed'].includes(r.status));
+      if (email) {
+        toResend = toResend.filter(r => r.email === email);
+      }
+
+      if (toResend.length === 0) {
+        return ResponseHandler.badRequest(res, 'No failed emails found to resend');
+      }
+
+      // Update job status
+      await BulkAgentEmailJob.findByIdAndUpdate(jobId, { 
+        status: 'processing',
+        $inc: { 
+          pendingCount: toResend.length,
+          failedCount: -toResend.filter(r => r.status === 'failed').length,
+          emailFailedCount: -toResend.filter(r => r.status === 'email_failed').length 
+        }
+      });
+
+      // Reset recipient status to pending before queuing
+      for (const recipient of toResend) {
+        await BulkAgentEmailJob.updateOne(
+          { _id: jobId, 'recipients.email': recipient.email },
+          { $set: { 'recipients.$.status': 'pending', 'recipients.$.errorMessage': null } }
+        );
+
+        // Queue for resending
+        const agent = await Agent.findOne({ email: recipient.email });
+        if (agent) {
+          // Use a fixed 5s interval for resends to keep it safe but fast
+          await addBulkAgentJob(
+            `resend-${jobId}-${recipient.email}-${Date.now()}`,
+            { 
+              agentData: agent.toObject(), 
+              emailJobId: jobId, 
+              email: recipient.email, 
+              name: recipient.name 
+            },
+            5000 
+          );
         }
       }
+
+      return ResponseHandler.success(res, `Resending ${toResend.length} failed email(s) queued.`);
+    } catch (error) {
+      logger.error('Resend failed emails error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to resend emails', error);
+    }
+  }
+
+  /**
+   * Get unique countries, states, and cities of approved agents
+   * GET /api/agents/locations/unique
+   */
+  static async getUniqueLocations(req, res) {
+    try {
+      const { country, state } = req.query;
+      
+      const baseQuery = { approvalStatus: 'approved' };
+      
+      const stateQuery = { ...baseQuery };
+      if (country) {
+          stateQuery.country = country;
+      }
+      
+      const cityQuery = { ...stateQuery };
+      if (state) {
+          cityQuery.state = state;
+      }
+
+      const [countries, states, cities] = await Promise.all([
+        Agent.distinct('country', baseQuery),
+        Agent.distinct('state', stateQuery),
+        Agent.distinct('city', cityQuery)
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          countries: countries.filter(Boolean).sort(),
+          states: states.filter(Boolean).sort(),
+          cities: cities.filter(Boolean).sort()
+        }
+      });
+    } catch (error) {
+      logger.error('Get unique locations error', { error: error.message });
+      // Fallback if ResponseHandler isn't available or doesn't support this
+      return res.status(500).json({ success: false, message: 'Failed to fetch unique locations' });
     }
   }
 }

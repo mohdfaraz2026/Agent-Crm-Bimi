@@ -46,7 +46,7 @@ router.delete('/programs/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS),
 // Brochures / Documents
 router.get('/all-documents', authMiddleware, BrochureController.getAllBrochures);
 router.get('/ups/:upId/brochures', authMiddleware, BrochureController.getBrochuresByUP);
-router.post('/ups/:upId/brochures', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.single('file'), BrochureController.createBrochure);
+router.post('/ups/:upId/brochures', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.any(), BrochureController.createBrochure);
 router.put('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.single('file'), BrochureController.updateBrochure);
 router.delete('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.deleteBrochure);
 
