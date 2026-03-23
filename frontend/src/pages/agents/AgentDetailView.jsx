@@ -271,8 +271,16 @@ const AgentDetailView = () => {
     useEffect(() => {
         if (agent) {
             const requiredDocs = ['idProof', 'companyLicence', 'agentPhoto', 'companyPhoto', 'identityDocument', 'companyRegistration', 'resume'];
-            const uploadedDocs = agent.documents ? Object.keys(agent.documents).filter(k => agent.documents[k]) : [];
-            const missing = requiredDocs.filter(doc => !uploadedDocs.includes(doc));
+            
+            const docs = agent.documents || {};
+            const uploadedKeys = typeof docs.get === 'function'
+                ? Array.from(docs.keys())
+                : Object.keys(docs);
+                
+            const normalizeDocKey = (str) => String(str).toLowerCase().replace(/[^a-z0-9]+/g, '');
+            const normalizedUploadedKeys = uploadedKeys.map(k => normalizeDocKey(k));
+            
+            const missing = requiredDocs.filter(doc => !normalizedUploadedKeys.includes(normalizeDocKey(doc)));
             setMissingDocs(missing);
         }
     }, [agent]);

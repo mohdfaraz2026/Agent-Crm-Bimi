@@ -115,6 +115,7 @@ const stageRoutes = require('./src/routes/stageRoutes');
 const applicationDepartmentRoutes = require('./src/routes/applicationDepartmentRoutes');
 const mailTemplateRoutes = require('./src/routes/mailTemplateRoutes');
 const documentTemplateRoutes = require('./src/routes/documentTemplateRoutes');
+const eventRoutes = require('./src/routes/eventRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
 // Public referral validation endpoint (no auth required)
@@ -166,6 +167,7 @@ app.use('/api/custom-programs', require('./src/routes/customProgramRoutes'));
 app.use('/api/commission-documents', require('./src/routes/commissionDocumentRoutes'));
 app.use('/api/admin/email-scheduler', require('./src/routes/admin/emailSchedulerRoutes'));
 app.use('/api/terms', require('./src/routes/termRoutes'));
+app.use('/api/events', eventRoutes);
 
 
 // Serve static files

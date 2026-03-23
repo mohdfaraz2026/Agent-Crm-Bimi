@@ -19,6 +19,7 @@ import {
   FiBookOpen,
   FiChevronUp,
   FiMail,
+  FiCalendar,
 } from "react-icons/fi";
 import { FiChevronDown, FiLogOut, FiLayers } from "react-icons/fi";
 import { TbPinnedFilled, TbPinned } from "react-icons/tb";
@@ -112,6 +113,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
+          { path: "/events", icon: FiCalendar, label: "Event Management" },
           {
             label: "Mail Management",
             icon: FiMail,
@@ -251,6 +253,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
+          { path: "/events", icon: FiCalendar, label: "Event Management" },
           {
             label: "Mail Management",
             icon: FiMail,
@@ -373,6 +376,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ],
           },
           { path: "/applications", icon: FiFileText, label: "Applications" },
+          { path: "/agent/my-events", icon: FiCalendar, label: "My Events" },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "FINANCIAL" },
@@ -413,6 +417,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ],
           },
           { path: "/applications", icon: FiFileText, label: "Applications" },
+          { path: "/agent/my-events", icon: FiCalendar, label: "Events" },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "FINANCIAL" },
@@ -471,6 +476,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
           { path: "/my-applications", icon: FiFileText, label: "My Applications" },
+          { path: "/my-events", icon: FiCalendar, label: "My Events" },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "SETTINGS" },

@@ -43,6 +43,7 @@ const MailTemplate = require('./MailTemplate');
 const DocumentTemplate = require('./DocumentTemplate');
 const AuthorizationLetter = require('./AuthorizationLetter');
 const BulkAgentEmailJob = require('./BulkAgentEmailJob');
+const Event = require('./Event');
 
 
 // No need to define associations in Mongoose
@@ -90,5 +91,6 @@ module.exports = {
   MailTemplate,
   DocumentTemplate,
   AuthorizationLetter,
-  BulkAgentEmailJob
+  BulkAgentEmailJob,
+  Event
 };

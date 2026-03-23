@@ -224,6 +224,11 @@ class AgentController {
       const authorizationLetterUrl = manualAuthorizationLetter || issuedAuthorizationLetter || '';
 
       const agentData = agent.toObject();
+      if (agentData.documents instanceof Map) {
+        agentData.documents = Object.fromEntries(agentData.documents);
+      } else if (!agentData.documents) {
+        agentData.documents = {};
+      }
       agentData.hasAuthorizationLetter = Boolean(authorizationLetterUrl);
       agentData.authorizationLetterUrl = authorizationLetterUrl || null;
       agentData.authorizationLetterSource = manualAuthorizationLetter
@@ -871,9 +876,13 @@ class AgentController {
       // Log audit
       await AuditService.logUpdate(req.user, 'Agent', agent._id, { action: 'upload_document', document: documentName }, {}, req);
 
+      const responseDocuments = agent.documents instanceof Map 
+        ? Object.fromEntries(agent.documents) 
+        : (agent.documents || {});
+
       return ResponseHandler.success(res, 'Document uploaded successfully', {
-        agent,
-        documents: agent.documents
+        agent: agent.toObject(),
+        documents: responseDocuments
       });
 
     } catch (error) {
