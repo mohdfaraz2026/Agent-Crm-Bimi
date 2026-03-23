@@ -197,6 +197,9 @@ const AgentDashboard = () => {
     }));
   }, [recentBrochures]);
 
+  const studentReferralLink = `${window.location.origin}/student-registration?ref=${user?.uniqueId || ''}`;
+  const teamReferralLink = `${window.location.origin}/team-registration?ref=${user?.uniqueId || ''}`;
+
   const StatCard = ({ icon: Icon, label, value, color, trend, link }) => (
     <Card className="hover:shadow-md transition-shadow">
       <div className="flex items-center justify-between">
@@ -308,34 +311,66 @@ const AgentDashboard = () => {
         />
       </div>
 
-      {/* Referral Link Section */}
-      <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-100">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-indigo-600 rounded-xl text-white shadow-lg shadow-indigo-100">
-              <FiPlusCircle size={24} />
+      {/* Referral Links Section */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Student Registration Link */}
+        <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-100">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-indigo-600 rounded-xl text-white shadow-lg shadow-indigo-100">
+                <FiPlusCircle size={24} />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">Student Referral Link</h3>
+                <p className="text-sm text-gray-600 font-medium">Share this link to register students under your administration.</p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-gray-900">Your Referral Link</h3>
-              <p className="text-sm text-gray-600">Share this link to register students. They will be automatically tracked to your account.</p>
+            <div className="flex items-center gap-3">
+              <div className="px-4 py-2.5 bg-white border border-indigo-200 rounded-lg text-sm font-mono text-indigo-700 flex-1 truncate">
+                {studentReferralLink}
+              </div>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(studentReferralLink);
+                  toast.success("Student registration link copied!");
+                }}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-all shadow-md shadow-indigo-100 shrink-0 cursor-pointer"
+              >
+                Copy Link
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="px-4 py-2 bg-white border border-indigo-200 rounded-lg text-sm font-mono text-indigo-700 flex-1 md:flex-none truncate max-w-xs md:max-w-md">
-              {`${window.location.origin}/student-registration?ref=${user?.uniqueId || ''}`}
+        </Card>
+
+        {/* Team Registration Link */}
+        <Card className="bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-100">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-emerald-600 rounded-xl text-white shadow-lg shadow-emerald-100">
+                <FiPlusCircle size={24} />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">Team Registration Link</h3>
+                <p className="text-sm text-gray-600 font-medium">Public link for new team members to join your account.</p>
+              </div>
             </div>
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(`${window.location.origin}/student-registration?ref=${user?.uniqueId || ''}`);
-                toast.success("Referral link copied!");
-              }}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-all shadow-md shadow-indigo-100 flex items-center gap-2 shrink-0 cursor-pointer"
-            >
-              Copy Link
-            </button>
+            <div className="flex items-center gap-3">
+              <div className="px-4 py-2.5 bg-white border border-emerald-200 rounded-lg text-sm font-mono text-emerald-700 flex-1 truncate">
+                {teamReferralLink}
+              </div>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(teamReferralLink);
+                  toast.success("Team registration link copied!");
+                }}
+                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold transition-all shadow-md shadow-emerald-100 shrink-0 cursor-pointer"
+              >
+                Copy Link
+              </button>
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
 
       <Card
         title="Recent Brochures"

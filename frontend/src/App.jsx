@@ -85,6 +85,7 @@ import StudentDetails from "./pages/students/StudentDetails";
 import StudentTestForm from "./pages/students/StudentTestForm";
 import PublicStudentRegistration from "./pages/public/PublicStudentRegistration";
 import RegistrationSuccess from "./pages/public/RegistrationSuccess";
+import TeamRegistration from "./pages/public/TeamRegistration";
 
 // Guards
 import RequireReferral from "./components/guards/RequireReferral";
@@ -259,6 +260,7 @@ function AppContent() {
       <Route path="/verify-otp" element={<VerifyOTP />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/staff/accept-invitation/:token" element={<AcceptStaffInvitation />} />
+      <Route path="/team-registration" element={<TeamRegistration />} />
 
       {/* Student Specific Auth Routes */}
       <Route path="/student/setup-password" element={<StudentSetupPassword />} />

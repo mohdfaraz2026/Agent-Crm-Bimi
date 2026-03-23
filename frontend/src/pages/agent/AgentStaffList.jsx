@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useToast } from '../../components/ui/toast';
 import { agentStaffService } from '../../services/agentStaffService';
+import authService from '../../services/authService';
 import PageHeader from '../../components/layout/PageHeader';
 import AddAgentStaffModal from './components/AddAgentStaffModal';
+import { useDispatch, useSelector } from 'react-redux';
+import { updateProfile } from '../../store/slices/authSlice';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -13,13 +16,16 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { Users, Plus, Mail, CheckCircle2, XCircle, Trash2, ShieldCheck, Loader2, Lock, Unlock, Edit } from 'lucide-react';
+import { Users, Plus, Mail, CheckCircle2, XCircle, Trash2, ShieldCheck, Loader2, Lock, Unlock, Edit, Copy, Link2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 const AgentStaffList = () => {
     const toast = useToast();
+    const dispatch = useDispatch();
+    const user = useSelector((state) => state.auth.user);
     const [staffList, setStaffList] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [copyingTeamLink, setCopyingTeamLink] = useState(false);
 
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [editStaff, setEditStaff] = useState(null);
@@ -32,6 +38,7 @@ const AgentStaffList = () => {
             const res = await agentStaffService.getStaffList();
             setStaffList(res.data || []);
         } catch (error) {
+            console.error('Failed to fetch team members:', error);
             toast.error('Failed to fetch team members.');
         } finally {
             setLoading(false);
@@ -76,6 +83,50 @@ const AgentStaffList = () => {
         }
     };
 
+    const resolveAgentReferralCode = async () => {
+        if (user?.uniqueId) return user.uniqueId;
+
+        try {
+            const refreshed = await authService.getCurrentUser();
+            const refreshedUser = refreshed?.user || refreshed;
+            const refreshedUniqueId = refreshedUser?.uniqueId;
+
+            if (refreshedUniqueId) {
+                dispatch(updateProfile(refreshedUser));
+                return refreshedUniqueId;
+            }
+        } catch (error) {
+            console.error('Failed to refresh user profile for team link:', error);
+        }
+
+        return null;
+    };
+
+    const handleCopyTeamLink = async () => {
+        setCopyingTeamLink(true);
+        try {
+            const referralCode = await resolveAgentReferralCode();
+
+            if (!referralCode) {
+                toast.error('Account uniqueId not found. Please log out and log back in.');
+                return;
+            }
+
+            const teamLink = `${window.location.origin}/team-registration?ref=${referralCode}`;
+            await navigator.clipboard.writeText(teamLink);
+            toast.success('Team join link copied!');
+        } catch (error) {
+            console.error('Failed to copy team link:', error);
+            toast.error('Failed to copy link. Please try again.');
+        } finally {
+            setCopyingTeamLink(false);
+        }
+    };
+
+    const teamJoinLink = user?.uniqueId
+        ? `${window.location.origin}/team-registration?ref=${user.uniqueId}`
+        : 'Agent uniqueId not available yet. Click "Copy Team Link" to auto-refresh.';
+
     return (
         <div className="p-6 max-w-7xl mx-auto">
             <PageHeader
@@ -95,13 +146,55 @@ const AgentStaffList = () => {
                     <p className="text-gray-500 mt-1 text-sm font-medium">Manage your agency team members and their access.</p>
                 </div>
 
-                <button
-                    onClick={handleAdd}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-200"
-                >
-                    <Plus size={18} />
-                    Invite Team Member
-                </button>
+                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <button
+                        onClick={handleCopyTeamLink}
+                        disabled={copyingTeamLink}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 font-semibold rounded-xl transition-all"
+                    >
+                        {copyingTeamLink ? <Loader2 size={16} className="animate-spin" /> : <Copy size={16} />}
+                        Copy Team Link
+                    </button>
+                    <button
+                        onClick={handleAdd}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-200"
+                    >
+                        <Plus size={18} />
+                        Invite Team Member
+                    </button>
+                </div>
+            </div>
+
+            <div className="mb-6 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-2xl p-4 sm:p-5">
+                <div className="flex flex-col gap-3">
+                    <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                            <Link2 size={18} />
+                        </div>
+                        <div>
+                            <h2 className="text-sm sm:text-base font-bold text-gray-900">Team Join Share Link</h2>
+                            <p className="text-xs sm:text-sm text-gray-600">
+                                Share this link so team members can register directly under your account.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                            type="text"
+                            readOnly
+                            value={teamJoinLink}
+                            className="w-full px-3 py-2.5 bg-white border border-indigo-200 rounded-lg text-xs sm:text-sm text-indigo-700 font-mono"
+                        />
+                        <button
+                            onClick={handleCopyTeamLink}
+                            disabled={copyingTeamLink}
+                            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold disabled:opacity-70"
+                        >
+                            {copyingTeamLink ? <Loader2 size={14} className="animate-spin" /> : <Copy size={14} />}
+                            Copy
+                        </button>
+                    </div>
+                </div>
             </div>
 
             {/* Table Section */}
