@@ -6,6 +6,16 @@ import PageHeader from '../../components/layout/PageHeader';
 import eventService from '../../services/eventService';
 import agentService from '../../services/agentService';
 import { useToast } from '../../components/ui/toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../components/ui/alert-dialog';
 
 const EventList = () => {
   const navigate = useNavigate();
@@ -19,6 +29,9 @@ const EventList = () => {
   const [appliedFilters, setAppliedFilters] = useState({ search: '', country: '', state: '', city: '' });
   const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
   const [timeStatus, setTimeStatus] = useState('upcoming');
+  const [deleteId, setDeleteId] = useState(null);
+  const [deleteTitle, setDeleteTitle] = useState('');
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const fetchEvents = async (page = 1) => {
     try {
@@ -101,13 +114,14 @@ const EventList = () => {
     });
   };
 
-  const handleDeleteEvent = async (eventId, title) => {
-    const confirmed = window.confirm(`Delete event \"${title}\"?`);
-    if (!confirmed) return;
+  const handleDeleteEvent = async () => {
+    if (!deleteId) return;
 
     try {
-      await eventService.deleteEvent(eventId);
+      await eventService.deleteEvent(deleteId);
       toast.success('Event deleted successfully');
+      setIsDeleteDialogOpen(false);
+      setDeleteId(null);
       fetchEvents(1);
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Failed to delete event');
@@ -355,7 +369,11 @@ const EventList = () => {
                           <FiEdit2 size={14} />
                         </button>
                         <button
-                          onClick={() => handleDeleteEvent(event._id, event.title)}
+                          onClick={() => {
+                            setDeleteId(event._id);
+                            setDeleteTitle(event.title);
+                            setIsDeleteDialogOpen(true);
+                          }}
                           className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm"
                           title="Delete Event"
                         >
@@ -410,10 +428,26 @@ const EventList = () => {
         )}
       </div>
 
-      <div className="mt-5 flex items-center gap-2 text-xs text-slate-500">
-        <FiCalendar />
-        <span>Filters + search follow the same global behavior with active location filters.</span>
-      </div>
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="bg-white border rounded-2xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-black text-slate-900">Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500 font-medium">
+              This will permanently delete the event "<span className="font-bold text-slate-700">{deleteTitle}</span>". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4">
+            <AlertDialogCancel className="rounded-xl font-bold border-slate-200 hover:bg-slate-50">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteEvent}
+              className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold border-none"
+            >
+              Delete Event
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

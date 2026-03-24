@@ -86,8 +86,8 @@ const AuthorizationLetters = () => {
 
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-black text-gray-900 tracking-tight uppercase">Authorization Letters</h1>
-          <p className="text-gray-500 text-sm font-medium mt-1">Manage and issue official authorization letters to agents.</p>
+          <h1 className="text-3xl font-black text-gray-900 tracking-tight uppercase">Authorization Letter</h1>
+          <p className="text-gray-500 text-sm font-medium mt-1">Manage and issue official authorization letter to agents.</p>
         </div>
         <Link 
           to="/documents/authorization-letter/issue"
