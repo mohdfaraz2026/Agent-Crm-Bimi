@@ -112,8 +112,10 @@ const AgentDashboard = () => {
   const fetchBrochures = async () => {
     try {
       const response = await brochureService.getAllBrochures();
-      const brochures = response?.data || (Array.isArray(response) ? response : []);
-      setRecentBrochures(brochures.slice(0, 5));
+      let brochures = response?.data || (Array.isArray(response) ? response : []);
+      // Sort globally by newest first
+      brochures = brochures.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
+      setRecentBrochures(brochures);
     } catch (error) {
       console.error("Failed to fetch brochures:", error);
     }
@@ -140,6 +142,7 @@ const AgentDashboard = () => {
 
   const groupedRecentBrochures = useMemo(() => {
     const groups = {};
+    let activeFolderCount = 0;
 
     recentBrochures.forEach((doc) => {
       const upRaw = doc.university_program_id;
@@ -163,27 +166,36 @@ const AgentDashboard = () => {
         };
       }
 
+      // If this is a new type/folder for this university
       if (!groups[uniId].types[typeName]) {
+        if (activeFolderCount >= 6) return; // We already have 6 folders globally
         groups[uniId].types[typeName] = [];
+        activeFolderCount++;
       }
 
       groups[uniId].types[typeName].push(doc);
       groups[uniId].totalDocs += 1;
     });
 
-    return Object.values(groups);
+    // Remove empty universities (if any)
+    return Object.values(groups).filter(g => Object.keys(g.types).length > 0);
   }, [recentBrochures]);
 
   const directTypeFolders = useMemo(() => {
     const folders = {};
+    let activeFolderCount = 0;
 
     recentBrochures.forEach((doc) => {
       const typeName = doc.document_type || "General";
+      
+      // If this is a new folder
       if (!folders[typeName]) {
+        if (activeFolderCount >= 6) return; // We already have 6 folders
         folders[typeName] = {
           count: 0,
           docs: [],
         };
+        activeFolderCount++;
       }
 
       folders[typeName].count += 1;
