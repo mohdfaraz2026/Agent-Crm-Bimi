@@ -174,11 +174,11 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Documents",
             icon: FiFileText,
-            activePrefixes: ["/documents/authorization-letter"],
+            activePrefixes: ["/documents/authorization-letter", "/documents/Admision-Letter"],
             subItems: [
               { path: "/documents/authorization-letter", label: "Authorization Letter" },
               { path: "/documents/receipts", label: "Applications Receipt" },
-              { path: "/documents/students", label: "Students" },
+              { path: "/documents/Admision-Letter", label: "Admission Letter" },
             ],
           },
 
@@ -316,11 +316,11 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Documents",
             icon: FiFileText,
-            activePrefixes: ["/documents/authorization-letter"],
+            activePrefixes: ["/documents/authorization-letter", "/documents/Admision-Letter"],
             subItems: [
               { path: "/documents/authorization-letter", label: "Authorization Letter" },
               { path: "/documents/receipts", label: "Applications Receipt" },
-              { path: "/documents/students", label: "Students" },
+              { path: "/documents/Admision-Letter", label: "Admission Letter" },
             ],
           },
 

@@ -912,6 +912,61 @@ class EmailService {
   }
 
   /**
+   * Send Admission Letter email to student
+   */
+  async sendAdmissionLetterEmail(student, pdfBuffer, hexNo) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const fullName = `${student.firstName || ''} ${student.lastName || ''}`.trim() || 'Student';
+    
+    const subject = `Admission Letter Issued - ${hexNo} - ${platformName}`;
+
+    const content = `
+      <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${fullName}</strong>,</p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        Congratulations! We are pleased to inform you that your <strong>Official Admission Letter</strong> for <strong>${platformName}</strong> has been successfully issued.
+      </p>
+
+      <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:10px; margin:30px 0;">
+        <h4 style="margin:0 0 12px 0; color:#4f46e5; font-size:13px; text-transform:uppercase; letter-spacing:0.05em;">
+          Document Details
+        </h4>
+
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Student ID:</strong> ${student.uniqueId || 'N/A'}
+        </p>
+
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Ref No:</strong> ${hexNo}
+        </p>
+
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Issue Date:</strong> ${new Date().toLocaleDateString('en-GB')}
+        </p>
+      </div>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        The official admission letter is attached to this email in PDF format. 
+        Kindly download and retain a copy for your records. This letter is an important document for your visa processing and enrollment.
+      </p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        We welcome you to our academic community and look forward to seeing you on campus!
+      </p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Admission Letter Issued', logo, '#4f46e5');
+
+    const attachments = [{
+      filename: `Admission_Letter_${fullName.replace(/\s+/g, '_')}_${hexNo}.pdf`,
+      content: pdfBuffer,
+      contentType: 'application/pdf'
+    }];
+
+    return this.sendEmail(student.email, subject, html, attachments);
+  }
+
+  /**
    * Send Official Authorization Letter email to agent
    */
   async sendAuthorizationLetterEmail(agent, pdfBuffer) {

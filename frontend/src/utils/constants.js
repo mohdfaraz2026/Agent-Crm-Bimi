@@ -193,5 +193,6 @@ export const REQUIRED_STUDENT_DOCUMENTS = [
   { key: 'marksheet_10', label: '10th Marksheet' },
   { key: 'marksheet_12', label: '12th Marksheet' },
   { key: 'resume', label: 'Student Resume' },
-  { key: 'degreecertificate', label: 'Degree Certificate' }
+  { key: 'degreecertificate', label: 'Degree Certificate' },
+  { key: 'admission_letter', label: 'Admission Letter' }
 ];

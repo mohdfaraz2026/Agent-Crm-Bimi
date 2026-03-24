@@ -144,6 +144,8 @@ import { useEffect } from "react";
 // Admin Documents
 import AuthorizationLetters from "./pages/admin/documents/AuthorizationLetters";
 import IssueAuthorizationPage from "./pages/admin/documents/IssueAuthorizationPage";
+import AdmissionLetters from "./pages/admin/documents/AdmissionLetters";
+import IssueAdmissionLetterPage from "./pages/admin/documents/IssueAdmissionLetterPage";
 import MyDocuments from "./pages/agent/MyDocuments";
 
 const NetworkErrorManager = () => {
@@ -501,6 +503,22 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <IssueAuthorizationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="documents/Admision-Letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdmissionLetters />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="documents/Admision-Letter/issue"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <IssueAdmissionLetterPage />
             </ProtectedRoute>
           }
         />
