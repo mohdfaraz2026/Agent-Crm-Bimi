@@ -30,6 +30,18 @@ export const eventService = {
     return response.data;
   },
 
+  getEligibleStudents: async (params = {}) => {
+    const response = await apiClient.get('/events/eligible-students', { params });
+    return response.data;
+  },
+
+  getStudentLocations: async (params = {}) => {
+    const response = await apiClient.get('/events/student-locations', { params });
+    return response.data;
+  },
+
+
+
   getEventById: async (id) => {
     const response = await apiClient.get(`/events/${id}`);
     return response.data;

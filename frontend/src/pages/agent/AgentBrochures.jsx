@@ -1,11 +1,42 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getFullUrl } from '../../utils/helpers';
 import { brochureService } from '../../services/brochureService';
-import { FiSearch, FiDownload, FiEye, FiBook, FiLayers, FiFolder, FiCopy, FiFileText, FiChevronRight, FiGrid, FiMenu } from 'react-icons/fi';
+import { FiSearch, FiDownload, FiEye, FiBook, FiLayers, FiFolder, FiCopy, FiFileText, FiChevronRight, FiGrid, FiMenu, FiMoreVertical, FiLink, FiPlayCircle, FiX } from 'react-icons/fi';
 import { useToast } from '../../components/ui/toast';
 import { format } from 'date-fns';
 import PageHeader from '../../components/layout/PageHeader';
 import { useLocation } from 'react-router-dom';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
+
+const getFileType = (url) => {
+    if (!url) return 'link';
+    const lowerUrl = String(url).toLowerCase();
+    if (lowerUrl.match(/\.(jpeg|jpg|gif|png|webp|svg|ico)$/i)) return 'image';
+    if (lowerUrl.match(/\.(mp4|webm|ogg|mov)$/i)) return 'video';
+    if (lowerUrl.match(/drive\.google\.com.*(\/file\/d\/|id=)/i)) return 'gdrive';
+    if (lowerUrl.match(/\.(pdf)$/i)) return 'pdf';
+    return 'link';
+};
+
+const getGDriveEmbedUrl = (url) => {
+    if (!url) return url;
+    // Format 1: /file/d/ID
+    let match = String(url).match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (match && match[1]) {
+        return `https://drive.google.com/file/d/${match[1]}/preview`;
+    }
+    // Format 2: ?id=ID
+    match = String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (match && match[1]) {
+        return `https://drive.google.com/file/d/${match[1]}/preview`;
+    }
+    return url;
+};
 
 const AgentBrochures = () => {
     const toast = useToast();
@@ -21,6 +52,16 @@ const AgentBrochures = () => {
         university: initialOpenPath.university || null,
         type: initialOpenPath.type || null
     });
+    const [activeDropdown, setActiveDropdown] = useState(null);
+    const [previewDoc, setPreviewDoc] = useState(null);
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+
+    // Close dropdown on click outside
+    useEffect(() => {
+        const handleClickOutside = () => setActiveDropdown(null);
+        document.addEventListener('click', handleClickOutside);
+        return () => document.removeEventListener('click', handleClickOutside);
+    }, []);
 
     useEffect(() => {
         fetchInitialData();
@@ -96,6 +137,19 @@ const AgentBrochures = () => {
         if (!fileUrl) {
             toast.error('File not available for download');
             return;
+        }
+
+        const fileType = getFileType(fileUrl);
+        
+        if (fileType === 'gdrive') {
+            let match = String(fileUrl).match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+            if (!match) match = String(fileUrl).match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            
+            if (match && match[1]) {
+                const downloadUrl = `https://drive.google.com/uc?export=download&id=${match[1]}`;
+                window.open(downloadUrl, '_blank');
+                return;
+            }
         }
 
         const fullUrl = getFullUrl(fileUrl);
@@ -456,23 +510,140 @@ const AgentBrochures = () => {
                             )
                         )}
 
-                        {/* File Table Rendering */}
+                        {/* File Iteration Rendering */}
                         {currentPath.type && viewData.files && (
+                            viewMode === 'grid' ? (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {viewData.files.map((doc, idx) => {
+                                        const actualUrl = doc.fileUrl || doc.url;
+                                        const fullUrl = getFullUrl(actualUrl);
+                                        const fileType = getFileType(actualUrl);
+                                        return (
+                                            <div key={doc._id} className="relative group bg-slate-900 rounded-[24px] overflow-hidden shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col aspect-[4/3] border border-slate-200/50">
+                                                
+                                                {/* Make the entire card background clickable to View */}
+                                                <button 
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        if (fileType === 'link') {
+                                                            window.open(fullUrl, '_blank');
+                                                        } else {
+                                                            setPreviewDoc(doc);
+                                                            setIsPreviewOpen(true);
+                                                        }
+                                                    }}
+                                                    className="absolute inset-0 z-0 w-full text-left cursor-pointer focus:outline-none"
+                                                >
+                                                    {fileType === 'image' && (
+                                                        <img src={fullUrl} alt={doc.title} className="w-full h-full object-cover group-hover:scale-105 group-hover:opacity-90 transition-all duration-700 ease-out" />
+                                                    )}
+                                                    {fileType === 'video' && (
+                                                        <div className="w-full h-full bg-slate-900 relative flex items-center justify-center">
+                                                            <video src={fullUrl} className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-500" preload="metadata" />
+                                                            <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none group-hover:scale-110 transition-transform duration-300">
+                                                                <FiPlayCircle size={48} className="text-white/80 drop-shadow-md" />
+                                                            </div>
+                                                            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_-40px_40px_rgba(0,0,0,0.3)]"></div>
+                                                        </div>
+                                                    )}
+                                                    {fileType === 'pdf' && (
+                                                        <div className="relative flex flex-col items-center justify-center w-full h-full bg-gradient-to-br from-rose-50 to-red-50 group-hover:scale-105 transition-transform duration-500 ease-out">
+                                                            <div className="p-5 bg-white backdrop-blur-md rounded-2xl shadow-sm border border-white mb-3">
+                                                                <FiFileText size={48} className="text-rose-500" />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    {fileType === 'gdrive' && (
+                                                        <div className="w-full h-full bg-slate-900 relative flex items-center justify-center overflow-hidden">
+                                                            <iframe 
+                                                                src={getGDriveEmbedUrl(doc.fileUrl || doc.url)} 
+                                                                className="w-[105%] h-[105%] object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" 
+                                                                frameBorder="0" 
+                                                                tabIndex="-1" 
+                                                            />
+                                                            <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none group-hover:scale-110 transition-transform duration-300">
+                                                                <FiPlayCircle size={48} className="text-white/80 drop-shadow-md" />
+                                                            </div>
+                                                            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_-40px_40px_rgba(0,0,0,0.3)]"></div>
+                                                        </div>
+                                                    )}
+                                                    {fileType === 'link' && (
+                                                        <div className="relative flex flex-col items-center justify-center w-full h-full bg-gradient-to-br from-blue-50 to-indigo-50 group-hover:scale-105 transition-transform duration-500 ease-out">
+                                                            <div className="p-5 bg-white backdrop-blur-md rounded-2xl shadow-sm border border-white mb-3">
+                                                                <FiLink size={48} className="text-blue-500" />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </button>
+
+                                                {/* Gradient Overlay for Title visibility */}
+                                                <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none z-10 transition-opacity duration-300"></div>
+
+                                                {/* Title Overlay at bottom */}
+                                                <div className="absolute inset-x-0 bottom-0 p-5 z-20 pointer-events-none">
+                                                    <h3 className="text-[16px] font-bold !text-white line-clamp-2 leading-snug drop-shadow-lg">
+                                                        {doc.title || doc.name}
+                                                    </h3>
+                                                </div>
+
+                                                {/* Type Badge (Top Left) */}
+                                                <div className="absolute top-4 left-4 px-3 py-1.5 rounded-lg bg-black/40 backdrop-blur-md border border-white/20 text-[10px] font-bold uppercase tracking-[0.1em] text-white z-20 flex items-center gap-2">
+                                                    <span className={`w-2 h-2 rounded-full shadow-sm ${fileType === 'pdf' ? 'bg-rose-400' : fileType === 'image' ? 'bg-emerald-400' : fileType === 'video' ? 'bg-purple-400' : fileType === 'gdrive' ? 'bg-orange-400' : 'bg-blue-400'}`}></span>
+                                                    {fileType === 'gdrive' ? 'video' : fileType}
+                                                </div>
+
+                                                {/* Three dots menu button (Top Right) */}
+                                                <div className="absolute top-4 right-4 z-30">
+                                                    <button 
+                                                        className="p-2 bg-black/40 backdrop-blur-md rounded-xl hover:bg-black/60 text-white shadow-sm transition-all border border-white/20 hover:scale-105 active:scale-95"
+                                                        onClick={(e) => { 
+                                                            e.preventDefault();
+                                                            e.stopPropagation(); 
+                                                            setActiveDropdown(activeDropdown === doc._id ? null : doc._id); 
+                                                        }}
+                                                    >
+                                                        <FiMoreVertical size={16} />
+                                                    </button>
+
+                                                    {/* Dropdown Menu */}
+                                                    {activeDropdown === doc._id && (
+                                                        <div className="absolute top-12 right-0 w-44 bg-white rounded-xl shadow-2xl border border-slate-100 py-2 z-40 transition-all origin-top-right animate-in fade-in zoom-in-95 duration-200">
+                                                            <button 
+                                                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); copyToClipboard(fullUrl); setActiveDropdown(null); }}
+                                                                className="w-full text-left px-4 py-2.5 text-[14px] text-slate-700 font-bold hover:bg-slate-50 flex items-center gap-3 transition-colors"
+                                                            >
+                                                                <FiCopy size={16} className="text-primary-500" /> Copy Link
+                                                            </button>
+                                                            {fileType !== 'link' && (
+                                                                <button 
+                                                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDownload(doc.fileUrl || doc.url, doc.title || doc.name); setActiveDropdown(null); }}
+                                                                    className="w-full text-left px-4 py-2.5 text-[14px] text-slate-700 font-bold hover:bg-slate-50 flex items-center gap-3 transition-colors border-t border-slate-100"
+                                                                >
+                                                                    <FiDownload size={16} className="text-slate-500" /> Download
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
                             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                                 <div className="hidden md:block overflow-x-auto">
-                                    <table className="w-full text-left text-sm min-w-[760px]">
+                                    <table className="w-full text-left text-sm min-w-[600px]">
                                     <thead className="bg-slate-50/50 border-b border-slate-200">
                                         <tr>
                                             <th className="px-6 py-4 font-black text-slate-400 uppercase tracking-widest text-xs w-16 text-center">#</th>
                                             <th className="px-6 py-4 font-black text-slate-400 uppercase tracking-widest text-xs">File Name</th>
-                                            <th className="px-6 py-4 font-black text-slate-400 uppercase tracking-widest text-xs text-center">Modified</th>
                                             <th className="px-6 py-4 font-black text-slate-400 uppercase tracking-widest text-xs text-center">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                         {viewData.files.map((doc, idx) => {
-                                            const date = doc.updatedAt ? format(new Date(doc.updatedAt), 'dd MMM, yyyy') : "—";
-                                            const fullUrl = getFullUrl(doc.fileUrl);
+                                            const actualUrl = doc.fileUrl || doc.url;
+                                            const fullUrl = getFullUrl(actualUrl);
                                             return (
                                                 <tr key={doc._id} className="hover:bg-slate-50/50 transition-colors">
                                                     <td className="px-6 py-4 text-center font-bold text-slate-300">{idx + 1}</td>
@@ -484,7 +655,6 @@ const AgentBrochures = () => {
                                                             <span className="truncate max-w-md">{doc.title || doc.name}</span>
                                                         </div>
                                                     </td>
-                                                    <td className="px-6 py-4 text-center text-slate-500 font-medium">{date}</td>
                                                     <td className="px-6 py-4">
                                                         <div className="flex items-center justify-center gap-3">
                                                             <button
@@ -521,8 +691,8 @@ const AgentBrochures = () => {
 
                                 <div className="md:hidden divide-y divide-slate-100">
                                     {viewData.files.map((doc, idx) => {
-                                        const date = doc.updatedAt ? format(new Date(doc.updatedAt), 'dd MMM, yyyy') : "—";
-                                        const fullUrl = getFullUrl(doc.fileUrl);
+                                        const actualUrl = doc.fileUrl || doc.url;
+                                        const fullUrl = getFullUrl(actualUrl);
                                         return (
                                             <div key={doc._id} className="px-4 py-4">
                                                 <div className="flex items-start gap-3">
@@ -532,7 +702,6 @@ const AgentBrochures = () => {
                                                     <div className="min-w-0 flex-1">
                                                         <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">#{idx + 1}</p>
                                                         <p className="text-sm font-bold text-slate-800 truncate">{doc.title || doc.name}</p>
-                                                        <p className="text-xs text-slate-500 mt-1">Modified: {date}</p>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2 mt-3">
@@ -564,6 +733,7 @@ const AgentBrochures = () => {
                                     })}
                                 </div>
                             </div>
+                            )
                         )}
 
                         {/* Empty Folder State */}
@@ -587,6 +757,40 @@ const AgentBrochures = () => {
                     </div>
                 )}
             </div>
+
+            {/* Media Preview Modal */}
+            <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+                <DialogContent className="max-w-[1000px] w-[95vw] bg-black border border-slate-800 p-0 overflow-hidden shadow-2xl [&>button]:text-white [&>button:hover]:bg-white/10 [&>button]:right-5 [&>button]:top-5 [&>button]:z-50 [&>button]:rounded-full [&>button]:p-2 [&>button]:bg-black/40">
+                    <DialogHeader className="p-5 bg-gradient-to-b from-black/80 to-transparent absolute top-0 w-full z-40 flex flex-row items-center justify-between pointer-events-none">
+                        <DialogTitle className="!text-white text-lg font-bold drop-shadow-md">
+                            {previewDoc?.title || previewDoc?.name || 'Media Preview'}
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="w-full flex items-center justify-center min-h-[50vh] max-h-[85vh] bg-slate-50 relative">
+                        {previewDoc && getFileType(previewDoc.fileUrl || previewDoc.url) === 'image' && (
+                            <img src={getFullUrl(previewDoc.fileUrl || previewDoc.url)} alt="Preview" className="w-full h-[80vh] object-contain rounded-lg" />
+                        )}
+                        {previewDoc && getFileType(previewDoc.fileUrl || previewDoc.url) === 'video' && (
+                            <video src={getFullUrl(previewDoc.fileUrl || previewDoc.url)} controls autoPlay controlsList="nodownload" className="w-full h-[80vh] bg-black outline-none rounded-lg" />
+                        )}
+                        {previewDoc && getFileType(previewDoc.fileUrl || previewDoc.url) === 'pdf' && (
+                            <iframe 
+                                src={getFullUrl(previewDoc.fileUrl || previewDoc.url)} 
+                                className="w-full h-[85vh] border-none bg-white rounded-lg" 
+                                title="PDF Preview"
+                            />
+                        )}
+                        {previewDoc && getFileType(previewDoc.fileUrl || previewDoc.url) === 'gdrive' && (
+                            <iframe 
+                                src={getGDriveEmbedUrl(previewDoc.fileUrl || previewDoc.url)} 
+                                className="w-full h-[80vh] border-none rounded-lg shadow-sm bg-white" 
+                                allow="autoplay; fullscreen" 
+                                allowFullScreen
+                            ></iframe>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };

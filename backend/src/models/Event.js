@@ -12,7 +12,7 @@ const eventSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 5000,
+      maxlength: 100000,
     },
     scheduleDate: {
       type: Date,
@@ -31,17 +31,25 @@ const eventSchema = new mongoose.Schema(
     },
     includeAgents: {
       type: Boolean,
-      default: true,
+      default: false,
     },
     includeStudents: {
       type: Boolean,
       default: false,
     },
+    // Agent IDs – used when includeAgents is true
     agentIds: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Agent',
-        required: true,
+      },
+    ],
+    // Direct student IDs – used when includeStudents is true and includeAgents is false
+    // (Admin/Superadmin direct-student targeting)
+    studentIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Student',
       },
     ],
     createdBy: {
@@ -65,13 +73,20 @@ eventSchema.pre('validate', function validateEvent() {
     throw new Error('At least one audience (agent or student) must be enabled');
   }
 
-  if (!Array.isArray(this.agentIds) || this.agentIds.length === 0) {
-    throw new Error('At least one agent must be selected');
+  // agentIds required only when targeting agents
+  if (this.includeAgents && (!Array.isArray(this.agentIds) || this.agentIds.length === 0)) {
+    throw new Error('At least one agent must be selected when targeting agents');
+  }
+
+  // studentIds required only when targeting students directly (no agents)
+  if (!this.includeAgents && this.includeStudents && (!Array.isArray(this.studentIds) || this.studentIds.length === 0)) {
+    throw new Error('At least one student must be selected when targeting students directly');
   }
 });
 
 eventSchema.index({ createdAt: -1 });
 eventSchema.index({ agentIds: 1, scheduleDate: 1 });
+eventSchema.index({ studentIds: 1, scheduleDate: 1 });
 eventSchema.index({ title: 'text', description: 'text' });
 
 module.exports = mongoose.model('Event', eventSchema);
