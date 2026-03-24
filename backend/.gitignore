@@ -8,3 +8,4 @@ coverage/
 .idea/
 *.sql
 *.bak
+uploads/

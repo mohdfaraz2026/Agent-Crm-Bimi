@@ -520,32 +520,42 @@ class EmailService {
     const registrationUrl = 'https://www.bimi.unibridgecrm.com/agent-register';
 
     const content = `
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 800; line-height: 1.4;">Invitation to Become a B2B Partner Directly with BIMI</h2>
+      </div>
       <p>Dear ${fullName},</p>
-      <p>We are pleased to introduce <strong>Bishkek International Medical Institute (BIMI), Kyrgyzstan</strong>, a well-established medical university located in Bishkek, established in 2019. The institute offers a high-quality MBBS program with modern infrastructure, experienced faculty, and a student-friendly international environment.</p>
+      <p>We are pleased to introduce <strong>Bishkek International Medical Institute (BIMI), Kyrgyzstan</strong>, a well-established medical school located in Bishkek, established in 2019. The institute offers a high-quality MBBS program with modern infrastructure, experienced faculty, and a student-friendly international environment.</p>
+      
       <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:18px 20px;margin:24px 0;">
-        <p style="margin:0 0 10px 0;font-size:15px;font-weight:700;color:#132440;">Why BIMI?</p>
+        <p style="margin:0 0 10px 0;font-size:15px;font-weight:700;color:#2563eb;">Why BIMI?</p>
         <ul style="margin:0;padding-left:20px;color:#334155;line-height:1.8;">
           <li>Established in 2019</li>
           <li>WHO Listed</li>
-          <li>Affordable tuition fee - <strong>USD 3000 per year</strong></li>
-          <li>English-medium MBBS program</li>
+          <li>Affordable tuition fee – <strong>USD 3000 per year</strong></li>
+          <li>English-Medium MBBS program</li>
           <li>Advanced facilities and clinical exposure</li>
           <li>Strong support system for international students</li>
+          <li>Government Licensed – Approved by Ministry of Education, Kyrgyz Republic</li>
+          <li>International Accreditation – Accredited by WFME-recognized accreditation body</li>
+          <li>ISO 45001:2018 Certified – International safety and quality standards</li>
+          <li>Global Academic Exposure – Participation in international medical conferences</li>
+          <li>Research & Clinical Learning Environment – Focus on modern medical education</li>
         </ul>
       </div>
+
       <p>We are currently expanding our network of trusted partners and would like to invite you to register on the official BIMI partner portal to explore collaboration opportunities.</p>
       <p>Kindly complete your registration using the link below to get started:</p>
       <div style="text-align:center;margin:30px 0;">
-        <a href="${registrationUrl}" style="display:inline-block;background:#132440;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:8px;font-weight:700;font-size:14px;">Register on BIMI Partner Portal</a>
+        <a href="${registrationUrl}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:8px;font-weight:700;font-size:14px;">Register Now</a>
       </div>
       <p style="word-break:break-all;margin-top:-8px;font-size:13px;color:#475569;text-align:center;">
-        <a href="${registrationUrl}" style="color:#132440;text-decoration:none;">${registrationUrl}</a>
+        <a href="${registrationUrl}" style="color:#2563eb;text-decoration:none;">${registrationUrl}</a>
       </p>
       <p>Once registered, our team will connect with you to guide you through the process and provide complete support.</p>
       <p>We look forward to building a strong and successful partnership with you.</p>
     `;
 
-    const html = this.getEmailLayout(content, platformName, 'Partnership Invitation', logo, '#132440');
+    const html = this.getEmailLayout(content, platformName, '', logo, '#2563eb');
     return this.sendEmail(agent.email, subject, html);
   }
 

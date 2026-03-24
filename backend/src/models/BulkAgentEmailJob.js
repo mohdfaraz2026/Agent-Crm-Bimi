@@ -40,9 +40,9 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
-    intervalMinutes: {
+    intervalSeconds: {
       type: Number,
-      default: 2,
+      default: 5,
       min: 1,
     },
     status: {

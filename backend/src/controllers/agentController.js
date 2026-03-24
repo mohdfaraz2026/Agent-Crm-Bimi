@@ -1160,9 +1160,9 @@ class AgentController {
         return ResponseHandler.badRequest(res, 'No file uploaded');
       }
 
-      const requestedInterval = Number.parseInt(req.body?.intervalMinutes, 10);
-      const intervalMinutes = Number.isFinite(requestedInterval) && requestedInterval > 0 ? requestedInterval : 2;
-      const intervalMs = intervalMinutes * 60 * 1000;
+      const requestedInterval = Number.parseInt(req.body?.intervalSeconds, 10);
+      const intervalSeconds = Number.isFinite(requestedInterval) && requestedInterval > 0 ? requestedInterval : 5;
+      const intervalMs = intervalSeconds * 1000;
 
       // ── 1. Parse Excel file ──────────────────────────────────────────────
       const xlsx = require('xlsx');
@@ -1276,7 +1276,7 @@ class AgentController {
         emailFailedCount: 0,
         pendingCount: validRows.length,
         skippedCount: invalidRows.length,
-        intervalMinutes,
+        intervalSeconds,
         status: 'pending',
         startedAt: new Date(),
         invalidRows,
@@ -1312,19 +1312,19 @@ class AgentController {
       await AuditService.logCreate(req.user, 'Agent(Bulk)', null, {
         validCount: validRows.length,
         skippedCount: invalidRows.length,
-        intervalMinutes,
+        intervalSeconds,
       }, req);
 
       // ── 6. Return immediately — processing happens in background ─────────
       return ResponseHandler.success(
         res,
-        `Bulk upload queued. ${validRows.length} agents will be processed one every ${intervalMinutes} minute(s). ${invalidRows.length} row(s) skipped due to errors.`,
+        `Bulk upload queued. ${validRows.length} agents will be processed one every ${intervalSeconds} second(s). ${invalidRows.length} row(s) skipped due to errors.`,
         {
           emailJobId: emailJob._id,
           validCount: validRows.length,
           skippedCount: invalidRows.length,
-          intervalMinutes,
-          estimatedCompletionMinutes: validRows.length * intervalMinutes,
+          intervalSeconds,
+          estimatedCompletionSeconds: validRows.length * intervalSeconds,
           invalidRows,
           queueErrors,
         }

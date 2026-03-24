@@ -4,7 +4,7 @@ import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -210,7 +210,7 @@ const AgentList = () => {
   // Bulk Upload Modal State
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [bulkFile, setBulkFile] = useState(null);
-  const [bulkIntervalMinutes, setBulkIntervalMinutes] = useState(2);
+  const [bulkIntervalSeconds, setBulkIntervalSeconds] = useState(5);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [bulkError, setBulkError] = useState('');
   const [bulkResult, setBulkResult] = useState(null);
@@ -490,8 +490,8 @@ const AgentList = () => {
       return;
     }
 
-    const parsedInterval = Number.parseInt(bulkIntervalMinutes, 10);
-    const normalizedInterval = Number.isFinite(parsedInterval) && parsedInterval > 0 ? parsedInterval : 2;
+    const parsedInterval = Number.parseInt(bulkIntervalSeconds, 10);
+    const normalizedInterval = Number.isFinite(parsedInterval) && parsedInterval > 0 ? parsedInterval : 5;
 
     setBulkLoading(true);
     setBulkError('');
@@ -499,7 +499,7 @@ const AgentList = () => {
 
     const formData = new FormData();
     formData.append('file', bulkFile);
-    formData.append('intervalMinutes', String(normalizedInterval));
+    formData.append('intervalSeconds', String(normalizedInterval));
 
     try {
       const resp = await agentService.bulkUpload(formData);
@@ -523,7 +523,7 @@ const AgentList = () => {
   const closeBulkModal = () => {
     setIsBulkModalOpen(false);
     setBulkFile(null);
-    setBulkIntervalMinutes(2);
+    setBulkIntervalSeconds(5);
     setBulkError('');
     setBulkResult(null);
   };
@@ -1283,25 +1283,27 @@ const AgentList = () => {
               {!bulkResult && bulkFile && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Set Interval (Minutes)
+                    Set Interval (Seconds)
                   </label>
                   <input
                     type="number"
                     min="1"
                     step="1"
-                    value={bulkIntervalMinutes}
-                    onChange={(e) => {
-                      const value = Number.parseInt(e.target.value, 10);
-                      if (Number.isNaN(value)) {
-                        setBulkIntervalMinutes('');
-                        return;
-                      }
-                      setBulkIntervalMinutes(Math.max(1, value));
-                    }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                    value={bulkIntervalSeconds}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '') {
+                        setBulkIntervalSeconds('');
+                      } else {
+                        const num = parseInt(val, 10);
+                        setBulkIntervalSeconds(isNaN(num) ? 1 : Math.max(1, num));
+                      }
+                    }}
                   />
-                  <p className="text-xs text-gray-500 mt-2">
-                    Default is 2 minutes. Each next email will be sent after this interval.
+                  <p className="text-xs text-slate-500 mt-2 flex items-center gap-1.5">
+                    <Clock size={12} />
+                    Default is 5 seconds. Each next email will be sent after this interval.
                   </p>
                 </div>
               )}
@@ -1409,8 +1411,8 @@ const AgentList = () => {
 
                 <div className="text-xs text-gray-600">
                   <p><span className="font-semibold">Status:</span> {bulkProgressData.status}</p>
-                  {bulkProgressData.intervalMinutes && (
-                    <p><span className="font-semibold">Interval:</span> {bulkProgressData.intervalMinutes} minute(s)</p>
+                  {bulkProgressData.intervalSeconds && (
+                    <p><span className="font-semibold">Interval:</span> {bulkProgressData.intervalSeconds} second(s)</p>
                   )}
                 </div>
 
