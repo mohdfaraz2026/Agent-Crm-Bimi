@@ -840,6 +840,137 @@ class CounsellorController {
       return ResponseHandler.serverError(res, 'Failed to upload documents', error);
     }
   }
+  /**
+   * Assign departments to counsellor
+   * POST /api/counsellors/:id/assign-departments
+   */
+  static async assignDepartments(req, res) {
+    try {
+      const { id } = req.params;
+      const { departmentIds } = req.body;
+
+      if (!Array.isArray(departmentIds)) {
+        return ResponseHandler.badRequest(res, 'departmentIds must be an array');
+      }
+
+      const counsellor = await Counsellor.findByIdAndUpdate(
+        id,
+        { assignedDepartments: departmentIds },
+        { new: true }
+      ).populate('assignedDepartments', 'name');
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_departments' }, { departmentIds }, req);
+
+      return ResponseHandler.success(res, 'Departments assigned successfully', { counsellor });
+    } catch (error) {
+      logger.error('Assign departments error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign departments', error);
+    }
+  }
+
+  /**
+   * Assign agents to counsellor
+   * POST /api/counsellors/:id/assign-agents
+   */
+  static async assignAgents(req, res) {
+    try {
+      const { id } = req.params;
+      const { agentIds } = req.body;
+
+      if (!Array.isArray(agentIds)) {
+        return ResponseHandler.badRequest(res, 'agentIds must be an array');
+      }
+
+      const counsellor = await Counsellor.findByIdAndUpdate(
+        id,
+        { assignedAgents: agentIds },
+        { new: true }
+      ).populate({
+        path: 'assignedAgents',
+        select: 'firstName lastName email uniqueId phone countryCode country state city source',
+        populate: { path: 'source', select: 'name' }
+      });
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_agents' }, { agentIds }, req);
+
+      return ResponseHandler.success(res, 'Agents assigned successfully', { counsellor });
+    } catch (error) {
+      logger.error('Assign agents error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign agents', error);
+    }
+  }
+
+  /**
+
+   * Assign cities to counsellor (for future agents auto-assignment)
+   * POST /api/counsellors/:id/assign-cities
+   */
+  static async assignCities(req, res) {
+    try {
+      const { id } = req.params;
+      const { cities } = req.body; // array of "Country|State|City" strings
+
+      if (!Array.isArray(cities)) {
+        return ResponseHandler.badRequest(res, 'cities must be an array');
+      }
+
+      const counsellor = await Counsellor.findByIdAndUpdate(
+        id,
+        { assignedCities: cities },
+        { new: true }
+      );
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_cities' }, { cities }, req);
+
+      return ResponseHandler.success(res, 'Cities assigned successfully', { counsellor });
+    } catch (error) {
+      logger.error('Assign cities error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign cities', error);
+    }
+  }
+
+  /**
+   * Get counsellor assignments
+   * GET /api/counsellors/:id/assignments
+   */
+  static async getAssignments(req, res) {
+    try {
+      const { id } = req.params;
+
+      const counsellor = await Counsellor.findById(id)
+        .populate('assignedDepartments', 'name order')
+        .populate({
+          path: 'assignedAgents',
+          select: 'firstName lastName email uniqueId phone countryCode country state city source',
+          populate: { path: 'source', select: 'name' }
+        });
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      return ResponseHandler.success(res, 'Assignments retrieved successfully', {
+        assignedDepartments: counsellor.assignedDepartments || [],
+        assignedAgents: counsellor.assignedAgents || [],
+        assignedCities: counsellor.assignedCities || []
+      });
+    } catch (error) {
+      logger.error('Get assignments error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get assignments', error);
+    }
+  }
 }
 
 module.exports = CounsellorController;

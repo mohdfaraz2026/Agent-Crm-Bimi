@@ -207,4 +207,53 @@ router.patch(
   CounsellorController.toggleLoginPermission
 );
 
+/**
+ * @route   POST /api/counsellors/:id/assign-departments
+ * @desc    Assign departments to counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/assign-departments',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.assignDepartments
+);
+
+/**
+ * @route   POST /api/counsellors/:id/assign-agents
+ * @desc    Assign agents to counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/assign-agents',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.assignAgents
+);
+
+/**
+ * @route   POST /api/counsellors/:id/assign-cities
+ * @desc    Assign cities to counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/assign-cities',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.assignCities
+);
+
+
+/**
+ * @route   GET /api/counsellors/:id/assignments
+ * @desc    Get counsellor assignments
+ * @access  Private (Admin, Super Admin)
+ */
+router.get(
+  '/:id/assignments',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.getAssignments
+);
+
 module.exports = router;

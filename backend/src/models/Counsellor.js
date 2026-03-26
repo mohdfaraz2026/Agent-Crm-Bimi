@@ -89,6 +89,21 @@ const counsellorSchema = new mongoose.Schema({
   passwordResetToken: String,
   passwordResetExpires: Date,
 
+  // Assignments
+  assignedDepartments: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ApplicationDepartment'
+  }],
+  assignedAgents: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Agent'
+  }],
+  assignedCities: [{
+    type: String, // format: "Country|State|City"
+    trim: true
+  }],
+
+
   // Stats (denormalized)
   stats: {
     totalStudents: { type: Number, default: 0 },

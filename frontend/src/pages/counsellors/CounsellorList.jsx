@@ -265,7 +265,7 @@ const CounsellorList = () => {
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Counsellor Profile</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
-
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Assign</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                 </tr>
                             </thead>
@@ -321,6 +321,16 @@ const CounsellorList = () => {
                                                 title={counsellor.canLogin === false ? "Enable Login Access" : "Disable Login Access"}
                                             >
                                                 {counsellor.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
+                                            </button>
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                                            <button
+                                                onClick={() => navigate(`/counsellors/assign/${counsellor._id}`)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 text-violet-600 hover:bg-violet-100 rounded-lg transition-all border border-violet-100 cursor-pointer shadow-sm group"
+                                                title="Assign Department/Agent"
+                                            >
+                                                <Settings size={14} className="group-hover:rotate-45 transition-transform" />
+                                                <span className="text-xs font-bold whitespace-nowrap">Assign</span>
                                             </button>
                                         </td>
 

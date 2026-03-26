@@ -65,6 +65,7 @@ import AgentMyEvents from "./pages/agent/MyEvents";
 import CounsellorList from "./pages/counsellors/CounsellorList";
 import CounsellorDetailView from "./pages/counsellors/CounsellorDetailView";
 import AdminCreateCounsellor from "./pages/counsellors/AdminCreateCounsellor";
+import CounsellorAssignment from "./pages/counsellors/CounsellorAssignment";
 
 // University Pages
 import UniversityList from "./pages/universities/UniversityList";
@@ -549,6 +550,15 @@ function AppContent() {
           }
         />
 
+
+        <Route
+          path="counsellors/assign/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CounsellorAssignment />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Universities */}
         <Route
