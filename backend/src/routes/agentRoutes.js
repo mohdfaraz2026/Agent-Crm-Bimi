@@ -114,8 +114,9 @@ router.post(
     body('lastName').trim().notEmpty().withMessage('Last Name is required'),
     body('email').isEmail().withMessage('Valid email is required'),
     body('companyName').trim().notEmpty().withMessage('Company name is required'),
+    body('source').notEmpty().withMessage('Agent source is required').isMongoId().withMessage('Valid agent source is required'),
     body('registrationNumber').trim().notEmpty().withMessage('Company Registration Number is required'),
-    body('website').trim().notEmpty().withMessage('Website is required'),
+    body('website').optional({ checkFalsy: true }).isURL().withMessage('Website must be a valid URL'),
   ],
   validateRequest,
   AgentController.createAgent

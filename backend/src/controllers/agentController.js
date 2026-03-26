@@ -1,4 +1,4 @@
-const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail } = require('../models');
+const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail, AgentSource } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
@@ -69,6 +69,7 @@ class AgentController {
 
       const agents = await Agent.find(query)
         .select('-password')
+        .populate('source', 'name')
         .limit(parseInt(limit))
         .skip(skip)
         .sort({ createdAt: -1 });
@@ -205,7 +206,8 @@ class AgentController {
 
       const agent = await Agent.findById(id)
         .select('-password')
-        .populate('approvedBy', 'id name email');
+        .populate('approvedBy', 'id name email')
+        .populate('source', 'name');
 
       if (!agent) {
         return ResponseHandler.notFound(res, 'Agent not found');
@@ -294,7 +296,7 @@ class AgentController {
     try {
       const {
         firstName, lastName, email, phone, company_name, companyName,
-        countryCode, alternatePhone, alternateCountryCode
+        countryCode, alternatePhone, alternateCountryCode, source
       } = req.body;
 
       const finalCompanyName = company_name || companyName;
@@ -332,7 +334,8 @@ class AgentController {
         status: 'active',
         approvalStatus: 'approved',
         approvedAt: new Date(),
-        approvedBy: req.userId
+        approvedBy: req.userId,
+        source
       };
 
       const agent = await Agent.create(agentData);
@@ -390,7 +393,7 @@ class AgentController {
         'servicesOffered', 'currentStudents', 'teamSize', 'annualRevenue',
         'partnershipType', 'expectedStudents', 'marketingBudget',
         'whyPartner', 'references', 'additionalInfo', 'documents',
-        'accessibleCountries', 'accessibleUniversities'
+        'accessibleCountries', 'accessibleUniversities', 'source'
       ];
 
       // Map snake_case fields to camelCase
@@ -430,7 +433,8 @@ class AgentController {
         additional_info: 'additionalInfo',
         documents: 'documents',
         accessible_countries: 'accessibleCountries',
-        accessible_universities: 'accessibleUniversities'
+        accessible_universities: 'accessibleUniversities',
+        source: 'source'
       };
 
       const updates = {};
@@ -1048,17 +1052,21 @@ class AgentController {
       
       const countryNames = allCountries.map(c => c.name).sort();
       const allPhoneCodes = [...new Set(allCountries.flatMap(c => c.phone))].sort((a,b) => a-b).map(code => `+${code}`);
+      const allAgentSources = await AgentSource.find({}).sort({ order: 1, createdAt: -1 }).lean();
+      const sourceNames = allAgentSources.map((source) => String(source?.name || '').trim()).filter(Boolean);
 
       dropDownSheet.getColumn(2).values = countryNames;
       dropDownSheet.getColumn(3).values = allPhoneCodes;
+      dropDownSheet.getColumn(5).values = sourceNames;
 
       const headers = [
-        'First Name *', 'Last Name *', 'Email Address *', 'Legal Company Name *', 
+        'Source *',
+        'First Name *', 'Last Name *', 'Email Address *', 'Legal Company Name *',
         'Country *', 'State *', 'City *', 'PIN Code *', 'Country Code *', 'Phone Number *',
-        'Alternate Country Code', 'Alternate Phone Optional', 
-        'Highest Qualification', 'Designation', 'Years of Experience', 
+        'Alternate Country Code', 'Alternate Phone Optional',
+        'Highest Qualification', 'Designation', 'Years of Experience',
         'Company Type', 'Registration Number', 'Year Established', 'Company Website',
-        'Office Address', 
+        'Office Address',
         'Student Base', 'Team Size', 'Annual Revenue',
         'Partnership Type', 'Students Target/Year', 'Annual Marketing Budget', 'Any Additional Info', 'Why partner with us?', 'Professional References'
       ];
@@ -1082,6 +1090,7 @@ class AgentController {
       });
 
       const sampleRow = [
+        sourceNames[0] || '',
         'Harsh', 'Saini', 'harsh@gmail.com', 'Unibridgecrm', 
         'India', 'Uttar Pradesh', 'Saharanpur', 247231, '+91', '9999999999',
         '', '', 
@@ -1094,48 +1103,102 @@ class AgentController {
 
       worksheet.addRow(sampleRow);
 
-      const countryCol = 5;
-      const stateCol = 6;
-      const countryCodeCol = 9;
-      const altCountryCodeCol = 11;
-      const experienceCol = 15;
-      const companyTypeCol = 16;
-      const studentBaseCol = 21;
-      const teamSizeCol = 22;
-      const annualRevenueCol = 23;
-      const partnershipTypeCol = 24;
-      const studentsTargetCol = 25;
-      const marketingBudgetCol = 26;
+      const sourceCol = 1;
+      const countryCol = 6;
+      const stateCol = 7;
+      const countryCodeCol = 10;
+      const altCountryCodeCol = 12;
+      const experienceCol = 16;
+      const companyTypeCol = 17;
+      const studentBaseCol = 22;
+      const teamSizeCol = 23;
+      const annualRevenueCol = 24;
+      const partnershipTypeCol = 25;
+      const studentsTargetCol = 26;
+      const marketingBudgetCol = 27;
 
       const cLen = Math.max(countryNames.length, 1);
       const pLen = Math.max(allPhoneCodes.length, 1);
       const sLen = Math.max(states.length, 1);
+      const sourceLen = Math.max(sourceNames.length, 1);
+      const buildListValidation = (formulae, errorMessage) => ({
+        type: 'list',
+        allowBlank: true,
+        formulae,
+        showInputMessage: true,
+        promptTitle: 'Choose from dropdown',
+        prompt: 'Start typing, then press Alt+Down (or click arrow) to pick a suggested value.',
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Invalid value',
+        error: errorMessage
+      });
 
       for (let i = 2; i <= 500; i++) {
+         worksheet.getCell(i, sourceCol).dataValidation = buildListValidation(
+           [`DropdownData!$E$1:$E$${sourceLen}`],
+           'Please select a source from the dropdown list.'
+         );
          // Country & Phone dropdowns
-         worksheet.getCell(i, countryCol).dataValidation = { type: 'list', allowBlank: true, formulae: [`DropdownData!$B$1:$B$${cLen}`] };
-         worksheet.getCell(i, countryCodeCol).dataValidation = { type: 'list', allowBlank: true, formulae: [`DropdownData!$C$1:$C$${pLen}`] };
-         worksheet.getCell(i, altCountryCodeCol).dataValidation = { type: 'list', allowBlank: true, formulae: [`DropdownData!$C$1:$C$${pLen}`] };
+         worksheet.getCell(i, countryCol).dataValidation = buildListValidation(
+           [`DropdownData!$B$1:$B$${cLen}`],
+           'Please select a country from the dropdown list.'
+         );
+         worksheet.getCell(i, countryCodeCol).dataValidation = buildListValidation(
+           [`DropdownData!$C$1:$C$${pLen}`],
+           'Please select a country code from the dropdown list.'
+         );
+         worksheet.getCell(i, altCountryCodeCol).dataValidation = buildListValidation(
+           [`DropdownData!$C$1:$C$${pLen}`],
+           'Please select an alternate country code from the dropdown list.'
+         );
          
          // State is dependent. We use a formula that returns the state list if India, or a single empty cell D1 otherwise.
          worksheet.getCell(i, stateCol).dataValidation = { 
            type: 'list', 
            allowBlank: true, 
-           formulae: [`IF(E${i}="India", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           formulae: [`IF(LOWER(F${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           showInputMessage: true,
+           promptTitle: 'State hint',
+           prompt: 'If Country is India, choose State from dropdown. For other countries, you can type manually.',
            showErrorMessage: false,
            errorTitle: 'State not in list',
            error: 'For India, please use the dropdown. For other countries, you may type the state manually.'
          };
 
-         worksheet.getCell(i, experienceCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"1-2 years,3-5 years,6-10 years,11-15 years,15+ years"'] };
-         worksheet.getCell(i, companyTypeCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Private Limited,Public Limited,Partnership,Proprietorship,LLP,NGO / Trust"'] };
+         worksheet.getCell(i, experienceCol).dataValidation = buildListValidation(
+           ['"1-2 years,3-5 years,6-10 years,11-15 years,15+ years"'],
+           'Please select Years of Experience from dropdown.'
+         );
+         worksheet.getCell(i, companyTypeCol).dataValidation = buildListValidation(
+           ['"Private Limited,Public Limited,Partnership,Proprietorship,LLP,NGO / Trust"'],
+           'Please select Company Type from dropdown.'
+         );
          
-         worksheet.getCell(i, studentBaseCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"1-50 students,51-100 students,101-250 students,251-500 students,500+ students"'] };
-         worksheet.getCell(i, teamSizeCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"1-5 members,6-10 members,11-25 members,26-50 members,50+ members"'] };
-         worksheet.getCell(i, annualRevenueCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Under 10 Lakhs,10-25 Lakhs,25-50 Lakhs,50 Lakhs - 1 Crore,1-5 Crores,5+ Crores"'] };
-         worksheet.getCell(i, partnershipTypeCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Authorized Representative,Regional Partner,Referral Partner,Franchise Partner"'] };
-         worksheet.getCell(i, studentsTargetCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"10-25 students,26-50 students,51-100 students,100+ students"'] };
-         worksheet.getCell(i, marketingBudgetCol).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Under 1 Lakh,1-5 Lakhs,5-10 Lakhs,10+ Lakhs"'] };
+         worksheet.getCell(i, studentBaseCol).dataValidation = buildListValidation(
+           ['"1-50 students,51-100 students,101-250 students,251-500 students,500+ students"'],
+           'Please select Student Base from dropdown.'
+         );
+         worksheet.getCell(i, teamSizeCol).dataValidation = buildListValidation(
+           ['"1-5 members,6-10 members,11-25 members,26-50 members,50+ members"'],
+           'Please select Team Size from dropdown.'
+         );
+         worksheet.getCell(i, annualRevenueCol).dataValidation = buildListValidation(
+           ['"Under 10 Lakhs,10-25 Lakhs,25-50 Lakhs,50 Lakhs - 1 Crore,1-5 Crores,5+ Crores"'],
+           'Please select Annual Revenue from dropdown.'
+         );
+         worksheet.getCell(i, partnershipTypeCol).dataValidation = buildListValidation(
+           ['"Authorized Representative,Regional Partner,Referral Partner,Franchise Partner"'],
+           'Please select Partnership Type from dropdown.'
+         );
+         worksheet.getCell(i, studentsTargetCol).dataValidation = buildListValidation(
+           ['"10-25 students,26-50 students,51-100 students,100+ students"'],
+           'Please select Students Target/Year from dropdown.'
+         );
+         worksheet.getCell(i, marketingBudgetCol).dataValidation = buildListValidation(
+           ['"Under 1 Lakh,1-5 Lakhs,5-10 Lakhs,10+ Lakhs"'],
+           'Please select Annual Marketing Budget from dropdown.'
+         );
       }
 
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -1180,11 +1243,22 @@ class AgentController {
       const validRows = [];
       const invalidRows = [];
       const seenEmails = new Set();
+      const sourceList = await AgentSource.find({}).select('_id name').lean();
+      const sourceMapByName = new Map();
+      const sourceMapById = new Map();
+      sourceList.forEach((source) => {
+        const sourceId = String(source?._id || '').trim();
+        const sourceName = String(source?.name || '').trim();
+        if (sourceId) sourceMapById.set(sourceId, sourceId);
+        if (sourceName) sourceMapByName.set(sourceName.toLowerCase(), sourceId);
+      });
 
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         const rowNum = i + 2; // +1 for 0-index, +1 for header
 
+        const rawSource = String(row['Source *'] || row['Source'] || row['source'] || '').trim();
+        const sourceId = sourceMapById.get(rawSource) || sourceMapByName.get(rawSource.toLowerCase()) || '';
         const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
         const lastName  = String(row['Last Name *']  || row['Last Name']  || row['lastName']  || '').trim();
         const email     = String(row['Email Address *'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
@@ -1197,8 +1271,13 @@ class AgentController {
         const phone     = String(row['Phone Number *'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
 
         // Required field check
-        if (!firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
-          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Name, Email, Company, Country, State, City, PIN, Phone)' });
+        if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
+          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Name, Email, Company, Country, State, City, PIN, Phone)' });
+          continue;
+        }
+
+        if (!sourceId) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid source "${rawSource}". Please use a value from template dropdown.` });
           continue;
         }
 
@@ -1249,6 +1328,7 @@ class AgentController {
             whyPartner: String(row['Why partner with us?'] || '').trim(),
             references: String(row['Professional References'] || '').trim(),
             additionalInfo: String(row['Any Additional Info'] || '').trim(),
+            source: sourceId,
             canLogin: true,
             status: 'active',
             approvalStatus: 'approved',

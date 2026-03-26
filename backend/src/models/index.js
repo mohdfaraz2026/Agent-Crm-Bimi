@@ -29,6 +29,7 @@ const EduProgram = require('./EduProgram');
 const Stage = require('./Stage');
 const SubStage = require('./SubStage');
 const ApplicationDepartment = require('./ApplicationDepartment');
+const AgentSource = require('./AgentSource');
 const CustomUniversity = require('./CustomUniversity');
 const CustomCourseCategory = require('./CustomCourseCategory');
 const CustomCourseSpecialization = require('./CustomCourseSpecialization');
@@ -79,6 +80,7 @@ module.exports = {
   Stage,
   SubStage,
   ApplicationDepartment,
+  AgentSource,
   CustomUniversity, 
   CustomCourseCategory,
   CustomCourseSpecialization,

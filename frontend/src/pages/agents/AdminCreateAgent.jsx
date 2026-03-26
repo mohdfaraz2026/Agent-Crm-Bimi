@@ -8,6 +8,7 @@ import PageHeader from '../../components/layout/PageHeader';
 import { useToast } from '../../components/ui/toast';
 import agentService from '../../services/agentService';
 import apiClient from '../../services/apiClient';
+import { agentSourceService } from '../../services/agentSourceService';
 import { validateAgentStep, validateAgentFile } from '../../utils/validation/agent/agentValidation';
 
 const AdminCreateAgent = () => {
@@ -23,6 +24,7 @@ const AdminCreateAgent = () => {
         alternatePhone: '',
         alternateCountryCode: '+91',
         companyName: '',
+        source: '',
         companyType: '',
         registrationNumber: '',
         establishedYear: '',
@@ -67,6 +69,8 @@ const AdminCreateAgent = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [countries, setCountries] = useState([]);
     const [isLoadingCountries, setIsLoadingCountries] = useState(false);
+    const [agentSources, setAgentSources] = useState([]);
+    const [isLoadingSources, setIsLoadingSources] = useState(false);
 
     useEffect(() => {
         const fetchCountries = async () => {
@@ -82,7 +86,23 @@ const AdminCreateAgent = () => {
                 setIsLoadingCountries(false);
             }
         };
+
+        const fetchAgentSources = async () => {
+            setIsLoadingSources(true);
+            try {
+                const response = await agentSourceService.getAllAgentSources();
+                if (response?.success) {
+                    setAgentSources(response.data || []);
+                }
+            } catch (error) {
+                console.error("Failed to fetch agent sources:", error);
+            } finally {
+                setIsLoadingSources(false);
+            }
+        };
+
         fetchCountries();
+        fetchAgentSources();
     }, []);
 
     const totalSteps = 6;
@@ -151,7 +171,7 @@ const AdminCreateAgent = () => {
             case 1:
                 return formData.firstName && formData.lastName && formData.email &&
                     formData.phone && formData.designation &&
-                    formData.experience;
+                    formData.experience && formData.source;
             case 2:
                 const currentYear = new Date().getFullYear();
                 const year = parseInt(formData.establishedYear);
@@ -315,7 +335,7 @@ const AdminCreateAgent = () => {
                         {/* Connecting Line */}
                         <div className="absolute top-1/2 left-0 w-full h-0.5 bg-gray-100 -translate-y-1/2 z-0" />
                         <div
-                            className="absolute top-1/2 left-0 h-0.5 bg-emerald-500 -translate-y-1/2 z-0 transition-all duration-500"
+                            className="absolute top-1/2 left-0 h-0.5 bg-indigo-500 -translate-y-1/2 z-0 transition-all duration-500"
                             style={{ width: `${((currentStep - 1) / (totalSteps - 1)) * 100}%` }}
                         />
 
@@ -323,12 +343,12 @@ const AdminCreateAgent = () => {
                             const StepIcon = step.icon;
                             return (
                                 <div key={step.id} className="relative z-10 flex flex-col items-center">
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${currentStep === step.id ? 'bg-emerald-600 border-emerald-600 text-white shadow-lg' :
-                                        currentStep > step.id ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-gray-200 text-gray-400'
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${currentStep === step.id ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg' :
+                                        currentStep > step.id ? 'bg-indigo-500 border-indigo-500 text-white' : 'bg-white border-gray-200 text-gray-400'
                                         }`}>
                                         {currentStep > step.id ? <CheckCircle2 size={20} /> : <StepIcon size={18} />}
                                     </div>
-                                    <span className={`absolute -bottom-6 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${currentStep === step.id ? 'text-emerald-600' : 'text-gray-400'
+                                    <span className={`absolute -bottom-6 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${currentStep === step.id ? 'text-indigo-600' : 'text-gray-400'
                                         }`}>
                                         {step.title}
                                     </span>
@@ -349,17 +369,58 @@ const AdminCreateAgent = () => {
                                     <p className="text-sm text-gray-500">Provide agent's official contact details.</p>
                                 </div>
 
+                                <div className="rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-white to-indigo-50/40 p-4 md:p-5">
+                                    <div className="flex items-start justify-between gap-3 mb-3">
+                                        <div>
+                                            <h3 className="text-sm font-bold text-indigo-800">Agent Source</h3>
+                                            <p className="text-xs text-gray-600 mt-0.5">Select where this lead originated from before filling details.</p>
+                                        </div>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+                                            Required
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 items-start">
+                                        <div className="md:col-span-2">
+                                            <label className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Add Source</label>
+                                            <select
+                                                value={formData.source}
+                                                onChange={(e) => handleInputChange('source', e.target.value)}
+                                                className={`mt-1.5 w-full px-4 py-3 bg-white border ${errors.source ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}
+                                                disabled={isLoadingSources}
+                                            >
+                                                <option value="">{isLoadingSources ? 'Loading sources...' : 'Select Source'}</option>
+                                                {agentSources.map((source) => (
+                                                    <option key={source._id} value={source._id}>
+                                                        {source.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {errors.source && <p className="text-red-500 text-xs mt-1">{errors.source}</p>}
+                                        </div>
+
+                                        <div className="hidden md:block md:pt-6">
+                                            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1">Selected Source</p>
+                                                <p className="text-sm font-semibold text-gray-800 truncate">
+                                                    {agentSources.find((item) => item._id === formData.source)?.name || "Not selected"}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">First Name *</label>
                                         <input type="text" value={formData.firstName} onChange={(e) => handleInputChange('firstName', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="John" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="John" />
                                         {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Last Name *</label>
                                         <input type="text" value={formData.lastName} onChange={(e) => handleInputChange('lastName', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="Doe" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Doe" />
                                         {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
                                     </div>
                                 </div>
@@ -368,7 +429,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Email Address *</label>
                                         <input type="email" value={formData.email} onChange={(e) => handleInputChange('email', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.email ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="john@example.com" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.email ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="john@example.com" />
                                         {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                                     </div>
                                     <div className="space-y-1.5">
@@ -387,13 +448,19 @@ const AdminCreateAgent = () => {
                                                 {countries.length === 0 && <option value="+91">IN (+91)</option>}
                                             </select>
                                             <input type="tel" value={formData.phone} onChange={(e) => handleInputChange('phone', e.target.value)}
-                                                className={`flex-1 px-4 py-3 bg-white border ${errors.phone ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="00000 00000" />
+                                                className={`flex-1 px-4 py-3 bg-white border ${errors.phone ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="00000 00000" />
                                         </div>
                                         {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700">Highest Qualification</label>
+                                        <input type="text" value={formData.qualification} onChange={(e) => handleInputChange('qualification', e.target.value)}
+                                            className={`w-full px-4 py-3 bg-white border ${errors.qualification ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="e.g. MBA, B.Tech" />
+                                        {errors.qualification && <p className="text-red-500 text-xs mt-1">{errors.qualification}</p>}
+                                    </div>
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Alternate Phone</label>
                                         <div className="flex gap-2">
@@ -410,14 +477,8 @@ const AdminCreateAgent = () => {
                                                 {countries.length === 0 && <option value="+91">IN (+91)</option>}
                                             </select>
                                             <input type="tel" value={formData.alternatePhone} onChange={(e) => handleInputChange('alternatePhone', e.target.value)}
-                                                className="flex-1 px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all" placeholder="Optional" />
+                                                className="flex-1 px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all" placeholder="Optional" />
                                         </div>
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Highest Qualification</label>
-                                        <input type="text" value={formData.qualification} onChange={(e) => handleInputChange('qualification', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.qualification ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="e.g. MBA, B.Tech" />
-                                        {errors.qualification && <p className="text-red-500 text-xs mt-1">{errors.qualification}</p>}
                                     </div>
                                 </div>
 
@@ -425,13 +486,13 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Designation *</label>
                                         <input type="text" value={formData.designation} onChange={(e) => handleInputChange('designation', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.designation ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="CEO / Manager" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.designation ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="CEO / Manager" />
                                         {errors.designation && <p className="text-red-500 text-xs mt-1">{errors.designation}</p>}
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Years of Experience *</label>
                                         <select value={formData.experience} onChange={(e) => handleInputChange('experience', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.experience ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none cursor-pointer`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.experience ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none cursor-pointer`}>
                                             <option value="">Select experience</option>
                                             <option value="1-2 years">1-2 years</option>
                                             <option value="3-5 years">3-5 years</option>
@@ -456,7 +517,7 @@ const AdminCreateAgent = () => {
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">Legal Company Name *</label>
                                     <input type="text" value={formData.companyName} onChange={(e) => handleInputChange('companyName', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.companyName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="Enter company name" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.companyName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Enter company name" />
                                     {errors.companyName && <p className="text-red-500 text-xs mt-1">{errors.companyName}</p>}
                                 </div>
 
@@ -464,7 +525,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Company Type *</label>
                                         <select value={formData.companyType} onChange={(e) => handleInputChange('companyType', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.companyType ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.companyType ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}>
                                             <option value="">Select type</option>
                                             <option value="Private Limited">Private Limited</option>
                                             <option value="Public Limited">Public Limited</option>
@@ -478,7 +539,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Registration Number *</label>
                                         <input type="text" value={formData.registrationNumber} onChange={(e) => handleInputChange('registrationNumber', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.registrationNumber ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="Regn. Id" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.registrationNumber ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Regn. Id" />
                                         {errors.registrationNumber && <p className="text-red-500 text-xs mt-1">{errors.registrationNumber}</p>}
                                     </div>
                                 </div>
@@ -487,13 +548,13 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Year Established *</label>
                                         <input type="number" value={formData.establishedYear} onChange={(e) => handleInputChange('establishedYear', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.establishedYear || (formData.establishedYear && (parseInt(formData.establishedYear) > new Date().getFullYear() || parseInt(formData.establishedYear) < 1900)) ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-emerald-500'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 text-gray-900 outline-none transition-all`} placeholder="e.g. 2018" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.establishedYear || (formData.establishedYear && (parseInt(formData.establishedYear) > new Date().getFullYear() || parseInt(formData.establishedYear) < 1900)) ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 text-gray-900 outline-none transition-all`} placeholder="e.g. 2018" />
                                         {errors.establishedYear && <p className="text-red-500 text-xs mt-1">{errors.establishedYear}</p>}
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Company Website</label>
                                         <input type="url" value={formData.website} onChange={(e) => handleInputChange('website', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.website ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all`} placeholder="https://www.example.com" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.website ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="https://www.example.com" />
                                         {errors.website && <p className="text-red-500 text-xs mt-1">{errors.website}</p>}
                                     </div>
                                 </div>
@@ -501,7 +562,7 @@ const AdminCreateAgent = () => {
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">Office Address *</label>
                                     <textarea rows={2} value={formData.address} onChange={(e) => handleInputChange('address', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.address ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none transition-all resize-none`} placeholder="Full business address" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.address ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all resize-none`} placeholder="Full business address" />
                                     {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
                                 </div>
 
@@ -509,13 +570,13 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">City *</label>
                                         <input type="text" value={formData.city} onChange={(e) => handleInputChange('city', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.city ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none`} placeholder="City" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.city ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`} placeholder="City" />
                                         {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">State *</label>
                                         <select value={formData.state} onChange={(e) => handleInputChange('state', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.state ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.state ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}>
                                             <option value="">Select State</option>
                                             {states.map(s => <option key={s} value={s}>{s}</option>)}
                                         </select>
@@ -524,7 +585,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">PIN Code *</label>
                                         <input type="text" value={formData.pincode} onChange={(e) => handleInputChange('pincode', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none`} placeholder="6-digit PIN" />
+                                            className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`} placeholder="6-digit PIN" />
                                         {errors.pincode && <p className="text-red-500 text-xs mt-1">{errors.pincode}</p>}
                                     </div>
                                 </div>
@@ -536,7 +597,7 @@ const AdminCreateAgent = () => {
                                             type="text"
                                             value={formData.latitude}
                                             onChange={(e) => handleInputChange('latitude', e.target.value)}
-                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none"
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none"
                                             placeholder="e.g. 28.6139"
                                         />
                                     </div>
@@ -546,7 +607,7 @@ const AdminCreateAgent = () => {
                                             type="text"
                                             value={formData.longitude}
                                             onChange={(e) => handleInputChange('longitude', e.target.value)}
-                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none"
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none"
                                             placeholder="e.g. 77.2090"
                                         />
                                     </div>
@@ -566,12 +627,12 @@ const AdminCreateAgent = () => {
                                     <label className="text-sm font-semibold text-gray-700">Areas of Specialization *</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                         {specializationOptions.map(opt => (
-                                            <label key={opt} className={`flex items-center p-2.5 rounded-lg border transition-all cursor-pointer ${formData.specialization.includes(opt) ? 'bg-emerald-50 border-emerald-400' : 'bg-gray-50 border-gray-200 hover:border-gray-300'} ${errors.specialization ? 'border-red-200' : ''}`}>
+                                            <label key={opt} className={`flex items-center p-2.5 rounded-lg border transition-all cursor-pointer ${formData.specialization.includes(opt) ? 'bg-indigo-50 border-indigo-400' : 'bg-gray-50 border-gray-200 hover:border-gray-300'} ${errors.specialization ? 'border-red-200' : ''}`}>
                                                 <input type="checkbox" checked={formData.specialization.includes(opt)} onChange={(e) => handleArrayChange('specialization', opt, e.target.checked)} className="hidden" />
-                                                <div className={`w-4 h-4 rounded border flex items-center justify-center mr-2.5 ${formData.specialization.includes(opt) ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-gray-300'}`}>
+                                                <div className={`w-4 h-4 rounded border flex items-center justify-center mr-2.5 ${formData.specialization.includes(opt) ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-300'}`}>
                                                     {formData.specialization.includes(opt) && <CheckCircle2 size={12} />}
                                                 </div>
-                                                <span className={`text-[12px] font-medium ${formData.specialization.includes(opt) ? 'text-emerald-900' : 'text-gray-600'}`}>{opt}</span>
+                                                <span className={`text-[12px] font-medium ${formData.specialization.includes(opt) ? 'text-indigo-900' : 'text-gray-600'}`}>{opt}</span>
                                             </label>
                                         ))}
                                     </div>
@@ -582,12 +643,12 @@ const AdminCreateAgent = () => {
                                     <label className="text-sm font-semibold text-gray-700">Services Offered *</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                         {servicesOptions.map(opt => (
-                                            <label key={opt} className={`flex items-center p-2.5 rounded-lg border transition-all cursor-pointer ${formData.servicesOffered.includes(opt) ? 'bg-emerald-50 border-emerald-400' : 'bg-gray-50 border-gray-200 hover:border-gray-300'} ${errors.servicesOffered ? 'border-red-200' : ''}`}>
+                                            <label key={opt} className={`flex items-center p-2.5 rounded-lg border transition-all cursor-pointer ${formData.servicesOffered.includes(opt) ? 'bg-indigo-50 border-indigo-400' : 'bg-gray-50 border-gray-200 hover:border-gray-300'} ${errors.servicesOffered ? 'border-red-200' : ''}`}>
                                                 <input type="checkbox" checked={formData.servicesOffered.includes(opt)} onChange={(e) => handleArrayChange('servicesOffered', opt, e.target.checked)} className="hidden" />
-                                                <div className={`w-4 h-4 rounded border flex items-center justify-center mr-2.5 ${formData.servicesOffered.includes(opt) ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-gray-300'}`}>
+                                                <div className={`w-4 h-4 rounded border flex items-center justify-center mr-2.5 ${formData.servicesOffered.includes(opt) ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-300'}`}>
                                                     {formData.servicesOffered.includes(opt) && <CheckCircle2 size={12} />}
                                                 </div>
-                                                <span className={`text-[12px] font-medium ${formData.servicesOffered.includes(opt) ? 'text-emerald-900' : 'text-gray-600'}`}>{opt}</span>
+                                                <span className={`text-[12px] font-medium ${formData.servicesOffered.includes(opt) ? 'text-indigo-900' : 'text-gray-600'}`}>{opt}</span>
                                             </label>
                                         ))}
                                     </div>
@@ -598,7 +659,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Student Base *</label>
                                         <select value={formData.currentStudents} onChange={(e) => handleInputChange('currentStudents', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.currentStudents ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 text-sm`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.currentStudents ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 text-sm`}>
                                             <option value="">Select range</option>
                                             <option value="1-50">1-50 students</option>
                                             <option value="51-100">51-100 students</option>
@@ -611,7 +672,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Team Size *</label>
                                         <select value={formData.teamSize} onChange={(e) => handleInputChange('teamSize', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.teamSize ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 text-sm`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.teamSize ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 text-sm`}>
                                             <option value="">Select size</option>
                                             <option value="1-5">1-5 members</option>
                                             <option value="6-10">6-10 members</option>
@@ -624,7 +685,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Annual Revenue</label>
                                         <select value={formData.annualRevenue} onChange={(e) => handleInputChange('annualRevenue', e.target.value)}
-                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 text-sm">
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 text-sm">
                                             <option value="">Select range</option>
                                             <option value="Under 10 Lakhs">Under ₹10 Lakhs</option>
                                             <option value="10-25 Lakhs">₹10-25 Lakhs</option>
@@ -650,7 +711,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Partnership Type *</label>
                                         <select value={formData.partnershipType} onChange={(e) => handleInputChange('partnershipType', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.partnershipType ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.partnershipType ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900`}>
                                             <option value="">Select type</option>
                                             <option value="Authorized Representative">Authorized Representative</option>
                                             <option value="Regional Partner">Regional Partner</option>
@@ -662,7 +723,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Students Target/Year *</label>
                                         <select value={formData.expectedStudents} onChange={(e) => handleInputChange('expectedStudents', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.expectedStudents ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900`}>
+                                            className={`w-full px-4 py-3 bg-white border ${errors.expectedStudents ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900`}>
                                             <option value="">Select range</option>
                                             <option value="10-25">10-25 students</option>
                                             <option value="26-50">26-50 students</option>
@@ -677,7 +738,7 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Annual Marketing Budget</label>
                                         <select value={formData.marketingBudget} onChange={(e) => handleInputChange('marketingBudget', e.target.value)}
-                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900">
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900">
                                             <option value="">Select budget</option>
                                             <option value="Under 1 Lakh">Under ₹1 Lakh</option>
                                             <option value="1-5 Lakhs">₹1-5 Lakhs</option>
@@ -688,21 +749,21 @@ const AdminCreateAgent = () => {
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">Any Additional Info</label>
                                         <input type="text" value={formData.additionalInfo} onChange={(e) => handleInputChange('additionalInfo', e.target.value)}
-                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none" placeholder="Notes..." />
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none" placeholder="Notes..." />
                                     </div>
                                 </div>
 
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">Why partner with us? *</label>
                                     <textarea rows={3} value={formData.whyPartner} onChange={(e) => handleInputChange('whyPartner', e.target.value)}
-                                        className={`w-full px-4 py-3 bg-white border ${errors.whyPartner ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none resize-none`} placeholder="Briefly describe the motivation" />
+                                        className={`w-full px-4 py-3 bg-white border ${errors.whyPartner ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none resize-none`} placeholder="Briefly describe the motivation" />
                                     {errors.whyPartner && <p className="text-red-500 text-xs mt-1">{errors.whyPartner}</p>}
                                 </div>
 
                                 <div className="space-y-1.5">
                                     <label className="text-sm font-semibold text-gray-700">Professional References</label>
                                     <textarea rows={2} value={formData.references} onChange={(e) => handleInputChange('references', e.target.value)}
-                                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-gray-900 outline-none resize-none" placeholder="Ref contact details" />
+                                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none resize-none" placeholder="Ref contact details" />
                                 </div>
                             </div>
                         )}
@@ -735,10 +796,10 @@ const AdminCreateAgent = () => {
                                                     className="hidden"
                                                     id={doc.key}
                                                 />
-                                                <label htmlFor={doc.key} className={`flex items-center justify-center w-full px-4 py-8 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${formData.documents[doc.key] ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100' : 'bg-gray-50 border-gray-300 hover:bg-gray-100'
+                                                <label htmlFor={doc.key} className={`flex items-center justify-center w-full px-4 py-8 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${formData.documents[doc.key] ? 'bg-indigo-50 border-indigo-300 hover:bg-indigo-100' : 'bg-gray-50 border-gray-300 hover:bg-gray-100'
                                                     }`}>
                                                     <div className="text-center">
-                                                        <Upload className={`mx-auto h-8 w-8 mb-2 ${formData.documents[doc.key] ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                                        <Upload className={`mx-auto h-8 w-8 mb-2 ${formData.documents[doc.key] ? 'text-indigo-600' : 'text-gray-400'}`} />
                                                         <p className="text-sm text-gray-600 truncate max-w-[200px] mx-auto">
                                                             {formData.documents[doc.key] ? formData.documents[doc.key].name : `Click to upload ${doc.type.toUpperCase()}`}
                                                         </p>
@@ -790,6 +851,7 @@ const AdminCreateAgent = () => {
                                             <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Organization</h4>
                                             <p className="text-lg font-bold text-gray-900">{formData.companyName}</p>
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Company Type:</span> {formData.companyType}</p>
+                                            <p className="text-gray-600"><span className="font-medium text-gray-500">Source:</span> {agentSources.find((source) => source._id === formData.source)?.name || 'N/A'}</p>
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Partnership:</span> {formData.partnershipType}</p>
                                             <p className="text-gray-600 mt-2"><span className="font-medium text-gray-500">Location:</span> {formData.city}, {formData.state}</p>
                                             {(formData.latitude || formData.longitude) && (
@@ -804,7 +866,7 @@ const AdminCreateAgent = () => {
                                         <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Documents Uploaded</h4>
                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                                             {Object.entries(formData.documents).map(([key, file]) => (
-                                                <div key={key} className={`text-xs p-2 rounded ${file ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-400'}`}>
+                                                <div key={key} className={`text-xs p-2 rounded ${file ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-400'}`}>
                                                     {file ? '✓' : '○'} {key.replace(/([A-Z])/g, ' $1').trim()}
                                                 </div>
                                             ))}
@@ -812,10 +874,10 @@ const AdminCreateAgent = () => {
                                     </div>
                                 </div>
 
-                                <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-6 mb-8 flex items-center justify-between">
+                                <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-6 mb-8 flex items-center justify-between">
                                     <div className="flex items-center gap-3">
-                                        <div className="bg-emerald-100 p-2 rounded-lg">
-                                            <Mail className="text-emerald-600" size={20} />
+                                        <div className="bg-indigo-100 p-2 rounded-lg">
+                                            <Mail className="text-indigo-600" size={20} />
                                         </div>
                                         <div>
                                             <h3 className="font-semibold text-gray-900">Email Notification</h3>
@@ -829,7 +891,7 @@ const AdminCreateAgent = () => {
                                             onChange={(e) => setSendWelcomeEmail(e.target.checked)}
                                             className="sr-only peer"
                                         />
-                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
                                     </label>
                                 </div>
 
@@ -864,7 +926,7 @@ const AdminCreateAgent = () => {
                                     <button
                                         type="button"
                                         onClick={nextStep}
-                                        className="w-full sm:w-auto justify-center px-10 py-3 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg shadow-lg flex items-center gap-2"
+                                        className="w-full sm:w-auto justify-center px-10 py-3 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg shadow-lg flex items-center gap-2"
                                     >
                                         Save & Next <ArrowRight size={18} />
                                     </button>
@@ -875,7 +937,7 @@ const AdminCreateAgent = () => {
                                         disabled={isSubmitting}
                                         className={`w-full sm:w-auto justify-center px-12 py-3 rounded-lg text-white font-bold shadow-lg flex items-center gap-2 transition-all ${isSubmitting
                                             ? 'bg-gray-400 cursor-not-allowed'
-                                            : 'bg-green-600 hover:bg-green-700'
+                                            : 'bg-indigo-600 hover:bg-indigo-700'
                                             }`}
                                     >
                                         <Check size={18} />

@@ -1,1 +1,5 @@
 {"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-20 11:29:04"}
+{"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 15:26:31"}
+{"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 15:49:46"}
+{"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 15:54:21"}
+{"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 15:59:57"}

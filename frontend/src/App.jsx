@@ -43,6 +43,7 @@ import RolesList from "./pages/admin/RolesList";
 import RoleForm from "./pages/admin/RoleForm";
 import StagesManagement from "./pages/application-stages/StagesManagement";
 import DepartmentManagement from "./pages/application-stages/DepartmentManagement";
+import AgentSourceManagement from "./pages/application-stages/AgentSourceManagement";
 import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
 import UniversityTemplates from "./pages/mail/UniversityTemplates";
 import AuthorizationLetterTemplate from "./pages/admin/AuthorizationLetterTemplate";
@@ -855,6 +856,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <DepartmentManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/agent-sources"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentSourceManagement />
             </ProtectedRoute>
           }
         />

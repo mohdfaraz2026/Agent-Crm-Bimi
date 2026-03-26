@@ -213,6 +213,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/application-stages", label: "Stages" },
             ],
           },
+          { path: "/agent-sources", icon: FiUsers, label: "Agent Source" },
           {
             label: "Policies",
             icon: FiFileText,
@@ -364,6 +365,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/application-stages", label: "Stages" },
             ],
           },
+          { path: "/agent-sources", icon: FiUsers, label: "Agent Source" },
           // { path: "/roles-permissions", icon: FiShield, label: "Roles & Permissions" },
           {
             label: "Policies",

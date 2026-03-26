@@ -1,4 +1,4 @@
-const { Agent, Counsellor } = require('../models');
+const { Agent, Counsellor, AgentSource } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
@@ -8,6 +8,19 @@ const emailService = require('../services/emailService');
 // In-memory OTP storage for simplicity in public registration
 // For production, this should ideally be in Redis or a DB collection
 const otpStore = new Map();
+
+const getRegistrationSourceId = async () => {
+    let registrationSource = await AgentSource.findOne({ name: { $regex: /^Registration$/i } });
+    if (registrationSource) return registrationSource._id;
+
+    const maxOrderSource = await AgentSource.findOne().sort({ order: -1 });
+    registrationSource = await AgentSource.create({
+        name: 'Registration',
+        order: maxOrderSource ? maxOrderSource.order + 1 : 0
+    });
+
+    return registrationSource._id;
+};
 
 class InquiryController {
     /**
@@ -180,6 +193,7 @@ class InquiryController {
                 whyPartner,
                 references,
                 additionalInfo,
+                ...(role !== 'COUNSELLOR' ? { source: await getRegistrationSourceId() } : {}),
 
                 // Consent
                 termsAccepted,
