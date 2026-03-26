@@ -63,7 +63,6 @@ import AgentStaffList from "./pages/agent/AgentStaffList";
 import AgentMyEvents from "./pages/agent/MyEvents";
 import CounsellorList from "./pages/counsellors/CounsellorList";
 import CounsellorDetailView from "./pages/counsellors/CounsellorDetailView";
-import PendingCounsellors from "./pages/counsellors/PendingCounsellors";
 import AdminCreateCounsellor from "./pages/counsellors/AdminCreateCounsellor";
 
 // University Pages
@@ -541,14 +540,6 @@ function AppContent() {
           }
         />
         <Route
-          path="counsellors/pending"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
-              <PendingCounsellors />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="counsellors/create"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
@@ -729,7 +720,7 @@ function AppContent() {
           path="applications/department/:departmentId"
           element={
             <ProtectedRoute
-              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}
             >
               <AllApplicationsList />
             </ProtectedRoute>
@@ -778,7 +769,7 @@ function AppContent() {
         <Route
           path="payouts/pending"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.COUNSELLOR]}>
               <PendingPayout />
             </ProtectedRoute>
           }
@@ -786,7 +777,7 @@ function AppContent() {
         <Route
           path="payouts/paid"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.COUNSELLOR]}>
               <PaidPayout />
             </ProtectedRoute>
           }
@@ -806,7 +797,7 @@ function AppContent() {
         <Route
           path="agent/my-documents"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.COUNSELLOR]}>
               <MyDocuments />
             </ProtectedRoute>
           }
@@ -910,7 +901,7 @@ function AppContent() {
         <Route
           path="search-and-apply"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.STUDENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF, ROLES.STUDENT]}>
               <SearchAndApply />
             </ProtectedRoute>
           }
@@ -972,7 +963,7 @@ function AppContent() {
         <Route
           path="agent/team"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.COUNSELLOR]}>
               <AgentStaffList />
             </ProtectedRoute>
           }

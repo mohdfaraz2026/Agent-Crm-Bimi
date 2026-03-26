@@ -173,28 +173,27 @@ class StudentController {
           }
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        if (mine === 'true') {
-          const counsellorIdString = req.userId.toString();
+        const counsellorIdString = req.userId.toString();
 
-          query.$or = [
-            { referredBy: counsellorIdString }
-          ];
+        query.$or = [
+          { referredBy: counsellorIdString }
+        ];
 
-          try {
-            if (mongoose.isValidObjectId(counsellorIdString)) {
-              query.$or.push({ counsellorId: new mongoose.Types.ObjectId(counsellorIdString) });
-            }
-          } catch (e) {
-            console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
+        try {
+          if (mongoose.isValidObjectId(counsellorIdString)) {
+            const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
+            query.$or.push({ counsellorId: counsellorObjectId });
+            query.$or.push({ addedBy: counsellorObjectId });
           }
-
-          const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
-
-          if (counsellorDoc && counsellorDoc.uniqueId) {
-            query.$or.push({ referredBy: counsellorDoc.uniqueId });
-          }
+        } catch (e) {
+          console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
         }
-        // else: Admin-like access (show all students)
+
+        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
+
+        if (counsellorDoc && counsellorDoc.uniqueId) {
+          query.$or.push({ referredBy: counsellorDoc.uniqueId });
+        }
       }
 
       // Additional filters for location and recruitment partner

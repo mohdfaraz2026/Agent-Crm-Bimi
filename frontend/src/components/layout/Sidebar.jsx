@@ -113,6 +113,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
+          {
+            label: "Counsellors",
+            icon: FiUsers,
+            activePrefixes: ["/counsellors"],
+            subItems: [
+              { path: "/counsellors", label: "All Counsellors" },
+              { path: "/counsellors/create", label: "Add Counsellor" },
+            ],
+          },
           { path: "/events", icon: FiCalendar, label: "Event Management" },
           {
             label: "Mail Management",
@@ -251,6 +260,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+            ],
+          },
+          {
+            label: "Counsellors Management",
+            icon: FiUsers,
+            activePrefixes: ["/counsellors"],
+            subItems: [
+              { path: "/counsellors", label: "All Counsellors" },
+              { path: "/counsellors/create", label: "Add Counsellor" },
             ],
           },
           { path: "/events", icon: FiCalendar, label: "Event Management" },
@@ -436,13 +454,22 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         return [
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
+          { path: "/students?mine=true", icon: FiUserCheck, label: "My Students" },
           {
-            label: "Students Management",
-            icon: FiUsers,
-            activePrefixes: ["/students"],
+            label: "Applications",
+            icon: FiFileText,
+            activePrefixes: ["/applications"],
             subItems: [
-              { path: "/students", label: "All Students" },
-              { path: "/students?mine=true", label: "My Students" },
+              { path: "/applications", label: "All Applications" },
+              {
+                label: "Departments",
+                path: "#",
+                activePrefixes: ["/applications/department"],
+                subItems: departments.map(dept => ({
+                  path: `/applications/department/${dept._id}`,
+                  label: dept.name
+                }))
+              },
             ],
           },
           {
@@ -450,20 +477,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             icon: FiFileText,
             activePrefixes: ["/applied-students", "/pending-students"],
             subItems: [
-              { path: "/applied-students", label: "All Applied Students" },
-              { path: "/applied-students?mine=true", label: "My Applied Students" },
-              { path: "/pending-students", label: "All Pending Students" },
-              { path: "/pending-students?mine=true", label: "My Pending Students" },
+              { path: "/applied-students", label: "Applied Students" },
+              { path: "/pending-students", label: "Pending Students" },
             ],
           },
-          { path: "/applications", icon: FiFileText, label: "Applications" },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
-
-          { isCategory: true, label: "FINANCIAL" },
-          { path: "/agent/commissions", icon: FiDollarSign, label: "Commissions" },
 
           { isCategory: true, label: "RESOURCES" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
+          { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
@@ -494,7 +516,11 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
   useEffect(() => {
     const fetchDepartments = async () => {
-      if (user?.role !== ROLES.SUPER_ADMIN && user?.role !== ROLES.ADMIN) return;
+      const canViewApplicationDepartments =
+        user?.role === ROLES.SUPER_ADMIN ||
+        user?.role === ROLES.ADMIN ||
+        user?.role === ROLES.COUNSELLOR;
+      if (!canViewApplicationDepartments) return;
 
       try {
         const res = await departmentService.getAllDepartments();

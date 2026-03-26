@@ -7,12 +7,6 @@ export const counsellorService = {
         return response.data;
     },
 
-    // Get pending counsellors
-    getPendingCounsellors: async () => {
-        const response = await apiClient.get('/counsellors/pending');
-        return response.data;
-    },
-
     // Get counsellor by ID
     getCounsellorById: async (id) => {
         const response = await apiClient.get(`/counsellors/${id}`);

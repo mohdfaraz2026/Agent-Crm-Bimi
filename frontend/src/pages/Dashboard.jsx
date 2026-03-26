@@ -4,6 +4,7 @@ import { Navigate } from "react-router-dom";
 import { ROLES } from "../utils/constants";
 import AdminDashboard from "./dashboard/AdminDashboard";
 import AgentDashboard from "./dashboard/AgentDashboard";
+import CounsellorDashboard from "./dashboard/CounsellorDashboard";
 import StudentDashboard from "./dashboard/StudentDashboard";
 
 const Dashboard = () => {
@@ -20,9 +21,10 @@ const Dashboard = () => {
       return <AdminDashboard />;
     case ROLES.AGENT:
     case ROLES.AGENT_STAFF:
+      return <AgentDashboard />;
     case ROLES.COUNSELLOR:
     case ROLES.COUNSELLOR_STAFF:
-      return <AgentDashboard />;
+      return <CounsellorDashboard />;
     case ROLES.STUDENT:
       return <StudentDashboard />;
     default:
