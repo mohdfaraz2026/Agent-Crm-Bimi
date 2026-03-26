@@ -36,85 +36,13 @@ const counsellorSchema = new mongoose.Schema({
     type: String,
     required: true
   },
-  countryCode: {
-    type: String,
-    trim: true
-  },
-  alternatePhone: String,
-  alternateCountryCode: {
-    type: String,
-    trim: true
-  },
   designation: String,
-  experience: String,
-  qualification: String,
 
-  // Company Information
+  // Branch / Organization
   companyName: {
     type: String,
     required: true
   },
-  companyType: {
-    type: String,
-    required: true
-  },
-  registrationNumber: String,
-  establishedYear: {
-    type: Number,
-    required: true
-  },
-  website: String,
-  address: String,
-  city: String,
-  state: String,
-  pincode: String,
-  country: {
-    type: String,
-    default: 'India'
-  },
-  latitude: {
-    type: Number,
-    min: -90,
-    max: 90
-  },
-  longitude: {
-    type: Number,
-    min: -180,
-    max: 180
-  },
-
-  // Specialization & Services
-  specialization: [{
-    type: String
-  }],
-  servicesOffered: [{
-    type: String
-  }],
-
-  // Business Metrics
-  currentStudents: String,
-  teamSize: String,
-  annualRevenue: String,
-
-  // Partnership Details
-  partnershipType: String,
-  expectedStudents: String,
-  marketingBudget: String,
-  whyPartner: String,
-  references: String,
-  additionalInfo: String,
-
-  // Consent & Terms
-  termsAccepted: {
-    type: Boolean,
-    default: false
-  },
-  dataConsent: {
-    type: Boolean,
-    default: false
-  },
-  termsAcceptedAt: Date,
-  dataConsentAt: Date,
 
   // Document Storage Paths
   documents: {
@@ -149,11 +77,6 @@ const counsellorSchema = new mongoose.Schema({
   },
   lastLogin: Date,
 
-  // Tracking Fields
-  ipAddress: String,
-  browser: String,
-  os: String,
-
   // Password Management
   isPasswordSet: {
     type: Boolean,
@@ -165,26 +88,6 @@ const counsellorSchema = new mongoose.Schema({
   passwordResetOTPExpires: Date,
   passwordResetToken: String,
   passwordResetExpires: Date,
-
-  // Application Tracking
-  trackingToken: {
-    type: String,
-    unique: true,
-    sparse: true
-  },
-  trackingTokenExpires: Date,
-
-
-
-  // Access Control for external API data
-  accessibleCountries: [{
-    type: String,
-    trim: true
-  }],
-  accessibleUniversities: [{
-    type: String,
-    trim: true
-  }],
 
   // Stats (denormalized)
   stats: {
@@ -201,7 +104,6 @@ const counsellorSchema = new mongoose.Schema({
 
 // Indexes (email is already indexed via unique: true)
 counsellorSchema.index({ approvalStatus: 1, status: 1 });
-counsellorSchema.index({ country: 1, city: 1 });
 
 // Hash password before saving
 counsellorSchema.pre('save', async function () {
@@ -212,13 +114,6 @@ counsellorSchema.pre('save', async function () {
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
 
-    // Set consent timestamps
-    if (this.isModified('termsAccepted') && this.termsAccepted && !this.termsAcceptedAt) {
-      this.termsAcceptedAt = new Date();
-    }
-    if (this.isModified('dataConsent') && this.dataConsent && !this.dataConsentAt) {
-      this.dataConsentAt = new Date();
-    }
   } catch (error) {
     throw error;
   }

@@ -55,9 +55,10 @@ router.post(
     body('firstName').trim().notEmpty().withMessage('First Name is required'),
     body('lastName').trim().notEmpty().withMessage('Last Name is required'),
     body('email').isEmail().withMessage('Valid email is required'),
+    body('phone').trim().notEmpty().withMessage('Phone is required'),
+    body('password').trim().notEmpty().withMessage('Password is required'),
+    body('designation').optional().trim(),
     body('companyName').trim().notEmpty().withMessage('Company name is required'),
-    body('registrationNumber').trim().notEmpty().withMessage('Company Registration Number is required'),
-    body('website').trim().notEmpty().withMessage('Website is required'),
   ],
   validateRequest,
   CounsellorController.createCounsellor

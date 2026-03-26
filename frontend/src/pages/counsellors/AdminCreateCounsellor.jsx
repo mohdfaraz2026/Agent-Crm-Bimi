@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Building, Mail, Phone, Globe, MapPin, Loader2, Save, X, ChevronLeft } from 'lucide-react';
+import { User, Loader2, Save, ChevronLeft, Eye, EyeOff } from 'lucide-react';
 import counsellorService from '../../services/counsellorService';
 import { useToast } from '../../components/ui/toast';
 import PageHeader from '../../components/layout/PageHeader';
@@ -9,6 +9,7 @@ const AdminCreateCounsellor = () => {
     const navigate = useNavigate();
     const toast = useToast();
     const [loading, setLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
@@ -17,13 +18,6 @@ const AdminCreateCounsellor = () => {
         password: '',
         designation: '',
         companyName: '',
-        companyType: '',
-        address: '',
-        city: '',
-        state: '',
-        country: 'India',
-        establishedYear: '',
-        website: '',
         approvalStatus: 'approved' // Admins create approved counsellors by default
     });
 
@@ -46,7 +40,7 @@ const AdminCreateCounsellor = () => {
     };
 
     return (
-        <div className="p-6 max-w-5xl mx-auto space-y-6 pb-20">
+        <div className="p-6 w-full space-y-6 pb-20">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -92,52 +86,32 @@ const AdminCreateCounsellor = () => {
                         </div>
                         <div className="space-y-1">
                             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Initial Password *</label>
-                            <input type="password" name="password" value={formData.password} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
+                            <div className="relative">
+                                <input
+                                    type={showPassword ? "text" : "password"}
+                                    name="password"
+                                    value={formData.password}
+                                    onChange={handleChange}
+                                    required
+                                    className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 pr-11 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword((prev) => !prev)}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 transition"
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                >
+                                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                </button>
+                            </div>
                         </div>
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Job Designation</label>
+                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Designation</label>
                             <input type="text" name="designation" value={formData.designation} onChange={handleChange} className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
                         </div>
-                    </div>
-                </div>
-
-                {/* Professional Information */}
-                <div className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                            <Building className="text-violet-600 w-5 h-5" />
-                            Professional Information
-                        </h3>
-                    </div>
-                    <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="md:col-span-2 space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Company/Organization Name *</label>
+                        <div className="space-y-1">
+                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Branch *</label>
                             <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Business Type</label>
-                            <select name="companyType" value={formData.companyType} onChange={handleChange} className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500">
-                                <option value="">Select Type</option>
-                                {['Private Limited', 'Public Limited', 'Partnership', 'Proprietorship', 'LLP', 'NGO / Trust'].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Website</label>
-                            <input type="url" name="website" value={formData.website} onChange={handleChange} className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
-                        </div>
-                        <div className="md:col-span-2 space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Full Address</label>
-                            <textarea name="address" value={formData.address} onChange={handleChange} rows={3} className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 resize-none" />
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">City</label>
-                            <input type="text" name="city" value={formData.city} onChange={handleChange} className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Country</label>
-                            <select name="country" value={formData.country} onChange={handleChange} className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500">
-                                {['India', 'USA', 'UK', 'Canada', 'Australia'].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                            </select>
                         </div>
                     </div>
                 </div>

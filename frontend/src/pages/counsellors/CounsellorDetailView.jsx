@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-    User, Building, Mail, Phone, Globe, MapPin,
-    TrendingUp, Award, FileText, CheckCircle, XCircle, Shield,
-    Clock, ExternalLink, CheckCircle2, UserCircle2, Loader2, AlertCircle, ChevronLeft,
+    User, Mail, Phone,
+    CheckCircle, XCircle, Shield,
+    CheckCircle2, UserCircle2, Loader2, ChevronLeft,
     Edit2, Save, X
 } from 'lucide-react';
 import { validateFullAgent as validateFullCounsellor } from '../../utils/validation/agent/agentEditValidation';
@@ -21,7 +21,6 @@ import {
     AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
 import { useToast } from '../../components/ui/toast';
-import CounsellorDocumentUpload from '../../components/counsellors/CounsellorDocumentUpload';
 
 const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [] }) => {
     const content = isEditing ? (
@@ -96,10 +95,6 @@ const CounsellorDetailView = () => {
 
     const sectionRefs = {
         overview: useRef(null),
-        company: useRef(null),
-        business: useRef(null),
-        expertise: useRef(null),
-        documents: useRef(null)
     };
 
     useEffect(() => {
@@ -234,30 +229,7 @@ const CounsellorDetailView = () => {
         }
     };
 
-    const [missingDocs, setMissingDocs] = useState([]);
 
-    // Construct backend URL helper
-    const getFullUrl = (url) => {
-        if (!url || typeof url !== 'string') return '';
-        if (url.startsWith('http')) return url;
-
-        // Remove trailing slash from base URL if it exists
-        let backendUrl = import.meta.env.VITE_API_URL;
-        backendUrl = backendUrl.replace(/\/api\/?$/, ''); // Remove /api or /api/ from the end
-
-        // Ensure URL starts with a slash
-        const cleanUrl = url.startsWith('/') ? url : `/${url}`;
-        return `${backendUrl}${cleanUrl}`;
-    };
-
-    useEffect(() => {
-        if (counsellor) {
-            const requiredDocs = ['idProof', 'companyLicence', 'agentPhoto', 'companyPhoto', 'identityDocument', 'companyRegistration', 'resume'];
-            const uploadedDocs = counsellor.documents ? Object.keys(counsellor.documents).filter(k => counsellor.documents[k]) : [];
-            const missing = requiredDocs.filter(doc => !uploadedDocs.includes(doc));
-            setMissingDocs(missing);
-        }
-    }, [counsellor]);
 
     if (loading && !counsellor) {
         return (
@@ -389,54 +361,10 @@ const CounsellorDetailView = () => {
                 </div>
             </div>
 
-            <div className="px-4 sm:px-6">
-                <div className="bg-white/90 p-1.5 rounded-2xl border border-gray-200 shadow-xl shadow-gray-200/50 max-w-4xl mx-auto flex overflow-x-auto no-scrollbar gap-1 custom-scrollbar">
-                    {[
-                        { id: 'overview', label: 'Overview' },
-                        { id: 'company', label: 'Company' },
-                        { id: 'business', label: 'Metrics' },
-                        { id: 'expertise', label: 'Expertise' },
-                        { id: 'documents', label: 'Documents' },
-                    ].map((item) => (
-                        <button
-                            key={item.id}
-                            onClick={() => scrollToSection(item.id)}
-                            className={`whitespace-nowrap flex-1 px-6 py-3 rounded-xl text-sm font-black transition-all ${activeSection === item.id
-                                ? 'bg-violet-600 text-white shadow-lg shadow-violet-100 scale-105'
-                                : 'text-gray-500 hover:bg-violet-50 hover:text-violet-600'
-                                }`}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
+
 
             <main className="max-w-7xl mx-auto px-4 py-8">
-                {missingDocs.length > 0 && (
-                    <div className="mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
-                        <div className="p-2 bg-amber-100 rounded-full text-amber-600 shrink-0">
-                            <AlertCircle className="w-6 h-6" />
-                        </div>
-                        <div>
-                            <h4 className="text-lg font-bold text-amber-900 mb-1">Action Required: Missing Documents</h4>
-                            <p className="text-sm text-amber-700 mb-2">The following documents are missing for this counsellor. Please upload them to complete the profile.</p>
-                            <div className="flex flex-wrap gap-2">
-                                {missingDocs.map(doc => (
-                                    <span key={doc} className="px-2 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-md border border-amber-200 capitalize">
-                                        {doc.replace(/([A-Z])/g, ' $1').trim()}
-                                    </span>
-                                ))}
-                            </div>
-                            <button
-                                onClick={() => scrollToSection('documents')}
-                                className="mt-3 text-sm font-bold text-amber-800 hover:text-amber-900 underline decoration-2 underline-offset-2"
-                            >
-                                Go to Documents Section &rarr;
-                            </button>
-                        </div>
-                    </div>
-                )}
+
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
@@ -448,59 +376,26 @@ const CounsellorDetailView = () => {
                                 <div className="flex justify-center -mt-16 mb-4">
                                     <div className="p-1.5 bg-white rounded-full shadow-md">
                                         <div className="w-28 h-28 bg-violet-50 rounded-full flex items-center justify-center border-4 border-white overflow-hidden text-violet-500 relative">
-                                            {(() => {
-                                                const docs = counsellor.documents || {};
-                                                const photoKey = Object.keys(docs).find(k => k.toLowerCase().includes('photo') && docs[k]);
-                                                const url = photoKey ? docs[photoKey] : null;
-
-                                                if (url) {
-                                                    return (
-                                                        <img
-                                                            src={getFullUrl(url)}
-                                                            alt="Profile"
-                                                            crossOrigin="anonymous"
-                                                            className="w-full h-full object-cover"
-                                                            onError={(e) => {
-                                                                e.target.style.display = 'none';
-                                                                e.target.nextSibling.style.display = 'flex';
-                                                            }}
-                                                        />
-                                                    );
-                                                }
-                                                return <UserCircle2 className="w-16 h-16" />;
-                                            })()}
-                                            <div className="hidden absolute inset-0 items-center justify-center bg-violet-50">
-                                                <UserCircle2 className="w-16 h-16" />
-                                            </div>
+                                            <UserCircle2 className="w-16 h-16" />
                                         </div>
                                     </div>
                                 </div>
                                 <h2 className="text-2xl font-extrabold text-gray-900 leading-tight">
                                     {counsellor.firstName} {counsellor.lastName}
                                 </h2>
-                                <p className="text-violet-600 font-bold text-xs uppercase tracking-widest mt-1">{counsellor.designation || 'Specialist Counsellor'}</p>
+
                                 {counsellor.uniqueId && (
                                     <span className="inline-block mt-2 px-3 py-1 bg-fuchsia-100 text-fuchsia-700 text-xs font-black rounded-full border border-fuchsia-200 tracking-widest">
                                         {counsellor.uniqueId}
                                     </span>
                                 )}
 
-                                <div className="grid grid-cols-2 gap-3 mt-8">
-                                    <div className="bg-gray-50 p-3 rounded-2xl border border-gray-100">
-                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Students</p>
-                                        <p className="text-xl font-black text-violet-600">{counsellor.stats?.totalStudents || 0}</p>
-                                    </div>
-                                    <div className="bg-gray-50 p-3 rounded-2xl border border-gray-100">
-                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Applications</p>
-                                        <p className="text-xl font-black text-fuchsia-600">{counsellor.stats?.totalApplications || 0}</p>
-                                    </div>
-                                </div>
+
 
                                 <div className="mt-8 space-y-3 text-left">
                                     {[
                                         { icon: Mail, label: 'Email', value: counsellor.email, color: 'text-violet-500', bg: 'bg-violet-50' },
                                         { icon: Phone, label: 'Phone', value: counsellor.phone, color: 'text-fuchsia-500', bg: 'bg-fuchsia-50' },
-                                        { icon: MapPin, label: 'Location', value: `${counsellor.city}, ${counsellor.country}`, color: 'text-emerald-500', bg: 'bg-emerald-50' },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50/50 rounded-xl border border-gray-100">
                                             <div className={`w-8 h-8 rounded-lg ${item.bg} flex items-center justify-center ${item.color}`}>
@@ -516,21 +411,7 @@ const CounsellorDetailView = () => {
                             </div>
                         </div>
 
-                        <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-200">
-                            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                <Shield className="w-4 h-4 text-violet-600" /> Security Info
-                            </h4>
-                            <div className="space-y-4">
-                                <div className="flex justify-between items-center text-xs">
-                                    <span className="text-gray-500 font-bold uppercase tracking-tight">Origin IP</span>
-                                    <span className="font-mono text-gray-900 font-bold">{counsellor.ipAddress || 'Unknown'}</span>
-                                </div>
-                                <div className="flex justify-between items-center text-xs">
-                                    <span className="text-gray-500 font-bold uppercase tracking-tight">System/OS</span>
-                                    <span className="text-gray-900 font-bold">{counsellor.os || 'Unknown'}</span>
-                                </div>
-                            </div>
-                        </div>
+
                     </div>
 
                     <div className="lg:col-span-8 space-y-8">
@@ -592,210 +473,14 @@ const CounsellorDetailView = () => {
                                 )}
                                 <DataField label="First Name" value={editData.firstName} name="firstName" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Last Name" value={editData.lastName} name="lastName" isEditing={isEditing} onChange={handleEditChange} />
-                                <DataField label="Primary Email" value={editData.email} name="email" isEditing={isEditing} onChange={handleEditChange} mono />
-                                <DataField label="Job Designation" value={editData.designation} name="designation" isEditing={isEditing} onChange={handleEditChange} />
-                                <DataField
-                                    label="Exp. Level"
-                                    value={editData.experience}
-                                    name="experience"
-                                    isEditing={isEditing}
-                                    onChange={handleEditChange}
-                                    type="select"
-                                    options={['1-2 years', '3-5 years', '6-10 years', '11-15 years', '15+ years']}
-                                />
-                                <DataField label="Alternate Phone" value={editData.alternatePhone} name="alternatePhone" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <DataField label="Email" value={editData.email} name="email" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <DataField label="Phone" value={editData.phone} name="phone" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <DataField label="Position" value={editData.designation} name="designation" isEditing={isEditing} onChange={handleEditChange} />
+                                <DataField label="Branch" value={editData.companyName} name="companyName" isEditing={isEditing} onChange={handleEditChange} />
                             </div>
                         </div>
 
-                        <div ref={sectionRefs.company} className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
-                            <SectionHeader title="Professional Profile" icon={Building} />
-                            <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="md:col-span-2">
-                                    <DataField label="Company/Organization Name" value={editData.companyName} name="companyName" isEditing={isEditing} onChange={handleEditChange} />
-                                </div>
-                                <DataField
-                                    label="Business Type"
-                                    value={editData.companyType}
-                                    name="companyType"
-                                    isEditing={isEditing}
-                                    onChange={handleEditChange}
-                                    type="select"
-                                    options={['Private Limited', 'Public Limited', 'Partnership', 'Proprietorship', 'LLP', 'NGO / Trust']}
-                                />
-                                <DataField label="Registration No." value={editData.registrationNumber} name="registrationNumber" isEditing={isEditing} onChange={handleEditChange} mono />
-                                <DataField label="Founding Year" value={editData.establishedYear} name="establishedYear" isEditing={isEditing} onChange={handleEditChange} type="number" />
-                                <DataField label="Website"
-                                    value={isEditing ? editData.website : (counsellor.website ? <a href={counsellor.website} target="_blank" className="text-violet-600 font-bold flex items-center gap-1">{counsellor.website} <ExternalLink className="w-3 h-3" /></a> : 'N/A')}
-                                    name="website" isEditing={isEditing} onChange={handleEditChange} />
-                                <div className="md:col-span-2">
-                                    <DataField label="Full Address" value={editData.address} name="address" isEditing={isEditing} onChange={handleEditChange} type="textarea" />
-                                </div>
-                                <DataField label="Postal Code" value={editData.pincode} name="pincode" isEditing={isEditing} onChange={handleEditChange} mono />
-                                <DataField
-                                    label="Country"
-                                    value={editData.country}
-                                    name="country"
-                                    isEditing={isEditing}
-                                    onChange={handleEditChange}
-                                    type="select"
-                                    options={['India', 'USA', 'UK', 'Canada', 'Australia']}
-                                />
-                            </div>
-                        </div>
 
-                        <div ref={sectionRefs.business} className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
-                            <SectionHeader title="Professional Metrics" icon={TrendingUp} />
-                            <div className="p-8">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                                    <div className="bg-violet-50 p-4 rounded-2xl border border-violet-100">
-                                        <p className="text-[10px] font-black text-violet-500 uppercase tracking-widest mb-1">Team Size</p>
-                                        {isEditing ? (
-                                            <select
-                                                value={editData.teamSize || ''}
-                                                onChange={(e) => handleEditChange('teamSize', e.target.value)}
-                                                className="w-full bg-white border border-violet-400 rounded-xl px-4 py-2 text-sm font-bold text-gray-900 outline-none"
-                                            >
-                                                <option value="">Select size</option>
-                                                {['1-5 members', '6-10 members', '11-25 members', '26-50 members', '50+ members'].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                                            </select>
-                                        ) : (
-                                            <p className="text-lg font-black text-violet-800">{counsellor.teamSize || 'N/A'}</p>
-                                        )}
-                                    </div>
-                                    <div className="bg-fuchsia-50 p-4 rounded-2xl border border-fuchsia-100">
-                                        <p className="text-[10px] font-black text-fuchsia-500 uppercase tracking-widest mb-1">Annual Revenue</p>
-                                        {isEditing ? (
-                                            <select
-                                                value={editData.annualRevenue || ''}
-                                                onChange={(e) => handleEditChange('annualRevenue', e.target.value)}
-                                                className="w-full bg-white border border-fuchsia-400 rounded-xl px-4 py-2 text-sm font-bold text-gray-900 outline-none"
-                                            >
-                                                <option value="">Select range</option>
-                                                {['Under 10 Lakhs', '10-25 Lakhs', '25-50 Lakhs', '50 Lakhs - 1 Crore', '1-5 Crores', '5+ Crores'].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                                            </select>
-                                        ) : (
-                                            <p className="text-lg font-black text-fuchsia-800">{counsellor.annualRevenue || 'N/A'}</p>
-                                        )}
-                                    </div>
-                                    <div className="bg-purple-50 p-4 rounded-2xl border border-purple-100">
-                                        <p className="text-[10px] font-black text-purple-500 uppercase tracking-widest mb-1">Professional Type</p>
-                                        {isEditing ? (
-                                            <select
-                                                value={editData.partnershipType || ''}
-                                                onChange={(e) => handleEditChange('partnershipType', e.target.value)}
-                                                className="w-full bg-white border border-purple-400 rounded-xl px-4 py-2 text-sm font-bold text-gray-900 outline-none"
-                                            >
-                                                <option value="">Select type</option>
-                                                {['Authorized Representative', 'Regional Partner', 'Referral Partner', 'Franchise Partner'].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                                            </select>
-                                        ) : (
-                                            <p className="text-lg font-black text-purple-800 capitalize">{counsellor.partnershipType || 'Regular'}</p>
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="space-y-6">
-                                    <DataField
-                                        label="Expected Flow"
-                                        value={editData.expectedStudents}
-                                        name="expectedStudents"
-                                        isEditing={isEditing}
-                                        onChange={handleEditChange}
-                                        type="select"
-                                        options={['10-25', '26-50', '51-100', '100+']}
-                                    />
-                                    <DataField
-                                        label="Marketing Budget"
-                                        value={editData.marketingBudget}
-                                        name="marketingBudget"
-                                        isEditing={isEditing}
-                                        onChange={handleEditChange}
-                                        type="select"
-                                        options={['Under 1 Lakh', '1-5 Lakhs', '5-10 Lakhs', '10+ Lakhs']}
-                                    />
-                                    <div className="p-4 bg-violet-50/50 rounded-2xl border border-violet-100">
-                                        <label className="text-[10px] font-black text-violet-500 uppercase tracking-widest mb-2 block">Professional Pitch</label>
-                                        {isEditing ? (
-                                            <textarea
-                                                value={editData.whyPartner || ''}
-                                                onChange={(e) => handleEditChange('whyPartner', e.target.value)}
-                                                rows={4}
-                                                className="w-full bg-white border border-violet-400 rounded-xl px-4 py-2 text-sm font-bold text-gray-900 outline-none"
-                                            />
-                                        ) : (
-                                            <p className="text-sm text-gray-700 italic">"{counsellor.whyPartner || 'No statement provided.'}"</p>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div ref={sectionRefs.expertise} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                            <SectionHeader title="Expertise Areas" icon={Award} />
-                            <div className="p-8 space-y-8">
-                                <div>
-                                    <label className="text-[10px] uppercase font-black text-gray-400 tracking-widest mb-3 block">Specializations</label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {isEditing ? (
-                                            ['MBBS Admissions', 'Medical Counseling', 'Visa Assistance', 'International Admissions', 'Student Support', 'Career Guidance', 'NEET Coaching', 'Abroad Studies', 'Scholarship Guidance', 'University Partnerships', 'Student Mentoring', 'Documentation', 'Pre-departure Support'].map(opt => (
-                                                <button
-                                                    key={opt}
-                                                    onClick={() => handleArrayToggle('specialization', opt)}
-                                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${editData.specialization?.includes(opt)
-                                                        ? 'bg-violet-600 text-white border-violet-600 shadow-md scale-105'
-                                                        : 'bg-white text-gray-500 border-gray-200 hover:border-violet-200 hover:text-violet-600'
-                                                        }`}
-                                                >
-                                                    {opt}
-                                                </button>
-                                            ))
-                                        ) : (
-                                            counsellor.specialization?.map((spec, i) => (
-                                                <span key={i} className="px-3 py-1.5 bg-violet-50 text-violet-700 text-xs font-bold rounded-xl border border-violet-100">
-                                                    {spec}
-                                                </span>
-                                            )) || <span className="text-gray-400 italic text-sm">None listed</span>
-                                        )}
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="text-[10px] uppercase font-black text-gray-400 tracking-widest mb-3 block">Services Offered</label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {isEditing ? (
-                                            ['Admission Counseling', 'Visa Processing', 'Accommodation Assistance', 'Travel Arrangements', 'Document Verification', 'Scholarship Guidance', 'Career Counseling', 'Test Preparation', 'University Selection', 'Application Processing', 'Financial Planning', 'Post-arrival Support'].map(opt => (
-                                                <button
-                                                    key={opt}
-                                                    onClick={() => handleArrayToggle('servicesOffered', opt)}
-                                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${editData.servicesOffered?.includes(opt)
-                                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md scale-105'
-                                                        : 'bg-white text-gray-500 border-gray-200 hover:border-emerald-200 hover:text-emerald-600'
-                                                        }`}
-                                                >
-                                                    {opt}
-                                                </button>
-                                            ))
-                                        ) : (
-                                            counsellor.servicesOffered?.map((service, i) => (
-                                                <span key={i} className="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-xl border border-emerald-100">
-                                                    {service}
-                                                </span>
-                                            )) || <span className="text-gray-400 italic text-sm">None listed</span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div ref={sectionRefs.documents} className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
-                            <SectionHeader title="Verification Documents" icon={FileText} />
-                            <div className="p-8">
-                                <CounsellorDocumentUpload
-                                    counsellorId={id}
-                                    existingDocuments={counsellor.documents}
-                                    onUploadSuccess={fetchCounsellorDetails}
-                                    isAdminView={true}
-                                />
-                            </div>
-                        </div>
                     </div>
                 </div>
             </main>
