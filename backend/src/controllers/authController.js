@@ -95,7 +95,7 @@ class AuthController {
               uniqueId: user.uniqueId,
               agent_uniqueId: parentAgent.uniqueId,
               relationalManager: await Counsellor.findOne({ assignedAgents: user.agent_id })
-                .select('firstName lastName email phone designation companyName')
+                .select('_id firstName lastName fullName email phone countryCode designation companyName')
             },
           });
         } else {
@@ -263,7 +263,7 @@ class AuthController {
             uniqueId: user.uniqueId,
             agent_uniqueId: parentAgent.uniqueId,
             relationalManager: await Counsellor.findOne({ assignedAgents: user.agent_id })
-              .select('firstName lastName email phone designation companyName')
+                .select('_id firstName lastName fullName email phone countryCode designation companyName')
           },
         });
       }
@@ -324,7 +324,7 @@ class AuthController {
           approvalStatus: user.approvalStatus,
           uniqueId: user.uniqueId,
           relationalManager: await Counsellor.findOne({ assignedAgents: user._id })
-            .select('firstName lastName email phone designation companyName')
+            .select('_id firstName lastName fullName email phone countryCode designation companyName')
         },
       });
     } catch (error) {
@@ -930,10 +930,11 @@ class AuthController {
         
         if (agentId) {
           const counsellor = await Counsellor.findOne({ assignedAgents: agentId })
-            .select('fullName firstName lastName email phone countryCode designation companyName');
+            .select('_id fullName firstName lastName email phone countryCode designation companyName');
           
           if (counsellor) {
             userPayload.relationalManager = {
+              _id: counsellor._id,
               fullName: counsellor.fullName,
               firstName: counsellor.firstName,
               lastName: counsellor.lastName,

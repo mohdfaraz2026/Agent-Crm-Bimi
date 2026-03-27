@@ -1031,6 +1031,168 @@ class EmailService {
 
     return this.sendEmail(agent.email, subject, html, attachments);
   }
+
+  /**
+   * Notify counsellor when agent creates a new request
+   */
+  async sendRequestCreatedToCounsellor(crequest, agent) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `[${crequest.referenceNumber}] New Request from ${crequest.agentName} – ${platformName}`;
+    const portalUrl = `${process.env.FRONTEND_URL}/counsellor/requests/${crequest._id}`;
+
+    const firstMessage = crequest.messages[0];
+
+    const content = `
+      <p>Dear ${crequest.counsellorName},</p>
+      <p>You have received a new support request from agent <strong>${crequest.agentName}</strong> on <strong>${platformName}</strong>.</p>
+      <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:20px 0;">
+        <p style="margin:5px 0;"><strong>Reference:</strong> ${crequest.referenceNumber}</p>
+        <p style="margin:5px 0;"><strong>Subject:</strong> ${crequest.subject}</p>
+        <p style="margin:5px 0;"><strong>Priority:</strong> <span style="text-transform:capitalize;">${crequest.priority}</span></p>
+        <p style="margin:5px 0;"><strong>Agent Email:</strong> ${crequest.agentEmail}</p>
+      </div>
+      <div style="background:#eff6ff;border-left:4px solid #3b82f6;padding:16px 20px;margin:20px 0;border-radius:0 8px 8px 0;">
+        <p style="margin:0 0 6px 0;font-size:13px;font-weight:700;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.05em;">Message</p>
+        <p style="margin:0;font-size:14px;color:#1e3a5f;line-height:1.7;">${firstMessage?.message || ''}</p>
+      </div>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${portalUrl}" style="background:#4f46e5;color:white;padding:12px 28px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">
+          View & Reply in Portal
+        </a>
+      </div>
+      <p style="font-size:13px;color:#6b7280;">You can reply directly from the portal or via email. Please use reference <strong>${crequest.referenceNumber}</strong> in your reply subject line so the system can track it correctly.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'New Agent Request', logo, '#4f46e5');
+    return this.sendEmail(crequest.counsellorEmail, subject, html);
+  }
+
+  /**
+   * Notify agent when counsellor replies to their request
+   */
+  async sendRequestRepliedToAgent(crequest, replier, newMessage) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `[${crequest.referenceNumber}] Reply from ${replier.fullName || replier.firstName || 'Counsellor'} – ${platformName}`;
+    const portalUrl = `${process.env.FRONTEND_URL}/agent/requests/${crequest._id}`;
+
+    const content = `
+      <p>Dear ${crequest.agentName},</p>
+      <p>Your counsellor has replied to your request on <strong>${platformName}</strong>.</p>
+      <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:20px 0;">
+        <p style="margin:5px 0;"><strong>Reference:</strong> ${crequest.referenceNumber}</p>
+        <p style="margin:5px 0;"><strong>Subject:</strong> ${crequest.subject}</p>
+        <p style="margin:5px 0;"><strong>Status:</strong> <span style="text-transform:capitalize;">${crequest.status.replace('_', ' ')}</span></p>
+      </div>
+      <div style="background:#f0fdf4;border-left:4px solid #10b981;padding:16px 20px;margin:20px 0;border-radius:0 8px 8px 0;">
+        <p style="margin:0 0 6px 0;font-size:13px;font-weight:700;color:#065f46;text-transform:uppercase;letter-spacing:0.05em;">Counsellor's Reply</p>
+        <p style="margin:0;font-size:14px;color:#064e3b;line-height:1.7;">${newMessage.message}</p>
+      </div>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${portalUrl}" style="background:#4f46e5;color:white;padding:12px 28px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">
+          View Full Conversation
+        </a>
+      </div>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Request Update', logo, '#4f46e5');
+    return this.sendEmail(crequest.agentEmail, subject, html);
+  }
+
+  /**
+   * Notify counsellor when agent replies to a request
+   */
+  async sendRequestRepliedToCounsellor(crequest, replier, newMessage) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const agentName = `${replier.firstName || ''} ${replier.lastName || ''}`.trim() || replier.email;
+    const subject = `[${crequest.referenceNumber}] New Reply from ${agentName} – ${platformName}`;
+    const portalUrl = `${process.env.FRONTEND_URL}/counsellor/requests/${crequest._id}`;
+
+    const content = `
+      <p>Dear ${crequest.counsellorName},</p>
+      <p>Agent <strong>${agentName}</strong> has replied to their request on <strong>${platformName}</strong>.</p>
+      <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:20px 0;">
+        <p style="margin:5px 0;"><strong>Reference:</strong> ${crequest.referenceNumber}</p>
+        <p style="margin:5px 0;"><strong>Subject:</strong> ${crequest.subject}</p>
+      </div>
+      <div style="background:#eff6ff;border-left:4px solid #3b82f6;padding:16px 20px;margin:20px 0;border-radius:0 8px 8px 0;">
+        <p style="margin:0 0 6px 0;font-size:13px;font-weight:700;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.05em;">Agent's Reply</p>
+        <p style="margin:0;font-size:14px;color:#1e3a5f;line-height:1.7;">${newMessage.message}</p>
+      </div>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${portalUrl}" style="background:#4f46e5;color:white;padding:12px 28px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">
+          View Full Conversation
+        </a>
+      </div>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Agent Reply', logo, '#4f46e5');
+    return this.sendEmail(crequest.counsellorEmail, subject, html);
+  }
+
+  /**
+   * Notify agent when request status changes
+   */
+  async sendRequestStatusChanged(crequest, updaterUser) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const statusLabel = crequest.status.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase());
+    const subject = `[${crequest.referenceNumber}] Request Status Updated to ${statusLabel} – ${platformName}`;
+    const portalUrl = `${process.env.FRONTEND_URL}/agent/requests/${crequest._id}`;
+
+    const content = `
+      <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif;">
+        <p style="font-size:16px; color:#1f2937;">Dear <strong>${crequest.agentName}</strong>,</p>
+        <p style="font-size:15px; color:#4b5563; line-height:1.6;">
+          Your request <strong style="color:#111827;">${crequest.subject}</strong> on <strong>${platformName}</strong> has been updated.
+        </p>
+        
+        <!-- Timeline Block -->
+        <table align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 32px 0;">
+          <tr>
+            <td align="center">
+              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9999px; padding: 12px 32px; display: inline-block; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);">
+                <table cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="padding-right: 12px;">
+                      <div style="width: 10px; height: 10px; border-radius: 50%; background-color: #6366f1; border: 3px solid #e0e7ff;"></div>
+                    </td>
+                    <td style="font-size: 14px; font-weight: 700; color: #475569; letter-spacing: 0.02em;">
+                      Stage updated to <span style="color: #1e293b; text-transform: capitalize;">${statusLabel}</span>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+            </td>
+          </tr>
+        </table>
+        
+        <div style="background:#ffffff; border:1px solid #e5e7eb; border-radius:16px; padding:24px; margin:24px 0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02);">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td style="padding-bottom: 12px; border-bottom: 1px solid #f1f5f9;">
+                <p style="margin:0; font-size:12px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Reference No.</p>
+                <p style="margin:4px 0 0 0; font-size:15px; font-weight:600; color:#4f46e5; font-family: monospace;">${crequest.referenceNumber}</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 12px;">
+                <p style="margin:0; font-size:12px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Updated By</p>
+                <p style="margin:4px 0 0 0; font-size:15px; font-weight:600; color:#334155;">${crequest.counsellorName}</p>
+              </td>
+            </tr>
+          </table>
+        </div>
+        
+        <div style="text-align:center; margin: 40px 0 10px 0;">
+          <a href="${portalUrl}" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: white; padding: 14px 32px; text-decoration: none; border-radius: 9999px; font-weight: 800; font-size: 15px; display: inline-block; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3); letter-spacing: 0.02em;">
+            VIEW FULL CONVERSATION →
+          </a>
+        </div>
+      </div>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, `Request ${statusLabel}`, logo, '#4f46e5');
+    return this.sendEmail(crequest.agentEmail, subject, html);
+  }
 }
 
 module.exports = new EmailService();

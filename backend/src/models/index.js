@@ -46,6 +46,8 @@ const AuthorizationLetter = require('./AuthorizationLetter');
 const BulkAgentEmailJob = require('./BulkAgentEmailJob');
 const Event = require('./Event');
 const AdmissionLetter = require('./AdmissionLetter');
+const CRequest = require('./CRequest');
+const CRequestStage = require('./CRequestStage');
 
 
 // No need to define associations in Mongoose
@@ -96,5 +98,7 @@ module.exports = {
   AuthorizationLetter,
   BulkAgentEmailJob,
   Event,
-  AdmissionLetter
+  AdmissionLetter,
+  CRequest,
+  CRequestStage
 };

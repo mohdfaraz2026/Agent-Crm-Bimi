@@ -20,6 +20,7 @@ import {
   FiChevronUp,
   FiMail,
   FiCalendar,
+  FiMessageSquare,
 } from "react-icons/fi";
 import { FiChevronDown, FiLogOut, FiLayers } from "react-icons/fi";
 import { TbPinnedFilled, TbPinned } from "react-icons/tb";
@@ -229,6 +230,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
           { isCategory: true, label: "SECURITY" },
           { path: "/audit-logs", icon: FiLock, label: "Audit Logs" },
+          { path: "/c-requests", icon: FiMessageSquare, label: "C Requests" },
+          { path: "/c-request-stages", icon: FiLayers, label: "Manage Stages" },
         ];
 
       case ROLES.ADMIN:
@@ -379,6 +382,10 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
           { path: "/change-password", icon: FiLock, label: "Change Password" },
           { icon: FiLogOut, label: "Logout", onClick: handleLogoutConfirm },
+          // C Requests for Admin
+          { isCategory: true, label: "REQUESTS" },
+          { path: "/c-requests", icon: FiMessageSquare, label: "C Requests" },
+          { path: "/c-request-stages", icon: FiLayers, label: "Manage Stages" },
         ];
 
       case ROLES.AGENT:
@@ -415,6 +422,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
           { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
           { path: "/agent/team", icon: FiUsers, label: "My Team" },
+          { path: "/agent/requests", icon: FiMessageSquare, label: "Requests" },
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
@@ -496,6 +504,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { isCategory: true, label: "RESOURCES" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
           { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
+          { path: "/counsellor/requests", icon: FiMessageSquare, label: "Agent Requests" },
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },
