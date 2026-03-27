@@ -292,9 +292,41 @@ const AgentDashboard = () => {
           </button>
         </div>
       </div>
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard
+          icon={FiFileText}
+          label="Applications"
+          value={data.myApplications || 0}
+          color="bg-primary-500"
+          link="/applied-students"
+        />
+        <StatCard
+          icon={FiUsers}
+          label="My Students"
+          value={data.myStudents || 0}
+          color="bg-green-500"
+          link="/students"
+        />
+        <StatCard
+          icon={FiDollarSign}
+          label="Paid Payout"
+          value={`${data.paidPayoutCount || 0} Applications`}
+          color="bg-emerald-500"
+          link="/payouts/paid"
+        />
+        <StatCard
+          icon={FiClock}
+          label="Pending Payout"
+          value={`${data.pendingPayoutCount || 0} Applications`}
+          color="bg-amber-500"
+          link="/payouts/pending"
+        />
+      </div>
+
       {/* Relationship Manager Section - Premium Simple Theme */}
       {user?.relationalManager && (
-        <Card className="mb-8 border border-gray-100 bg-white shadow-sm overflow-hidden">
+        <Card className="mb-6 border border-gray-100 bg-white shadow-sm overflow-hidden">
           <div className="flex flex-col md:flex-row items-stretch md:items-center">
             {/* Left Decorator */}
             <div className="hidden md:block w-1.5 bg-blue-600 self-stretch" />
@@ -350,38 +382,6 @@ const AgentDashboard = () => {
           </div>
         </Card>
       )}
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          icon={FiFileText}
-          label="Applications"
-          value={data.myApplications || 0}
-          color="bg-primary-500"
-          link="/applied-students"
-        />
-        <StatCard
-          icon={FiUsers}
-          label="My Students"
-          value={data.myStudents || 0}
-          color="bg-green-500"
-          link="/students"
-        />
-        <StatCard
-          icon={FiDollarSign}
-          label="Paid Payout"
-          value={`${data.paidPayoutCount || 0} Applications`}
-          color="bg-emerald-500"
-          link="/payouts/paid"
-        />
-        <StatCard
-          icon={FiClock}
-          label="Pending Payout"
-          value={`${data.pendingPayoutCount || 0} Applications`}
-          color="bg-amber-500"
-          link="/payouts/pending"
-        />
-      </div>
 
       {/* Referral Links Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -491,16 +491,16 @@ const AgentDashboard = () => {
                             },
                           });
                         }}
-                        className="group bg-[#f8fafc] rounded-3xl border border-slate-200 p-5 text-left hover:bg-white hover:shadow-md transition-all"
+                        className="group bg-[#f8fafc] rounded-2xl border border-slate-200 p-4 text-left hover:bg-white hover:shadow-md transition-all"
                       >
-                        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4">
-                          <FiFolder size={30} />
+                        <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center mb-3">
+                          <FiFolder size={24} />
                         </div>
-                        <h3 className="text-lg font-black text-slate-800 leading-tight line-clamp-2">
+                        <h3 className="text-base font-black text-slate-800 leading-tight line-clamp-2">
                           {typeName}
                         </h3>
-                        <p className="mt-2 text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-slate-300" />
+                        <p className="mt-2 text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
                           {docs.length} Files
                         </p>
                       </button>
@@ -524,16 +524,16 @@ const AgentDashboard = () => {
                         },
                       })
                     }
-                    className="group bg-[#f8fafc] rounded-3xl border border-slate-200 p-5 text-left hover:bg-white hover:shadow-md transition-all"
+                    className="group bg-[#f8fafc] rounded-2xl border border-slate-200 p-4 text-left hover:bg-white hover:shadow-md transition-all"
                   >
-                    <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4">
-                      <FiFolder size={30} />
+                    <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center mb-3">
+                      <FiFolder size={24} />
                     </div>
-                    <h3 className="text-lg font-black text-slate-800 leading-tight line-clamp-2">
+                    <h3 className="text-base font-black text-slate-800 leading-tight line-clamp-2">
                       {folder.typeName}
                     </h3>
-                    <p className="mt-2 text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-slate-300" />
+                    <p className="mt-2 text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
                       {folder.count} Files
                     </p>
                   </button>
