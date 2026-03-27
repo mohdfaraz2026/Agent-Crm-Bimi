@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { ROLES } from '../../utils/constants';
 import agentService from '../../services/agentService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
@@ -176,6 +178,9 @@ const buildContactLinks = (agent = {}) => {
 const AgentList = () => {
   const toast = useToast();
   const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
+  const userRole = user?.role;
+  const isCounsellor = userRole === ROLES.COUNSELLOR || userRole === ROLES.COUNSELLOR_STAFF;
   const [contactAction, setContactAction] = useState(null); // { type: 'phone' | 'email', agent: Object }
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -727,8 +732,8 @@ const AgentList = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Agent ID</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent Profile</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
+                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
+                  {!isCounsellor && <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity Status</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Authorization Letter</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -791,23 +796,25 @@ const AgentList = () => {
                         {agent?.source?.name || 'N/A'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <button
-                        onClick={() => setPermissionConfirm({
-                          id: agent._id,
-                          canLogin: !(agent.canLogin !== false),
-                          firstName: agent.firstName,
-                          lastName: agent.lastName
-                        })}
-                        className={`cursor-pointer p-2 rounded-lg transition-all border ${agent.canLogin === false
-                          ? 'bg-red-50 text-red-600 border-red-100 ring-offset-2 focus:ring-2 focus:ring-red-200'
-                          : 'bg-green-50 text-green-600 border-green-100 ring-offset-2 focus:ring-2 focus:ring-green-200'
-                          }`}
-                        title={agent.canLogin === false ? "Enable Login Access" : "Disable Login Access"}
-                      >
-                        {agent.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
-                      </button>
-                    </td>
+                    {!isCounsellor && (
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <button
+                          onClick={() => setPermissionConfirm({
+                            id: agent._id,
+                            canLogin: !(agent.canLogin !== false),
+                            firstName: agent.firstName,
+                            lastName: agent.lastName
+                          })}
+                          className={`cursor-pointer p-2 rounded-lg transition-all border ${agent.canLogin === false
+                            ? 'bg-red-50 text-red-600 border-red-100 ring-offset-2 focus:ring-2 focus:ring-red-200'
+                            : 'bg-green-50 text-green-600 border-green-100 ring-offset-2 focus:ring-2 focus:ring-green-200'
+                            }`}
+                          title={agent.canLogin === false ? "Enable Login Access" : "Disable Login Access"}
+                        >
+                          {agent.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
+                        </button>
+                      </td>
+                    )}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${agent.activityStatus === 'Active'

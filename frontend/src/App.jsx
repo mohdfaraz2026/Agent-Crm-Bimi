@@ -421,7 +421,7 @@ function AppContent() {
         <Route
           path="agents"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AgentList />
             </ProtectedRoute>
           }
@@ -429,7 +429,7 @@ function AppContent() {
         <Route
           path="agents/view/:id"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AgentDetailView />
             </ProtectedRoute>
           }
@@ -445,7 +445,7 @@ function AppContent() {
         <Route
           path="agents/create"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AdminCreateAgent />
             </ProtectedRoute>
           }
@@ -461,7 +461,7 @@ function AppContent() {
         <Route
           path="agents/:id"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AgentDetailView />
             </ProtectedRoute>
           }

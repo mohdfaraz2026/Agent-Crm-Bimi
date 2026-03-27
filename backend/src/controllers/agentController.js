@@ -1,4 +1,4 @@
-const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail, AgentSource } = require('../models');
+const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail, AgentSource, Counsellor } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
@@ -56,15 +56,64 @@ class AgentController {
       if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
       if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
 
+      // Counsellor restriction logic
+      if (req.userRole === 'COUNSELLOR') {
+        const counsellor = await Counsellor.findById(req.userId);
+        if (counsellor) {
+          const assignmentConditions = [];
+          
+          // 1. Manually assigned agents
+          if (counsellor.assignedAgents && counsellor.assignedAgents.length > 0) {
+            assignmentConditions.push({ _id: { $in: counsellor.assignedAgents } });
+          }
+          
+          // 2. City/Location based assignment
+          if (counsellor.assignedCities && counsellor.assignedCities.length > 0) {
+            counsellor.assignedCities.forEach(cityString => {
+              const parts = cityString.split('|');
+              if (parts.length === 3) {
+                const [c, s, ct] = parts;
+                const locCriteria = {};
+                // If it's not '*', add to criteria
+                if (c && c !== '*') locCriteria.country = { $regex: new RegExp(`^${c}$`, 'i') };
+                if (s && s !== '*') locCriteria.state = { $regex: new RegExp(`^${s}$`, 'i') };
+                if (ct && ct !== '*') locCriteria.city = { $regex: new RegExp(`^${ct}$`, 'i') };
+                
+                if (Object.keys(locCriteria).length > 0) {
+                  assignmentConditions.push(locCriteria);
+                }
+              }
+            });
+          }
+          
+          if (assignmentConditions.length > 0) {
+            // Apply assignments as a mandatory filter
+            if (!query.$and) query.$and = [];
+            query.$and.push({ $or: assignmentConditions });
+          } else {
+            // No assignments mean no access to any agents
+            query._id = null;
+          }
+        }
+      }
+
       if (search) {
-        query.$or = [
-          { uniqueId: { $regex: search, $options: 'i' } },
-          { firstName: { $regex: search, $options: 'i' } },
-          { lastName: { $regex: search, $options: 'i' } },
-          { email: { $regex: search, $options: 'i' } },
-          { companyName: { $regex: search, $options: 'i' } },
-          { city: { $regex: search, $options: 'i' } },
-        ];
+        const searchOR = {
+          $or: [
+            { uniqueId: { $regex: search, $options: 'i' } },
+            { firstName: { $regex: search, $options: 'i' } },
+            { lastName: { $regex: search, $options: 'i' } },
+            { email: { $regex: search, $options: 'i' } },
+            { companyName: { $regex: search, $options: 'i' } },
+            { city: { $regex: search, $options: 'i' } },
+          ]
+        };
+        
+        if (query.$and) {
+          query.$and.push(searchOR);
+        } else {
+          query.$or = searchOR.$or;
+        }
       }
 
       const agents = await Agent.find(query)
@@ -1560,6 +1609,35 @@ class AgentController {
       const { country, state } = req.query;
       
       const baseQuery = { approvalStatus: 'approved' };
+      
+      // Counsellor assignment filtering
+      if (req.userRole === 'COUNSELLOR') {
+        const counsellor = await Counsellor.findById(req.userId);
+        if (counsellor) {
+          const assignmentConditions = [];
+          if (counsellor.assignedAgents?.length > 0) {
+            assignmentConditions.push({ _id: { $in: counsellor.assignedAgents } });
+          }
+          if (counsellor.assignedCities?.length > 0) {
+            counsellor.assignedCities.forEach(cityString => {
+              const parts = cityString.split('|');
+              if (parts.length === 3) {
+                const [c, s, ct] = parts;
+                const locCriteria = {};
+                if (c && c !== '*') locCriteria.country = { $regex: new RegExp(`^${c}$`, 'i') };
+                if (s && s !== '*') locCriteria.state = { $regex: new RegExp(`^${s}$`, 'i') };
+                if (ct && ct !== '*') locCriteria.city = { $regex: new RegExp(`^${ct}$`, 'i') };
+                if (Object.keys(locCriteria).length > 0) assignmentConditions.push(locCriteria);
+              }
+            });
+          }
+          if (assignmentConditions.length > 0) {
+            baseQuery.$or = assignmentConditions;
+          } else {
+            baseQuery._id = null;
+          }
+        }
+      }
       
       const stateQuery = { ...baseQuery };
       if (country) {

@@ -483,6 +483,14 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/pending-students", label: "Pending Students" },
             ],
           },
+          {
+            label: "Agents",
+            icon: FiUsers,
+            activePrefixes: ["/agents"],
+            subItems: [
+              { path: "/agents", label: "Agents" },
+            ],
+          },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "RESOURCES" },
