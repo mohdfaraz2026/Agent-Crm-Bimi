@@ -157,17 +157,19 @@ const buildResourceCardHtml = (groupedResources, loginUrl) => {
         </div>
     `).join('');
 
-    const emptySection = `
-        <div class="resource-section">
-            <div class="section-subheader">IMPORTANT RESOURCES (0)</div>
-            <div class="item-meta" style="margin: 0; color: #555;">No documents are available right now.</div>
-        </div>
-    `;
+    if (!categorySections) {
+        return `
+            <div class="action-button-container" style="margin-top: 30px; text-align: center;">
+                <a href="${loginUrl}" class="login-button">LOGIN TO YOUR PORTAL →</a>
+                <div class="footer-text" style="margin-top: 15px;">Access your partner dashboard anytime.</div>
+            </div>
+        `;
+    }
 
     return `
-        <div class="resources-card">
+        <div class="resources-card" style="margin-top: 25px;">
             <div class="card-header">IMPORTANT RESOURCES</div>
-            ${categorySections || emptySection}
+            ${categorySections}
             <div class="action-button-container">
                 <a href="${loginUrl}" class="login-button">LOGIN TO YOUR PORTAL →</a>
             </div>
@@ -195,25 +197,34 @@ const processSchedule = async (schedule) => {
                 // Eligibility check
                 const isOneTime = !schedule.repeatDays || parseInt(schedule.repeatDays) === 0;
                 const now = new Date();
-                const lastHistory = await EmailHistory.findOne({ agentId }).sort({ nextEligibleAt: -1 });
+                
+                // Eligibility check (PER CAMPAIGN GROUP)
+                // If it's a recurring schedule, we check if this specific agent already received this campaign group recently.
+                const lastHistory = await EmailHistory.findOne({ 
+                    agentId, 
+                    $or: [
+                        { scheduleId: schedule._id },
+                        { scheduleId: { $in: await EmailSchedule.find({ groupId: schedule.groupId || schedule._id }).distinct('_id') } }
+                    ]
+                }).sort({ nextEligibleAt: -1 });
 
                 if (!isOneTime && lastHistory && lastHistory.nextEligibleAt > now) {
                     skipCount++;
-                    results.push({ agentId, status: 'SKIP', reason: 'Not yet eligible (repeat cooldown)', nextEligibleAt: lastHistory.nextEligibleAt, timestamp: new Date().toISOString() });
+                    results.push({ agentId, status: 'skip', reason: 'Already sent in this campaign (cooldown active)', nextEligibleAt: lastHistory.nextEligibleAt, timestamp: new Date().toISOString() });
                     continue;
                 }
 
                 const agent = await Agent.findById(agentId);
                 if (!agent || !agent.email) {
                     errorCount++;
-                    results.push({ agentId, status: 'FAILED', reason: 'Agent not found or no email', timestamp: new Date().toISOString() });
+                    results.push({ agentId, status: 'fail', reason: 'Agent not found or no email', timestamp: new Date().toISOString() });
                     console.error(`[SchedulerWorker] FAILED: Agent ${agentId} — not found or missing email`);
                     continue;
                 }
 
                 if (!isValidEmail(agent.email)) {
                     errorCount++;
-                    results.push({ agentId, status: 'FAILED', reason: `Invalid email format: ${agent.email}`, timestamp: new Date().toISOString() });
+                    results.push({ agentId, status: 'fail', reason: `Invalid email format: ${agent.email}`, timestamp: new Date().toISOString() });
                     console.error(`[SchedulerWorker] FAILED: Agent ${agentId} (${agent.email}) — invalid email format`);
                     continue;
                 }
@@ -224,6 +235,11 @@ const processSchedule = async (schedule) => {
                     commissionIds: schedule.commissions,
                     leafletIds: schedule.leaflets
                 });
+
+                // Fetch platform name from settings
+                const platformSetting = await Setting.findOne({ key: 'platform_name' });
+                const platformName = platformSetting?.value || 'Britannica Overseas';
+                const platformNameUpper = platformName.toUpperCase();
 
                 const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
                 const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?role=AGENT`;
@@ -339,7 +355,7 @@ const processSchedule = async (schedule) => {
                         results.push({
                             agentId,
                             email: agent.email,
-                            status: 'SUCCESS',
+                            status: 'pass',
                             messageId: emailResult.messageId,
                             timestamp: new Date().toISOString()
                         });
@@ -364,8 +380,8 @@ const processSchedule = async (schedule) => {
                         ? 'System timeout (180s) — SMTP server not responding'
                         : sendError.message;
                     const isRejection = sendError.code === 'EMAIL_REJECTED' || sendError.code === 'EMAIL_NOT_ACCEPTED';
-                    const resultStatus = isRejection ? 'FAILED' : 'ERROR';
-                    console.error(`[SchedulerWorker] ${resultStatus} for ${agent.email}: ${errorMsg}`);
+                    const resultStatus = 'fail';
+                    console.error(`[SchedulerWorker] fail for ${agent.email}: ${errorMsg}`);
                     errorCount++;
                     results.push({
                         agentId,
@@ -381,7 +397,7 @@ const processSchedule = async (schedule) => {
                 errorCount++;
                 results.push({
                     agentId,
-                    status: 'ERROR',
+                    status: 'fail',
                     reason: err.message,
                     timestamp: new Date().toISOString()
                 });
