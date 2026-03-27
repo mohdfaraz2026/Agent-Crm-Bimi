@@ -375,6 +375,55 @@ const AgentProfile = () => {
                     </span>
                 </div>
             </div>
+            
+            {/* Relationship Manager Section - Simplified Theme */}
+            {user?.relationalManager && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <SectionHeader 
+                        title="Your Relationship Manager" 
+                        icon={Users} 
+                        hideEditControls={true}
+                    />
+                    <div className="p-6">
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                            <div className="flex items-center gap-5">
+                                <div className="h-16 w-16 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 border border-blue-100">
+                                    <Users size={32} />
+                                </div>
+                                <div className="space-y-1">
+                                    <h4 className="text-xl font-bold text-gray-900">
+                                        {user.relationalManager.firstName} {user.relationalManager.lastName}
+                                    </h4>
+                                    <p className="text-sm text-gray-500 font-medium flex items-center gap-2">
+                                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-[10px] font-bold uppercase tracking-wider">
+                                            {user.relationalManager.designation}
+                                        </span>
+                                        <span className="text-gray-300">|</span>
+                                        <span>{user.relationalManager.companyName}</span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-4">
+                                <a 
+                                    href={`mailto:${user.relationalManager.email}`}
+                                    className="flex items-center gap-3 px-5 py-2.5 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl border border-gray-200 transition-all text-sm font-semibold group/mail"
+                                >
+                                    <Mail size={18} className="text-gray-400 group-hover/mail:text-blue-600 transition-colors" />
+                                    <span>{user.relationalManager.email}</span>
+                                </a>
+                                <a 
+                                    href={`tel:${user.relationalManager.phone}`}
+                                    className="flex items-center gap-3 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-all text-sm font-semibold shadow-sm group/phone"
+                                >
+                                    <Phone size={18} />
+                                    <span>Call {user.relationalManager.phone}</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Sticky Navigation */}
             <div className="">

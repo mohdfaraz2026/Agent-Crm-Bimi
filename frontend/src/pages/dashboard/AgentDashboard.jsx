@@ -12,7 +12,9 @@ import {
   FiGrid,
   FiBook,
   FiEye,
-  FiFolder
+  FiFolder,
+  FiMail,
+  FiPhone
 } from "react-icons/fi";
 import {
   BarChart,
@@ -290,6 +292,45 @@ const AgentDashboard = () => {
           </button>
         </div>
       </div>
+
+      {/* Relationship Manager Section - Simplified Theme */}
+      {user?.relationalManager && (
+        <Card className="mb-8 border-l-4 border-l-blue-600 bg-white hover:shadow-md transition-shadow">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-sm">
+                <FiUsers size={24} className="text-white" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-0.5">Your Relationship Manager</p>
+                <h3 className="text-xl font-bold text-gray-900 leading-tight">
+                  {user.relationalManager.firstName} {user.relationalManager.lastName}
+                </h3>
+                <p className="text-sm text-gray-500 font-medium tracking-tight">
+                  {user.relationalManager.designation} <span className="mx-1 text-gray-300">|</span> {user.relationalManager.companyName}
+                </p>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap items-center gap-3">
+              <a 
+                href={`mailto:${user.relationalManager.email}`}
+                className="flex items-center gap-2 px-4 py-2 bg-gray-50 text-gray-700 rounded-lg border border-gray-200 hover:bg-gray-100 transition-all text-sm font-semibold group/mail"
+              >
+                <FiMail size={16} className="text-gray-400 group-hover/mail:text-blue-600" />
+                <span>Email</span>
+              </a>
+              <a 
+                href={`tel:${user.relationalManager.phone}`}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all text-sm font-semibold shadow-sm shadow-blue-200 group/phone"
+              >
+                <FiPhone size={16} className="group-hover/phone:scale-110 transition-transform" />
+                <span>Call Now</span>
+              </a>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

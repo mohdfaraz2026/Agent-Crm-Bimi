@@ -93,7 +93,9 @@ class AuthController {
               status: user.status,
               agent_id: user.agent_id,
               uniqueId: user.uniqueId,
-              agent_uniqueId: parentAgent.uniqueId
+              agent_uniqueId: parentAgent.uniqueId,
+              relationalManager: await Counsellor.findOne({ assignedAgents: user.agent_id })
+                .select('firstName lastName email phone designation companyName')
             },
           });
         } else {
@@ -259,7 +261,9 @@ class AuthController {
             status: user.status,
             agent_id: user.agent_id,
             uniqueId: user.uniqueId,
-            agent_uniqueId: parentAgent.uniqueId
+            agent_uniqueId: parentAgent.uniqueId,
+            relationalManager: await Counsellor.findOne({ assignedAgents: user.agent_id })
+              .select('firstName lastName email phone designation companyName')
           },
         });
       }
@@ -319,6 +323,8 @@ class AuthController {
           companyName: user.companyName,
           approvalStatus: user.approvalStatus,
           uniqueId: user.uniqueId,
+          relationalManager: await Counsellor.findOne({ assignedAgents: user._id })
+            .select('firstName lastName email phone designation companyName')
         },
       });
     } catch (error) {
@@ -897,20 +903,47 @@ class AuthController {
     try {
       // Use req.user which is already accurately populated by authMiddleware based on role
       const user = req.user;
+      const role = req.userRole;
 
       if (!user) {
         return ResponseHandler.notFound(res, 'User not found');
       }
 
       let uniqueId = user.uniqueId;
-      if (user.role === 'AGENT_STAFF' && user.agent_id) {
+      if (role === 'AGENT_STAFF' && user.agent_id) {
         const { Agent } = require('../models');
         const parentAgent = await Agent.findById(user.agent_id);
         if (parentAgent) uniqueId = parentAgent.uniqueId;
       }
 
-      // Attach uniqueId explicitly just in case the frontend relies on it at the top level
-      const userPayload = { ...user.toObject(), uniqueId };
+      // Attach role and uniqueId explicitly
+      const userPayload = { 
+        ...user.toObject(), 
+        role, 
+        uniqueId 
+      };
+
+      // If user is Agent or Agent Staff, find their Relationship Manager (Counsellor)
+      if (role === 'AGENT' || role === 'AGENT_STAFF') {
+        const { Counsellor } = require('../models');
+        const agentId = role === 'AGENT' ? user._id : user.agent_id;
+        
+        if (agentId) {
+          const counsellor = await Counsellor.findOne({ assignedAgents: agentId })
+            .select('firstName lastName email phone designation companyName');
+          
+          if (counsellor) {
+            userPayload.relationalManager = {
+              firstName: counsellor.firstName,
+              lastName: counsellor.lastName,
+              email: counsellor.email,
+              phone: counsellor.phone,
+              designation: counsellor.designation,
+              companyName: counsellor.companyName
+            };
+          }
+        }
+      }
 
       return ResponseHandler.success(res, 'Profile retrieved successfully', { user: userPayload });
     } catch (error) {
