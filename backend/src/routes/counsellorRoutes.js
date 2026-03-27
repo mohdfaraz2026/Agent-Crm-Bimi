@@ -55,9 +55,10 @@ router.post(
     body('firstName').trim().notEmpty().withMessage('First Name is required'),
     body('lastName').trim().notEmpty().withMessage('Last Name is required'),
     body('email').isEmail().withMessage('Valid email is required'),
+    body('phone').trim().notEmpty().withMessage('Phone is required'),
+    body('password').trim().notEmpty().withMessage('Password is required'),
+    body('designation').optional().trim(),
     body('companyName').trim().notEmpty().withMessage('Company name is required'),
-    body('registrationNumber').trim().notEmpty().withMessage('Company Registration Number is required'),
-    body('website').trim().notEmpty().withMessage('Website is required'),
   ],
   validateRequest,
   CounsellorController.createCounsellor
@@ -204,6 +205,55 @@ router.patch(
   authMiddleware,
   roleMiddleware(roles.ALL_ADMINS),
   CounsellorController.toggleLoginPermission
+);
+
+/**
+ * @route   POST /api/counsellors/:id/assign-departments
+ * @desc    Assign departments to counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/assign-departments',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.assignDepartments
+);
+
+/**
+ * @route   POST /api/counsellors/:id/assign-agents
+ * @desc    Assign agents to counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/assign-agents',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.assignAgents
+);
+
+/**
+ * @route   POST /api/counsellors/:id/assign-cities
+ * @desc    Assign cities to counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/assign-cities',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.assignCities
+);
+
+
+/**
+ * @route   GET /api/counsellors/:id/assignments
+ * @desc    Get counsellor assignments
+ * @access  Private (Admin, Super Admin)
+ */
+router.get(
+  '/:id/assignments',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  CounsellorController.getAssignments
 );
 
 module.exports = router;

@@ -574,7 +574,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
 
   return (
     <>
-      <div className="max-w-7xl mx-auto px-4 md:px-8 pt-6">
+      <div className="w-full px-6 pt-6">
         <PageHeader
           breadcrumbs={
             isStudent
@@ -639,7 +639,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
       </div>
       {/* Top Section - Navigation Pills (Sticky Navigation with Card Styling) */}
       <div className="sticky top-14 md:top-[45px] z-40 py-3 md:py-4 transition-all">
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
+        <div className="w-full px-6">
 
           {/* Card same rahega md+ pe */}
           <div className="
@@ -691,7 +691,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
 
         </div>
       </div>
-      <div className="max-w-7xl mx-auto px-4 md:px-8 space-y-6 mt-6">
+      <div className="w-full px-6 space-y-6 mt-6">
         {/* Missing Documents Alert - Same as Agent Profile */}
         {missingDocs.length > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">

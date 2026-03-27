@@ -7,7 +7,7 @@ const mongoose = require('mongoose');
  */
 exports.filterAgents = async (req, res) => {
     try {
-        const { alphabet, state, city, uniqueIdStart, uniqueIdEnd, country, search } = req.body;
+        const { alphabet, state, city, uniqueIdStart, uniqueIdEnd, country, search, source } = req.body;
         
         let query = { 
             approvalStatus: 'approved',
@@ -40,13 +40,19 @@ exports.filterAgents = async (req, res) => {
             query.country = country;
         }
 
+        if (source) {
+            query.source = source;
+        }
+
         if (uniqueIdStart || uniqueIdEnd) {
             query.uniqueId = query.uniqueId || {};
             if (uniqueIdStart) query.uniqueId.$gte = uniqueIdStart;
             if (uniqueIdEnd) query.uniqueId.$lte = uniqueIdEnd;
         }
 
-        const agents = await Agent.find(query).select('firstName lastName email uniqueId state city country');
+        const agents = await Agent.find(query)
+            .select('firstName lastName email uniqueId state city country phone countryCode companyName company_name source')
+            .populate('source', 'name');
         
         res.status(200).json({
             success: true,
@@ -261,6 +267,7 @@ exports.getSchedules = async (req, res) => {
 exports.getFilterStats = async (req, res) => {
     try {
         const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+        const source = normalizeText(req.query.source);
         const country = normalizeText(req.query.country);
         const state = normalizeText(req.query.state);
         const city = normalizeText(req.query.city);
@@ -273,7 +280,14 @@ exports.getFilterStats = async (req, res) => {
             status: 'active'
         };
 
-        const stateMatch = { ...baseMatch };
+        const sourceMatch = { ...baseMatch };
+
+        const countryMatch = { ...baseMatch };
+        if (source) {
+            countryMatch.source = new mongoose.Types.ObjectId(source);
+        }
+
+        const stateMatch = { ...countryMatch };
         if (country) {
             stateMatch.country = country;
         }
@@ -288,8 +302,18 @@ exports.getFilterStats = async (req, res) => {
             alphabetMatch.city = city;
         }
 
-        const countryStats = await Agent.aggregate([
+        const sourceStats = await Agent.aggregate([
             { $match: baseMatch },
+            { $match: { source: { $ne: null } } },
+            { $group: { _id: "$source", count: { $sum: 1 } } },
+            { $lookup: { from: 'agentsources', localField: '_id', foreignField: '_id', as: 'sourceDetails' } },
+            { $unwind: '$sourceDetails' },
+            { $project: { name: '$sourceDetails.name', count: 1 } },
+            { $sort: { name: 1 } }
+        ]);
+
+        const countryStats = await Agent.aggregate([
+            { $match: countryMatch },
             { $project: { normalizedValue: normalizeTextField('$country') } },
             { $match: { normalizedValue: { $ne: '' } } },
             { $group: { _id: "$normalizedValue", count: { $sum: 1 } } },
@@ -325,6 +349,7 @@ exports.getFilterStats = async (req, res) => {
 
         res.status(200).json({
             success: true,
+            sources: sourceStats.map(s => ({ id: s._id, name: s.name, count: s.count })),
             countries: countryStats.map(c => ({ name: c._id, count: c.count })),
             states: stateStats.map(s => ({ name: s._id, count: s.count })),
             cities: cityStats.map(c => ({ name: c._id, count: c.count })),

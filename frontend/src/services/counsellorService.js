@@ -7,12 +7,6 @@ export const counsellorService = {
         return response.data;
     },
 
-    // Get pending counsellors
-    getPendingCounsellors: async () => {
-        const response = await apiClient.get('/counsellors/pending');
-        return response.data;
-    },
-
     // Get counsellor by ID
     getCounsellorById: async (id) => {
         const response = await apiClient.get(`/counsellors/${id}`);
@@ -109,7 +103,32 @@ export const counsellorService = {
     updateMe: async (data) => {
         const response = await apiClient.put('/counsellors/me', data);
         return response.data;
+    },
+
+    // Assign departments
+    assignDepartments: async (id, departmentIds) => {
+        const response = await apiClient.post(`/counsellors/${id}/assign-departments`, { departmentIds });
+        return response.data;
+    },
+
+    // Assign agents
+    assignAgents: async (id, agentIds) => {
+        const response = await apiClient.post(`/counsellors/${id}/assign-agents`, { agentIds });
+        return response.data;
+    },
+
+    // Get assignments
+    getAssignments: async (id) => {
+        const response = await apiClient.get(`/counsellors/${id}/assignments`);
+        return response.data;
+    },
+
+    // Assign cities
+    assignCities: async (id, cities) => {
+        const response = await apiClient.post(`/counsellors/${id}/assign-cities`, { cities });
+        return response.data;
     }
+
 };
 
 export default counsellorService;

@@ -89,13 +89,13 @@ const RoleSelection = () => {
             icon: UserCheck,
             color: '#059669', // Emerald 600
         },
-        // {
-        //     role: ROLES.COUNSELLOR,
-        //     title: 'Counsellor',
-        //     description: 'Provide academic guidance, manage student portfolios, and track application milestones.',
-        //     icon: Users,
-        //     color: '#7c3aed', // Violet 600
-        // },
+        {
+            role: ROLES.COUNSELLOR,
+            title: 'Counsellor',
+            description: 'Provide academic guidance, manage student portfolios, and track application milestones.',
+            icon: Users,
+            color: '#7c3aed', // Violet 600
+        },
         {
             role: ROLES.STUDENT,
             title: 'Student',

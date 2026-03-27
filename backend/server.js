@@ -10,11 +10,29 @@ const cookieParser = require('cookie-parser');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const connectDB = require('./src/config/database');
-const { Setting } = require('./src/models');
+const { Setting, AgentSource } = require('./src/models');
 
 const app = express();
 const PORT = parseInt(process.env.PORT, 10) || 5050;
 const HOST = process.env.HOST || '0.0.0.0';
+
+const ensureDefaultAgentSource = async () => {
+  const existingSource = await AgentSource.findOne({
+    name: { $regex: /^Registration$/i },
+  });
+
+  if (existingSource) return;
+
+  const maxOrderSource = await AgentSource.findOne().sort({ order: -1 });
+  const order = maxOrderSource ? maxOrderSource.order + 1 : 0;
+
+  await AgentSource.create({
+    name: 'Registration',
+    order,
+  });
+
+  console.log('✅ Seeded default Agent Source: Registration');
+};
 
 // Security middleware
 app.use(helmet({
@@ -113,9 +131,11 @@ const agentUniversityRoutes = require('./src/routes/agentUniversityRoutes');
 const agentStaffRoutes = require('./src/routes/agentStaffRoutes');
 const stageRoutes = require('./src/routes/stageRoutes');
 const applicationDepartmentRoutes = require('./src/routes/applicationDepartmentRoutes');
+const agentSourceRoutes = require('./src/routes/agentSourceRoutes');
 const mailTemplateRoutes = require('./src/routes/mailTemplateRoutes');
 const documentTemplateRoutes = require('./src/routes/documentTemplateRoutes');
 const eventRoutes = require('./src/routes/eventRoutes');
+const admissionLetterRoutes = require('./src/routes/admissionLetterRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
 // Public referral validation endpoint (no auth required)
@@ -161,8 +181,10 @@ app.use('/api/mail-signatures', require('./src/routes/mailSignatureRoutes'));
 app.use('/api/mail/templates', mailTemplateRoutes);
 app.use('/api/document-templates', documentTemplateRoutes);
 app.use('/api/authorization-letters', require('./src/routes/authorizationLetterRoutes'));
+app.use('/api/admission-letters', admissionLetterRoutes);
 app.use('/api/stages', stageRoutes);
 app.use('/api/application-departments', applicationDepartmentRoutes);
+app.use('/api/agent-sources', agentSourceRoutes);
 app.use('/api/custom-programs', require('./src/routes/customProgramRoutes'));
 app.use('/api/commission-documents', require('./src/routes/commissionDocumentRoutes'));
 app.use('/api/admin/email-scheduler', require('./src/routes/admin/emailSchedulerRoutes'));
@@ -281,6 +303,7 @@ const startServer = async () => {
   try {
     // Connect to MongoDB
     await connectDB();
+    await ensureDefaultAgentSource();
 
     // Start Email Scheduler
     const { startScheduler, stopScheduler } = require('./src/services/schedulerWorker');

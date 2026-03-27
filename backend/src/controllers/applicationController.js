@@ -11,7 +11,6 @@ const fs = require('fs');
 class ApplicationController {
   static async getPendingStudents(req, res) {
     try {
-      const { mine } = req.query;
       const matchQuery = {};
 
       if (req.userRole === 'AGENT') {
@@ -43,22 +42,21 @@ class ApplicationController {
           matchQuery.$or.push({ referredBy: staffUniqueId });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        if (mine === 'true') {
-          const counsellorIdString = req.userId.toString();
-          const counsellorId = new mongoose.Types.ObjectId(counsellorIdString);
+        const counsellorIdString = req.userId.toString();
+        const counsellorId = new mongoose.Types.ObjectId(counsellorIdString);
 
-          const Counsellor = require('../models/Counsellor');
-          const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
-          const counsellorUniqueId = counsellorDoc?.uniqueId;
+        const Counsellor = require('../models/Counsellor');
+        const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
+        const counsellorUniqueId = counsellorDoc?.uniqueId;
 
-          matchQuery.$or = [
-            { counsellorId: counsellorId },
-            { referredBy: counsellorIdString }
-          ];
+        matchQuery.$or = [
+          { counsellorId: counsellorId },
+          { addedBy: counsellorId },
+          { referredBy: counsellorIdString }
+        ];
 
-          if (counsellorUniqueId) {
-            matchQuery.$or.push({ referredBy: counsellorUniqueId });
-          }
+        if (counsellorUniqueId) {
+          matchQuery.$or.push({ referredBy: counsellorUniqueId });
         }
       }
 
@@ -137,7 +135,6 @@ class ApplicationController {
    */
   static async getAppliedStudents(req, res) {
     try {
-      const { mine } = req.query;
       const matchQuery = {};
 
       // If Agent or Staff, only show their students (created directly OR referred)
@@ -170,22 +167,21 @@ class ApplicationController {
           matchQuery.$or.push({ referredBy: staffUniqueId });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        if (mine === 'true') {
-          const counsellorIdString = req.userId.toString();
-          const counsellorId = new mongoose.Types.ObjectId(counsellorIdString);
+        const counsellorIdString = req.userId.toString();
+        const counsellorId = new mongoose.Types.ObjectId(counsellorIdString);
 
-          const Counsellor = require('../models/Counsellor');
-          const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
-          const counsellorUniqueId = counsellorDoc?.uniqueId;
+        const Counsellor = require('../models/Counsellor');
+        const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
+        const counsellorUniqueId = counsellorDoc?.uniqueId;
 
-          matchQuery.$or = [
-            { counsellorId: counsellorId },
-            { referredBy: counsellorIdString }
-          ];
+        matchQuery.$or = [
+          { counsellorId: counsellorId },
+          { addedBy: counsellorId },
+          { referredBy: counsellorIdString }
+        ];
 
-          if (counsellorUniqueId) {
-            matchQuery.$or.push({ referredBy: counsellorUniqueId });
-          }
+        if (counsellorUniqueId) {
+          matchQuery.$or.push({ referredBy: counsellorUniqueId });
         }
       }
 

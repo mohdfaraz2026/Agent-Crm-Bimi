@@ -262,7 +262,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Pending Approvals Section */}
-            {(safeStats.pendingAgents > 0 || safeStats.pendingCounsellors > 0) && (
+            {safeStats.pendingAgents > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                     {safeStats.pendingAgents > 0 && (
                         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between">
@@ -276,22 +276,6 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
                             <Link to="/agent-application" className="text-xs font-bold text-amber-700 bg-white px-3 py-1.5 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors">
-                                Review Now
-                            </Link>
-                        </div>
-                    )}
-                    {safeStats.pendingCounsellors > 0 && (
-                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 bg-blue-100 rounded-lg text-blue-600">
-                                    <FiClock size={20} />
-                                </div>
-                                <div >
-                                    <p className="text-sm font-semibold text-blue-900">{safeStats.pendingCounsellors} Pending Counsellor Approvals</p>
-                                    <p className="text-xs text-blue-700">Counsellors waiting for verification</p>
-                                </div>
-                            </div>
-                            <Link to="/counsellors/pending" className="text-xs font-bold text-blue-700 bg-white px-3 py-1.5 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors">
                                 Review Now
                             </Link>
                         </div>

@@ -9,6 +9,15 @@ const { generateCounsellorCode } = require('../utils/counsellorCodeGenerator');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
+const COUNSELLOR_PROFILE_ALLOWED_FIELDS = [
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'designation',
+  'companyName'
+];
+
 class CounsellorController {
   /**
    * Get all counsellors
@@ -30,8 +39,7 @@ class CounsellorController {
           { firstName: { $regex: search, $options: 'i' } },
           { lastName: { $regex: search, $options: 'i' } },
           { email: { $regex: search, $options: 'i' } },
-          { companyName: { $regex: search, $options: 'i' } },
-          { city: { $regex: search, $options: 'i' } },
+          { companyName: { $regex: search, $options: 'i' } }
         ];
       }
 
@@ -145,10 +153,11 @@ class CounsellorController {
   static async createCounsellor(req, res) {
     try {
       const {
-        firstName, lastName, email, phone, company_name, companyName
+        firstName, lastName, email, phone, designation, company_name, companyName, password: providedPassword
       } = req.body;
 
       const finalCompanyName = company_name || companyName;
+      const trimmedPassword = String(providedPassword || '').trim();
 
       // 2. Check if email exists
       const existingCounsellor = await Counsellor.findOne({ email });
@@ -156,27 +165,31 @@ class CounsellorController {
         return ResponseHandler.badRequest(res, 'Email already exists');
       }
 
-      // 3. Generate password setup token
-      const setupToken = crypto.randomBytes(32).toString('hex');
-      const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
-      const setupTokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+      // 3. Generate password setup token (only if password not provided)
+      const setupToken = trimmedPassword ? null : crypto.randomBytes(32).toString('hex');
+      const hashedToken = setupToken
+        ? crypto.createHash('sha256').update(setupToken).digest('hex')
+        : null;
+      const setupTokenExpires = setupToken
+        ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+        : null;
 
       // 4. Generate unique uniqueId
       const uniqueId = await generateCounsellorCode();
 
       // 5. Create counsellor
       const counsellorData = {
-        ...req.body,
         uniqueId,
         firstName,
         lastName,
         email,
         phone,
+        designation: designation || '',
         companyName: finalCompanyName,
-        password: crypto.randomBytes(16).toString('hex'), // Temporary password
+        password: trimmedPassword || crypto.randomBytes(16).toString('hex'),
         passwordSetupToken: hashedToken,
         passwordSetupExpires: setupTokenExpires,
-        isPasswordSet: false,
+        isPasswordSet: Boolean(trimmedPassword),
         status: 'active',
         approvalStatus: 'approved',
         approvedAt: new Date(),
@@ -185,12 +198,13 @@ class CounsellorController {
 
       const counsellor = await Counsellor.create(counsellorData);
 
-      // 6. Send Password Setup Email
-      // Fire and forget email (with logging)
-      emailService.sendPasswordSetupEmail(counsellor, setupToken)
-        .catch(emailError => {
-          logger.error('Failed to send password setup email (Background)', { error: emailError.message, counsellorId: counsellor._id });
-        });
+      // 6. Send Password Setup Email only when password is not provided
+      if (setupToken) {
+        emailService.sendPasswordSetupEmail(counsellor, setupToken)
+          .catch(emailError => {
+            logger.error('Failed to send password setup email (Background)', { error: emailError.message, counsellorId: counsellor._id });
+          });
+      }
 
       // 7. Log audit
       await AuditService.logCreate(req.user, 'Counsellor', counsellor._id, {
@@ -199,7 +213,10 @@ class CounsellorController {
         companyName: counsellor.companyName
       }, req);
 
-      return ResponseHandler.created(res, 'Counsellor created successfully. Password setup link sent via email.', { counsellor });
+      const message = setupToken
+        ? 'Counsellor created successfully. Password setup link sent via email.'
+        : 'Counsellor created successfully.';
+      return ResponseHandler.created(res, message, { counsellor });
     } catch (error) {
       if (error.code === 11000) {
         return ResponseHandler.badRequest(res, 'Email already exists');
@@ -222,51 +239,20 @@ class CounsellorController {
         return ResponseHandler.notFound(res, 'Counsellor not found');
       }
 
-      // Define allowed fields to update (prevent updating sensitive fields like password, _id, etc.)
-      const allowedFields = [
-        'firstName', 'lastName', 'email', 'phone', 'alternatePhone', 'designation',
-        'experience', 'qualification', 'companyName', 'companyType',
-        'registrationNumber', 'establishedYear', 'website', 'address',
-        'city', 'state', 'pincode', 'country', 'specialization',
-        'servicesOffered', 'currentStudents', 'teamSize', 'annualRevenue',
-        'partnershipType', 'expectedStudents', 'marketingBudget',
-        'whyPartner', 'references', 'additionalInfo', 'documents',
-        'accessibleCountries', 'accessibleUniversities'
-      ];
+      // Strict profile fields only
+      const allowedFields = COUNSELLOR_PROFILE_ALLOWED_FIELDS;
 
       // Map snake_case fields to camelCase
       const fieldMapping = {
         first_name: 'firstName',
+        firstName: 'firstName',
         last_name: 'lastName',
+        lastName: 'lastName',
+        email: 'email',
         phone: 'phone',
-        alternate_phone: 'alternatePhone',
         designation: 'designation',
-        experience: 'experience',
-        qualification: 'qualification',
         company_name: 'companyName',
-        company_type: 'companyType',
-        registration_number: 'registrationNumber',
-        established_year: 'establishedYear',
-        website: 'website',
-        address: 'address',
-        city: 'city',
-        state: 'state',
-        pincode: 'pincode',
-        country: 'country',
-        specialization: 'specialization',
-        services_offered: 'servicesOffered',
-        current_students: 'currentStudents',
-        team_size: 'teamSize',
-        annual_revenue: 'annualRevenue',
-        partnership_type: 'partnershipType',
-        expected_students: 'expectedStudents',
-        marketing_budget: 'marketingBudget',
-        why_partner: 'whyPartner',
-        references: 'references',
-        additional_info: 'additionalInfo',
-        documents: 'documents',
-        accessible_countries: 'accessibleCountries',
-        accessible_universities: 'accessibleUniversities'
+        companyName: 'companyName'
       };
 
       const updates = {};
@@ -852,6 +838,137 @@ class CounsellorController {
       }
       logger.error('Bulk upload documents error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to upload documents', error);
+    }
+  }
+  /**
+   * Assign departments to counsellor
+   * POST /api/counsellors/:id/assign-departments
+   */
+  static async assignDepartments(req, res) {
+    try {
+      const { id } = req.params;
+      const { departmentIds } = req.body;
+
+      if (!Array.isArray(departmentIds)) {
+        return ResponseHandler.badRequest(res, 'departmentIds must be an array');
+      }
+
+      const counsellor = await Counsellor.findByIdAndUpdate(
+        id,
+        { assignedDepartments: departmentIds },
+        { new: true }
+      ).populate('assignedDepartments', 'name');
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_departments' }, { departmentIds }, req);
+
+      return ResponseHandler.success(res, 'Departments assigned successfully', { counsellor });
+    } catch (error) {
+      logger.error('Assign departments error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign departments', error);
+    }
+  }
+
+  /**
+   * Assign agents to counsellor
+   * POST /api/counsellors/:id/assign-agents
+   */
+  static async assignAgents(req, res) {
+    try {
+      const { id } = req.params;
+      const { agentIds } = req.body;
+
+      if (!Array.isArray(agentIds)) {
+        return ResponseHandler.badRequest(res, 'agentIds must be an array');
+      }
+
+      const counsellor = await Counsellor.findByIdAndUpdate(
+        id,
+        { assignedAgents: agentIds },
+        { new: true }
+      ).populate({
+        path: 'assignedAgents',
+        select: 'firstName lastName email uniqueId phone countryCode country state city source',
+        populate: { path: 'source', select: 'name' }
+      });
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_agents' }, { agentIds }, req);
+
+      return ResponseHandler.success(res, 'Agents assigned successfully', { counsellor });
+    } catch (error) {
+      logger.error('Assign agents error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign agents', error);
+    }
+  }
+
+  /**
+
+   * Assign cities to counsellor (for future agents auto-assignment)
+   * POST /api/counsellors/:id/assign-cities
+   */
+  static async assignCities(req, res) {
+    try {
+      const { id } = req.params;
+      const { cities } = req.body; // array of "Country|State|City" strings
+
+      if (!Array.isArray(cities)) {
+        return ResponseHandler.badRequest(res, 'cities must be an array');
+      }
+
+      const counsellor = await Counsellor.findByIdAndUpdate(
+        id,
+        { assignedCities: cities },
+        { new: true }
+      );
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_cities' }, { cities }, req);
+
+      return ResponseHandler.success(res, 'Cities assigned successfully', { counsellor });
+    } catch (error) {
+      logger.error('Assign cities error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign cities', error);
+    }
+  }
+
+  /**
+   * Get counsellor assignments
+   * GET /api/counsellors/:id/assignments
+   */
+  static async getAssignments(req, res) {
+    try {
+      const { id } = req.params;
+
+      const counsellor = await Counsellor.findById(id)
+        .populate('assignedDepartments', 'name order')
+        .populate({
+          path: 'assignedAgents',
+          select: 'firstName lastName email uniqueId phone countryCode country state city source',
+          populate: { path: 'source', select: 'name' }
+        });
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found');
+      }
+
+      return ResponseHandler.success(res, 'Assignments retrieved successfully', {
+        assignedDepartments: counsellor.assignedDepartments || [],
+        assignedAgents: counsellor.assignedAgents || [],
+        assignedCities: counsellor.assignedCities || []
+      });
+    } catch (error) {
+      logger.error('Get assignments error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get assignments', error);
     }
   }
 }

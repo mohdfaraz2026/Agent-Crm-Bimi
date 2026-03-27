@@ -7,9 +7,10 @@ const { roleMiddleware, roles } = require('../middlewares/roleMiddleware');
 // Public route for all authenticated users (to show dynamic stages in application)
 router.get('/with-substages', authMiddleware, stageController.getStagesWithSubStages);
 
-// All management routes require Admin or SuperAdmin
+// Management routes require admin roles only
+const managementRoles = [...roles.ALL_ADMINS];
 router.use(authMiddleware);
-router.use(roleMiddleware(roles.ALL_ADMINS));
+router.use(roleMiddleware(managementRoles));
 
 // Stage Routes
 router.get('/', stageController.getAllStages);

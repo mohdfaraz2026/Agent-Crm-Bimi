@@ -121,7 +121,7 @@ class StudentController {
    */
   static async getAllStudents(req, res) {
     try {
-      const { page = 1, limit = 100, search, startDate, endDate, role, gender, status, mine } = req.query;
+      const { page = 1, limit = 100, search, startDate, endDate, role, gender, status, mine, agent_id, country, state, city } = req.query;
       const skip = (page - 1) * limit;
 
       // Build query
@@ -173,32 +173,53 @@ class StudentController {
           }
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        if (mine === 'true') {
-          const counsellorIdString = req.userId.toString();
+        const counsellorIdString = req.userId.toString();
 
-          query.$or = [
-            { referredBy: counsellorIdString }
-          ];
+        query.$or = [
+          { referredBy: counsellorIdString }
+        ];
 
-          try {
-            if (mongoose.isValidObjectId(counsellorIdString)) {
-              query.$or.push({ counsellorId: new mongoose.Types.ObjectId(counsellorIdString) });
-            }
-          } catch (e) {
-            console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
+        try {
+          if (mongoose.isValidObjectId(counsellorIdString)) {
+            const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
+            query.$or.push({ counsellorId: counsellorObjectId });
+            query.$or.push({ addedBy: counsellorObjectId });
           }
-
-          const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
-
-          if (counsellorDoc && counsellorDoc.uniqueId) {
-            query.$or.push({ referredBy: counsellorDoc.uniqueId });
-          }
+        } catch (e) {
+          console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
         }
-        // else: Admin-like access (show all students)
+
+        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
+
+        if (counsellorDoc && counsellorDoc.uniqueId) {
+          query.$or.push({ referredBy: counsellorDoc.uniqueId });
+        }
+      }
+
+      // Additional filters for location and recruitment partner
+      if (country) query.country = country;
+      if (state) query.state = state;
+      if (city) query.city = city;
+
+      if (agent_id) {
+        const agentFilter = {
+          $or: [
+            { agentId: mongoose.isValidObjectId(agent_id) ? new mongoose.Types.ObjectId(agent_id) : null },
+            { referredBy: agent_id }
+          ]
+        };
+
+        if (query.$or) {
+          const existingOr = { $or: query.$or };
+          delete query.$or;
+          query.$and = [existingOr, agentFilter];
+        } else if (query.$and) {
+          query.$and.push(agentFilter);
+        } else {
+          query.$or = agentFilter.$or;
+        }
       } else if (req.userRole === 'STUDENT') {
         query._id = req.userId;
-      } else {
-        // No restriction on isCompleted; Admins see all students
       }
 
       // Add search functionality (ensuring it doesn't overwrite agent filter)
@@ -418,7 +439,13 @@ class StudentController {
           })(),
           isApplied: appCount > 0,
           applicationCount: appCount,
-          documents: student.documents || {},
+          documents: (function() {
+            const docs = student.documents;
+            if (!docs) return {};
+            if (docs instanceof Map) return Object.fromEntries(docs);
+            if (typeof docs.toObject === 'function') return docs.toObject();
+            return docs;
+          })(),
           createdAt: student.createdAt,
           updatedAt: student.updatedAt
         };

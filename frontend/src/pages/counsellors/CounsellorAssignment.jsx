@@ -1,0 +1,671 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import {
+    Filter,
+    Search,
+    Check,
+    Save,
+    Loader2,
+    MapPin,
+    Trash2,
+    Plus,
+    Info,
+    X,
+    Mail,
+    Phone,
+    Users
+} from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
+import counsellorService from '../../services/counsellorService';
+import { departmentService } from '../../services/departmentService';
+import EmailSchedulerService from '../../services/emailSchedulerService';
+import { useToast } from '../../components/ui/toast';
+
+const CounsellorAssignment = () => {
+    const { id } = useParams();
+    const toast = useToast();
+
+    const [counsellor, setCounsellor] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+
+    const [activeTab, setActiveTab] = useState('departments');
+    const [assignedDepts, setAssignedDepts] = useState([]);
+    const [assignedAgents, setAssignedAgents] = useState([]);
+    const [assignedCities, setAssignedCities] = useState([]);
+
+    const [selectedDeptIds, setSelectedDeptIds] = useState([]);
+    const [selectedAgentIds, setSelectedAgentIds] = useState([]);
+
+    const [isAdding, setIsAdding] = useState(false);
+
+    const [allDepartments, setAllDepartments] = useState([]);
+    const [agents, setAgents] = useState([]);
+    const [agentLoading, setAgentLoading] = useState(false);
+    const [filters, setFilters] = useState({
+        source: '',
+        country: '',
+        state: '',
+        city: '',
+        search: ''
+    });
+    const [stats, setStats] = useState({ sources: [], countries: [], states: [], cities: [] });
+    const [masterStats, setMasterStats] = useState({ sources: [], countries: [], states: [], cities: [] });
+
+    const fetchData = useCallback(async () => {
+        setLoading(true);
+        try {
+            const [cDetail, assignments, depts, allStats] = await Promise.all([
+                counsellorService.getCounsellorById(id),
+                counsellorService.getAssignments(id),
+                departmentService.getAllDepartments(),
+                EmailSchedulerService.getStats({})
+            ]);
+
+            setCounsellor(cDetail.data?.counsellor || cDetail.data || cDetail);
+
+            const deptsList = assignments.data?.assignedDepartments || [];
+            const agentsList = assignments.data?.assignedAgents || [];
+            const citiesList = assignments.data?.assignedCities || [];
+
+            setAssignedDepts(deptsList);
+            setAssignedAgents(agentsList);
+            setAssignedCities(citiesList);
+
+            setSelectedDeptIds(deptsList.map((d) => d._id));
+            setSelectedAgentIds(agentsList.map((a) => a._id));
+
+            setAllDepartments(depts.data || []);
+            setMasterStats(allStats);
+            setStats(allStats);
+        } catch (error) {
+            console.error('Fetch error:', error);
+            toast.error('Failed to load assessment data');
+        } finally {
+            setLoading(false);
+        }
+    }, [id, toast]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+    const fetchFilteredStats = useCallback(async () => {
+        try {
+            if (!filters.source && !filters.country && !filters.state && !filters.city) {
+                setStats(masterStats);
+                return;
+            }
+            const data = await EmailSchedulerService.getStats(filters);
+            setStats({
+                sources: filters.source ? data.sources : masterStats.sources,
+                countries: filters.country || filters.source ? data.countries : masterStats.countries,
+                states: filters.state || filters.country ? data.states : masterStats.states,
+                cities: filters.city || filters.state ? data.cities : masterStats.cities
+            });
+        } catch (error) {
+            console.error(error);
+        }
+    }, [filters, masterStats]);
+
+    useEffect(() => {
+        if (isAdding && activeTab === 'agents') fetchFilteredStats();
+    }, [isAdding, activeTab, fetchFilteredStats]);
+
+    const performAgentSearch = useCallback(async () => {
+        setAgentLoading(true);
+        try {
+            const data = await EmailSchedulerService.filterAgents(filters);
+            setAgents(data.agents || []);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setAgentLoading(false);
+        }
+    }, [filters]);
+
+    useEffect(() => {
+        if (isAdding && activeTab === 'agents') {
+            const timer = setTimeout(() => {
+                performAgentSearch();
+            }, 500);
+            return () => clearTimeout(timer);
+        }
+    }, [isAdding, activeTab, performAgentSearch]);
+
+    const handleFilterChange = (e) => {
+        const { name, value } = e.target;
+        const newFilters = { ...filters, [name]: value };
+        if (name === 'source') {
+            newFilters.country = '';
+            newFilters.state = '';
+            newFilters.city = '';
+        } else if (name === 'country') {
+            newFilters.state = '';
+            newFilters.city = '';
+        } else if (name === 'state') {
+            newFilters.city = '';
+        }
+        setFilters(newFilters);
+    };
+
+    const handleSave = async () => {
+        setSaving(true);
+        try {
+            await Promise.all([
+                counsellorService.assignDepartments(id, selectedDeptIds),
+                counsellorService.assignAgents(id, selectedAgentIds),
+                counsellorService.assignCities(id, assignedCities)
+            ]);
+            toast.success('Saved successfully');
+            setIsAdding(false);
+            fetchData();
+        } catch {
+            toast.error('Failed to save');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const toggleAgent = (agentId) => {
+        setSelectedAgentIds((prev) => (prev.includes(agentId) ? prev.filter((item) => item !== agentId) : [...prev, agentId]));
+    };
+
+    const toggleDept = (deptId) => {
+        setSelectedDeptIds((prev) => (prev.includes(deptId) ? prev.filter((item) => item !== deptId) : [...prev, deptId]));
+    };
+
+    const isAllAgentsSelected = agents.length > 0 && agents.every((a) => selectedAgentIds.includes(a._id));
+    const handleSelectAllAgents = () => {
+        if (isAllAgentsSelected) {
+            const agentIdsToRemove = agents.map((a) => a._id);
+            setSelectedAgentIds((prev) => prev.filter((item) => !agentIdsToRemove.includes(item)));
+        } else {
+            const agentIdsToAdd = agents.map((a) => a._id);
+            setSelectedAgentIds((prev) => [...new Set([...prev, ...agentIdsToAdd])]);
+        }
+    };
+
+    const currentCityKey = filters.country && filters.state && filters.city ? `${filters.country}|${filters.state}|${filters.city}` : null;
+    const isCityAssigned = currentCityKey && assignedCities.includes(currentCityKey);
+    const toggleCityRule = () => {
+        if (!currentCityKey) return;
+        setAssignedCities((prev) => (prev.includes(currentCityKey) ? prev.filter((c) => c !== currentCityKey) : [...prev, currentCityKey]));
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                    <p className="text-blue-700 font-semibold">Loading assignment panel...</p>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="p-4 md:p-6 bg-slate-50 min-h-screen">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Dashboard', link: '/dashboard' },
+                    { label: 'Counsellors', link: '/counsellors' },
+                    { label: 'Assign Access' }
+                ]}
+            />
+
+            <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
+                <div>
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Assign Access</h1>
+                    <p className="text-slate-500 font-medium mt-1">
+                        Configure departments, agents and city rules for this counsellor.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-black text-blue-700 bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg uppercase tracking-wider">
+                            {counsellor?.uniqueId || 'N/A'}
+                        </span>
+                        <span className="text-sm font-semibold text-slate-600">
+                            {counsellor?.firstName} {counsellor?.lastName}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto">
+                    <button
+                        onClick={() => setIsAdding(!isAdding)}
+                        className={`inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold transition-all shadow-sm ${
+                            isAdding
+                                ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20'
+                        }`}
+                    >
+                        {isAdding ? <X size={18} /> : <Plus size={18} />}
+                        {isAdding ? 'Close Selector' : 'Add Assignments'}
+                    </button>
+                </div>
+            </div>
+
+            <div className="flex p-1 bg-slate-200/50 rounded-xl w-full md:w-fit overflow-x-auto no-scrollbar mb-6">
+                <button
+                    onClick={() => {
+                        setActiveTab('departments');
+                        setIsAdding(false);
+                    }}
+                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                        activeTab === 'departments' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                    Departments {selectedDeptIds.length > 0 && `(${selectedDeptIds.length})`}
+                </button>
+                <button
+                    onClick={() => {
+                        setActiveTab('agents');
+                        setIsAdding(false);
+                    }}
+                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                        activeTab === 'agents' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                    Agent Access {selectedAgentIds.length > 0 && `(${selectedAgentIds.length})`}
+                </button>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/30 flex items-center justify-between">
+                    <span className="text-xs md:text-sm font-black text-slate-500 uppercase tracking-widest">
+                        {activeTab === 'departments' ? 'Department Access' : 'Agent Access'}
+                    </span>
+                    <span className="text-xs font-bold text-slate-500">
+                        {activeTab === 'departments' ? selectedDeptIds.length : selectedAgentIds.length} Selected
+                    </span>
+                </div>
+
+                {activeTab === 'departments' ? (
+                    isAdding ? (
+                        <div className="p-6 bg-slate-50">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                {allDepartments.map((dept) => (
+                                    <button
+                                        key={dept._id}
+                                        type="button"
+                                        onClick={() => toggleDept(dept._id)}
+                                        className={`p-4 rounded-xl border text-left transition-all flex items-center justify-between ${
+                                            selectedDeptIds.includes(dept._id)
+                                                ? 'border-blue-200 bg-blue-50'
+                                                : 'bg-white border-slate-200 hover:border-blue-300 hover:-translate-y-0.5'
+                                        }`}
+                                    >
+                                        <span className="text-sm font-bold text-slate-800">{dept.name}</span>
+                                        {selectedDeptIds.includes(dept._id) && <Check size={18} className="text-blue-600" />}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-slate-100">
+                                <thead className="bg-slate-50/50">
+                                    <tr>
+                                        <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Dept Name</th>
+                                        <th className="px-6 py-4 text-center text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="bg-white divide-y divide-slate-100">
+                                    {assignedDepts.length > 0 ? (
+                                        assignedDepts.map((dept) => (
+                                            <tr key={dept._id} className="hover:bg-slate-50/60 transition-colors">
+                                                <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">{dept.name}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap text-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleDept(dept._id)}
+                                                        className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                                                        title="Remove department"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr>
+                                            <td colSpan="2" className="py-20 text-center text-slate-400 font-medium">
+                                                No departments assigned.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    )
+                ) : isAdding ? (
+                    <div className="p-4 md:p-6 bg-slate-50 space-y-4">
+                        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                            <div className="flex items-center gap-2 mb-3">
+                                <Filter size={18} className="text-blue-600" />
+                                <h2 className="text-base font-semibold text-gray-900">Agent Filters</h2>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50 mb-4">
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
+                                    <select
+                                        name="source"
+                                        value={filters.source}
+                                        onChange={handleFilterChange}
+                                        className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+                                    >
+                                        <option value="">All Sources</option>
+                                        {stats.sources.map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Country</label>
+                                    <select
+                                        name="country"
+                                        value={filters.country}
+                                        onChange={handleFilterChange}
+                                        className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+                                    >
+                                        <option value="">All Countries</option>
+                                        {(filters.country || filters.source ? stats.countries : masterStats.countries).map((c) => (
+                                            <option key={c.name} value={c.name}>
+                                                {c.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">State</label>
+                                    <select
+                                        name="state"
+                                        value={filters.state}
+                                        onChange={handleFilterChange}
+                                        className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+                                    >
+                                        <option value="">All States</option>
+                                        {(filters.state || filters.country ? stats.states : masterStats.states).map((s) => (
+                                            <option key={s.name} value={s.name}>
+                                                {s.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">City</label>
+                                    <select
+                                        name="city"
+                                        value={filters.city}
+                                        onChange={handleFilterChange}
+                                        className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+                                    >
+                                        <option value="">All Cities</option>
+                                        {(filters.city || filters.state ? stats.cities : masterStats.cities).map((c) => (
+                                            <option key={c.name} value={c.name}>
+                                                {c.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="relative group mb-4">
+                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                    <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                                </div>
+                                <input
+                                    type="text"
+                                    name="search"
+                                    value={filters.search}
+                                    onChange={handleFilterChange}
+                                    placeholder="Search by name, email or ID..."
+                                    className="block w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all shadow-sm"
+                                />
+                            </div>
+
+                            {filters.city && (
+                                <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col md:flex-row md:items-center gap-3 md:gap-6 text-blue-700 text-xs font-bold uppercase tracking-wide">
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" checked={isAllAgentsSelected} onChange={handleSelectAllAgents} className="accent-blue-600" />
+                                        Select All Visible Agents
+                                    </label>
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" checked={isCityAssigned} onChange={toggleCityRule} className="accent-blue-600" />
+                                        Assign City Rule
+                                    </label>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden max-h-[480px] overflow-y-auto shadow-sm">
+                            <table className="min-w-full divide-y divide-slate-100">
+                                <thead className="bg-slate-50/50 sticky top-0 z-10 border-b border-slate-100">
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Select</th>
+                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">ID</th>
+                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Name</th>
+                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
+                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Source</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {agentLoading ? (
+                                        <tr>
+                                            <td colSpan="5" className="py-16 text-center">
+                                                <Loader2 className="animate-spin text-blue-600 mx-auto" />
+                                            </td>
+                                        </tr>
+                                    ) : agents.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="5" className="py-16 text-center text-slate-400 font-medium">
+                                                No agents found for selected filters.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        agents.map((agent, index) => {
+                                            const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || '-';
+                                            const companyName = agent.company_name || agent.companyName || '-';
+                                            const location = [agent.city, agent.state, agent.country].filter(Boolean).join(', ') || '-';
+                                            const uniqueId = agent.uniqueId || '-';
+                                            const source = agent.source?.name || agent.sourceName || agent.source || '-';
+                                            const phone =
+                                                agent.phone ||
+                                                agent.phoneNumber ||
+                                                agent.phone_number ||
+                                                agent.mobile ||
+                                                '';
+                                            const phoneCode =
+                                                agent.countryCode ||
+                                                agent.phoneCountryCode ||
+                                                agent.phone_code ||
+                                                '';
+                                            const contactNumber = phone ? `${phoneCode || ''}${phone}` : '-';
+
+                                            return (
+                                                <tr
+                                                    key={agent._id}
+                                                    onClick={() => toggleAgent(agent._id)}
+                                                    className={`cursor-pointer transition-colors ${
+                                                        selectedAgentIds.includes(agent._id) ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    <td className="px-6 py-3">
+                                                        <div
+                                                            className={`w-4 h-4 border-2 rounded ${
+                                                                selectedAgentIds.includes(agent._id)
+                                                                    ? 'bg-blue-600 border-blue-600'
+                                                                    : 'bg-white border-slate-300'
+                                                            }`}
+                                                        ></div>
+                                                    </td>
+                                                    <td className="px-6 py-3 align-top">
+                                                        <div className="text-sm font-bold text-slate-800">#{index + 1}</div>
+                                                        <div className="text-xs font-semibold text-blue-700">{uniqueId}</div>
+                                                    </td>
+                                                    <td className="px-6 py-3 align-top">
+                                                        <div className="text-sm font-bold text-slate-800">{fullName}</div>
+                                                        <div className="text-sm font-medium text-slate-600 mt-0.5">{companyName}</div>
+                                                        <div className="text-sm font-medium text-slate-500 mt-0.5">{location}</div>
+                                                    </td>
+                                                    <td className="px-6 py-3 align-top">
+                                                        <div className="text-sm font-semibold text-slate-700">{contactNumber}</div>
+                                                        <div className="text-sm font-medium text-slate-500 mt-0.5">{agent.email || '-'}</div>
+                                                    </td>
+                                                    <td className="px-6 py-3 align-top text-sm font-semibold text-slate-700">
+                                                        {source}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-slate-100">
+                            <thead className="bg-slate-50/50">
+                                <tr>
+                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Agent ID</th>
+                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Agent Profile</th>
+                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
+                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Source</th>
+                                    <th className="px-6 py-4 text-center text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-slate-100">
+                                {assignedCities.length > 0 &&
+                                    assignedCities.map((cityKey) => {
+                                        const [country, state, city] = cityKey.split('|');
+                                        return (
+                                            <tr key={cityKey} className="bg-blue-50/40">
+                                                <td className="px-6 py-4 font-black text-blue-600 text-xs uppercase tracking-widest">City Rule</td>
+                                                <td className="px-6 py-4">
+                                                    <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                                                        <MapPin size={14} className="text-blue-500" />
+                                                        All agents in {city}
+                                                    </div>
+                                                    <div className="text-[10px] font-black text-blue-500 uppercase tracking-widest mt-0.5">
+                                                        Auto-Assign Enabled
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 text-xs font-medium text-slate-500">
+                                                    {state}, {country}
+                                                </td>
+                                                <td className="px-6 py-4 text-xs font-medium text-slate-500">-</td>
+                                                <td className="px-6 py-4 text-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setAssignedCities((prev) => prev.filter((c) => c !== cityKey))}
+                                                        className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                                                        title="Remove city rule"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+
+                                {assignedAgents.length > 0 ? (
+                                    assignedAgents.map((agent, index) => (
+                                        <tr key={agent._id} className="hover:bg-slate-50/70 transition-colors group">
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
+                                                <span className="text-slate-400 text-xs font-medium">#{index + 1}</span>
+                                                <div className="font-bold">
+                                                    {agent.uniqueId ? (
+                                                        <Link to={`/agents/view/${agent._id}`} className="text-blue-600 hover:text-blue-800">
+                                                            {agent.uniqueId}
+                                                        </Link>
+                                                    ) : (
+                                                        '-'
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex flex-col gap-1">
+                                                    <div className="text-sm font-bold text-slate-900">
+                                                        {agent.firstName} {agent.lastName}
+                                                    </div>
+                                                    <div className="flex items-center gap-1 text-sm text-slate-500 font-medium">
+                                                        <MapPin size={12} className="text-slate-400" />
+                                                        {agent.city}, {agent.state}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex flex-col gap-1 text-sm text-slate-700">
+                                                    <div className="flex items-center gap-1.5 font-bold">
+                                                        <Mail size={14} className="text-slate-400" />
+                                                        {agent.email}
+                                                    </div>
+                                                    {(agent.phone || agent.phoneNumber || agent.phone_number || agent.mobile) && (
+                                                        <div className="flex items-center gap-1.5 text-xs text-slate-500 font-bold">
+                                                            <Phone size={14} className="text-slate-400" />
+                                                            {(agent.countryCode || '')}
+                                                            {agent.phone || agent.phoneNumber || agent.phone_number || agent.mobile}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-700">
+                                                {agent.source?.name || agent.sourceName || agent.source || '-'}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleAgent(agent._id)}
+                                                    className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                                                    title="Remove agent"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    assignedCities.length === 0 && (
+                                        <tr>
+                                            <td colSpan="5" className="py-20 text-center text-slate-400 font-medium">
+                                                No agents assigned.
+                                            </td>
+                                        </tr>
+                                    )
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            <div className="mt-6 p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs font-medium text-blue-700 flex items-start gap-2">
+                <Info size={14} className="mt-0.5 shrink-0" />
+                <span>Changes take effect immediately in the counsellor panel. Verify assignments before saving.</span>
+                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-blue-600">
+                    <Users size={12} /> Live access update
+                </span>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+                <button
+                    onClick={handleSave}
+                    disabled={saving}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50"
+                >
+                    {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+                    Save Changes
+                </button>
+            </div>
+        </div>
+    );
+};
+
+export default CounsellorAssignment;

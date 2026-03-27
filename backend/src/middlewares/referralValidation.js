@@ -1,16 +1,16 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Agent = require('../models/Agent');
+const Counsellor = require('../models/Counsellor');
 const { generateSignedToken } = require('../utils/tokenUtils');
 
 /**
  * Middleware to validate referral ID and set secure cookie
  * Validates:
  * 1. Referral ID exists in request
- * 2. Format is valid (24 characters)
- * 3. Valid MongoDB ObjectId
- * 4. User exists in database
- * 5. User is active
+ * 2. Format is valid (Mongo ObjectId or uniqueId like CNS1001/AGT1001)
+ * 3. Referrer exists in database
+ * 4. Referrer is active
  */
 const validateReferral = async (req, res, next) => {
     try {
@@ -28,7 +28,7 @@ const validateReferral = async (req, res, next) => {
         const isObjectId = mongoose.Types.ObjectId.isValid(referralId);
         const query = isObjectId ? { _id: referralId } : { uniqueId: referralId };
 
-        // Check if user exists in database (check User first, then Agent, then AgentStaff)
+        // Check if referrer exists in database (User -> Agent -> Counsellor -> AgentStaff)
         let referrer = await User.findOne(query);
         let referrerRole = '';
         let referrerName = '';
@@ -36,19 +36,25 @@ const validateReferral = async (req, res, next) => {
         if (!referrer) {
             referrer = await Agent.findOne(query);
             if (!referrer) {
-                // Check AgentStaff
-                const AgentStaff = require('../models/AgentStaff');
-                referrer = await AgentStaff.findOne(query);
-                
+                referrer = await Counsellor.findOne(query);
                 if (!referrer) {
-                    console.warn(`Referral user/agent/staff not found: ${referralId}`);
-                    return res.status(404).json({
-                        success: false,
-                        message: 'Referral link is invalid or expired'
-                    });
+                    // Check AgentStaff
+                    const AgentStaff = require('../models/AgentStaff');
+                    referrer = await AgentStaff.findOne(query);
+
+                    if (!referrer) {
+                        console.warn(`Referral user/agent/counsellor/staff not found: ${referralId}`);
+                        return res.status(404).json({
+                            success: false,
+                            message: 'Referral link is invalid or expired'
+                        });
+                    }
+                    referrerRole = 'AGENT_STAFF';
+                    referrerName = `${referrer.firstName || ''} ${referrer.lastName || ''}`.trim();
+                } else {
+                    referrerRole = 'COUNSELLOR';
+                    referrerName = `${referrer.firstName || ''} ${referrer.lastName || ''}`.trim();
                 }
-                referrerRole = 'AGENT_STAFF';
-                referrerName = `${referrer.firstName || ''} ${referrer.lastName || ''}`.trim();
             } else {
                 referrerRole = 'AGENT';
                 referrerName = `${referrer.firstName || ''} ${referrer.lastName || ''}`.trim();

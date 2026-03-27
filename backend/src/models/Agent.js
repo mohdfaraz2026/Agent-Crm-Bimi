@@ -101,6 +101,10 @@ const agentSchema = new mongoose.Schema({
   whyPartner: String,
   references: String,
   additionalInfo: String,
+  source: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'AgentSource'
+  },
 
   // Consent & Terms
   termsAccepted: {

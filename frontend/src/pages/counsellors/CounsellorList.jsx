@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import counsellorService from '../../services/counsellorService';
 import {
-    Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings
+    Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, Mail, Phone, Lock, Unlock, Settings
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -265,7 +265,7 @@ const CounsellorList = () => {
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Counsellor Profile</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity Status</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Assign</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                 </tr>
                             </thead>
@@ -291,10 +291,6 @@ const CounsellorList = () => {
                                                 </div>
                                                 <div className="text-xs font-semibold text-violet-600 bg-violet-50 px-2 py-0.5 rounded w-fit capitalize">
                                                     {counsellor.companyName}
-                                                </div>
-                                                <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                                                    <MapPin size={12} className="text-gray-400" />
-                                                    {counsellor.city}, {counsellor.state}
                                                 </div>
                                             </div>
                                         </td>
@@ -327,18 +323,17 @@ const CounsellorList = () => {
                                                 {counsellor.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
                                             </button>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
-                                            <span
-                                                className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${counsellor.activityStatus === 'Active'
-                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                                                    : counsellor.activityStatus === 'Moderate'
-                                                        ? 'bg-amber-50 text-amber-700 border-amber-100'
-                                                        : 'bg-gray-50 text-gray-600 border-gray-100'
-                                                    }`}
+                                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                                            <button
+                                                onClick={() => navigate(`/counsellors/assign/${counsellor._id}`)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 text-violet-600 hover:bg-violet-100 rounded-lg transition-all border border-violet-100 cursor-pointer shadow-sm group"
+                                                title="Assign Department/Agent"
                                             >
-                                                {counsellor.activityStatus || 'Inactive'}
-                                            </span>
+                                                <Settings size={14} className="group-hover:rotate-45 transition-transform" />
+                                                <span className="text-xs font-bold whitespace-nowrap">Assign</span>
+                                            </button>
                                         </td>
+
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                             <div className="flex space-x-3">
                                                 <button

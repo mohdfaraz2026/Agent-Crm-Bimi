@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const { User, Agent, Student, Counsellor, AgentStaff } = require('../models');
+const { User, Agent, Student, Counsellor, AgentStaff, AgentSource } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
@@ -10,6 +10,19 @@ const { USER_ROLES, AGENT_APPROVAL_STATUS } = require('../utils/constants');
 const { generateAgentCode } = require('../utils/agentCodeGenerator');
 const { generateCounsellorCode } = require('../utils/counsellorCodeGenerator');
 const { moveFileToEntityFolder } = require('../services/storageService');
+
+const getRegistrationSourceId = async () => {
+  let registrationSource = await AgentSource.findOne({ name: { $regex: /^Registration$/i } });
+  if (registrationSource) return registrationSource._id;
+
+  const maxOrderSource = await AgentSource.findOne().sort({ order: -1 });
+  registrationSource = await AgentSource.create({
+    name: 'Registration',
+    order: maxOrderSource ? maxOrderSource.order + 1 : 0,
+  });
+
+  return registrationSource._id;
+};
 
 class AuthController {
   /**
@@ -542,6 +555,7 @@ class AuthController {
         website,
         registrationNumber: registration_number, // Map snake_case to model field camelCase
         countryCode,
+        source: await getRegistrationSourceId(),
         status: 'inactive',
         approvalStatus: AGENT_APPROVAL_STATUS.PENDING,
       });

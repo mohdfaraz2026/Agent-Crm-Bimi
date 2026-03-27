@@ -4,12 +4,14 @@ const departmentController = require('../controllers/applicationDepartmentContro
 const authMiddleware = require('../middlewares/authMiddleware');
 const { roleMiddleware, roles } = require('../middlewares/roleMiddleware');
 
-// All management routes require Admin or SuperAdmin
 router.use(authMiddleware);
-router.use(roleMiddleware(roles.ALL_ADMINS));
 
 // Department Routes
-router.get('/', departmentController.getAllDepartments);
+router.get('/', roleMiddleware([...roles.ALL_ADMINS, 'COUNSELLOR']), departmentController.getAllDepartments);
+
+// Management routes require admin roles only
+router.use(roleMiddleware(roles.ALL_ADMINS));
+
 router.post('/', departmentController.createDepartment);
 router.put('/reorder', departmentController.reorderDepartments);
 router.put('/:id', departmentController.updateDepartment);

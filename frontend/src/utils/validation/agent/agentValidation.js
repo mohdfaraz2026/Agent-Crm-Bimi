@@ -26,6 +26,7 @@ export const validateAgentStep = (step, formData, options = {}) => {
         const phoneError = validateMobile(formData.phone);
         if (phoneError) newErrors.phone = phoneError;
 
+        if (!formData.source) newErrors.source = "Agent Source is required";
         if (!isAdmin && !formData.qualification) newErrors.qualification = "Qualification is required";
         if (!formData.designation) newErrors.designation = "Designation is required";
         if (!formData.experience) newErrors.experience = "Experience is required";

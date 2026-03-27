@@ -47,5 +47,41 @@ export const documentService = {
         } catch (error) {
             throw error.response?.data || error;
         }
+    },
+
+    /**
+     * Issue a new admission letter to a student
+     */
+    issueAdmissionLetter: async (data) => {
+        try {
+            const response = await apiClient.post('/admission-letters/issue', data);
+            return response.data;
+        } catch (error) {
+            throw error.response?.data || error;
+        }
+    },
+
+    /**
+     * Get all issued admission letters
+     */
+    getIssuedAdmissionLetters: async (params) => {
+        try {
+            const response = await apiClient.get('/admission-letters/list', { params });
+            return response.data;
+        } catch (error) {
+            throw error.response?.data || error;
+        }
+    },
+
+    /**
+     * Delete an issued admission letter
+     */
+    deleteIssuedAdmissionLetter: async (id) => {
+        try {
+            const response = await apiClient.delete(`/admission-letters/${id}`);
+            return response.data;
+        } catch (error) {
+            throw error.response?.data || error;
+        }
     }
 };

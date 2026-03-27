@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone } from 'lucide-react';
+import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -131,6 +131,27 @@ const buildStudentContactLinks = (student = {}) => {
         whatsappHref: whatsappPhone ? `https://api.whatsapp.com/send?phone=${whatsappPhone}&text=${whatsappText}` : '',
         mailHref: email ? `mailto:${email}` : '',
     };
+};
+
+const getAdmissionLetterPath = (student) => {
+    const docs = student.documents;
+    if (!docs) return null;
+
+    const admissionLetter = typeof docs.get === 'function'
+        ? (docs.get('admission_letter') || docs.get('admissionLetter') || docs.get('Admission Letter'))
+        : (docs['admission_letter'] || docs['admissionLetter'] || docs['Admission Letter']);
+
+    if (!admissionLetter) return null;
+
+    return typeof admissionLetter === 'string'
+        ? admissionLetter
+        : admissionLetter.url || admissionLetter.documentUrl || null;
+};
+
+const getFullUrl = (url) => {
+    if (!url) return '';
+    const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
+    return `${baseUrl}/${url}`;
 };
 
 const StudentList = () => {
@@ -653,6 +674,7 @@ const StudentList = () => {
                                         {user?.role === ROLES.AGENT && (
                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
                                         )}
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registered On</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                     </tr>
@@ -788,6 +810,29 @@ const StudentList = () => {
                                                     )}
                                                 </td>
                                             )}
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex items-center gap-2">
+                                                    <span
+                                                        className={`px-4 py-1.5 inline-flex text-sm leading-5 font-black rounded-full border shadow-sm transition-all ${getAdmissionLetterPath(student)
+                                                            ? 'bg-blue-50 text-blue-700 border-blue-200 ring-2 ring-blue-50'
+                                                            : 'bg-gray-50 text-gray-500 border-gray-100'
+                                                            }`}
+                                                    >
+                                                        {getAdmissionLetterPath(student) ? 'ISSUED' : 'NOT ISSUED'}
+                                                    </span>
+                                                    {getAdmissionLetterPath(student) && (
+                                                        <a
+                                                            href={getFullUrl(getAdmissionLetterPath(student))}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="text-blue-600 hover:text-blue-800 transition-colors"
+                                                            title="View Admission Letter"
+                                                        >
+                                                            <ExternalLink size={14} />
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                                 {student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'N/A'}
                                             </td>

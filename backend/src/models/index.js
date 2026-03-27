@@ -29,6 +29,7 @@ const EduProgram = require('./EduProgram');
 const Stage = require('./Stage');
 const SubStage = require('./SubStage');
 const ApplicationDepartment = require('./ApplicationDepartment');
+const AgentSource = require('./AgentSource');
 const CustomUniversity = require('./CustomUniversity');
 const CustomCourseCategory = require('./CustomCourseCategory');
 const CustomCourseSpecialization = require('./CustomCourseSpecialization');
@@ -44,6 +45,7 @@ const DocumentTemplate = require('./DocumentTemplate');
 const AuthorizationLetter = require('./AuthorizationLetter');
 const BulkAgentEmailJob = require('./BulkAgentEmailJob');
 const Event = require('./Event');
+const AdmissionLetter = require('./AdmissionLetter');
 
 
 // No need to define associations in Mongoose
@@ -78,6 +80,7 @@ module.exports = {
   Stage,
   SubStage,
   ApplicationDepartment,
+  AgentSource,
   CustomUniversity, 
   CustomCourseCategory,
   CustomCourseSpecialization,
@@ -92,5 +95,6 @@ module.exports = {
   DocumentTemplate,
   AuthorizationLetter,
   BulkAgentEmailJob,
-  Event
+  Event,
+  AdmissionLetter
 };

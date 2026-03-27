@@ -43,6 +43,7 @@ import RolesList from "./pages/admin/RolesList";
 import RoleForm from "./pages/admin/RoleForm";
 import StagesManagement from "./pages/application-stages/StagesManagement";
 import DepartmentManagement from "./pages/application-stages/DepartmentManagement";
+import AgentSourceManagement from "./pages/application-stages/AgentSourceManagement";
 import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
 import UniversityTemplates from "./pages/mail/UniversityTemplates";
 import AuthorizationLetterTemplate from "./pages/admin/AuthorizationLetterTemplate";
@@ -63,8 +64,8 @@ import AgentStaffList from "./pages/agent/AgentStaffList";
 import AgentMyEvents from "./pages/agent/MyEvents";
 import CounsellorList from "./pages/counsellors/CounsellorList";
 import CounsellorDetailView from "./pages/counsellors/CounsellorDetailView";
-import PendingCounsellors from "./pages/counsellors/PendingCounsellors";
 import AdminCreateCounsellor from "./pages/counsellors/AdminCreateCounsellor";
+import CounsellorAssignment from "./pages/counsellors/CounsellorAssignment";
 
 // University Pages
 import UniversityList from "./pages/universities/UniversityList";
@@ -144,6 +145,8 @@ import { useEffect } from "react";
 // Admin Documents
 import AuthorizationLetters from "./pages/admin/documents/AuthorizationLetters";
 import IssueAuthorizationPage from "./pages/admin/documents/IssueAuthorizationPage";
+import AdmissionLetters from "./pages/admin/documents/AdmissionLetters";
+import IssueAdmissionLetterPage from "./pages/admin/documents/IssueAdmissionLetterPage";
 import MyDocuments from "./pages/agent/MyDocuments";
 
 const NetworkErrorManager = () => {
@@ -504,6 +507,22 @@ function AppContent() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="documents/Admision-Letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AdmissionLetters />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="documents/Admision-Letter/issue"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <IssueAdmissionLetterPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Counsellors */}
         <Route
@@ -523,14 +542,6 @@ function AppContent() {
           }
         />
         <Route
-          path="counsellors/pending"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
-              <PendingCounsellors />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="counsellors/create"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
@@ -539,6 +550,15 @@ function AppContent() {
           }
         />
 
+
+        <Route
+          path="counsellors/assign/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CounsellorAssignment />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Universities */}
         <Route
@@ -711,7 +731,7 @@ function AppContent() {
           path="applications/department/:departmentId"
           element={
             <ProtectedRoute
-              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}
             >
               <AllApplicationsList />
             </ProtectedRoute>
@@ -760,7 +780,7 @@ function AppContent() {
         <Route
           path="payouts/pending"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.COUNSELLOR]}>
               <PendingPayout />
             </ProtectedRoute>
           }
@@ -768,7 +788,7 @@ function AppContent() {
         <Route
           path="payouts/paid"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.COUNSELLOR]}>
               <PaidPayout />
             </ProtectedRoute>
           }
@@ -788,7 +808,7 @@ function AppContent() {
         <Route
           path="agent/my-documents"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.COUNSELLOR]}>
               <MyDocuments />
             </ProtectedRoute>
           }
@@ -849,6 +869,14 @@ function AppContent() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/agent-sources"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentSourceManagement />
+            </ProtectedRoute>
+          }
+        />
         {/* Redirect old stages path */}
         <Route path="stages" element={<Navigate to="/application-stages" replace />} />
 
@@ -892,7 +920,7 @@ function AppContent() {
         <Route
           path="search-and-apply"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.STUDENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF, ROLES.STUDENT]}>
               <SearchAndApply />
             </ProtectedRoute>
           }
@@ -954,7 +982,7 @@ function AppContent() {
         <Route
           path="agent/team"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.COUNSELLOR]}>
               <AgentStaffList />
             </ProtectedRoute>
           }
