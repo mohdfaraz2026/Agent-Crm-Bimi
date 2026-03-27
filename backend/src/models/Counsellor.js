@@ -22,15 +22,22 @@ const counsellorSchema = new mongoose.Schema({
   },
 
   // Personal Information
-  firstName: {
+  fullName: {
     type: String,
     required: true,
     trim: true
   },
+  firstName: {
+    type: String,
+    trim: true
+  },
   lastName: {
     type: String,
-    required: true,
     trim: true
+  },
+  countryCode: {
+    type: String,
+    default: '+91'
   },
   phone: {
     type: String,
@@ -149,10 +156,7 @@ counsellorSchema.methods.toJSON = function () {
 };
 
 // Virtual for full name
-counsellorSchema.virtual('fullName').get(function () {
-  return `${this.firstName || ''} ${this.lastName || ''}`.trim();
-});
-
+// No additional virtuals needed since fullName is now a persistent field
 // Ensure virtuals are included in toJSON
 counsellorSchema.set('toJSON', { virtuals: true });
 counsellorSchema.set('toObject', { virtuals: true });
