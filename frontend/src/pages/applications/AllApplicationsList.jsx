@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -650,6 +650,9 @@ const AllApplicationsList = () => {
     const [loading, setLoading] = useState(true);
     const [pagination, setPagination] = useState({ page: 1, limit: 20, totalItems: 0 });
     const [department, setDepartment] = useState(null);
+    const [allDepartments, setAllDepartments] = useState([]);
+    const [workflowAlert, setWorkflowAlert] = useState(null);
+    const workflowAlertTimerRef = useRef(null);
     const [localSearch, setLocalSearch] = useState('');
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [dynamicOptions, setDynamicOptions] = useState({
@@ -663,22 +666,72 @@ const AllApplicationsList = () => {
     const { countries: countriesData } = useCountries();
     const nationalities = countriesData?.map(c => c.name) || [];
 
-    // Fetch department details if departmentId changes
-    useEffect(() => {
-        if (departmentId) {
-            // Assuming departmentService is available or needs to be imported
-            departmentService.getAllDepartments()
-                .then(res => {
-                    if (res.success) {
-                        const currentDept = res.data.find(d => d._id === departmentId);
-                        setDepartment(currentDept);
-                    }
-                })
-                .catch(err => console.error('Error fetching department:', err));
-        } else {
-            setDepartment(null);
+    const clearWorkflowAlertTimer = () => {
+        if (workflowAlertTimerRef.current) {
+            clearTimeout(workflowAlertTimerRef.current);
+            workflowAlertTimerRef.current = null;
         }
+    };
+
+    const showWorkflowAlert = (payload) => {
+        clearWorkflowAlertTimer();
+        setWorkflowAlert(payload);
+        workflowAlertTimerRef.current = setTimeout(() => {
+            setWorkflowAlert(null);
+            workflowAlertTimerRef.current = null;
+        }, 8000);
+    };
+
+    const normalizeId = (value) => {
+        if (!value) return null;
+        return typeof value === 'object' ? (value._id || null) : value;
+    };
+
+    const formatStageLabel = (appObj) => {
+        if (!appObj) return '';
+        const stageName = appObj.stageRef?.name || (appObj.stage && appObj.stage.includes('→') ? appObj.stage.split('→')[0].trim() : appObj.stage);
+        const subStageName = appObj.subStageRef?.name || (appObj.stage && appObj.stage.includes('→') ? appObj.stage.split('→')[1]?.trim() : null);
+        return subStageName ? `${stageName} → ${subStageName}` : (stageName || '');
+    };
+
+    const getDepartmentNameById = useCallback((deptId) => {
+        if (!deptId) return '';
+        const found = allDepartments.find((d) => d._id?.toString() === deptId.toString());
+        return found?.name || '';
+    }, [allDepartments]);
+
+    // Fetch departments for route heading + workflow alerts
+    useEffect(() => {
+        let isMounted = true;
+
+        departmentService.getAllDepartments()
+            .then((res) => {
+                if (!isMounted || !res.success) return;
+
+                const deptList = res.data || [];
+                setAllDepartments(deptList);
+
+                if (departmentId) {
+                    const currentDept = deptList.find((d) => d._id === departmentId);
+                    setDepartment(currentDept || null);
+                } else {
+                    setDepartment(null);
+                }
+            })
+            .catch((err) => {
+                console.error('Error fetching department:', err);
+                if (isMounted) {
+                    setAllDepartments([]);
+                    setDepartment(null);
+                }
+            });
+
+        return () => {
+            isMounted = false;
+        };
     }, [departmentId]);
+
+    useEffect(() => () => clearWorkflowAlertTimer(), []);
     // Delete State
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [appToDelete, setAppToDelete] = useState(null);
@@ -708,7 +761,32 @@ const AllApplicationsList = () => {
     const handleStageSave = async (stageId, subStageId) => {
         try {
             setActionLoading(true);
-            await applicationService.updateStage(stageModal.appId, stageId, subStageId);
+            const previousApp = applications.find((a) => a._id === stageModal.appId) || null;
+            const previousStageLabel = formatStageLabel(previousApp);
+            const previousDepartmentId = normalizeId(previousApp?.departmentRef);
+
+            const response = await applicationService.updateStage(stageModal.appId, stageId, subStageId);
+            const updatedApp = response?.data || response;
+            const updatedStageLabel = formatStageLabel(updatedApp);
+            const updatedDepartmentId = normalizeId(updatedApp?.departmentRef);
+
+            const previousDepartmentName = getDepartmentNameById(previousDepartmentId);
+            const updatedDepartmentName = getDepartmentNameById(updatedDepartmentId);
+
+            const stageChanged = previousStageLabel !== updatedStageLabel;
+            const departmentChanged = previousDepartmentId !== updatedDepartmentId;
+
+            showWorkflowAlert({
+                stageText: stageChanged
+                    ? `Stage moved: ${previousStageLabel || 'N/A'} -> ${updatedStageLabel || 'N/A'}`
+                    : `Stage updated: ${updatedStageLabel || 'N/A'}`,
+                departmentText: updatedDepartmentId
+                    ? (departmentChanged
+                        ? `Lead moved to department: ${updatedDepartmentName || 'Updated Department'}`
+                        : `Current department: ${updatedDepartmentName || previousDepartmentName || 'N/A'}`)
+                    : 'No department mapped for selected stage.',
+            });
+
             success('Stage updated');
             setStageModal({ open: false, appId: null, stageRef: null, subStageRef: null });
             fetchApplications(pagination.page);
@@ -949,6 +1027,19 @@ const AllApplicationsList = () => {
                     {department ? `Manage applications currently in the ${department.name} department` : "Manage all student applications"}
                 </p>
             </div>
+
+            {workflowAlert && (
+                <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                    <div className="flex items-start gap-2">
+                        <CheckCircle2 size={18} className="text-emerald-700 mt-0.5 shrink-0" />
+                        <div>
+                            <p className="text-sm font-bold text-emerald-800">Workflow Updated</p>
+                            <p className="text-sm text-emerald-800 mt-0.5">{workflowAlert.stageText}</p>
+                            <p className="text-sm text-emerald-800 mt-0.5">{workflowAlert.departmentText}</p>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6 flex flex-col gap-6">
                 {/* Row 1: Primary Search & Basic Filters */}

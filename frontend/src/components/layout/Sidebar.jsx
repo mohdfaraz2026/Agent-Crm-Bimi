@@ -553,15 +553,36 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
   }, []);
 
   useEffect(() => {
-    // Find if any top-level item with subItems is active
-    const activeItem = menuItems.find((item) =>
-      item.subItems && (isSubItemActive(item.subItems) || (item.activePrefixes && item.activePrefixes.some(p => location.pathname === p || (location.pathname.startsWith(p + '/') && p !== '/'))))
-    );
+    const isPrefixActive = (prefixes = []) =>
+      prefixes.some(
+        (p) =>
+          location.pathname === p ||
+          (location.pathname.startsWith(p + "/") && p !== "/")
+      );
 
-    if (activeItem) {
-      setOpenDropdown(activeItem.label);
+    for (const item of menuItems) {
+      if (!item?.subItems) continue;
+
+      const isTopLevelActive =
+        isSubItemActive(item.subItems) || isPrefixActive(item.activePrefixes || []);
+
+      if (!isTopLevelActive) continue;
+
+      const activeNested = item.subItems.find(
+        (subItem) =>
+          subItem?.subItems &&
+          (isSubItemActive(subItem.subItems) ||
+            isPrefixActive(subItem.activePrefixes || []))
+      );
+
+      if (activeNested) {
+        setOpenDropdown(`${item.label}-${activeNested.label}`);
+      } else {
+        setOpenDropdown(item.label);
+      }
+      return;
     }
-  }, [location.pathname]);
+  }, [location.pathname, departments, user?.role]);
 
   const toggleDropdown = (label) => {
     setOpenDropdown(prev => prev === label ? null : label);

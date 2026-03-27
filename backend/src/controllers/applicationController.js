@@ -1,4 +1,4 @@
-const { Application, Student, Counter } = require('../models');
+const { Application, Student, Counter, Counsellor } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
@@ -7,6 +7,32 @@ const logger = require('../utils/logger');
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
+
+const getCounsellorAssignedDepartmentIds = async (req) => {
+  let assignedDepartments = req.user?.assignedDepartments || [];
+
+  if (!Array.isArray(assignedDepartments)) {
+    assignedDepartments = [];
+  }
+
+  if (!assignedDepartments.length && req.userId) {
+    const counsellor = await Counsellor.findById(req.userId).select('assignedDepartments').lean();
+    assignedDepartments = counsellor?.assignedDepartments || [];
+  }
+
+  return assignedDepartments.map((id) => id.toString());
+};
+
+const counsellorCanAccessDepartment = (assignedDepartmentIds, departmentRef) => {
+  const departmentId = departmentRef ? departmentRef.toString() : '';
+  return Boolean(departmentId && assignedDepartmentIds.includes(departmentId));
+};
+
+const ensureCounsellorDepartmentAccess = async (req, application) => {
+  if (req.userRole !== 'COUNSELLOR') return true;
+  const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
+  return counsellorCanAccessDepartment(assignedDepartmentIds, application?.departmentRef);
+};
 
 class ApplicationController {
   static async getPendingStudents(req, res) {
@@ -486,6 +512,28 @@ class ApplicationController {
 
         query.studentId = { $in: ownedStudentIds };
       } else if (req.userRole === 'COUNSELLOR') {
+        const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
+        if (!assignedDepartmentIds.length) {
+          return ResponseHandler.paginated(res, 'Applications retrieved', [], {
+            page: parseInt(page),
+            limit: parseInt(limit),
+            totalItems: 0
+          });
+        }
+
+        if (departmentId) {
+          if (!assignedDepartmentIds.includes(departmentId.toString())) {
+            return ResponseHandler.paginated(res, 'Applications retrieved', [], {
+              page: parseInt(page),
+              limit: parseInt(limit),
+              totalItems: 0
+            });
+          }
+          query.departmentRef = departmentId;
+        } else {
+          query.departmentRef = { $in: assignedDepartmentIds };
+        }
+
         if (mine === 'true') {
           query.recruitmentCounsellorId = req.userId;
         }
@@ -599,10 +647,27 @@ class ApplicationController {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        // Full access
+        const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
+        if (!assignedDepartmentIds.length) {
+          return ResponseHandler.forbidden(res, 'Access denied');
+        }
+
+        const hasAnyAccessibleApplication = await Application.exists({
+          studentId,
+          departmentRef: { $in: assignedDepartmentIds }
+        });
+        if (!hasAnyAccessibleApplication) {
+          return ResponseHandler.forbidden(res, 'Access denied');
+        }
       }
 
-      const applications = await Application.find({ studentId })
+      const appQuery = { studentId };
+      if (req.userRole === 'COUNSELLOR') {
+        const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
+        appQuery.departmentRef = { $in: assignedDepartmentIds };
+      }
+
+      const applications = await Application.find(appQuery)
         .populate('stageRef', 'name')
         .populate('subStageRef', 'name')
         .sort({ createdAt: -1 });
@@ -659,7 +724,10 @@ class ApplicationController {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        // Full access
+        const canAccess = await ensureCounsellorDepartmentAccess(req, application);
+        if (!canAccess) {
+          return ResponseHandler.forbidden(res, 'Access denied');
+        }
       } else if (req.userRole === 'STUDENT') {
         if (application.studentId._id.toString() !== req.userId.toString()) {
           return ResponseHandler.forbidden(res, 'Access denied');
@@ -702,7 +770,10 @@ class ApplicationController {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        // Full access
+        const canAccess = await ensureCounsellorDepartmentAccess(req, application);
+        if (!canAccess) {
+          return ResponseHandler.forbidden(res, 'Access denied');
+        }
       }
 
       await AuditService.logDelete(req.user, 'Application', application._id, application.toJSON(), req);
@@ -738,6 +809,11 @@ class ApplicationController {
       const application = await Application.findById(id);
       if (!application) {
         return ResponseHandler.notFound(res, 'Application not found');
+      }
+
+      const canAccess = await ensureCounsellorDepartmentAccess(req, application);
+      if (!canAccess) {
+        return ResponseHandler.forbidden(res, 'Access denied');
       }
 
       const oldStatus = application.paymentStatus;
@@ -819,6 +895,11 @@ class ApplicationController {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
+      const canAccess = await ensureCounsellorDepartmentAccess(req, application);
+      if (!canAccess) {
+        return ResponseHandler.forbidden(res, 'Access denied');
+      }
+
       const oldStageLabel = application.stage || 'None';
       const newStageLabel = subStageDoc
         ? `${stageDoc.name} → ${subStageDoc.name}`
@@ -887,6 +968,11 @@ class ApplicationController {
 
       if (!application) {
         return ResponseHandler.notFound(res, 'Application not found');
+      }
+
+      const canAccess = await ensureCounsellorDepartmentAccess(req, application);
+      if (!canAccess) {
+        return ResponseHandler.forbidden(res, 'Access denied');
       }
 
       const student = application.studentId || {};
@@ -1133,6 +1219,11 @@ class ApplicationController {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
+      const canAccess = await ensureCounsellorDepartmentAccess(req, application);
+      if (!canAccess) {
+        return ResponseHandler.forbidden(res, 'Access denied');
+      }
+
       const oldStatus = application.paymentStatus;
 
       // We ONLY update the paymentDate, we DO NOT change the paymentStatus to 'paid' anymore.
@@ -1225,6 +1316,11 @@ class ApplicationController {
         if (staffUniqueId) studentMatch.$or.push({ referredBy: staffUniqueId });
         const ownedStudentIds = await Student.find(studentMatch).distinct('_id');
         query.studentId = { $in: ownedStudentIds };
+      } else if (req.userRole === 'COUNSELLOR') {
+        const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
+        query.departmentRef = assignedDepartmentIds.length
+          ? { $in: assignedDepartmentIds }
+          : { $in: [] };
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
       }

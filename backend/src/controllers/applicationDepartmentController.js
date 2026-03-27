@@ -1,4 +1,4 @@
-const { ApplicationDepartment } = require('../models');
+const { ApplicationDepartment, Counsellor } = require('../models');
 
 /**
  * @desc Get all application departments
@@ -7,6 +7,36 @@ const { ApplicationDepartment } = require('../models');
  */
 exports.getAllDepartments = async (req, res) => {
     try {
+        // Counsellors should only see departments explicitly assigned to them.
+        if (req.userRole === 'COUNSELLOR') {
+            let assignedDepartments = req.user?.assignedDepartments || [];
+
+            if (!Array.isArray(assignedDepartments)) {
+                assignedDepartments = [];
+            }
+
+            if (assignedDepartments.length === 0 && req.userId) {
+                const counsellor = await Counsellor.findById(req.userId).select('assignedDepartments').lean();
+                assignedDepartments = counsellor?.assignedDepartments || [];
+            }
+
+            if (!assignedDepartments.length) {
+                return res.status(200).json({
+                    success: true,
+                    data: []
+                });
+            }
+
+            const departmentIds = assignedDepartments.map((id) => id.toString());
+            const departments = await ApplicationDepartment.find({ _id: { $in: departmentIds } })
+                .sort({ order: 1, createdAt: -1 });
+
+            return res.status(200).json({
+                success: true,
+                data: departments
+            });
+        }
+
         const departments = await ApplicationDepartment.find().sort({ order: 1, createdAt: -1 });
         res.status(200).json({
             success: true,
