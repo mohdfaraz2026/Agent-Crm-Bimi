@@ -168,9 +168,9 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         if (ampm === 'PM' && h < 12) h += 12;
         if (ampm === 'AM' && h === 12) h = 0;
 
-        // Construct ISO string manually to ensure it's treated as local time
-        const scheduledTimeString = `${date}T${String(h).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-        const selectedTime = new Date(scheduledTimeString);
+        // Parse local components to create a Date object in the browser's local timezone
+        const [year, month, day] = date.split('-').map(Number);
+        const selectedTime = new Date(year, month - 1, day, h, parseInt(minutes));
         const now = new Date();
 
         if (selectedTime < now) {
@@ -178,7 +178,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             return;
         }
 
-        handleTimeChange(index, scheduledTimeString);
+        handleTimeChange(index, selectedTime.toISOString());
         setPickerModal({ ...pickerModal, open: false });
     };
 
@@ -204,13 +204,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         newSettings.forEach((chunk, i) => {
             if (chunk.selected) {
                 const chunkTime = new Date(start.getTime() + selectedIndex * intervalMinutes * 60000);
-                const year = chunkTime.getFullYear();
-                const month = String(chunkTime.getMonth() + 1).padStart(2, '0');
-                const day = String(chunkTime.getDate()).padStart(2, '0');
-                const hours = String(chunkTime.getHours()).padStart(2, '0');
-                const mins = String(chunkTime.getMinutes()).padStart(2, '0');
-                
-                newSettings[i].scheduledTime = `${year}-${month}-${day}T${hours}:${mins}`;
+                newSettings[i].scheduledTime = chunkTime.toISOString();
                 selectedIndex++;
             }
         });
