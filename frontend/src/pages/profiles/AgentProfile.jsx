@@ -376,49 +376,59 @@ const AgentProfile = () => {
                 </div>
             </div>
             
-            {/* Relationship Manager Section - Simplified Theme */}
+            {/* Relationship Manager Section - Synced with Dashboard Style */}
             {user?.relationalManager && (
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <SectionHeader 
-                        title="Your Relationship Manager" 
-                        icon={Users} 
-                        hideEditControls={true}
-                    />
-                    <div className="p-6">
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                            <div className="flex items-center gap-5">
-                                <div className="h-16 w-16 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 border border-blue-100">
-                                    <Users size={32} />
+                <div className="mb-8 border border-gray-100 bg-white shadow-sm overflow-hidden rounded-2xl">
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center">
+                        {/* Left Decorator */}
+                        <div className="hidden md:block w-1.5 bg-blue-600 self-stretch" />
+                        
+                        <div className="flex-1 p-5 md:p-6">
+                            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-5">
+                                <div className="flex items-center gap-4 md:gap-5">
+                                    {/* Avatar with Initials */}
+                                    <div className="h-12 w-12 md:h-14 md:w-14 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-lg md:text-xl shadow-lg shadow-blue-200 shrink-0 border-2 border-white">
+                                        {(user.relationalManager.fullName || user.relationalManager.firstName || 'RM').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                                    </div>
+                                    
+                                    <div className="space-y-1">
+                                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100">
+                                            <Users size={10} />
+                                            Relationship Manager
+                                        </div>
+                                        <h3 className="text-lg md:text-xl font-extrabold text-gray-900 tracking-tight">
+                                            {user.relationalManager.fullName || `${user.relationalManager.firstName} ${user.relationalManager.lastName}`}
+                                        </h3>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-gray-500 font-semibold tracking-tight">
+                                            <span>{user.relationalManager.designation}</span>
+                                            <span className="hidden sm:block w-1 h-1 bg-gray-300 rounded-full" />
+                                            <span className="text-blue-600 font-bold">{user.relationalManager.companyName}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="space-y-1">
-                                    <h4 className="text-xl font-bold text-gray-900">
-                                        {user.relationalManager.firstName} {user.relationalManager.lastName}
-                                    </h4>
-                                    <p className="text-sm text-gray-500 font-medium flex items-center gap-2">
-                                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-[10px] font-bold uppercase tracking-wider">
-                                            {user.relationalManager.designation}
-                                        </span>
-                                        <span className="text-gray-300">|</span>
-                                        <span>{user.relationalManager.companyName}</span>
-                                    </p>
+                                
+                                <div className="flex flex-col sm:flex-row items-stretch lg:items-center gap-3 w-full lg:w-auto">
+                                    <a 
+                                        href={`mailto:${user.relationalManager.email}`}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all text-sm font-bold shadow-sm group/mail w-full lg:w-auto"
+                                    >
+                                        <Mail size={16} className="text-gray-400 group-hover/mail:text-blue-600 transition-colors" />
+                                        <span>Email</span>
+                                    </a>
+                                    <a 
+                                        href={`tel:${user.relationalManager.countryCode || ''}${user.relationalManager.phone}`}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all text-sm font-black shadow-lg shadow-blue-200 group/phone w-full lg:w-auto"
+                                    >
+                                        <Phone size={16} className="text-blue-100 group-hover/phone:scale-110 transition-transform" />
+                                        <span>Call {user.relationalManager.countryCode || ''} {user.relationalManager.phone}</span>
+                                    </a>
                                 </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-4">
-                                <a 
-                                    href={`mailto:${user.relationalManager.email}`}
-                                    className="flex items-center gap-3 px-5 py-2.5 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl border border-gray-200 transition-all text-sm font-semibold group/mail"
-                                >
-                                    <Mail size={18} className="text-gray-400 group-hover/mail:text-blue-600 transition-colors" />
-                                    <span>{user.relationalManager.email}</span>
-                                </a>
-                                <a 
-                                    href={`tel:${user.relationalManager.phone}`}
-                                    className="flex items-center gap-3 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-all text-sm font-semibold shadow-sm group/phone"
-                                >
-                                    <Phone size={18} />
-                                    <span>Call {user.relationalManager.phone}</span>
-                                </a>
+                            <div className="pt-4 border-t border-gray-50">
+                                <p className="text-[15px] text-gray-500 font-medium leading-relaxed">
+                                    Your Relationship Manager is here to assist you. Feel free to connect directly for any queries, support, or guidance.
+                                </p>
                             </div>
                         </div>
                     </div>

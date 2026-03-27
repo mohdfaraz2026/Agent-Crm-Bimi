@@ -930,14 +930,16 @@ class AuthController {
         
         if (agentId) {
           const counsellor = await Counsellor.findOne({ assignedAgents: agentId })
-            .select('firstName lastName email phone designation companyName');
+            .select('fullName firstName lastName email phone countryCode designation companyName');
           
           if (counsellor) {
             userPayload.relationalManager = {
+              fullName: counsellor.fullName,
               firstName: counsellor.firstName,
               lastName: counsellor.lastName,
               email: counsellor.email,
               phone: counsellor.phone,
+              countryCode: counsellor.countryCode,
               designation: counsellor.designation,
               companyName: counsellor.companyName
             };

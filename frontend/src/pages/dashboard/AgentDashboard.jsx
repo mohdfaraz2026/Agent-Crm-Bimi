@@ -292,41 +292,60 @@ const AgentDashboard = () => {
           </button>
         </div>
       </div>
-
-      {/* Relationship Manager Section - Simplified Theme */}
+      {/* Relationship Manager Section - Premium Simple Theme */}
       {user?.relationalManager && (
-        <Card className="mb-8 border-l-4 border-l-blue-600 bg-white hover:shadow-md transition-shadow">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-sm">
-                <FiUsers size={24} className="text-white" />
+        <Card className="mb-8 border border-gray-100 bg-white shadow-sm overflow-hidden">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center">
+            {/* Left Decorator */}
+            <div className="hidden md:block w-1.5 bg-blue-600 self-stretch" />
+            
+            <div className="flex-1 p-5 md:p-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-5">
+                <div className="flex items-center gap-4 md:gap-5">
+                  {/* Avatar with Initials */}
+                  <div className="h-12 w-12 md:h-14 md:w-14 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-lg md:text-xl shadow-lg shadow-blue-200 shrink-0 border-2 border-white">
+                    {(user.relationalManager.fullName || user.relationalManager.firstName || 'RM').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100">
+                      <FiUsers size={10} />
+                      Relationship Manager
+                    </div>
+                    <h3 className="text-lg md:text-xl font-extrabold text-gray-900 tracking-tight">
+                      {user.relationalManager.fullName || `${user.relationalManager.firstName} ${user.relationalManager.lastName}`}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-gray-500 font-semibold tracking-tight">
+                      <span>{user.relationalManager.designation}</span>
+                      <span className="hidden sm:block w-1 h-1 bg-gray-300 rounded-full" />
+                      <span className="text-blue-600 font-bold">{user.relationalManager.companyName}</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex flex-col sm:flex-row items-stretch lg:items-center gap-3 w-full lg:w-auto">
+                  <a 
+                    href={`mailto:${user.relationalManager.email}`}
+                    className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all text-sm font-bold shadow-sm group/mail w-full lg:w-auto"
+                  >
+                    <FiMail size={16} className="text-gray-400 group-hover/mail:text-blue-600 transition-colors" />
+                    <span>Email</span>
+                  </a>
+                  <a 
+                    href={`tel:${user.relationalManager.countryCode || ''}${user.relationalManager.phone}`}
+                    className="flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all text-sm font-black shadow-lg shadow-blue-200 group/phone w-full lg:w-auto"
+                  >
+                    <FiPhone size={16} className="text-blue-100 group-hover/phone:scale-110 transition-transform" />
+                    <span>Call {user.relationalManager.countryCode || ''} {user.relationalManager.phone}</span>
+                  </a>
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-0.5">Your Relationship Manager</p>
-                <h3 className="text-xl font-bold text-gray-900 leading-tight">
-                  {user.relationalManager.firstName} {user.relationalManager.lastName}
-                </h3>
-                <p className="text-sm text-gray-500 font-medium tracking-tight">
-                  {user.relationalManager.designation} <span className="mx-1 text-gray-300">|</span> {user.relationalManager.companyName}
+
+              <div className="pt-4 border-t border-gray-50">
+                <p className="text-[15px] text-gray-500 font-medium leading-relaxed">
+                  Your Relationship Manager is here to assist you. Feel free to connect directly for any queries, support, or guidance.
                 </p>
               </div>
-            </div>
-            
-            <div className="flex flex-wrap items-center gap-3">
-              <a 
-                href={`mailto:${user.relationalManager.email}`}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-50 text-gray-700 rounded-lg border border-gray-200 hover:bg-gray-100 transition-all text-sm font-semibold group/mail"
-              >
-                <FiMail size={16} className="text-gray-400 group-hover/mail:text-blue-600" />
-                <span>Email</span>
-              </a>
-              <a 
-                href={`tel:${user.relationalManager.phone}`}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all text-sm font-semibold shadow-sm shadow-blue-200 group/phone"
-              >
-                <FiPhone size={16} className="group-hover/phone:scale-110 transition-transform" />
-                <span>Call Now</span>
-              </a>
             </div>
           </div>
         </Card>
