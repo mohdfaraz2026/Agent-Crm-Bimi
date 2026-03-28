@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, User, GraduationCap, Building2, DollarSign,
@@ -238,11 +238,20 @@ const ApplicationDetail = () => {
     const [isSavingUpdates, setIsSavingUpdates] = useState(false);
     const [statusForm, setStatusForm] = useState({ status: '' });
     const [stageForm, setStageForm] = useState({ stageId: '', subStageId: '' });
+    const toastRef = useRef(toast);
+    const isFetchingRef = useRef(false);
 
     const canManageApplication = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR].includes(user?.role);
 
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
+
     const fetchData = useCallback(async () => {
+        if (isFetchingRef.current) return;
+
         try {
+            isFetchingRef.current = true;
             setLoading(true);
             const response = await applicationService.getApplicationById(id);
             setApplication(response.data);
@@ -262,11 +271,12 @@ const ApplicationDetail = () => {
             }));
         } catch (err) {
             console.error('Error:', err);
-            toast.error(err.response?.data?.message || 'Failed to load application');
+            toastRef.current?.error(err.response?.data?.message || 'Failed to load application');
         } finally {
             setLoading(false);
+            isFetchingRef.current = false;
         }
-    }, [id, toast]);
+    }, [id]);
 
     const fetchStages = useCallback(async () => {
         if (!canManageApplication) return;
@@ -375,6 +385,10 @@ const ApplicationDetail = () => {
     const snapshot = application.programSnapshot || {};
     const statusHistory = application.statusHistory || [];
     const mailHistory = application.mailHistory || [];
+    const movedDepartmentName =
+        (application?.departmentRef && typeof application.departmentRef === 'object'
+            ? application.departmentRef.name
+            : '') || 'Not Assigned';
     const currentStageId = (application?.stageRef?._id || application?.stageRef || '').toString();
     const currentSubStageId = (application?.subStageRef?._id || application?.subStageRef || '').toString();
     const currentStageIndex = availableStages.findIndex((item) => item._id?.toString() === currentStageId);
@@ -609,6 +623,18 @@ const ApplicationDetail = () => {
                                                     </option>
                                                 ))}
                                             </select>
+                                        </div>
+
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
+                                                Department (Moved To)
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={movedDepartmentName}
+                                                disabled
+                                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-gray-100 text-gray-700 cursor-not-allowed"
+                                            />
                                         </div>
                                     </div>
 

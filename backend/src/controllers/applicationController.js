@@ -895,7 +895,8 @@ class ApplicationController {
       const application = await Application.findById(id)
         .populate('studentId', 'firstName lastName email uniqueId phone nationality passportNumber gender dateOfBirth address city state country postalCode documents')
         .populate('stageRef', 'name')
-        .populate('subStageRef', 'name');
+        .populate('subStageRef', 'name')
+        .populate('departmentRef', 'name');
 
       if (!application) {
         return ResponseHandler.notFound(res, 'Application not found');
