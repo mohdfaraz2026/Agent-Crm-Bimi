@@ -45,18 +45,39 @@ class EmailService {
    * Send email with automatic retry on transient failures.
    * Retries up to MAX_RETRIES times with exponential backoff.
    */
-  async sendEmail(to, subject, html, attachments = []) {
+  async sendEmail(to, subject, html, attachments = [], options = {}) {
     const MAX_RETRIES = 3;
     const BASE_DELAY_MS = 2000; // 2s, 4s, 8s
     const timestamp = new Date().toISOString();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const normalizeRecipients = (value) => {
+      if (!value) return [];
+      if (Array.isArray(value)) {
+        return value.map((entry) => String(entry || '').trim()).filter(Boolean);
+      }
+      return String(value)
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+    };
+
+    const primaryRecipients = normalizeRecipients(to);
+    const ccRecipients = normalizeRecipients(options?.cc);
 
     // 1. Validate email format before attempting SMTP
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(to)) {
+    if (!primaryRecipients.length || primaryRecipients.some((email) => !emailRegex.test(email))) {
       const formatError = new Error(`Invalid email format: ${to}`);
       formatError.code = 'INVALID_EMAIL_FORMAT';
       formatError.email = to;
       logger.error('Email send skipped — invalid format', { to, subject, timestamp });
+      throw formatError;
+    }
+
+    if (ccRecipients.some((email) => !emailRegex.test(email))) {
+      const formatError = new Error(`Invalid CC email format: ${options?.cc}`);
+      formatError.code = 'INVALID_CC_EMAIL_FORMAT';
+      formatError.email = options?.cc;
+      logger.error('Email send skipped — invalid CC format', { to, cc: options?.cc, subject, timestamp });
       throw formatError;
     }
 
@@ -81,7 +102,14 @@ class EmailService {
     };
 
     const transporter = this.createTransporter();
-    const mailOptions = { from: process.env.EMAIL_FROM, to, subject, html, attachments };
+    const mailOptions = {
+      from: process.env.EMAIL_FROM,
+      to: primaryRecipients.join(', '),
+      subject,
+      html,
+      attachments,
+      ...(ccRecipients.length ? { cc: ccRecipients.join(', ') } : {})
+    };
 
     let lastError;
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -97,7 +125,7 @@ class EmailService {
           rejectionError.accepted = info.accepted || [];
           rejectionError.messageId = info.messageId;
           logger.error('Email rejected by SMTP server — marking as FAILED', {
-            to, subject, attempt, rejected: info.rejected, messageId: info.messageId, timestamp
+            to, cc: ccRecipients, subject, attempt, rejected: info.rejected, messageId: info.messageId, timestamp
           });
           throw rejectionError;
         }
@@ -108,15 +136,15 @@ class EmailService {
           notAcceptedError.code = 'EMAIL_NOT_ACCEPTED';
           notAcceptedError.messageId = info.messageId;
           logger.error('Email not accepted by SMTP server — marking as FAILED', {
-            to, subject, attempt, messageId: info.messageId, timestamp
+            to, cc: ccRecipients, subject, attempt, messageId: info.messageId, timestamp
           });
           throw notAcceptedError;
         }
 
         if (attempt > 1) {
-          logger.info('Email sent successfully after retry', { to, subject, attempt, messageId: info.messageId, accepted: info.accepted, timestamp });
+          logger.info('Email sent successfully after retry', { to, cc: ccRecipients, subject, attempt, messageId: info.messageId, accepted: info.accepted, timestamp });
         } else {
-          logger.info('Email sent successfully', { to, subject, messageId: info.messageId, accepted: info.accepted, timestamp });
+          logger.info('Email sent successfully', { to, cc: ccRecipients, subject, messageId: info.messageId, accepted: info.accepted, timestamp });
         }
         return info;
       } catch (error) {
@@ -126,7 +154,7 @@ class EmailService {
         if (!transient || attempt === MAX_RETRIES) {
           // Permanent error (invalid format, SMTP rejection) or exhausted retries — give up
           logger.error('Error sending email (no more retries)', {
-            to, subject, attempt, error: error.message, code: error.code, timestamp
+            to, cc: ccRecipients, subject, attempt, error: error.message, code: error.code, timestamp
           });
           throw error;
         }

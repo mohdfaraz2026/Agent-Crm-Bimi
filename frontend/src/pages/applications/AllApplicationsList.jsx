@@ -8,10 +8,11 @@ import SearchableSelect from '../../components/ui/SearchableSelect';
 import PageHeader from '../../components/layout/PageHeader';
 import useCountries from '../../hooks/useCountries';
 import applicationService from '../../services/applicationService';
+import studentService from '../../services/studentService';
 import { departmentService } from '../../services/departmentService';
 import counsellorService from '../../services/counsellorService';
 import { useToast } from '../../components/ui/toast';
-import { ROLES } from '../../utils/constants';
+import { REQUIRED_STUDENT_DOCUMENTS, ROLES } from '../../utils/constants';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -287,6 +288,55 @@ Hand Phone: +60-104306704, +91-9870406867
 WeChat, Kakao Talk: +60-104306704
 Facebook page: https://www.facebook.com/educationmalaysia.in`;
 
+const getDocumentValueUrl = (value) => {
+    if (!value) return '';
+    if (typeof value === 'string') return value.trim();
+    if (typeof value === 'object') {
+        return String(
+            value.documentUrl || value.path || value.url || value.filePath || value.previewUrl || ''
+        ).trim();
+    }
+    return '';
+};
+
+const getDocumentDisplayName = (key, value) => {
+    if (value && typeof value === 'object') {
+        const originalName = String(value.originalName || value.fileName || value.name || '').trim();
+        if (originalName) return originalName;
+    }
+
+    return REQUIRED_STUDENT_DOCUMENTS.find((doc) => doc.key === key)?.label ||
+        key.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
+const getResolvedStudentPayload = (payload) => {
+    if (!payload) return null;
+    if (payload.student) return payload.student;
+    if (payload.data?.student) return payload.data.student;
+    if (payload.data && !payload.data.student && typeof payload.data === 'object') return payload.data;
+    return payload;
+};
+
+const normalizeStudentDocuments = (documents) => {
+    if (!documents) return {};
+    if (documents instanceof Map) {
+        return Object.fromEntries(documents.entries());
+    }
+    if (Array.isArray(documents)) {
+        return documents.reduce((acc, item, index) => {
+            if (Array.isArray(item) && item.length >= 2) {
+                acc[item[0]] = item[1];
+            } else if (item && typeof item === 'object' && item.key) {
+                acc[item.key] = item.value ?? item.document ?? item.url ?? item.documentUrl ?? item.path ?? item;
+            } else {
+                acc[`document_${index + 1}`] = item;
+            }
+            return acc;
+        }, {});
+    }
+    return typeof documents === 'object' ? documents : {};
+};
+
 // Added import at the top of the file in the next step, assuming it's done or we'll add it along with the component updates.
 const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading }) => {
     const [form, setForm] = useState({
@@ -296,6 +346,41 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
     const [mailSignatures, setMailSignatures] = useState([]);
     const [selectedSignatureId, setSelectedSignatureId] = useState('');
     const [isLoadingSignatures, setIsLoadingSignatures] = useState(false);
+    const [resolvedStudent, setResolvedStudent] = useState(getResolvedStudentPayload(student));
+    const [loadingStudentDocs, setLoadingStudentDocs] = useState(false);
+
+    useEffect(() => {
+        setResolvedStudent(getResolvedStudentPayload(student));
+    }, [student]);
+
+    useEffect(() => {
+        if (!isOpen || !student?._id) return;
+
+        let isMounted = true;
+
+        const fetchStudentDocuments = async () => {
+            try {
+                setLoadingStudentDocs(true);
+                const response = await studentService.getStudentById(student._id);
+                const latestStudent = getResolvedStudentPayload(response);
+                if (isMounted && latestStudent) {
+                    setResolvedStudent(latestStudent);
+                }
+            } catch (error) {
+                console.error('Failed to load latest student documents:', error);
+            } finally {
+                if (isMounted) {
+                    setLoadingStudentDocs(false);
+                }
+            }
+        };
+
+        fetchStudentDocuments();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [isOpen, student?._id]);
 
     // Fetch signatures when modal opens
     useEffect(() => {
@@ -358,19 +443,8 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
     if (!isOpen) return null;
 
     // Extract student documents — handle both string paths AND object {path, originalName}
-    const studentDocs = student?.documents || {};
-    const docEntries = Object.entries(studentDocs).filter(([key, val]) => {
-        if (!val) return false;
-        if (typeof val === 'string') return val.length > 0;       // plain string path
-        if (typeof val === 'object' && val.path) return true;      // object with path
-        return false;
-    });
-
-    const getDocName = (key, val) => {
-        if (typeof val === 'object' && val.originalName) return val.originalName;
-        // Format key as readable name: marksheet_10 → Marksheet 10
-        return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    };
+    const studentDocs = normalizeStudentDocuments(resolvedStudent?.documents || student?.documents);
+    const docEntries = Object.entries(studentDocs).filter(([, val]) => Boolean(getDocumentValueUrl(val)));
 
     const toggleDoc = (key) => {
         setSelectedDocs(prev =>
@@ -403,7 +477,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                 style={{ maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
                 <div className="sal-modal-header sal-mail-header">
                     <Mail size={20} />
-                    <h3>Send Application Email</h3>
+                    <h3 style={{color:'white'}}>Send Application Email</h3>
                     <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
                 </div>
                 <div className="sal-modal-body sal-mail-body" style={{ overflowY: 'auto', flex: 1 }}>
@@ -492,7 +566,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                                         <label key={key} className={`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`}>
                                             <input type="checkbox" checked={selectedDocs.includes(key)}
                                                 onChange={() => toggleDoc(key)} />
-                                            <span>{getDocName(key, val)}</span>
+                                            <span>{getDocumentDisplayName(key, val)}</span>
                                         </label>
                                     ))}
                                 </div>
@@ -502,6 +576,8 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                                     </p>
                                 )}
                             </>
+                        ) : loadingStudentDocs ? (
+                            <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.25rem 0 0' }}>Loading linked student documents...</p>
                         ) : (
                             <p style={{ fontSize: '0.8rem', color: '#9ca3af', margin: '0.25rem 0 0' }}>No documents uploaded for this student</p>
                         )}
@@ -1073,15 +1149,23 @@ const AllApplicationsList = () => {
 
         return (
             <button
-                className={`sal-badge ${!isDisabled ? 'sal-badge-clickable' : ''} sal-badge-indigo`}
+                className={`group inline-flex w-full min-w-44 max-w-56 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all ${
+                    isDisabled
+                        ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400'
+                        : 'cursor-pointer border-indigo-200 bg-indigo-50 text-indigo-700 hover:border-indigo-300 hover:bg-indigo-100'
+                }`}
                 onClick={!isDisabled ? onClick : undefined}
                 disabled={isDisabled}
-                style={{ opacity: disabled ? 0.6 : 1, cursor: disabled ? 'not-allowed' : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', lineHeight: 1.3 }}
             >
-                <span>{stageName || 'N/A'}</span>
-                {subStageName && (
-                    <span style={{ fontSize: '0.65rem', opacity: 0.75, fontWeight: 500 }}>{subStageName}</span>
-                )}
+                <div className="min-w-0">
+                    <div className={`truncate text-xs font-bold ${isDisabled ? 'text-gray-500' : 'text-indigo-700'}`} title={stageName || 'N/A'}>
+                        {stageName || 'N/A'}
+                    </div>
+                    <div className={`mt-0.5 truncate text-[11px] ${isDisabled ? 'text-gray-400' : 'text-indigo-600/80'}`} title={subStageName || 'No sub-stage'}>
+                        {subStageName || 'No sub-stage'}
+                    </div>
+                </div>
+                {!isDisabled && <ChevronRight size={14} className="shrink-0 text-indigo-500 transition-transform group-hover:translate-x-0.5" />}
             </button>
         );
     };
@@ -1356,7 +1440,7 @@ const AllApplicationsList = () => {
                                         <th className="py-3 px-4 font-semibold">Student</th>
                                         <th className="py-3 px-4 font-semibold">Program</th>
                                         <th className="py-3 px-4 font-semibold">Status</th>
-                                        <th className="py-3 px-4 font-semibold">Stage</th>
+                                        <th className="py-3 px-4 font-semibold min-w-52">Stage</th>
                                         <th className="py-3 px-4 font-semibold">Payment Date</th>
                                         <th className="py-3 px-4 font-semibold text-center">Invoice</th>
                                         {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Send Mail</th>}
@@ -1453,7 +1537,7 @@ const AllApplicationsList = () => {
                                                     onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })}
                                                 />
                                             </td>
-                                            <td className="py-3 px-4">
+                                            <td className="py-3 px-4 min-w-52">
                                                 <StageBadge
                                                     stage={app.stage}
                                                     stageRef={app.stageRef}

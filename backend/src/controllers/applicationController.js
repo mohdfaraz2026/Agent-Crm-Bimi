@@ -62,6 +62,74 @@ const ensureCounsellorDepartmentAccess = async (req, application) => {
   return counsellorIsAssignedToApplication(application, req.userId);
 };
 
+const getStudentDocumentPath = (docInfo) => {
+  if (!docInfo) return '';
+  if (typeof docInfo === 'string') return docInfo.trim();
+  if (typeof docInfo === 'object') {
+    return String(docInfo.documentUrl || docInfo.path || docInfo.url || docInfo.filePath || docInfo.previewUrl || '').trim();
+  }
+  return '';
+};
+
+const STUDENT_DOCUMENT_LABELS = {
+  photo: 'Student Photo',
+  student_photo: 'Student Photo',
+  idproof: 'Identity Proof',
+  identity_proof: 'Identity Proof',
+  marksheet_10: '10th Marksheet',
+  marksheet_12: '12th Marksheet',
+  resume: 'Student Resume',
+  degreecertificate: 'Degree Certificate',
+  degree_certificate: 'Degree Certificate',
+  admission_letter: 'Admission Letter'
+};
+
+const getStudentDocumentDisplayName = (docKey) => {
+  const normalizedKey = String(docKey || '').trim().toLowerCase();
+
+  if (STUDENT_DOCUMENT_LABELS[normalizedKey]) {
+    return STUDENT_DOCUMENT_LABELS[normalizedKey];
+  }
+
+  return normalizedKey
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase()) || 'Document';
+};
+
+const getStudentDocumentOriginalName = (docKey, docInfo, docPath) => {
+  const displayName = getStudentDocumentDisplayName(docKey);
+  const extension = docPath ? path.extname(docPath) : '';
+
+  if (extension) {
+    return `${displayName}${extension}`;
+  }
+
+  if (docInfo && typeof docInfo === 'object') {
+    const explicitName = String(docInfo.originalName || docInfo.fileName || docInfo.name || '').trim();
+    if (explicitName) return explicitName;
+  }
+
+  return displayName;
+};
+
+const resolveStoredDocumentAbsolutePath = (docPath) => {
+  if (!docPath) return '';
+
+  const normalizedPath = String(docPath).replace(/\\/g, '/').replace(/^\/+/, '');
+  const repoRoot = path.resolve(__dirname, '../../../');
+  const backendRoot = path.resolve(__dirname, '../../');
+
+  const candidates = [
+    docPath,
+    path.resolve(process.cwd(), normalizedPath),
+    path.resolve(process.cwd(), '..', normalizedPath),
+    path.resolve(repoRoot, normalizedPath),
+    path.resolve(backendRoot, normalizedPath)
+  ];
+
+  return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || '';
+};
+
 class ApplicationController {
   static async getPendingStudents(req, res) {
     try {
@@ -1050,22 +1118,23 @@ class ApplicationController {
           const docInfo = studentDocs[key];
           if (!docInfo) continue;
 
-          // Handle both string paths and object {path, originalName}
-          let docPath, docOriginalName;
-          if (typeof docInfo === 'string') {
-            docPath = docInfo;
-            docOriginalName = path.basename(docInfo);
-          } else if (docInfo.path) {
-            docPath = docInfo.path;
-            docOriginalName = docInfo.originalName || path.basename(docInfo.path);
-          } else {
-            continue;
-          }
+          const docPath = getStudentDocumentPath(docInfo);
+          if (!docPath) continue;
 
-          const filePath = path.join(process.cwd(), docPath);
-          if (fs.existsSync(filePath)) {
+          const docDisplayName = getStudentDocumentDisplayName(key);
+          const docOriginalName = getStudentDocumentOriginalName(key, docInfo, docPath);
+          const filePath = resolveStoredDocumentAbsolutePath(docPath);
+
+          if (filePath) {
             attachments.push({ filename: docOriginalName, path: filePath });
-            attachedDocs.push({ documentKey: key, fileName: docOriginalName, filePath: docPath });
+            attachedDocs.push({ documentKey: key, fileName: docOriginalName, displayName: docDisplayName, filePath: docPath });
+          } else {
+            logger.warn('Selected student document could not be resolved for email attachment', {
+              applicationId: application._id?.toString(),
+              studentId: student._id?.toString(),
+              documentKey: key,
+              storedPath: docPath
+            });
           }
         }
 
@@ -1075,7 +1144,7 @@ class ApplicationController {
               <tr><td colspan="2" style="padding:10px 12px;background:#f0fdf4;border:1px solid #bbf7d0;font-weight:700;color:#059669;font-size:13px;">
                 📎 Attachments (${attachedDocs.length})
               </td></tr>
-              ${attachedDocs.map(d => `<tr><td colspan="2" style="padding:6px 12px;border:1px solid #e2e8f0;font-size:13px;color:#374151;">• ${d.fileName}</td></tr>`).join('')}
+              ${attachedDocs.map(d => `<tr><td colspan="2" style="padding:6px 12px;border:1px solid #e2e8f0;font-size:13px;color:#374151;">• ${d.displayName || d.fileName}</td></tr>`).join('')}
             </table>`;
         }
       }
@@ -1195,7 +1264,7 @@ class ApplicationController {
       // Send email
       const subject = `Application ${application.applicationNo} - ${snapshot.programName || 'Program Application'} - ${studentName}`;
 
-      await emailService.sendEmail(sentTo, subject, htmlContent, attachments);
+      await emailService.sendEmail(sentTo, subject, htmlContent, attachments, { cc });
 
       // Get user name
       const userName = req.user?.name || req.user?.firstName
