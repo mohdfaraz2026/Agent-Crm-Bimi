@@ -6,6 +6,7 @@ import BimiEditor from '../../components/common/BimiEditor';
 import PageHeader from '../../components/layout/PageHeader';
 import eventService from '../../services/eventService';
 import agentService from '../../services/agentService';
+import { agentSourceService } from '../../services/agentSourceService';
 import { useToast } from '../../components/ui/toast';
 
 const toInputDateTime = (value) => {
@@ -17,6 +18,46 @@ const toInputDateTime = (value) => {
 };
 
 const PAGE_SIZE = 20;
+
+const getFirstNonEmpty = (values = []) => {
+  for (const value of values) {
+    const normalized = String(value ?? '').trim();
+    if (normalized) return normalized;
+  }
+  return '';
+};
+
+const buildDisplayPhone = (agent = {}) => {
+  const rawPhone = getFirstNonEmpty([
+    agent?.phone,
+    agent?.phoneNumber,
+    agent?.phone_number,
+    agent?.mobile,
+    agent?.alternatePhone,
+  ]);
+  const rawCountryCode = getFirstNonEmpty([
+    agent?.countryCode,
+    agent?.country_code,
+    agent?.phoneCountryCode,
+    agent?.phone_country_code,
+    agent?.dialCode,
+    agent?.dial_code,
+    agent?.alternateCountryCode,
+  ]);
+
+  if (!rawPhone) return 'N/A';
+
+  const phoneDigits = rawPhone.replace(/\D/g, '');
+  const countryDigits = rawCountryCode.replace(/\D/g, '');
+
+  if (!countryDigits) return rawPhone;
+
+  if (phoneDigits.startsWith(countryDigits) && phoneDigits.length > countryDigits.length + 5) {
+    return `+${countryDigits} ${phoneDigits.slice(countryDigits.length)}`;
+  }
+
+  return `+${countryDigits} ${rawPhone}`;
+};
 
 const CreateEvent = () => {
   const navigate = useNavigate();
@@ -37,9 +78,10 @@ const CreateEvent = () => {
   const [includeAgentStudents, setIncludeAgentStudents] = useState(false);
 
   // ── Agent selection ───────────────────────────────────────
-  const [filterInputs, setFilterInputs] = useState({ search: '', country: '', state: '', city: '' });
-  const [appliedFilters, setAppliedFilters] = useState({ search: '', country: '', state: '', city: '' });
+  const [filterInputs, setFilterInputs] = useState({ search: '', source: '', country: '', state: '', city: '' });
+  const [appliedFilters, setAppliedFilters] = useState({ search: '', source: '', country: '', state: '', city: '' });
   const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+  const [agentSources, setAgentSources] = useState([]);
   const [agents, setAgents] = useState([]);
   const [loadingAgents, setLoadingAgents] = useState(false);
   const [selectingAllFiltered, setSelectingAllFiltered] = useState(false);
@@ -71,7 +113,7 @@ const CreateEvent = () => {
       setLoadingAgents(true);
       const res = await eventService.getEligibleAgents({
         page, limit: PAGE_SIZE,
-        search: appliedFilters.search, country: appliedFilters.country,
+        search: appliedFilters.search, source: appliedFilters.source, country: appliedFilters.country,
         state: appliedFilters.state, city: appliedFilters.city,
       });
       setAgents(res?.data || []);
@@ -180,18 +222,37 @@ const CreateEvent = () => {
   }, [isEditMode, eventId]);
 
   // ─────────────────────────────────────────────────────────
+  // Agent Sources for Source filter
+  // ─────────────────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await agentSourceService.getAllAgentSources();
+        if (res?.success) {
+          setAgentSources(res.data || []);
+        } else {
+          setAgentSources([]);
+        }
+      } catch {
+        setAgentSources([]);
+      }
+    })();
+  }, []);
+
+  // ─────────────────────────────────────────────────────────
   // Location dropdowns for Agent filters
   // ─────────────────────────────────────────────────────────
   useEffect(() => {
     (async () => {
       try {
-        const res = await agentService.getUniqueLocations({ country: filterInputs.country, state: filterInputs.state });
+        const res = await agentService.getUniqueLocations({ source: filterInputs.source, country: filterInputs.country, state: filterInputs.state });
         if (res?.success) setLocations(res.data || { countries: [], states: [], cities: [] });
       } catch { /* silent */ }
     })();
-  }, [filterInputs.country, filterInputs.state]);
+  }, [filterInputs.source, filterInputs.country, filterInputs.state]);
 
   // ── Agent filter helpers ──────────────────────────────────
+  const handleSourceChange = (v) => setFilterInputs((p) => ({ ...p, source: v, country: '', state: '', city: '' }));
   const handleCountryChange = (v) => setFilterInputs((p) => ({ ...p, country: v, state: '', city: '' }));
   const handleStateChange = (v) => setFilterInputs((p) => ({ ...p, state: v, city: '' }));
 
@@ -220,7 +281,7 @@ const CreateEvent = () => {
   const handleSelectAllFiltered = async () => {
     try {
       setSelectingAllFiltered(true);
-      const res = await eventService.getFilteredAgentIds({ search: appliedFilters.search, country: appliedFilters.country, state: appliedFilters.state, city: appliedFilters.city });
+      const res = await eventService.getFilteredAgentIds({ search: appliedFilters.search, source: appliedFilters.source, country: appliedFilters.country, state: appliedFilters.state, city: appliedFilters.city });
       const ids = (res?.data?.agentIds || []).map(String);
       setSelectedAgentIds(ids);
       toast.success(`Selected ${ids.length} agents`);
@@ -384,7 +445,18 @@ const CreateEvent = () => {
                     </div>
 
                     {/* Location grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
+                        <select value={filterInputs.source} onChange={(e) => handleSourceChange(e.target.value)}
+                          className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700">
+                          <option value="">All Sources</option>
+                          {agentSources.map((source) => (
+                            <option key={source._id} value={source._id}>{source.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
                       <div>
                         <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Country</label>
                         <select value={filterInputs.country} onChange={(e) => handleCountryChange(e.target.value)}
@@ -427,7 +499,7 @@ const CreateEvent = () => {
                       />
                       <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
                         <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
-                          {Boolean(filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
+                          {Boolean(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
                         </span>
                       </div>
                     </div>
@@ -439,7 +511,7 @@ const CreateEvent = () => {
                           className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all text-sm shadow-md shadow-blue-100 cursor-pointer flex items-center gap-2">
                           <Check size={16} /> Apply Filters
                         </button>
-                        <button type="button" onClick={() => { const e = { search: '', country: '', state: '', city: '' }; setFilterInputs(e); setAppliedFilters(e); }}
+                        <button type="button" onClick={() => { const e = { search: '', source: '', country: '', state: '', city: '' }; setFilterInputs(e); setAppliedFilters(e); }}
                           className="px-6 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-all text-sm shadow-sm cursor-pointer flex items-center gap-2">
                           <RefreshCw size={16} /> Reset Filters
                         </button>
@@ -447,9 +519,9 @@ const CreateEvent = () => {
                       <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-start text-blue-700 text-xs font-medium">
                         <Search size={14} className="mr-2 mt-0.5 shrink-0" />
                         <span>
-                          {Boolean(filterInputs.country || filterInputs.state || filterInputs.city)
-                            ? 'Search results will be restricted to the selected Country, State, and City.'
-                            : 'Since no location filters are selected, searching will run across all approved agents globally.'}
+                          {Boolean(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city)
+                            ? 'Search results will be restricted to the selected Source and location filters.'
+                            : 'Since no source or location filters are selected, searching will run across all approved agents globally.'}
                         </span>
                       </div>
                     </div>
@@ -490,9 +562,10 @@ const CreateEvent = () => {
                           <thead className="bg-slate-50">
                             <tr>
                               <th className="px-5 py-3.5 w-12" />
-                              <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-500 uppercase tracking-widest">Agent</th>
-                              <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-500 uppercase tracking-widest">Company</th>
-                              <th className="px-5 py-3.5 text-left text-[10px] font-black text-slate-500 uppercase tracking-widest">Location</th>
+                              <th className="px-5 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-widest">Agent</th>
+                              <th className="px-5 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-widest">Contact</th>
+                              <th className="px-5 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-widest">Company</th>
+                              <th className="px-5 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-widest">Location</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 bg-white">
@@ -503,10 +576,14 @@ const CreateEvent = () => {
                                 </td>
                                 <td className="px-5 py-3.5">
                                   <div className="font-bold text-slate-900 text-sm">{`${agent.firstName || ''} ${agent.lastName || ''}`.trim() || '—'}</div>
-                                  <div className="text-[11px] text-slate-400">{agent.email}</div>
+                                  <div className="text-xs text-slate-400">{agent.uniqueId || '—'}</div>
+                                </td>
+                                <td className="px-5 py-3.5">
+                                  <div className="text-sm text-slate-700">{agent.email || 'N/A'}</div>
+                                  <div className="text-xs text-slate-500">{buildDisplayPhone(agent)}</div>
                                 </td>
                                 <td className="px-5 py-3.5 text-sm text-slate-700">{agent.companyName || '—'}</td>
-                                <td className="px-5 py-3.5 text-xs text-slate-500">{[agent.city, agent.country].filter(Boolean).join(', ') || '—'}</td>
+                                <td className="px-5 py-3.5 text-[13px] text-slate-500">{[agent.city, agent.country].filter(Boolean).join(', ') || '—'}</td>
                               </tr>
                             ))}
                           </tbody>
