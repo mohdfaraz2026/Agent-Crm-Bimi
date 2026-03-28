@@ -9,6 +9,7 @@ import PageHeader from '../../components/layout/PageHeader';
 import useCountries from '../../hooks/useCountries';
 import applicationService from '../../services/applicationService';
 import { departmentService } from '../../services/departmentService';
+import counsellorService from '../../services/counsellorService';
 import { useToast } from '../../components/ui/toast';
 import { ROLES } from '../../utils/constants';
 import {
@@ -645,6 +646,8 @@ const AllApplicationsList = () => {
     const { departmentId } = useParams();
     const { success, error: showError } = useToast();
     const { user } = useSelector((state) => state.auth);
+    const canManageCounsellorAssignment = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
+    const showAssignedCounsellorColumn = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
 
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -663,6 +666,10 @@ const AllApplicationsList = () => {
         states: [],
         cities: []
     });
+    const [counsellors, setCounsellors] = useState([]);
+    const [selectedCounsellorId, setSelectedCounsellorId] = useState('');
+    const [selectedApplicationIds, setSelectedApplicationIds] = useState([]);
+    const [assigningCounsellor, setAssigningCounsellor] = useState(false);
     const { countries: countriesData } = useCountries();
     const nationalities = countriesData?.map(c => c.name) || [];
 
@@ -732,6 +739,32 @@ const AllApplicationsList = () => {
     }, [departmentId]);
 
     useEffect(() => () => clearWorkflowAlertTimer(), []);
+
+    useEffect(() => {
+        if (!canManageCounsellorAssignment) return;
+
+        let isMounted = true;
+        const fetchCounsellors = async () => {
+            try {
+                const res = await counsellorService.getCounsellors({
+                    page: 1,
+                    limit: 1000,
+                    status: 'approved'
+                });
+                if (!isMounted) return;
+                setCounsellors(res?.data || []);
+            } catch (err) {
+                console.error('Error fetching counsellors for assignment:', err);
+                if (isMounted) setCounsellors([]);
+            }
+        };
+
+        fetchCounsellors();
+        return () => {
+            isMounted = false;
+        };
+    }, [canManageCounsellorAssignment]);
+
     // Delete State
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [appToDelete, setAppToDelete] = useState(null);
@@ -884,7 +917,9 @@ const AllApplicationsList = () => {
 
             const response = await applicationService.getApplications(params);
 
-            setApplications(response.data || []);
+            const nextApplications = response.data || [];
+            setApplications(nextApplications);
+            setSelectedApplicationIds((prev) => prev.filter((id) => nextApplications.some((app) => app._id === id)));
             if (response.pagination) {
                 setPagination(prev => ({
                     ...prev,
@@ -937,6 +972,55 @@ const AllApplicationsList = () => {
 
     // Since we're doing server-side filtering now, filteredApplications is just applications
     const filteredApplications = applications;
+
+    const selectedVisibleCount = filteredApplications.filter((app) => selectedApplicationIds.includes(app._id)).length;
+    const allVisibleSelected = filteredApplications.length > 0 && selectedVisibleCount === filteredApplications.length;
+
+    const handleToggleApplicationSelection = (applicationId) => {
+        setSelectedApplicationIds((prev) => (
+            prev.includes(applicationId)
+                ? prev.filter((id) => id !== applicationId)
+                : [...prev, applicationId]
+        ));
+    };
+
+    const handleToggleSelectAllVisible = () => {
+        const visibleIds = filteredApplications.map((app) => app._id);
+        if (!visibleIds.length) return;
+
+        setSelectedApplicationIds((prev) => {
+            if (allVisibleSelected) {
+                return prev.filter((id) => !visibleIds.includes(id));
+            }
+            return Array.from(new Set([...prev, ...visibleIds]));
+        });
+    };
+
+    const handleAssignCounsellor = async () => {
+        if (!selectedCounsellorId) {
+            showError('Please select a counsellor');
+            return;
+        }
+
+        if (!selectedApplicationIds.length) {
+            showError('Please select at least one application');
+            return;
+        }
+
+        try {
+            setAssigningCounsellor(true);
+            const res = await applicationService.assignCounsellorBulk(selectedApplicationIds, selectedCounsellorId);
+            const assignedCount = res?.data?.assignedCount || 0;
+            const skippedCount = res?.data?.skipped?.length || 0;
+            success(`Assigned ${assignedCount} application(s)${skippedCount ? `, skipped ${skippedCount}` : ''}`);
+            setSelectedApplicationIds([]);
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to assign applications');
+        } finally {
+            setAssigningCounsellor(false);
+        }
+    };
 
     const handleApplyFilters = () => {
         setFilters({ ...tempFilters });
@@ -1007,6 +1091,30 @@ const AllApplicationsList = () => {
             {isSent ? '✓ Sent' : 'Not Sent'}
         </span>
     );
+
+    const getAssignedCounsellors = (app) => {
+        const fromArray = Array.isArray(app?.assignedCounsellorIds)
+            ? app.assignedCounsellorIds.filter((c) => c && typeof c === 'object')
+            : [];
+
+        if (fromArray.length > 0) {
+            return fromArray.map((c) => ({
+                id: c._id,
+                name: c.fullName || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'N/A',
+                uniqueId: c.uniqueId || ''
+            }));
+        }
+
+        if (app?.recruitmentCounsellorId && typeof app.recruitmentCounsellorId === 'object') {
+            return [{
+                id: app.recruitmentCounsellorId._id,
+                name: app.recruitmentCounsellorId.fullName || `${app.recruitmentCounsellorId.firstName || ''} ${app.recruitmentCounsellorId.lastName || ''}`.trim() || 'N/A',
+                uniqueId: app.recruitmentCounsellorId.uniqueId || ''
+            }];
+        }
+
+        return [];
+    };
 
     const totalPages = Math.ceil(pagination.totalItems / pagination.limit) || 1;
 
@@ -1217,6 +1325,7 @@ const AllApplicationsList = () => {
                         </button>
                     </div>
                 </div>
+
             </div>
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -1231,6 +1340,18 @@ const AllApplicationsList = () => {
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-100 text-gray-600 text-xs uppercase tracking-wider">
+                                        {canManageCounsellorAssignment && (
+                                            <th className="py-3 px-4 font-semibold w-[44px]">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allVisibleSelected}
+                                                    onChange={handleToggleSelectAllVisible}
+                                                    className="w-4 h-4 cursor-pointer"
+                                                    aria-label="Select all visible applications"
+                                                />
+                                            </th>
+                                        )}
+                                        {showAssignedCounsellorColumn && <th className="py-3 px-4 font-semibold">Assigned Counsellor</th>}
                                         <th className="py-3 px-4 font-semibold">App #</th>
                                         <th className="py-3 px-4 font-semibold">Student</th>
                                         <th className="py-3 px-4 font-semibold">Program</th>
@@ -1240,12 +1361,48 @@ const AllApplicationsList = () => {
                                         <th className="py-3 px-4 font-semibold text-center">Invoice</th>
                                         {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Send Mail</th>}
                                         {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Sent</th>}
-                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Action</th>}
+                                        <th className="py-3 px-4 font-semibold text-center">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 text-sm">
                                     {filteredApplications.map((app, index) => (
                                         <tr key={app._id} className="hover:bg-gray-50/50 transition-colors">
+                                            {canManageCounsellorAssignment && (
+                                                <td className="py-3 px-4">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedApplicationIds.includes(app._id)}
+                                                        onChange={() => handleToggleApplicationSelection(app._id)}
+                                                        className="w-4 h-4 cursor-pointer"
+                                                        aria-label={`Select application ${app.applicationNo || app._id}`}
+                                                    />
+                                                </td>
+                                            )}
+                                            {showAssignedCounsellorColumn && (
+                                                <td className="py-3 px-4 min-w-[210px]">
+                                                    {(() => {
+                                                        const assignedCounsellors = getAssignedCounsellors(app);
+                                                        if (!assignedCounsellors.length) {
+                                                            return (
+                                                                <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md">
+                                                                    Unassigned
+                                                                </span>
+                                                            );
+                                                        }
+
+                                                        return (
+                                                            <div className="flex flex-col gap-1">
+                                                                {assignedCounsellors.map((c) => (
+                                                                    <div key={c.id || c.name} className="text-xs">
+                                                                        <span className="font-semibold text-gray-900">{c.name}</span>
+                                                                        {c.uniqueId ? <span className="text-primary-600 ml-1">({c.uniqueId})</span> : null}
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        );
+                                                    })()}
+                                                </td>
+                                            )}
                                             <td className="py-3 px-4">
                                                 <div className="font-semibold text-gray-500 mb-1 text-xs">
                                                     #{(pagination.page - 1) * pagination.limit + index + 1}
@@ -1347,33 +1504,67 @@ const AllApplicationsList = () => {
                                                     </td>
                                                 </>
                                             )}
-                                            {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
-                                                <td className="py-3 px-4 text-center">
-                                                    <div className="flex items-center justify-center gap-2">
+                                            <td className="py-3 px-4 text-center">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <button
+                                                        onClick={() => navigate(`/applications/${app._id}`)}
+                                                        className="inline-flex flex-col items-center justify-center p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                                                        title="View Application"
+                                                    >
+                                                        <Eye size={18} />
+                                                    </button>
+                                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
                                                         <button
-                                                            onClick={() => navigate(`/applications/${app._id}`)}
-                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-                                                            title="View Application"
+                                                            onClick={() => handleDeleteClick(app)}
+                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                            title="Delete Application"
                                                         >
-                                                            <Eye size={18} />
+                                                            <Trash2 size={18} />
                                                         </button>
-                                                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
-                                                            <button
-                                                                onClick={() => handleDeleteClick(app)}
-                                                                className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                                                title="Delete Application"
-                                                            >
-                                                                <Trash2 size={18} />
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            )}
+                                                    )}
+                                                </div>
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
+
+                        {canManageCounsellorAssignment && selectedApplicationIds.length > 0 && (
+                            <div className="px-6 py-4 border-t border-gray-100 bg-emerald-50/70 flex flex-col lg:flex-row gap-3 lg:items-end justify-between">
+                                <div className="text-sm text-emerald-900">
+                                    Selected Applications: <span className="font-semibold">{selectedApplicationIds.length}</span>
+                                </div>
+
+                                <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                                    <div className="min-w-[250px]">
+                                        <label className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest ml-1">Assign To Counsellor</label>
+                                        <select
+                                            value={selectedCounsellorId}
+                                            onChange={(e) => setSelectedCounsellorId(e.target.value)}
+                                            className="mt-1 w-full px-3 py-2.5 bg-white border border-emerald-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-sm font-medium text-gray-700 outline-none"
+                                        >
+                                            <option value="">Select Counsellor</option>
+                                            {counsellors.map((c) => {
+                                                const name = c.fullName || `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email;
+                                                return (
+                                                    <option key={c._id} value={c._id}>
+                                                        {name}{c.uniqueId ? ` (${c.uniqueId})` : ''}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
+                                    </div>
+                                    <button
+                                        onClick={handleAssignCounsellor}
+                                        disabled={assigningCounsellor || !selectedCounsellorId}
+                                        className="sm:self-end px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                        {assigningCounsellor ? 'Assigning...' : 'Assign Selected'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Pagination Controls */}
                         {pagination.totalItems > 0 && (

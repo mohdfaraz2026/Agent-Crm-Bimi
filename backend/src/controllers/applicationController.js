@@ -20,7 +20,18 @@ const getCounsellorAssignedDepartmentIds = async (req) => {
     assignedDepartments = counsellor?.assignedDepartments || [];
   }
 
-  return assignedDepartments.map((id) => id.toString());
+  const normalizeDepartmentId = (value) => {
+    if (!value) return '';
+    if (typeof value === 'object') {
+      const raw = value._id || value.id;
+      return raw ? raw.toString() : '';
+    }
+    return value.toString();
+  };
+
+  return assignedDepartments
+    .map(normalizeDepartmentId)
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
 };
 
 const counsellorCanAccessDepartment = (assignedDepartmentIds, departmentRef) => {
@@ -28,10 +39,27 @@ const counsellorCanAccessDepartment = (assignedDepartmentIds, departmentRef) => 
   return Boolean(departmentId && assignedDepartmentIds.includes(departmentId));
 };
 
+const counsellorIsAssignedToApplication = (application, counsellorId) => {
+  const targetCounsellorId = counsellorId?.toString();
+  if (!targetCounsellorId) return false;
+
+  const assignedCounsellorIds = Array.isArray(application?.assignedCounsellorIds)
+    ? application.assignedCounsellorIds.map((id) => id?.toString()).filter(Boolean)
+    : [];
+  if (assignedCounsellorIds.includes(targetCounsellorId)) return true;
+
+  const legacyCounsellorId = application?.recruitmentCounsellorId
+    ? application.recruitmentCounsellorId.toString()
+    : '';
+  return Boolean(legacyCounsellorId && legacyCounsellorId === targetCounsellorId);
+};
+
 const ensureCounsellorDepartmentAccess = async (req, application) => {
   if (req.userRole !== 'COUNSELLOR') return true;
   const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-  return counsellorCanAccessDepartment(assignedDepartmentIds, application?.departmentRef);
+  const hasDepartmentAccess = counsellorCanAccessDepartment(assignedDepartmentIds, application?.departmentRef);
+  if (!hasDepartmentAccess) return false;
+  return counsellorIsAssignedToApplication(application, req.userId);
 };
 
 class ApplicationController {
@@ -395,12 +423,15 @@ class ApplicationController {
         if (agentDoc) recruitmentAgentId = agentDoc._id;
       }
 
+      const initialCounsellorId = req.userRole === 'COUNSELLOR' ? req.userId : (student.counsellorId || null);
+
       const application = await Application.create({
         applicationNo,
         studentId,
         studentName: `${student.firstName} ${student.lastName}`,
         recruitmentAgentId,
-        recruitmentCounsellorId: req.userRole === 'COUNSELLOR' ? req.userId : student.counsellorId,
+        recruitmentCounsellorId: initialCounsellorId,
+        assignedCounsellorIds: initialCounsellorId ? [initialCounsellorId] : [],
         programId,
         programSnapshot,
         notes,
@@ -435,7 +466,6 @@ class ApplicationController {
         limit = 10, 
         stage, 
         paymentStatus, 
-        mine, 
         departmentId, 
         search, 
         startDate, 
@@ -534,9 +564,10 @@ class ApplicationController {
           query.departmentRef = { $in: assignedDepartmentIds };
         }
 
-        if (mine === 'true') {
-          query.recruitmentCounsellorId = req.userId;
-        }
+        query.$or = [
+          { assignedCounsellorIds: req.userId },
+          { recruitmentCounsellorId: req.userId }
+        ];
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
       }
@@ -599,6 +630,8 @@ class ApplicationController {
         .populate('studentId', 'firstName lastName email uniqueId phone passportNumber documents')
         .populate('stageRef', 'name')
         .populate('subStageRef', 'name')
+        .populate('recruitmentCounsellorId', 'firstName lastName fullName uniqueId')
+        .populate('assignedCounsellorIds', 'firstName lastName fullName uniqueId')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit));
@@ -654,7 +687,11 @@ class ApplicationController {
 
         const hasAnyAccessibleApplication = await Application.exists({
           studentId,
-          departmentRef: { $in: assignedDepartmentIds }
+          departmentRef: { $in: assignedDepartmentIds },
+          $or: [
+            { assignedCounsellorIds: req.userId },
+            { recruitmentCounsellorId: req.userId }
+          ]
         });
         if (!hasAnyAccessibleApplication) {
           return ResponseHandler.forbidden(res, 'Access denied');
@@ -665,6 +702,10 @@ class ApplicationController {
       if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
         appQuery.departmentRef = { $in: assignedDepartmentIds };
+        appQuery.$or = [
+          { assignedCounsellorIds: req.userId },
+          { recruitmentCounsellorId: req.userId }
+        ];
       }
 
       const applications = await Application.find(appQuery)
@@ -1321,6 +1362,10 @@ class ApplicationController {
         query.departmentRef = assignedDepartmentIds.length
           ? { $in: assignedDepartmentIds }
           : { $in: [] };
+        query.$or = [
+          { assignedCounsellorIds: req.userId },
+          { recruitmentCounsellorId: req.userId }
+        ];
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
       }
@@ -1387,6 +1432,115 @@ class ApplicationController {
     } catch (error) {
       logger.error('Get Filter Options Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to fetch filter options', error);
+    }
+  }
+
+  /**
+   * Bulk assign applications to a counsellor
+   * PUT /api/applications/assign-counsellor
+   */
+  static async assignCounsellorToApplications(req, res) {
+    try {
+      const { applicationIds, counsellorId } = req.body;
+
+      if (!Array.isArray(applicationIds) || applicationIds.length === 0) {
+        return ResponseHandler.badRequest(res, 'applicationIds must be a non-empty array');
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(counsellorId)) {
+        return ResponseHandler.badRequest(res, 'Invalid counsellorId');
+      }
+
+      const uniqueApplicationIds = [...new Set(applicationIds.map((id) => id?.toString()).filter(Boolean))];
+      const invalidIds = uniqueApplicationIds.filter((id) => !mongoose.Types.ObjectId.isValid(id));
+      if (invalidIds.length > 0) {
+        return ResponseHandler.badRequest(res, 'One or more applicationIds are invalid', { invalidIds });
+      }
+
+      const counsellor = await Counsellor.findOne({
+        _id: counsellorId,
+        approvalStatus: 'approved'
+      }).select('_id firstName lastName fullName assignedDepartments').lean();
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found or not approved');
+      }
+
+      const allowedDepartmentIds = (counsellor.assignedDepartments || []).map((id) => id.toString());
+      if (!allowedDepartmentIds.length) {
+        return ResponseHandler.badRequest(
+          res,
+          'Selected counsellor has no assigned departments. Please assign department(s) first.'
+        );
+      }
+
+      const applications = await Application.find({
+        _id: { $in: uniqueApplicationIds }
+      }).select('_id applicationNo departmentRef').lean();
+
+      if (!applications.length) {
+        return ResponseHandler.notFound(res, 'No applications found for the provided IDs');
+      }
+
+      const assignable = [];
+      const skipped = [];
+
+      for (const app of applications) {
+        const appDepartmentId = app.departmentRef ? app.departmentRef.toString() : null;
+        if (!appDepartmentId) {
+          skipped.push({
+            applicationId: app._id,
+            applicationNo: app.applicationNo,
+            reason: 'Application has no mapped department'
+          });
+          continue;
+        }
+
+        if (!allowedDepartmentIds.includes(appDepartmentId)) {
+          skipped.push({
+            applicationId: app._id,
+            applicationNo: app.applicationNo,
+            reason: 'Counsellor is not assigned to this application department'
+          });
+          continue;
+        }
+
+        assignable.push(app._id);
+      }
+
+      if (!assignable.length) {
+        return ResponseHandler.badRequest(res, 'No selected applications can be assigned to this counsellor', { skipped });
+      }
+
+      await Application.updateMany(
+        { _id: { $in: assignable } },
+        { $addToSet: { assignedCounsellorIds: counsellor._id } }
+      );
+
+      await Application.updateMany(
+        {
+          _id: { $in: assignable },
+          $or: [
+            { recruitmentCounsellorId: { $exists: false } },
+            { recruitmentCounsellorId: null }
+          ]
+        },
+        { $set: { recruitmentCounsellorId: counsellor._id } }
+      );
+
+      const counsellorName = counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim();
+      return ResponseHandler.success(res, 'Applications assigned successfully', {
+        assignedCount: assignable.length,
+        requestedCount: uniqueApplicationIds.length,
+        counsellor: {
+          _id: counsellor._id,
+          name: counsellorName
+        },
+        skipped
+      });
+    } catch (error) {
+      logger.error('Assign Counsellor To Applications Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign applications', error);
     }
   }
 }

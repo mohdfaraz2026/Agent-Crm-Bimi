@@ -123,6 +123,15 @@ export const applicationService = {
     const response = await apiClient.get('/applications/filter-options');
     return response.data;
   },
+
+  // Bulk assign applications to counsellor
+  assignCounsellorBulk: async (applicationIds, counsellorId) => {
+    const response = await apiClient.put('/applications/assign-counsellor', {
+      applicationIds,
+      counsellorId
+    });
+    return response.data;
+  },
 };
 
 export default applicationService;
