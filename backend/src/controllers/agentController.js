@@ -10,6 +10,7 @@ const { AGENT_APPROVAL_STATUS } = require('../utils/constants');
 const { generateAgentCode } = require('../utils/agentCodeGenerator');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 
 const normalizeDocumentKey = (value = '') =>
   String(value)
@@ -44,7 +45,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source } = req.query;
       const skip = (page - 1) * limit;
 
       const query = { approvalStatus: 'approved' };
@@ -55,6 +56,9 @@ class AgentController {
       if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
       if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
       if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
+      if (source && mongoose.Types.ObjectId.isValid(source)) {
+        query.source = source;
+      }
 
       // Counsellor restriction logic
       if (req.userRole === 'COUNSELLOR') {
@@ -1606,9 +1610,12 @@ class AgentController {
    */
   static async getUniqueLocations(req, res) {
     try {
-      const { country, state } = req.query;
+      const { country, state, source } = req.query;
       
       const baseQuery = { approvalStatus: 'approved' };
+      if (source && mongoose.Types.ObjectId.isValid(source)) {
+        baseQuery.source = source;
+      }
       
       // Counsellor assignment filtering
       if (req.userRole === 'COUNSELLOR') {
