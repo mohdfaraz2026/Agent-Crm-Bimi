@@ -1235,7 +1235,8 @@ class EmailService {
     uploaderName,
     uploaderRole,
     paymentDate,
-    proofCount
+    proofCount,
+    attachments = []
   }) {
     const { platformName, logo } = await this.getPlatformSettings();
     const subject = `Payment Receipt Uploaded - ${applicationNo} | ${platformName}`;
@@ -1269,8 +1270,8 @@ class EmailService {
       <p>Please review this application in the dashboard notifications and applications module.</p>
     `;
 
-    const html = this.getEmailLayout(content, platformName, 'Payment Receipt Uploaded', logo, '#059669');
-    return this.sendEmail(to, subject, html);
+    const html = this.getEmailLayout(content, platformName, 'Payment Receipt Uploaded', logo);
+    return this.sendEmail(to, subject, html, attachments);
   }
 }
 

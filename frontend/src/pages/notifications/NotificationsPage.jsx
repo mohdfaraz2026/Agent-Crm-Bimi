@@ -1,0 +1,205 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FiBell, FiEye } from 'react-icons/fi';
+import notificationService from '../../services/notificationService';
+
+const DEFAULT_LIMIT = 20;
+
+const formatDateTime = (value) => {
+  if (!value) return '-';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '-';
+
+  return parsed.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
+
+const NotificationsPage = () => {
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [filters, setFilters] = useState({ fromDate: '', toDate: '' });
+
+  const fetchNotificationHistory = useCallback(async ({ nextPage = 1, fromDate = '', toDate = '' } = {}) => {
+    try {
+      setLoading(true);
+      const response = await notificationService.getNotificationHistory({
+        page: nextPage,
+        limit: DEFAULT_LIMIT,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined
+      });
+
+      const items = response?.data || [];
+      const pagination = response?.pagination || {};
+
+      setNotifications(items);
+      setPage(Number(pagination.page) || nextPage);
+      setTotalPages(Number(pagination.totalPages) || 1);
+      setTotalItems(Number(pagination.total) || items.length || 0);
+    } catch (error) {
+      console.error('Failed to fetch notification history', error);
+      setNotifications([]);
+      setTotalPages(1);
+      setTotalItems(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotificationHistory({ nextPage: 1 });
+  }, [fetchNotificationHistory]);
+
+  const onFilterChange = (field, value) => {
+    setFilters((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const applyFilter = () => {
+    fetchNotificationHistory({
+      nextPage: 1,
+      fromDate: filters.fromDate,
+      toDate: filters.toDate
+    });
+  };
+
+  const resetFilter = () => {
+    setFilters({ fromDate: '', toDate: '' });
+    fetchNotificationHistory({ nextPage: 1 });
+  };
+
+  const handleViewApplication = async (notification) => {
+    if (!notification?.isRead) {
+      try {
+        await notificationService.markAsRead(notification._id);
+        setNotifications((prev) => prev.map((item) => (
+          item._id === notification._id
+            ? { ...item, isRead: true, readAt: new Date().toISOString() }
+            : item
+        )));
+      } catch (error) {
+        console.error('Failed to mark notification as read', error);
+      }
+    }
+
+    const applicationId = notification?.metadata?.applicationId;
+    if (applicationId) {
+      navigate(`/applications/${applicationId}`);
+    }
+  };
+
+  const hasPrev = page > 1;
+  const hasNext = page < totalPages;
+
+  const pageTitle = useMemo(() => {
+    if (filters.fromDate || filters.toDate) return 'Notifications';
+    return 'Notifications (Last 30 Days)';
+  }, [filters.fromDate, filters.toDate]);
+
+  return (
+    <div className="p-4 md:p-6 lg:p-8">
+      <div className="bg-white border border-gray-100 rounded-2xl p-4 md:p-6 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+          <div>
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900">{pageTitle}</h1>
+            <p className="text-sm text-gray-500 mt-1">Total: {totalItems}</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 w-full md:w-auto">
+            <input
+              type="date"
+              value={filters.fromDate}
+              onChange={(e) => onFilterChange('fromDate', e.target.value)}
+              className="h-10 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:ring-2 focus:ring-primary-500/20"
+            />
+            <input
+              type="date"
+              value={filters.toDate}
+              onChange={(e) => onFilterChange('toDate', e.target.value)}
+              className="h-10 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:ring-2 focus:ring-primary-500/20"
+            />
+            <button
+              type="button"
+              onClick={applyFilter}
+              className="h-10 px-4 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              onClick={resetFilter}
+              className="h-10 px-4 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-14 text-center text-sm text-gray-500">Loading notifications...</div>
+        ) : notifications.length === 0 ? (
+          <div className="py-14 text-center">
+            <div className="h-12 w-12 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-3">
+              <FiBell className="text-gray-300" size={24} />
+            </div>
+            <p className="text-sm text-gray-500 font-medium">No notifications found</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {notifications.map((notification) => (
+              <div
+                key={notification._id}
+                className={`border rounded-xl p-3 md:p-4 flex items-start justify-between gap-3 ${notification.isRead ? 'border-gray-200 bg-white' : 'border-blue-100 bg-blue-50/60'}`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900">{notification.title}</p>
+                  <p className="text-sm text-gray-600 mt-0.5">{notification.message}</p>
+                  <p className="text-xs text-gray-400 mt-2">{formatDateTime(notification.createdAt)}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleViewApplication(notification)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <FiEye size={14} />
+                  View
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100">
+          <button
+            type="button"
+            disabled={!hasPrev || loading}
+            onClick={() => fetchNotificationHistory({ nextPage: page - 1, fromDate: filters.fromDate, toDate: filters.toDate })}
+            className="h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <p className="text-sm text-gray-500">Page {page} of {totalPages}</p>
+          <button
+            type="button"
+            disabled={!hasNext || loading}
+            onClick={() => fetchNotificationHistory({ nextPage: page + 1, fromDate: filters.fromDate, toDate: filters.toDate })}
+            className="h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default NotificationsPage;

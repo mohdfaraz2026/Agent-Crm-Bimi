@@ -7,6 +7,7 @@ import {
   FiUsers,
   FiBook,
   FiFileText,
+  FiBell,
   FiDollarSign,
   FiSettings,
   FiShield,
@@ -85,6 +86,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         return [
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
+          { path: "/notifications", icon: FiBell, label: "Notifications" },
           {
             label: "Applications",
             icon: FiFileText,
@@ -238,6 +240,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         return [
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
+          { path: "/notifications", icon: FiBell, label: "Notifications" },
           {
             label: "Applications",
             icon: FiFileText,
@@ -464,6 +467,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         return [
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
+          { path: "/notifications", icon: FiBell, label: "Notifications" },
           { path: "/students?mine=true", icon: FiUserCheck, label: "My Students" },
           {
             label: "Applications",

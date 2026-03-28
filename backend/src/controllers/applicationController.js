@@ -34,6 +34,32 @@ const getCounsellorAssignedDepartmentIds = async (req) => {
     .filter((id) => mongoose.Types.ObjectId.isValid(id));
 };
 
+const getCounsellorAssignedAgentIds = async (req) => {
+  let assignedAgents = req.user?.assignedAgents || [];
+
+  if (!Array.isArray(assignedAgents)) {
+    assignedAgents = [];
+  }
+
+  if (!assignedAgents.length && req.userId) {
+    const counsellor = await Counsellor.findById(req.userId).select('assignedAgents').lean();
+    assignedAgents = counsellor?.assignedAgents || [];
+  }
+
+  const normalizeAgentId = (value) => {
+    if (!value) return '';
+    if (typeof value === 'object') {
+      const raw = value._id || value.id;
+      return raw ? raw.toString() : '';
+    }
+    return value.toString();
+  };
+
+  return assignedAgents
+    .map(normalizeAgentId)
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
+};
+
 const counsellorCanAccessDepartment = (assignedDepartmentIds, departmentRef) => {
   const departmentId = departmentRef ? departmentRef.toString() : '';
   return Boolean(departmentId && assignedDepartmentIds.includes(departmentId));
@@ -54,8 +80,18 @@ const counsellorIsAssignedToApplication = (application, counsellorId) => {
   return Boolean(legacyCounsellorId && legacyCounsellorId === targetCounsellorId);
 };
 
+const counsellorCanAccessByAssignedAgent = (assignedAgentIds, recruitmentAgentId) => {
+  const agentId = recruitmentAgentId ? recruitmentAgentId.toString() : '';
+  return Boolean(agentId && assignedAgentIds.includes(agentId));
+};
+
 const ensureCounsellorDepartmentAccess = async (req, application) => {
   if (req.userRole !== 'COUNSELLOR') return true;
+
+  const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+  const hasAgentAccess = counsellorCanAccessByAssignedAgent(assignedAgentIds, application?.recruitmentAgentId);
+  if (hasAgentAccess) return true;
+
   const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
   const hasDepartmentAccess = counsellorCanAccessDepartment(assignedDepartmentIds, application?.departmentRef);
   if (!hasDepartmentAccess) return false;
@@ -617,7 +653,9 @@ class ApplicationController {
         query.studentId = { $in: ownedStudentIds };
       } else if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-        if (!assignedDepartmentIds.length) {
+        const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+
+        if (!assignedDepartmentIds.length && !assignedAgentIds.length) {
           return ResponseHandler.paginated(res, 'Applications retrieved', [], {
             page: parseInt(page),
             limit: parseInt(limit),
@@ -634,14 +672,37 @@ class ApplicationController {
             });
           }
           query.departmentRef = departmentId;
-        } else {
+          query.$or = [
+            { assignedCounsellorIds: req.userId },
+            { recruitmentCounsellorId: req.userId },
+            ...(assignedAgentIds.length
+              ? [{ recruitmentAgentId: { $in: assignedAgentIds } }]
+              : [])
+          ];
+        } else if (assignedDepartmentIds.length && assignedAgentIds.length) {
+          query.$or = [
+            {
+              $and: [
+                { departmentRef: { $in: assignedDepartmentIds } },
+                {
+                  $or: [
+                    { assignedCounsellorIds: req.userId },
+                    { recruitmentCounsellorId: req.userId }
+                  ]
+                }
+              ]
+            },
+            { recruitmentAgentId: { $in: assignedAgentIds } }
+          ];
+        } else if (assignedDepartmentIds.length) {
           query.departmentRef = { $in: assignedDepartmentIds };
+          query.$or = [
+            { assignedCounsellorIds: req.userId },
+            { recruitmentCounsellorId: req.userId }
+          ];
+        } else {
+          query.recruitmentAgentId = { $in: assignedAgentIds };
         }
-
-        query.$or = [
-          { assignedCounsellorIds: req.userId },
-          { recruitmentCounsellorId: req.userId }
-        ];
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
       }
@@ -755,18 +816,30 @@ class ApplicationController {
         }
       } else if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-        if (!assignedDepartmentIds.length) {
+        const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+        if (!assignedDepartmentIds.length && !assignedAgentIds.length) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
 
-        const hasAnyAccessibleApplication = await Application.exists({
+        const hasAnyAccessibleApplicationQuery = {
           studentId,
-          departmentRef: { $in: assignedDepartmentIds },
           $or: [
-            { assignedCounsellorIds: req.userId },
-            { recruitmentCounsellorId: req.userId }
+            ...(assignedDepartmentIds.length
+              ? [{
+                departmentRef: { $in: assignedDepartmentIds },
+                $or: [
+                  { assignedCounsellorIds: req.userId },
+                  { recruitmentCounsellorId: req.userId }
+                ]
+              }]
+              : []),
+            ...(assignedAgentIds.length
+              ? [{ recruitmentAgentId: { $in: assignedAgentIds } }]
+              : [])
           ]
-        });
+        };
+
+        const hasAnyAccessibleApplication = await Application.exists(hasAnyAccessibleApplicationQuery);
         if (!hasAnyAccessibleApplication) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
@@ -775,10 +848,20 @@ class ApplicationController {
       const appQuery = { studentId };
       if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-        appQuery.departmentRef = { $in: assignedDepartmentIds };
+        const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
         appQuery.$or = [
-          { assignedCounsellorIds: req.userId },
-          { recruitmentCounsellorId: req.userId }
+          ...(assignedDepartmentIds.length
+            ? [{
+              departmentRef: { $in: assignedDepartmentIds },
+              $or: [
+                { assignedCounsellorIds: req.userId },
+                { recruitmentCounsellorId: req.userId }
+              ]
+            }]
+            : []),
+          ...(assignedAgentIds.length
+            ? [{ recruitmentAgentId: { $in: assignedAgentIds } }]
+            : [])
         ];
       }
 
@@ -1346,6 +1429,7 @@ class ApplicationController {
       application.paymentDate = paymentDate ? new Date(paymentDate) : new Date();
 
       // Handle uploaded files
+      const uploadedProofEmailAttachments = [];
       if (req.files && req.files.length > 0) {
         const paymentDir = path.join(process.cwd(), 'uploads', 'payments', application.applicationNo);
         if (!fs.existsSync(paymentDir)) {
@@ -1374,6 +1458,12 @@ class ApplicationController {
             mimeType: file.mimetype,
             size: file.size,
             uploadedAt: new Date()
+          });
+
+          uploadedProofEmailAttachments.push({
+            filename: file.originalname || safeName,
+            path: targetPath,
+            contentType: file.mimetype || undefined
           });
         }
       }
@@ -1504,7 +1594,8 @@ class ApplicationController {
                     uploaderName,
                     uploaderRole: req.userRole,
                     paymentDate: application.paymentDate,
-                    proofCount: uploadedProofCount
+                    proofCount: uploadedProofCount,
+                    attachments: uploadedProofEmailAttachments
                   })
                 )
             );

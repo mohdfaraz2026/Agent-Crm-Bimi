@@ -6,6 +6,15 @@ const notificationService = {
     return response.data;
   },
 
+  getNotificationHistory: async ({ page = 1, limit = 20, fromDate, toDate } = {}) => {
+    const params = { page, limit };
+    if (fromDate) params.fromDate = fromDate;
+    if (toDate) params.toDate = toDate;
+
+    const response = await apiClient.get('/notifications/history', { params });
+    return response.data;
+  },
+
   markAsRead: async (notificationId) => {
     const response = await apiClient.patch(`/notifications/${notificationId}/read`);
     return response.data;

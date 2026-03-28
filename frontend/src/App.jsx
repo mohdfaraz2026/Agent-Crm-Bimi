@@ -152,6 +152,7 @@ import AgentRequests from "./pages/agent/AgentRequests";
 import CounsellorRequests from "./pages/counsellors/CounsellorRequests";
 import AllCRequests from "./pages/admin/AllCRequests";
 import CRequestStages from "./pages/admin/CRequestStages";
+import NotificationsPage from "./pages/notifications/NotificationsPage";
 
 const NetworkErrorManager = () => {
   const toast = useToast();
@@ -758,6 +759,16 @@ function AppContent() {
               allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.STUDENT]}
             >
               <ApplicationDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="notifications"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}
+            >
+              <NotificationsPage />
             </ProtectedRoute>
           }
         />

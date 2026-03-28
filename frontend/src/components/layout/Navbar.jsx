@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { FiMenu, FiBell, FiUser, FiLogOut, FiSettings, FiSearch, FiMaximize, FiGlobe, FiMail } from "react-icons/fi";
+import { FiMenu, FiBell, FiUser, FiLogOut, FiSettings, FiSearch, FiMaximize, FiGlobe, FiMail, FiEye } from "react-icons/fi";
 import { logout } from "../../store/slices/authSlice";
 import { authService } from "../../services/authService";
 import { ROLES } from '../../utils/constants';
@@ -100,6 +100,11 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
       setShowNotifications(false);
     }
   }, [markNotificationRead, navigate]);
+
+  const handleViewAllNotifications = useCallback(() => {
+    navigate('/notifications');
+    setShowNotifications(false);
+  }, [navigate]);
 
   const handleLogoutConfirm = () => {
     setShowLogoutConfirm(true);
@@ -206,23 +211,38 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
                     </div>
                   ) : (
                     notifications.map((notification) => (
-                      <button
+                      <div
                         key={notification._id}
-                        type="button"
-                        onClick={() => handleNotificationClick(notification)}
                         className={`w-full text-left px-3 py-2 rounded-xl transition-colors ${notification.isRead ? 'bg-white hover:bg-gray-50' : 'bg-blue-50/70 hover:bg-blue-50'}`}
                       >
                         <div className="flex items-start gap-2">
                           {!notification.isRead && <span className="mt-1.5 h-2 w-2 bg-primary-500 rounded-full shrink-0" />}
                           {notification.isRead && <span className="mt-1.5 h-2 w-2 bg-transparent rounded-full shrink-0" />}
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-gray-800 truncate">{notification.title}</p>
                             <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{notification.message}</p>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => handleNotificationClick(notification)}
+                            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-200 text-[10px] font-bold uppercase tracking-wide text-gray-700 hover:bg-gray-50"
+                          >
+                            <FiEye size={12} />
+                            View
+                          </button>
                         </div>
-                      </button>
+                      </div>
                     ))
                   )}
+                </div>
+                <div className="px-5 pt-2 mt-2 border-t border-gray-50">
+                  <button
+                    type="button"
+                    onClick={handleViewAllNotifications}
+                    className="w-full text-left text-xs font-bold text-primary-600 uppercase tracking-wider"
+                  >
+                    View all notifications
+                  </button>
                 </div>
               </div>
             )}
