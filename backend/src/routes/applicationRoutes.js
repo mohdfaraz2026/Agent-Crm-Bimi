@@ -77,6 +77,23 @@ router.get('/filter-options', authMiddleware, ApplicationController.getFilterOpt
 router.get('/', authMiddleware, ApplicationController.getApplications);
 
 /**
+ * @route   PUT /api/applications/assign-counsellor
+ * @desc    Bulk assign selected applications to a counsellor
+ * @access  Private (Admin, Super Admin)
+ */
+router.put(
+  '/assign-counsellor',
+  authMiddleware,
+  roleMiddleware(roles.ADMIN_AND_SUPER_ADMIN),
+  [
+    body('counsellorId').notEmpty().withMessage('Counsellor ID is required'),
+    body('applicationIds').isArray({ min: 1 }).withMessage('applicationIds must be a non-empty array'),
+  ],
+  validateRequest,
+  ApplicationController.assignCounsellorToApplications
+);
+
+/**
  * @route   POST /api/applications
  * @desc    Create new application
  * @access  Private (Agent, Admin)

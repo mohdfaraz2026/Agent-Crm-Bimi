@@ -11,6 +11,7 @@ import {
 import { validateFullAgent } from '../../utils/validation/agent/agentEditValidation';
 import PageHeader from '../../components/layout/PageHeader';
 import agentService from '../../services/agentService';
+import apiClient from '../../services/apiClient';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -65,6 +66,53 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
                 {label}
             </label>
             {content}
+        </div>
+    );
+};
+
+const PhoneField = ({ label, countryCodeName, phoneName, data, isEditing, onChange, countries = [] }) => {
+    const countryCodeValue = data?.[countryCodeName] || '+91';
+    const phoneValue = data?.[phoneName] || '';
+
+    if (!isEditing) {
+        return (
+            <DataField
+                label={label}
+                value={`${countryCodeValue || ''} ${phoneValue || ''}`.trim()}
+                name={phoneName}
+                isEditing={false}
+                onChange={() => { }}
+                mono
+            />
+        );
+    }
+
+    return (
+        <div className="space-y-1">
+            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                {label}
+            </label>
+            <div className="flex gap-2">
+                <select
+                    value={countryCodeValue}
+                    onChange={(e) => onChange(countryCodeName, e.target.value)}
+                    className="w-28 bg-white border border-blue-400 rounded-xl px-2 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                    {countries.map((country, i) => (
+                        <option key={`${country.code}-${i}`} value={`+${country.phone[0]}`}>
+                            {country.code} (+{country.phone[0]})
+                        </option>
+                    ))}
+                    {countries.length === 0 && <option value="+91">IN (+91)</option>}
+                </select>
+                <input
+                    type="tel"
+                    value={phoneValue}
+                    onChange={(e) => onChange(phoneName, e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    className="flex-1 bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                    placeholder="00000 00000"
+                />
+            </div>
         </div>
     );
 };
@@ -124,6 +172,7 @@ const AgentDetailView = () => {
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState(null);
     const [saveLoading, setSaveLoading] = useState(false);
+    const [countries, setCountries] = useState([]);
 
     const sectionRefs = {
         overview: useRef(null),
@@ -137,13 +186,33 @@ const AgentDetailView = () => {
         fetchAgentDetails();
     }, [id]);
 
+    useEffect(() => {
+        const fetchCountries = async () => {
+            try {
+                const response = await apiClient.get('/countries');
+                if (response.data?.success) {
+                    setCountries(response.data.data || []);
+                }
+            } catch (err) {
+                console.error('Failed to fetch countries:', err);
+            }
+        };
+
+        fetchCountries();
+    }, []);
+
     const fetchAgentDetails = async () => {
         try {
             setLoading(true);
             const response = await agentService.getAgentById(id);
             const agentData = response.data?.agent || response.agent || response.data || response;
             setAgent(agentData);
-            setEditData(agentData);
+            setEditData({
+                ...agentData,
+                countryCode: agentData.countryCode || '+91',
+                alternateCountryCode: agentData.alternateCountryCode || '+91',
+                alternateCountryCode2: agentData.alternateCountryCode2 || '+91'
+            });
         } catch (err) {
             console.error(err);
             setError(err.response?.data?.message || 'Failed to load agent details');
@@ -187,7 +256,12 @@ const AgentDetailView = () => {
     };
 
     const handleCancel = () => {
-        setEditData(agent);
+        setEditData({
+            ...agent,
+            countryCode: agent?.countryCode || '+91',
+            alternateCountryCode: agent?.alternateCountryCode || '+91',
+            alternateCountryCode2: agent?.alternateCountryCode2 || '+91'
+        });
         setIsEditing(false);
     };
 
@@ -266,6 +340,13 @@ const AgentDetailView = () => {
     };
 
     const [missingDocs, setMissingDocs] = useState([]);
+
+    const getPhoneWithCode = (countryCode, phone) => {
+        const code = String(countryCode || '').trim();
+        const number = String(phone || '').trim();
+        if (!code && !number) return '';
+        return `${code} ${number}`.trim();
+    };
 
 
     useEffect(() => {
@@ -549,7 +630,7 @@ const AgentDetailView = () => {
                                 <div className="mt-8 space-y-3 text-left">
                                     {[
                                         { icon: Mail, label: 'Email', value: agent.email, color: 'text-blue-500', bg: 'bg-blue-50' },
-                                        { icon: Phone, label: 'Phone', value: agent.phone, color: 'text-indigo-500', bg: 'bg-indigo-50' },
+                                        { icon: Phone, label: 'Phone', value: getPhoneWithCode(agent.countryCode, agent.phone), color: 'text-indigo-500', bg: 'bg-indigo-50' },
                                         { icon: MapPin, label: 'Location', value: `${agent.city}, ${agent.country}`, color: 'text-emerald-500', bg: 'bg-emerald-50' },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50/50 rounded-xl border border-gray-100">
@@ -669,7 +750,12 @@ const AgentDetailView = () => {
                                 </div>
                                 <DataField label="First Name" value={editData.firstName} name="firstName" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Last Name" value={editData.lastName} name="lastName" isEditing={isEditing} onChange={handleEditChange} />
-                                <DataField label="Primary Email" value={editData.email} name="email" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <DataField label="Email 1" value={editData.email} name="email" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <DataField label="Email 2" value={editData.email2} name="email2" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <DataField label="Email 3" value={editData.email3} name="email3" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <PhoneField label="Phone Number 1" countryCodeName="countryCode" phoneName="phone" data={editData} isEditing={isEditing} onChange={handleEditChange} countries={countries} />
+                                <PhoneField label="Phone Number 2" countryCodeName="alternateCountryCode" phoneName="alternatePhone" data={editData} isEditing={isEditing} onChange={handleEditChange} countries={countries} />
+                                <PhoneField label="Phone Number 3" countryCodeName="alternateCountryCode2" phoneName="alternatePhone2" data={editData} isEditing={isEditing} onChange={handleEditChange} countries={countries} />
                                 <DataField label="Job Designation" value={editData.designation} name="designation" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField
                                     label="Exp. Level"
@@ -680,7 +766,6 @@ const AgentDetailView = () => {
                                     type="select"
                                     options={['1-2 years', '3-5 years', '6-10 years', '11-15 years', '15+ years']}
                                 />
-                                <DataField label="Alternate Phone" value={editData.alternatePhone} name="alternatePhone" isEditing={isEditing} onChange={handleEditChange} mono />
                             </div>
                         </div>
 

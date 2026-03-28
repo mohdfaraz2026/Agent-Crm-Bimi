@@ -190,6 +190,8 @@ app.use('/api/commission-documents', require('./src/routes/commissionDocumentRou
 app.use('/api/admin/email-scheduler', require('./src/routes/admin/emailSchedulerRoutes'));
 app.use('/api/terms', require('./src/routes/termRoutes'));
 app.use('/api/events', eventRoutes);
+app.use('/api/crequests', require('./src/routes/crequestRoutes'));
+app.use('/api/notifications', require('./src/routes/notificationRoutes'));
 
 
 // Serve static files
@@ -313,8 +315,37 @@ const startServer = async () => {
     const { startBulkUploadWorker, stopBulkUploadWorker } = require('./src/services/bulkUploadWorker');
     startBulkUploadWorker();
 
-    // Start server
-    const server = app.listen(PORT, HOST, () => {
+    // Start server setup
+    const http = require('http');
+    const { Server } = require('socket.io');
+
+    const httpServer = http.createServer(app);
+    const io = new Server(httpServer, {
+      cors: {
+        origin: allowedOrigins,
+        methods: ["GET", "POST"],
+        credentials: true
+      }
+    });
+
+    app.set('io', io);
+
+    io.on('connection', (socket) => {
+      // Users join their own personal ID room
+      socket.on('join_room', (userId) => {
+        socket.join(userId);
+      });
+
+      // Typing indicators within a request ID context
+      socket.on('typing_start', ({ roomId, senderName }) => {
+        socket.to(roomId).emit('typing_start', { senderName });
+      });
+      socket.on('typing_stop', ({ roomId }) => {
+        socket.to(roomId).emit('typing_stop');
+      });
+    });
+
+    const server = httpServer.listen(PORT, HOST, () => {
       const networkAddresses = Object.values(os.networkInterfaces())
         .flat()
         .filter((item) => item && item.family === 'IPv4' && !item.internal)

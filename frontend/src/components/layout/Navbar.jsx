@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { FiMenu, FiBell, FiUser, FiLogOut, FiSettings, FiSearch, FiMaximize, FiGlobe, FiMail } from "react-icons/fi";
+import { FiMenu, FiBell, FiUser, FiLogOut, FiSettings, FiSearch, FiMaximize, FiGlobe, FiMail, FiEye } from "react-icons/fi";
 import { logout } from "../../store/slices/authSlice";
 import { authService } from "../../services/authService";
 import { ROLES } from '../../utils/constants';
+import notificationService from '../../services/notificationService';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +24,87 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const canViewNotifications = useMemo(() => (
+    [ROLES.ADMIN, ROLES.SUPER_ADMIN, ROLES.COUNSELLOR].includes(user?.role)
+  ), [user?.role]);
+
+  const fetchNotifications = useCallback(async () => {
+    if (!canViewNotifications) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+
+    try {
+      setNotificationLoading(true);
+      const response = await notificationService.getMyNotifications(20);
+      const payload = response?.data || {};
+      setNotifications(payload.notifications || []);
+      setUnreadCount(payload.unreadCount || 0);
+    } catch (error) {
+      console.error('Failed to fetch notifications', error);
+    } finally {
+      setNotificationLoading(false);
+    }
+  }, [canViewNotifications]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  useEffect(() => {
+    if (!canViewNotifications) return;
+    const interval = setInterval(() => {
+      fetchNotifications();
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [canViewNotifications, fetchNotifications]);
+
+  const markNotificationRead = useCallback(async (notification) => {
+    if (!notification || notification.isRead) return;
+
+    try {
+      await notificationService.markAsRead(notification._id);
+      setNotifications((prev) => prev.map((item) => (
+        item._id === notification._id
+          ? { ...item, isRead: true, readAt: new Date().toISOString() }
+          : item
+      )));
+      setUnreadCount((prev) => Math.max(prev - 1, 0));
+    } catch (error) {
+      console.error('Failed to mark notification as read', error);
+    }
+  }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!notifications.length || unreadCount === 0) return;
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true, readAt: item.readAt || new Date().toISOString() })));
+      setUnreadCount(0);
+    } catch (error) {
+      console.error('Failed to mark all notifications as read', error);
+    }
+  }, [notifications.length, unreadCount]);
+
+  const handleNotificationClick = useCallback(async (notification) => {
+    await markNotificationRead(notification);
+    const applicationId = notification?.metadata?.applicationId;
+    if (applicationId) {
+      navigate(`/applications/${applicationId}`);
+      setShowNotifications(false);
+    }
+  }, [markNotificationRead, navigate]);
+
+  const handleViewAllNotifications = useCallback(() => {
+    navigate('/notifications');
+    setShowNotifications(false);
+  }, [navigate]);
 
   const handleLogoutConfirm = () => {
     setShowLogoutConfirm(true);
@@ -94,28 +176,73 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
           <div className="relative">
             <button
               onClick={() => {
+                const nextOpenState = !showNotifications;
+                if (nextOpenState) fetchNotifications();
                 setShowNotifications(!showNotifications);
                 setShowDropdown(false);
               }}
               className="p-2 text-gray-500 hover:text-gray-100 hover:bg-gray-50 rounded-xl transition-all relative"
             >
               <FiBell size={20} />
-              <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full border-2 border-white"></span>
+              {unreadCount > 0 && <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full border-2 border-white"></span>}
             </button>
 
             {showNotifications && (
               <div className="absolute right-0 mt-3 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 py-3 z-50 animate-in fade-in slide-in-from-top-2">
                 <div className="px-5 py-2 border-b border-gray-50 mb-2 flex justify-between items-center">
                   <h3 className="font-bold text-gray-900">Notifications</h3>
-                  <button className="text-[10px] font-bold text-primary-600 uppercase tracking-wider">Mark all as read</button>
+                  <button
+                    className="text-[10px] font-bold text-primary-600 uppercase tracking-wider disabled:opacity-50"
+                    onClick={markAllNotificationsRead}
+                    disabled={unreadCount === 0}
+                  >
+                    Mark all as read
+                  </button>
                 </div>
                 <div className="max-h-96 overflow-y-auto px-2">
-                  <div className="px-4 py-12 text-center">
-                    <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                      <FiBell className="text-gray-300" size={24} />
+                  {notificationLoading ? (
+                    <div className="px-4 py-10 text-center text-sm text-gray-400 font-medium">Loading notifications...</div>
+                  ) : notifications.length === 0 ? (
+                    <div className="px-4 py-12 text-center">
+                      <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <FiBell className="text-gray-300" size={24} />
+                      </div>
+                      <p className="text-sm text-gray-400 font-medium">No new notifications</p>
                     </div>
-                    <p className="text-sm text-gray-400 font-medium">No new notifications</p>
-                  </div>
+                  ) : (
+                    notifications.map((notification) => (
+                      <div
+                        key={notification._id}
+                        className={`w-full text-left px-3 py-2 rounded-xl transition-colors ${notification.isRead ? 'bg-white hover:bg-gray-50' : 'bg-blue-50/70 hover:bg-blue-50'}`}
+                      >
+                        <div className="flex items-start gap-2">
+                          {!notification.isRead && <span className="mt-1.5 h-2 w-2 bg-primary-500 rounded-full shrink-0" />}
+                          {notification.isRead && <span className="mt-1.5 h-2 w-2 bg-transparent rounded-full shrink-0" />}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-gray-800 truncate">{notification.title}</p>
+                            <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{notification.message}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleNotificationClick(notification)}
+                            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-200 text-[10px] font-bold uppercase tracking-wide text-gray-700 hover:bg-gray-50"
+                          >
+                            <FiEye size={12} />
+                            View
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="px-5 pt-2 mt-2 border-t border-gray-50">
+                  <button
+                    type="button"
+                    onClick={handleViewAllNotifications}
+                    className="w-full text-left text-xs font-bold text-primary-600 uppercase tracking-wider"
+                  >
+                    View all notifications
+                  </button>
                 </div>
               </div>
             )}

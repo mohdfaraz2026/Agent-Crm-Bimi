@@ -1,4 +1,4 @@
-const { Application, Student, Counter, Counsellor } = require('../models');
+const { Application, Student, Counter, Counsellor, User, Notification } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
@@ -20,7 +20,44 @@ const getCounsellorAssignedDepartmentIds = async (req) => {
     assignedDepartments = counsellor?.assignedDepartments || [];
   }
 
-  return assignedDepartments.map((id) => id.toString());
+  const normalizeDepartmentId = (value) => {
+    if (!value) return '';
+    if (typeof value === 'object') {
+      const raw = value._id || value.id;
+      return raw ? raw.toString() : '';
+    }
+    return value.toString();
+  };
+
+  return assignedDepartments
+    .map(normalizeDepartmentId)
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
+};
+
+const getCounsellorAssignedAgentIds = async (req) => {
+  let assignedAgents = req.user?.assignedAgents || [];
+
+  if (!Array.isArray(assignedAgents)) {
+    assignedAgents = [];
+  }
+
+  if (!assignedAgents.length && req.userId) {
+    const counsellor = await Counsellor.findById(req.userId).select('assignedAgents').lean();
+    assignedAgents = counsellor?.assignedAgents || [];
+  }
+
+  const normalizeAgentId = (value) => {
+    if (!value) return '';
+    if (typeof value === 'object') {
+      const raw = value._id || value.id;
+      return raw ? raw.toString() : '';
+    }
+    return value.toString();
+  };
+
+  return assignedAgents
+    .map(normalizeAgentId)
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
 };
 
 const counsellorCanAccessDepartment = (assignedDepartmentIds, departmentRef) => {
@@ -28,10 +65,111 @@ const counsellorCanAccessDepartment = (assignedDepartmentIds, departmentRef) => 
   return Boolean(departmentId && assignedDepartmentIds.includes(departmentId));
 };
 
+const counsellorIsAssignedToApplication = (application, counsellorId) => {
+  const targetCounsellorId = counsellorId?.toString();
+  if (!targetCounsellorId) return false;
+
+  const assignedCounsellorIds = Array.isArray(application?.assignedCounsellorIds)
+    ? application.assignedCounsellorIds.map((id) => id?.toString()).filter(Boolean)
+    : [];
+  if (assignedCounsellorIds.includes(targetCounsellorId)) return true;
+
+  const legacyCounsellorId = application?.recruitmentCounsellorId
+    ? application.recruitmentCounsellorId.toString()
+    : '';
+  return Boolean(legacyCounsellorId && legacyCounsellorId === targetCounsellorId);
+};
+
+const counsellorCanAccessByAssignedAgent = (assignedAgentIds, recruitmentAgentId) => {
+  const agentId = recruitmentAgentId ? recruitmentAgentId.toString() : '';
+  return Boolean(agentId && assignedAgentIds.includes(agentId));
+};
+
 const ensureCounsellorDepartmentAccess = async (req, application) => {
   if (req.userRole !== 'COUNSELLOR') return true;
+
+  const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+  const hasAgentAccess = counsellorCanAccessByAssignedAgent(assignedAgentIds, application?.recruitmentAgentId);
+  if (hasAgentAccess) return true;
+
   const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-  return counsellorCanAccessDepartment(assignedDepartmentIds, application?.departmentRef);
+  const hasDepartmentAccess = counsellorCanAccessDepartment(assignedDepartmentIds, application?.departmentRef);
+  if (!hasDepartmentAccess) return false;
+  return counsellorIsAssignedToApplication(application, req.userId);
+};
+
+const getStudentDocumentPath = (docInfo) => {
+  if (!docInfo) return '';
+  if (typeof docInfo === 'string') return docInfo.trim();
+  if (typeof docInfo === 'object') {
+    return String(docInfo.documentUrl || docInfo.path || docInfo.url || docInfo.filePath || docInfo.previewUrl || '').trim();
+  }
+  return '';
+};
+
+const STUDENT_DOCUMENT_LABELS = {
+  photo: 'Student Photo',
+  student_photo: 'Student Photo',
+  idproof: 'Identity Proof',
+  identity_proof: 'Identity Proof',
+  marksheet_10: '10th Marksheet',
+  marksheet_12: '12th Marksheet',
+  resume: 'Student Resume',
+  degreecertificate: 'Degree Certificate',
+  degree_certificate: 'Degree Certificate',
+  admission_letter: 'Admission Letter'
+};
+
+const getStudentDocumentDisplayName = (docKey) => {
+  const normalizedKey = String(docKey || '').trim().toLowerCase();
+
+  if (STUDENT_DOCUMENT_LABELS[normalizedKey]) {
+    return STUDENT_DOCUMENT_LABELS[normalizedKey];
+  }
+
+  return normalizedKey
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase()) || 'Document';
+};
+
+const getStudentDocumentOriginalName = (docKey, docInfo, docPath) => {
+  const displayName = getStudentDocumentDisplayName(docKey);
+  const extension = docPath ? path.extname(docPath) : '';
+
+  if (extension) {
+    return `${displayName}${extension}`;
+  }
+
+  if (docInfo && typeof docInfo === 'object') {
+    const explicitName = String(docInfo.originalName || docInfo.fileName || docInfo.name || '').trim();
+    if (explicitName) return explicitName;
+  }
+
+  return displayName;
+};
+
+const resolveStoredDocumentAbsolutePath = (docPath) => {
+  if (!docPath) return '';
+
+  const normalizedPath = String(docPath).replace(/\\/g, '/').replace(/^\/+/, '');
+  const repoRoot = path.resolve(__dirname, '../../../');
+  const backendRoot = path.resolve(__dirname, '../../');
+
+  const candidates = [
+    docPath,
+    path.resolve(process.cwd(), normalizedPath),
+    path.resolve(process.cwd(), '..', normalizedPath),
+    path.resolve(repoRoot, normalizedPath),
+    path.resolve(backendRoot, normalizedPath)
+  ];
+
+  return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || '';
+};
+
+const getUserDisplayName = (user, fallback = 'User') => {
+  if (!user || typeof user !== 'object') return fallback;
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return user.name || user.fullName || fullName || user.email || fallback;
 };
 
 class ApplicationController {
@@ -395,12 +533,15 @@ class ApplicationController {
         if (agentDoc) recruitmentAgentId = agentDoc._id;
       }
 
+      const initialCounsellorId = req.userRole === 'COUNSELLOR' ? req.userId : (student.counsellorId || null);
+
       const application = await Application.create({
         applicationNo,
         studentId,
         studentName: `${student.firstName} ${student.lastName}`,
         recruitmentAgentId,
-        recruitmentCounsellorId: req.userRole === 'COUNSELLOR' ? req.userId : student.counsellorId,
+        recruitmentCounsellorId: initialCounsellorId,
+        assignedCounsellorIds: initialCounsellorId ? [initialCounsellorId] : [],
         programId,
         programSnapshot,
         notes,
@@ -435,7 +576,6 @@ class ApplicationController {
         limit = 10, 
         stage, 
         paymentStatus, 
-        mine, 
         departmentId, 
         search, 
         startDate, 
@@ -513,7 +653,9 @@ class ApplicationController {
         query.studentId = { $in: ownedStudentIds };
       } else if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-        if (!assignedDepartmentIds.length) {
+        const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+
+        if (!assignedDepartmentIds.length && !assignedAgentIds.length) {
           return ResponseHandler.paginated(res, 'Applications retrieved', [], {
             page: parseInt(page),
             limit: parseInt(limit),
@@ -530,12 +672,36 @@ class ApplicationController {
             });
           }
           query.departmentRef = departmentId;
-        } else {
+          query.$or = [
+            { assignedCounsellorIds: req.userId },
+            { recruitmentCounsellorId: req.userId },
+            ...(assignedAgentIds.length
+              ? [{ recruitmentAgentId: { $in: assignedAgentIds } }]
+              : [])
+          ];
+        } else if (assignedDepartmentIds.length && assignedAgentIds.length) {
+          query.$or = [
+            {
+              $and: [
+                { departmentRef: { $in: assignedDepartmentIds } },
+                {
+                  $or: [
+                    { assignedCounsellorIds: req.userId },
+                    { recruitmentCounsellorId: req.userId }
+                  ]
+                }
+              ]
+            },
+            { recruitmentAgentId: { $in: assignedAgentIds } }
+          ];
+        } else if (assignedDepartmentIds.length) {
           query.departmentRef = { $in: assignedDepartmentIds };
-        }
-
-        if (mine === 'true') {
-          query.recruitmentCounsellorId = req.userId;
+          query.$or = [
+            { assignedCounsellorIds: req.userId },
+            { recruitmentCounsellorId: req.userId }
+          ];
+        } else {
+          query.recruitmentAgentId = { $in: assignedAgentIds };
         }
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
@@ -599,6 +765,8 @@ class ApplicationController {
         .populate('studentId', 'firstName lastName email uniqueId phone passportNumber documents')
         .populate('stageRef', 'name')
         .populate('subStageRef', 'name')
+        .populate('recruitmentCounsellorId', 'firstName lastName fullName uniqueId')
+        .populate('assignedCounsellorIds', 'firstName lastName fullName uniqueId')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit));
@@ -648,14 +816,30 @@ class ApplicationController {
         }
       } else if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-        if (!assignedDepartmentIds.length) {
+        const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+        if (!assignedDepartmentIds.length && !assignedAgentIds.length) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
 
-        const hasAnyAccessibleApplication = await Application.exists({
+        const hasAnyAccessibleApplicationQuery = {
           studentId,
-          departmentRef: { $in: assignedDepartmentIds }
-        });
+          $or: [
+            ...(assignedDepartmentIds.length
+              ? [{
+                departmentRef: { $in: assignedDepartmentIds },
+                $or: [
+                  { assignedCounsellorIds: req.userId },
+                  { recruitmentCounsellorId: req.userId }
+                ]
+              }]
+              : []),
+            ...(assignedAgentIds.length
+              ? [{ recruitmentAgentId: { $in: assignedAgentIds } }]
+              : [])
+          ]
+        };
+
+        const hasAnyAccessibleApplication = await Application.exists(hasAnyAccessibleApplicationQuery);
         if (!hasAnyAccessibleApplication) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
@@ -664,7 +848,21 @@ class ApplicationController {
       const appQuery = { studentId };
       if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
-        appQuery.departmentRef = { $in: assignedDepartmentIds };
+        const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
+        appQuery.$or = [
+          ...(assignedDepartmentIds.length
+            ? [{
+              departmentRef: { $in: assignedDepartmentIds },
+              $or: [
+                { assignedCounsellorIds: req.userId },
+                { recruitmentCounsellorId: req.userId }
+              ]
+            }]
+            : []),
+          ...(assignedAgentIds.length
+            ? [{ recruitmentAgentId: { $in: assignedAgentIds } }]
+            : [])
+        ];
       }
 
       const applications = await Application.find(appQuery)
@@ -697,7 +895,8 @@ class ApplicationController {
       const application = await Application.findById(id)
         .populate('studentId', 'firstName lastName email uniqueId phone nationality passportNumber gender dateOfBirth address city state country postalCode documents')
         .populate('stageRef', 'name')
-        .populate('subStageRef', 'name');
+        .populate('subStageRef', 'name')
+        .populate('departmentRef', 'name');
 
       if (!application) {
         return ResponseHandler.notFound(res, 'Application not found');
@@ -872,6 +1071,44 @@ class ApplicationController {
 
       const { Stage, SubStage } = require('../models');
 
+      const orderedStages = await Stage.find()
+        .sort({ order: 1, createdAt: -1 })
+        .lean();
+
+      const orderedSubStages = await SubStage.find()
+        .sort({ order: 1, createdAt: -1 })
+        .lean();
+
+      const subStagesByStageId = orderedSubStages.reduce((acc, item) => {
+        const key = item.stageId?.toString();
+        if (!key) return acc;
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(item);
+        return acc;
+      }, {});
+
+      const getStagePosition = (candidateStageId, candidateSubStageId) => {
+        if (!candidateStageId) return -1;
+
+        const stageIndex = orderedStages.findIndex(
+          (stage) => stage._id.toString() === candidateStageId.toString()
+        );
+
+        if (stageIndex < 0) return -1;
+
+        const relatedSubStages = subStagesByStageId[candidateStageId.toString()] || [];
+
+        let subStageOffset = 0;
+        if (candidateSubStageId) {
+          const subIndex = relatedSubStages.findIndex(
+            (item) => item._id.toString() === candidateSubStageId.toString()
+          );
+          subStageOffset = subIndex >= 0 ? subIndex + 1 : 0;
+        }
+
+        return (stageIndex * 1000) + subStageOffset;
+      };
+
       // Validate stage exists
       const stageDoc = await Stage.findById(stageId);
       if (!stageDoc) {
@@ -898,6 +1135,16 @@ class ApplicationController {
       const canAccess = await ensureCounsellorDepartmentAccess(req, application);
       if (!canAccess) {
         return ResponseHandler.forbidden(res, 'Access denied');
+      }
+
+      const currentStagePosition = getStagePosition(application.stageRef, application.subStageRef);
+      const requestedStagePosition = getStagePosition(stageId, subStageId || null);
+
+      if (currentStagePosition >= 0 && requestedStagePosition >= 0 && requestedStagePosition < currentStagePosition) {
+        return ResponseHandler.badRequest(
+          res,
+          'Backward stage movement is not allowed. You can move only forward.'
+        );
       }
 
       const oldStageLabel = application.stage || 'None';
@@ -1009,22 +1256,23 @@ class ApplicationController {
           const docInfo = studentDocs[key];
           if (!docInfo) continue;
 
-          // Handle both string paths and object {path, originalName}
-          let docPath, docOriginalName;
-          if (typeof docInfo === 'string') {
-            docPath = docInfo;
-            docOriginalName = path.basename(docInfo);
-          } else if (docInfo.path) {
-            docPath = docInfo.path;
-            docOriginalName = docInfo.originalName || path.basename(docInfo.path);
-          } else {
-            continue;
-          }
+          const docPath = getStudentDocumentPath(docInfo);
+          if (!docPath) continue;
 
-          const filePath = path.join(process.cwd(), docPath);
-          if (fs.existsSync(filePath)) {
+          const docDisplayName = getStudentDocumentDisplayName(key);
+          const docOriginalName = getStudentDocumentOriginalName(key, docInfo, docPath);
+          const filePath = resolveStoredDocumentAbsolutePath(docPath);
+
+          if (filePath) {
             attachments.push({ filename: docOriginalName, path: filePath });
-            attachedDocs.push({ documentKey: key, fileName: docOriginalName, filePath: docPath });
+            attachedDocs.push({ documentKey: key, fileName: docOriginalName, displayName: docDisplayName, filePath: docPath });
+          } else {
+            logger.warn('Selected student document could not be resolved for email attachment', {
+              applicationId: application._id?.toString(),
+              studentId: student._id?.toString(),
+              documentKey: key,
+              storedPath: docPath
+            });
           }
         }
 
@@ -1034,7 +1282,7 @@ class ApplicationController {
               <tr><td colspan="2" style="padding:10px 12px;background:#f0fdf4;border:1px solid #bbf7d0;font-weight:700;color:#059669;font-size:13px;">
                 📎 Attachments (${attachedDocs.length})
               </td></tr>
-              ${attachedDocs.map(d => `<tr><td colspan="2" style="padding:6px 12px;border:1px solid #e2e8f0;font-size:13px;color:#374151;">• ${d.fileName}</td></tr>`).join('')}
+              ${attachedDocs.map(d => `<tr><td colspan="2" style="padding:6px 12px;border:1px solid #e2e8f0;font-size:13px;color:#374151;">• ${d.displayName || d.fileName}</td></tr>`).join('')}
             </table>`;
         }
       }
@@ -1154,7 +1402,7 @@ class ApplicationController {
       // Send email
       const subject = `Application ${application.applicationNo} - ${snapshot.programName || 'Program Application'} - ${studentName}`;
 
-      await emailService.sendEmail(sentTo, subject, htmlContent, attachments);
+      await emailService.sendEmail(sentTo, subject, htmlContent, attachments, { cc });
 
       // Get user name
       const userName = req.user?.name || req.user?.firstName
@@ -1230,6 +1478,7 @@ class ApplicationController {
       application.paymentDate = paymentDate ? new Date(paymentDate) : new Date();
 
       // Handle uploaded files
+      const uploadedProofEmailAttachments = [];
       if (req.files && req.files.length > 0) {
         const paymentDir = path.join(process.cwd(), 'uploads', 'payments', application.applicationNo);
         if (!fs.existsSync(paymentDir)) {
@@ -1259,6 +1508,12 @@ class ApplicationController {
             size: file.size,
             uploadedAt: new Date()
           });
+
+          uploadedProofEmailAttachments.push({
+            filename: file.originalname || safeName,
+            path: targetPath,
+            contentType: file.mimetype || undefined
+          });
         }
       }
 
@@ -1282,9 +1537,129 @@ class ApplicationController {
       await application.save();
 
       await AuditService.logStatusChange(req.user, 'Application', application._id, oldStatus, oldStatus, req);
+
+      const uploadedProofCount = req.files?.length || 0;
+      const isAgentUploader = req.userRole === 'AGENT';
+
+      if (isAgentUploader && uploadedProofCount > 0) {
+        try {
+          const assignedCounsellorIds = [
+            ...(Array.isArray(application.assignedCounsellorIds) ? application.assignedCounsellorIds : []),
+            application.recruitmentCounsellorId
+          ]
+            .filter(Boolean)
+            .map((id) => id.toString());
+
+          const uniqueAssignedCounsellorIds = [...new Set(assignedCounsellorIds)];
+
+          const [adminUsers, assignedCounsellors, fallbackAgentCounsellors] = await Promise.all([
+            User.find({
+              role: { $in: ['ADMIN', 'SUPER_ADMIN'] },
+              status: 'active'
+            })
+              .select('_id role name firstName lastName fullName email')
+              .lean(),
+            uniqueAssignedCounsellorIds.length
+              ? Counsellor.find({
+                _id: { $in: uniqueAssignedCounsellorIds },
+                status: 'active'
+              })
+                .select('_id fullName firstName lastName email')
+                .lean()
+              : [],
+            !uniqueAssignedCounsellorIds.length && application.recruitmentAgentId
+              ? Counsellor.find({
+                assignedAgents: application.recruitmentAgentId,
+                status: 'active'
+              })
+                .select('_id fullName firstName lastName email')
+                .lean()
+              : []
+          ]);
+
+          const recipientMap = new Map();
+
+          adminUsers.forEach((admin) => {
+            recipientMap.set(`${admin._id.toString()}_${admin.role}`, {
+              recipientId: admin._id,
+              recipientRole: admin.role,
+              email: admin.email,
+              name: getUserDisplayName(admin, admin.role)
+            });
+          });
+
+          [...assignedCounsellors, ...fallbackAgentCounsellors].forEach((counsellor) => {
+            recipientMap.set(`${counsellor._id.toString()}_COUNSELLOR`, {
+              recipientId: counsellor._id,
+              recipientRole: 'COUNSELLOR',
+              email: counsellor.email,
+              name: getUserDisplayName(counsellor, 'Counsellor')
+            });
+          });
+
+          const recipients = Array.from(recipientMap.values());
+          const uploaderName = getUserDisplayName(req.user, 'Agent');
+          const studentName = application.studentName || 'Student';
+          const universityName = application.programSnapshot?.universityName || 'N/A';
+          const programName = application.programSnapshot?.programName || 'N/A';
+
+          if (recipients.length > 0) {
+            const notificationTitle = 'Payment Receipt Uploaded';
+            const notificationMessage = `${uploaderName} uploaded payment receipt for ${studentName} (${application.applicationNo}).`;
+
+            await Notification.insertMany(
+              recipients.map((recipient) => ({
+                recipientId: recipient.recipientId,
+                recipientRole: recipient.recipientRole,
+                type: 'application_payment_receipt_uploaded',
+                title: notificationTitle,
+                message: notificationMessage,
+                metadata: {
+                  applicationId: application._id,
+                  applicationNo: application.applicationNo,
+                  studentId: application.studentId,
+                  studentName,
+                  programName,
+                  universityName,
+                  uploadedById: req.userId,
+                  uploadedByRole: req.userRole,
+                  uploadedByName: uploaderName,
+                  proofCount: uploadedProofCount
+                }
+              }))
+            );
+
+            await Promise.allSettled(
+              recipients
+                .filter((recipient) => Boolean(recipient.email))
+                .map((recipient) =>
+                  emailService.sendPaymentReceiptUploadedEmail({
+                    to: recipient.email,
+                    recipientName: recipient.name,
+                    applicationNo: application.applicationNo,
+                    studentName,
+                    programName,
+                    universityName,
+                    uploaderName,
+                    uploaderRole: req.userRole,
+                    paymentDate: application.paymentDate,
+                    proofCount: uploadedProofCount,
+                    attachments: uploadedProofEmailAttachments
+                  })
+                )
+            );
+          }
+        } catch (notifyError) {
+          logger.error('Payment upload notification/email dispatch failed', {
+            applicationId: application._id,
+            error: notifyError.message
+          });
+        }
+      }
+
       logger.info('Payment updated', {
         applicationNo: application.applicationNo,
-        proofCount: req.files?.length || 0
+        proofCount: uploadedProofCount
       });
 
       return ResponseHandler.success(res, 'Payment updated successfully', application);
@@ -1321,6 +1696,10 @@ class ApplicationController {
         query.departmentRef = assignedDepartmentIds.length
           ? { $in: assignedDepartmentIds }
           : { $in: [] };
+        query.$or = [
+          { assignedCounsellorIds: req.userId },
+          { recruitmentCounsellorId: req.userId }
+        ];
       } else if (req.userRole === 'STUDENT') {
         query.studentId = req.userId;
       }
@@ -1387,6 +1766,115 @@ class ApplicationController {
     } catch (error) {
       logger.error('Get Filter Options Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to fetch filter options', error);
+    }
+  }
+
+  /**
+   * Bulk assign applications to a counsellor
+   * PUT /api/applications/assign-counsellor
+   */
+  static async assignCounsellorToApplications(req, res) {
+    try {
+      const { applicationIds, counsellorId } = req.body;
+
+      if (!Array.isArray(applicationIds) || applicationIds.length === 0) {
+        return ResponseHandler.badRequest(res, 'applicationIds must be a non-empty array');
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(counsellorId)) {
+        return ResponseHandler.badRequest(res, 'Invalid counsellorId');
+      }
+
+      const uniqueApplicationIds = [...new Set(applicationIds.map((id) => id?.toString()).filter(Boolean))];
+      const invalidIds = uniqueApplicationIds.filter((id) => !mongoose.Types.ObjectId.isValid(id));
+      if (invalidIds.length > 0) {
+        return ResponseHandler.badRequest(res, 'One or more applicationIds are invalid', { invalidIds });
+      }
+
+      const counsellor = await Counsellor.findOne({
+        _id: counsellorId,
+        approvalStatus: 'approved'
+      }).select('_id firstName lastName fullName assignedDepartments').lean();
+
+      if (!counsellor) {
+        return ResponseHandler.notFound(res, 'Counsellor not found or not approved');
+      }
+
+      const allowedDepartmentIds = (counsellor.assignedDepartments || []).map((id) => id.toString());
+      if (!allowedDepartmentIds.length) {
+        return ResponseHandler.badRequest(
+          res,
+          'Selected counsellor has no assigned departments. Please assign department(s) first.'
+        );
+      }
+
+      const applications = await Application.find({
+        _id: { $in: uniqueApplicationIds }
+      }).select('_id applicationNo departmentRef').lean();
+
+      if (!applications.length) {
+        return ResponseHandler.notFound(res, 'No applications found for the provided IDs');
+      }
+
+      const assignable = [];
+      const skipped = [];
+
+      for (const app of applications) {
+        const appDepartmentId = app.departmentRef ? app.departmentRef.toString() : null;
+        if (!appDepartmentId) {
+          skipped.push({
+            applicationId: app._id,
+            applicationNo: app.applicationNo,
+            reason: 'Application has no mapped department'
+          });
+          continue;
+        }
+
+        if (!allowedDepartmentIds.includes(appDepartmentId)) {
+          skipped.push({
+            applicationId: app._id,
+            applicationNo: app.applicationNo,
+            reason: 'Counsellor is not assigned to this application department'
+          });
+          continue;
+        }
+
+        assignable.push(app._id);
+      }
+
+      if (!assignable.length) {
+        return ResponseHandler.badRequest(res, 'No selected applications can be assigned to this counsellor', { skipped });
+      }
+
+      await Application.updateMany(
+        { _id: { $in: assignable } },
+        { $addToSet: { assignedCounsellorIds: counsellor._id } }
+      );
+
+      await Application.updateMany(
+        {
+          _id: { $in: assignable },
+          $or: [
+            { recruitmentCounsellorId: { $exists: false } },
+            { recruitmentCounsellorId: null }
+          ]
+        },
+        { $set: { recruitmentCounsellorId: counsellor._id } }
+      );
+
+      const counsellorName = counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim();
+      return ResponseHandler.success(res, 'Applications assigned successfully', {
+        assignedCount: assignable.length,
+        requestedCount: uniqueApplicationIds.length,
+        counsellor: {
+          _id: counsellor._id,
+          name: counsellorName
+        },
+        skipped
+      });
+    } catch (error) {
+      logger.error('Assign Counsellor To Applications Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to assign applications', error);
     }
   }
 }

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Loader2, Save, ChevronLeft, Eye, EyeOff } from 'lucide-react';
 import counsellorService from '../../services/counsellorService';
+import apiClient from '../../services/apiClient';
 import { useToast } from '../../components/ui/toast';
 import PageHeader from '../../components/layout/PageHeader';
 
@@ -11,15 +12,28 @@ const AdminCreateCounsellor = () => {
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [formData, setFormData] = useState({
-        firstName: '',
-        lastName: '',
+        fullName: '',
         email: '',
+        countryCode: '+91',
         phone: '',
         password: '',
         designation: '',
         companyName: '',
         approvalStatus: 'approved' // Admins create approved counsellors by default
     });
+    const [countries, setCountries] = useState([]);
+
+    useEffect(() => {
+        const fetchCountries = async () => {
+            try {
+                const response = await apiClient.get('/countries');
+                if (response.data?.success) setCountries(response.data.data);
+            } catch (error) {
+                console.error("Failed to fetch countries:", error);
+            }
+        };
+        fetchCountries();
+    }, []);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -69,20 +83,41 @@ const AdminCreateCounsellor = () => {
                     </div>
                     <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">First Name *</label>
-                            <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
+                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Full Name *</label>
+                            <input type="text" name="fullName" value={formData.fullName} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" placeholder="e.g. John Doe" />
                         </div>
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Last Name *</label>
-                            <input type="text" name="lastName" value={formData.lastName} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
-                        </div>
-                        <div className="space-y-1 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500">
                             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Email *</label>
                             <input type="email" name="email" value={formData.email} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
                         </div>
                         <div className="space-y-1">
                             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Phone *</label>
-                            <input type="text" name="phone" value={formData.phone} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" />
+                            <div className="flex gap-2">
+                                <select 
+                                    name="countryCode" 
+                                    value={formData.countryCode} 
+                                    onChange={handleChange}
+                                    className="w-28 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 cursors-pointer"
+                                >
+                                    {countries.length > 0 ? (
+                                        countries.map((c, i) => (
+                                            <option key={`${c.code}-${i}`} value={`+${c.phone[0]}`}>
+                                                +{c.phone[0]} ({c.code})
+                                            </option>
+                                        ))
+                                    ) : (
+                                        <option value="+91">+91 (IN)</option>
+                                    )}
+                                </select>
+                                <input 
+                                    type="text" 
+                                    name="phone" 
+                                    value={formData.phone} 
+                                    onChange={handleChange} 
+                                    required 
+                                    className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" 
+                                />
+                            </div>
                         </div>
                         <div className="space-y-1">
                             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Initial Password *</label>

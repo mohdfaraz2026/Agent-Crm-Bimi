@@ -2,14 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-    User, Mail, Phone,
-    CheckCircle, XCircle, Shield,
-    CheckCircle2, UserCircle2, Loader2, ChevronLeft,
-    Edit2, Save, X
+    Edit2, Save, X, Lock, Eye, EyeOff, User, Mail, Phone, UserCircle2, Shield, CheckCircle2, XCircle, CheckCircle, Loader2
 } from 'lucide-react';
 import { validateFullAgent as validateFullCounsellor } from '../../utils/validation/agent/agentEditValidation';
 import PageHeader from '../../components/layout/PageHeader';
 import counsellorService from '../../services/counsellorService';
+import apiClient from '../../services/apiClient';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -20,6 +18,16 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogClose,
+} from '../../components/ui/dialog';
+import PasswordStrengthIndicator from '../../components/ui/PasswordStrengthIndicator';
 import { useToast } from '../../components/ui/toast';
 
 const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [] }) => {
@@ -32,7 +40,11 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
                 className="w-full bg-white border border-violet-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20"
             >
                 <option value="">Select {label}</option>
-                {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                {options.map((opt, i) => (
+                    <option key={i} value={typeof opt === 'string' ? opt : opt.value}>
+                        {typeof opt === 'string' ? opt : opt.label}
+                    </option>
+                ))}
             </select>
         ) : type === 'textarea' ? (
             <textarea
@@ -93,9 +105,29 @@ const CounsellorDetailView = () => {
     const [editData, setEditData] = useState(null);
     const [saveLoading, setSaveLoading] = useState(false);
 
+    // Password Reset State
+    const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+    const [newPassword, setNewPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [resetLoading, setResetLoading] = useState(false);
+
+    const [countries, setCountries] = useState([]);
+
     const sectionRefs = {
         overview: useRef(null),
     };
+
+    useEffect(() => {
+        const fetchCountries = async () => {
+            try {
+                const response = await apiClient.get('/countries');
+                if (response.data?.success) setCountries(response.data.data);
+            } catch (error) {
+                console.error("Failed to fetch countries:", error);
+            }
+        };
+        fetchCountries();
+    }, []);
 
     useEffect(() => {
         fetchCounsellorDetails();
@@ -171,6 +203,27 @@ const CounsellorDetailView = () => {
             showError('Failed to process request');
         } finally {
             setConfirmAction({ type: null, isOpen: false, data: null });
+        }
+    };
+
+    const handlePasswordReset = async () => {
+        if (!newPassword || newPassword.length < 8) {
+            showError('Password must be at least 8 characters long.');
+            return;
+        }
+
+        setResetLoading(true);
+        try {
+            await counsellorService.updateCounsellor(id, { newPassword });
+            success('Counsellor password reset successfully!');
+            setIsPasswordModalOpen(false);
+            setNewPassword('');
+            setShowPassword(false);
+        } catch (err) {
+            console.error(err);
+            showError(err.response?.data?.message || 'Failed to reset password.');
+        } finally {
+            setResetLoading(false);
         }
     };
 
@@ -381,7 +434,7 @@ const CounsellorDetailView = () => {
                                     </div>
                                 </div>
                                 <h2 className="text-2xl font-extrabold text-gray-900 leading-tight">
-                                    {counsellor.firstName} {counsellor.lastName}
+                                    {counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`}
                                 </h2>
 
                                 {counsellor.uniqueId && (
@@ -395,7 +448,7 @@ const CounsellorDetailView = () => {
                                 <div className="mt-8 space-y-3 text-left">
                                     {[
                                         { icon: Mail, label: 'Email', value: counsellor.email, color: 'text-violet-500', bg: 'bg-violet-50' },
-                                        { icon: Phone, label: 'Phone', value: counsellor.phone, color: 'text-fuchsia-500', bg: 'bg-fuchsia-50' },
+                                        { icon: Phone, label: 'Phone', value: `${counsellor.countryCode || ''} ${counsellor.phone}`, color: 'text-fuchsia-500', bg: 'bg-fuchsia-50' },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50/50 rounded-xl border border-gray-100">
                                             <div className={`w-8 h-8 rounded-lg ${item.bg} flex items-center justify-center ${item.color}`}>
@@ -426,9 +479,18 @@ const CounsellorDetailView = () => {
                                                 <Shield className="w-4 h-4 text-violet-600" />
                                                 Administrative Controls
                                             </h4>
-                                            <span className={`px-3 py-1 rounded-full text-[10px] font-black border uppercase tracking-widest ${getStatusColor(counsellor.approvalStatus || 'pending')}`}>
-                                                {counsellor.approvalStatus || 'PENDING'}
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    onClick={() => setIsPasswordModalOpen(true)}
+                                                    className="flex items-center gap-2 px-3 py-1.5 text-[11px] font-bold text-violet-600 bg-violet-50 hover:bg-violet-100 rounded-lg transition-colors border border-violet-100 uppercase tracking-wider"
+                                                >
+                                                    <Lock size={12} />
+                                                    Change Password
+                                                </button>
+                                                <span className={`px-3 py-1 rounded-full text-[10px] font-black border uppercase tracking-widest ${getStatusColor(counsellor.approvalStatus || 'pending')}`}>
+                                                    {counsellor.approvalStatus || 'PENDING'}
+                                                </span>
+                                            </div>
                                         </div>
 
                                         {counsellor.approvalStatus === 'pending' && (
@@ -471,10 +533,24 @@ const CounsellorDetailView = () => {
                                         <DataField label="Counsellor Unique ID" value={counsellor.uniqueId} name="uniqueId" isEditing={false} onChange={() => { }} mono />
                                     </div>
                                 )}
-                                <DataField label="First Name" value={editData.firstName} name="firstName" isEditing={isEditing} onChange={handleEditChange} />
-                                <DataField label="Last Name" value={editData.lastName} name="lastName" isEditing={isEditing} onChange={handleEditChange} />
+                                <DataField label="Full Name" value={editData.fullName || `${editData.firstName || ''} ${editData.lastName || ''}`.trim()} name="fullName" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Email" value={editData.email} name="email" isEditing={isEditing} onChange={handleEditChange} mono />
-                                <DataField label="Phone" value={editData.phone} name="phone" isEditing={isEditing} onChange={handleEditChange} mono />
+                                <div className="flex gap-2">
+                                    <div className="w-1/3">
+                                        <DataField 
+                                            label="Code" 
+                                            value={editData.countryCode} 
+                                            name="countryCode" 
+                                            isEditing={isEditing} 
+                                            onChange={handleEditChange} 
+                                            type="select"
+                                            options={countries.map(c => ({ label: `+${c.phone[0]} (${c.code})`, value: `+${c.phone[0]}` }))}
+                                        />
+                                    </div>
+                                    <div className="w-2/3">
+                                        <DataField label="Phone" value={editData.phone} name="phone" isEditing={isEditing} onChange={handleEditChange} mono />
+                                    </div>
+                                </div>
                                 <DataField label="Position" value={editData.designation} name="designation" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Branch" value={editData.companyName} name="companyName" isEditing={isEditing} onChange={handleEditChange} />
                             </div>
@@ -500,8 +576,8 @@ const CounsellorDetailView = () => {
                             </div>
                             <AlertDialogDescription className="text-gray-600 text-sm leading-relaxed font-medium">
                                 {confirmAction.type === 'approve'
-                                    ? `Are you sure you want to approve ${counsellor?.firstName}'s application? This will grant them full access to the platform.`
-                                    : `Are you sure you want to decline ${counsellor?.firstName}'s application? They will be notified of this decision.`}
+                                    ? `Are you sure you want to approve ${counsellor.fullName || counsellor.firstName}'s application? This will grant them full access to the platform.`
+                                    : `Are you sure you want to decline ${counsellor.fullName || counsellor.firstName}'s application? They will be notified of this decision.`}
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter className="mt-8 gap-3">
@@ -518,6 +594,62 @@ const CounsellorDetailView = () => {
                     </div>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* Admin Password Reset Modal */}
+            <Dialog open={isPasswordModalOpen} onOpenChange={setIsPasswordModalOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Lock className="text-violet-600" size={20} />
+                            Reset Password
+                        </DialogTitle>
+                        <DialogDescription>
+                            Set a new password for {counsellor?.fullName || counsellor?.firstName}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <label className="text-sm font-bold text-gray-700">New Password</label>
+                            <div className="relative group">
+                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-violet-500 transition-colors">
+                                    <Lock size={16} />
+                                </span>
+                                <input
+                                    type={showPassword ? "text" : "password"}
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    placeholder="Enter new password"
+                                    autoComplete="new-password"
+                                    className="w-full pl-12 pr-12 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition-all"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword(!showPassword)}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                                >
+                                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                </button>
+                            </div>
+                            <PasswordStrengthIndicator password={newPassword} />
+                        </div>
+                    </div>
+                    <DialogFooter className="sm:justify-end gap-2">
+                        <DialogClose asChild>
+                            <button className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">
+                                Cancel
+                            </button>
+                        </DialogClose>
+                        <button
+                            onClick={handlePasswordReset}
+                            disabled={resetLoading || newPassword.length < 8}
+                            className="flex items-center gap-2 px-6 py-2 bg-violet-600 hover:bg-violet-700 disabled:bg-violet-300 text-white text-sm font-black rounded-xl transition-all shadow-lg shadow-violet-200"
+                        >
+                            {resetLoading ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                            Update Password
+                        </button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };

@@ -10,10 +10,12 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
 const COUNSELLOR_PROFILE_ALLOWED_FIELDS = [
+  'fullName',
   'firstName',
   'lastName',
   'email',
   'phone',
+  'countryCode',
   'designation',
   'companyName'
 ];
@@ -36,6 +38,7 @@ class CounsellorController {
       if (search) {
         query.$or = [
           { uniqueId: { $regex: search, $options: 'i' } },
+          { fullName: { $regex: search, $options: 'i' } },
           { firstName: { $regex: search, $options: 'i' } },
           { lastName: { $regex: search, $options: 'i' } },
           { email: { $regex: search, $options: 'i' } },
@@ -153,7 +156,7 @@ class CounsellorController {
   static async createCounsellor(req, res) {
     try {
       const {
-        firstName, lastName, email, phone, designation, company_name, companyName, password: providedPassword
+        fullName, firstName, lastName, email, phone, countryCode, designation, company_name, companyName, password: providedPassword
       } = req.body;
 
       const finalCompanyName = company_name || companyName;
@@ -180,10 +183,12 @@ class CounsellorController {
       // 5. Create counsellor
       const counsellorData = {
         uniqueId,
+        fullName: fullName || `${firstName || ''} ${lastName || ''}`.trim(),
         firstName,
         lastName,
         email,
         phone,
+        countryCode: countryCode || '+91',
         designation: designation || '',
         companyName: finalCompanyName,
         password: trimmedPassword || crypto.randomBytes(16).toString('hex'),
@@ -208,7 +213,7 @@ class CounsellorController {
 
       // 7. Log audit
       await AuditService.logCreate(req.user, 'Counsellor', counsellor._id, {
-        counsellorName: `${firstName} ${lastName}`,
+        counsellorName: counsellor.fullName,
         email: counsellor.email,
         companyName: counsellor.companyName
       }, req);

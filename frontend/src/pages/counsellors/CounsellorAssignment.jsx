@@ -20,6 +20,16 @@ import counsellorService from '../../services/counsellorService';
 import { departmentService } from '../../services/departmentService';
 import EmailSchedulerService from '../../services/emailSchedulerService';
 import { useToast } from '../../components/ui/toast';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../../components/ui/alert-dialog';
 
 const CounsellorAssignment = () => {
     const { id } = useParams();
@@ -38,6 +48,7 @@ const CounsellorAssignment = () => {
     const [selectedAgentIds, setSelectedAgentIds] = useState([]);
 
     const [isAdding, setIsAdding] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState({ open: false, type: null, id: null, label: '' });
 
     const [allDepartments, setAllDepartments] = useState([]);
     const [agents, setAgents] = useState([]);
@@ -52,8 +63,8 @@ const CounsellorAssignment = () => {
     const [stats, setStats] = useState({ sources: [], countries: [], states: [], cities: [] });
     const [masterStats, setMasterStats] = useState({ sources: [], countries: [], states: [], cities: [] });
 
-    const fetchData = useCallback(async () => {
-        setLoading(true);
+    const fetchData = useCallback(async (isSilent = false) => {
+        if (!isSilent) setLoading(true);
         try {
             const [cDetail, assignments, depts, allStats] = await Promise.all([
                 counsellorService.getCounsellorById(id),
@@ -82,7 +93,7 @@ const CounsellorAssignment = () => {
             console.error('Fetch error:', error);
             toast.error('Failed to load assessment data');
         } finally {
-            setLoading(false);
+            if (!isSilent) setLoading(false);
         }
     }, [id, toast]);
 
@@ -152,27 +163,49 @@ const CounsellorAssignment = () => {
     const handleSave = async () => {
         setSaving(true);
         try {
+            // Ensure we are sending strings/IDs only
+            const finalDeptIds = selectedDeptIds.map(id => String(id));
+            const finalAgentIds = selectedAgentIds.map(id => String(id));
+            const finalCities = assignedCities.map(c => String(c));
+
             await Promise.all([
-                counsellorService.assignDepartments(id, selectedDeptIds),
-                counsellorService.assignAgents(id, selectedAgentIds),
-                counsellorService.assignCities(id, assignedCities)
+                counsellorService.assignDepartments(id, finalDeptIds),
+                counsellorService.assignAgents(id, finalAgentIds),
+                counsellorService.assignCities(id, finalCities)
             ]);
-            toast.success('Saved successfully');
+            
+            toast.success('Assignments updated and saved successfully');
             setIsAdding(false);
-            fetchData();
-        } catch {
-            toast.error('Failed to save');
+            await fetchData(true);
+        } catch (error) {
+            console.error('Save error:', error);
+            toast.error('Failed to save assignments');
         } finally {
             setSaving(false);
         }
     };
 
     const toggleAgent = (agentId) => {
-        setSelectedAgentIds((prev) => (prev.includes(agentId) ? prev.filter((item) => item !== agentId) : [...prev, agentId]));
+        if (selectedAgentIds.includes(agentId)) {
+            // Removing
+            setSelectedAgentIds((prev) => prev.filter((item) => item !== agentId));
+            setAssignedAgents((prev) => prev.filter((item) => item._id !== agentId));
+        } else {
+            // Adding
+            setSelectedAgentIds((prev) => [...new Set([...prev, agentId])]);
+            // (Note: display list assignedAgents will refresh on fetchData or handleSave)
+        }
     };
 
     const toggleDept = (deptId) => {
-        setSelectedDeptIds((prev) => (prev.includes(deptId) ? prev.filter((item) => item !== deptId) : [...prev, deptId]));
+        if (selectedDeptIds.includes(deptId)) {
+            // Removing
+            setSelectedDeptIds((prev) => prev.filter((item) => item !== deptId));
+            setAssignedDepts((prev) => prev.filter((item) => item._id !== deptId));
+        } else {
+            // Adding
+            setSelectedDeptIds((prev) => [...new Set([...prev, deptId])]);
+        }
     };
 
     const isAllAgentsSelected = agents.length > 0 && agents.every((a) => selectedAgentIds.includes(a._id));
@@ -183,6 +216,35 @@ const CounsellorAssignment = () => {
         } else {
             const agentIdsToAdd = agents.map((a) => a._id);
             setSelectedAgentIds((prev) => [...new Set([...prev, ...agentIdsToAdd])]);
+        }
+    };
+
+    const confirmRemoval = async () => {
+        const { type, id: itemId } = confirmDelete;
+        try {
+            if (type === 'agent') {
+                const newIds = selectedAgentIds.filter((id) => id !== itemId);
+                setSelectedAgentIds(newIds);
+                setAssignedAgents((prev) => prev.filter((item) => item._id !== itemId));
+                await counsellorService.assignAgents(id, newIds);
+            } else if (type === 'dept') {
+                const newIds = selectedDeptIds.filter((id) => id !== itemId);
+                setSelectedDeptIds(newIds);
+                setAssignedDepts((prev) => prev.filter((item) => item._id !== itemId));
+                await counsellorService.assignDepartments(id, newIds);
+            } else if (type === 'city') {
+                const newCities = assignedCities.filter((c) => c !== itemId);
+                setAssignedCities(newCities);
+                await counsellorService.assignCities(id, newCities);
+            }
+            toast.success('Assignment removed and saved successfully');
+        } catch (error) {
+            console.error('Removal error:', error);
+            toast.error('Failed to remove assignment permanently');
+            // Optionally refetch data to revert UI on failure
+            fetchData(true);
+        } finally {
+            setConfirmDelete({ open: false, type: null, id: null, label: '' });
         }
     };
 
@@ -318,7 +380,7 @@ const CounsellorAssignment = () => {
                                                 <td className="px-6 py-4 whitespace-nowrap text-center">
                                                     <button
                                                         type="button"
-                                                        onClick={() => toggleDept(dept._id)}
+                                                        onClick={() => setConfirmDelete({ open: true, type: 'dept', id: dept._id, label: dept.name })}
                                                         className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
                                                         title="Remove department"
                                                     >
@@ -564,7 +626,7 @@ const CounsellorAssignment = () => {
                                                 <td className="px-6 py-4 text-center">
                                                     <button
                                                         type="button"
-                                                        onClick={() => setAssignedCities((prev) => prev.filter((c) => c !== cityKey))}
+                                                        onClick={() => setConfirmDelete({ open: true, type: 'city', id: cityKey, label: `City Rule: ${city}` })}
                                                         className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
                                                         title="Remove city rule"
                                                     >
@@ -622,7 +684,12 @@ const CounsellorAssignment = () => {
                                             <td className="px-6 py-4 whitespace-nowrap text-center">
                                                 <button
                                                     type="button"
-                                                    onClick={() => toggleAgent(agent._id)}
+                                                    onClick={() => setConfirmDelete({ 
+                                                        open: true, 
+                                                        type: 'agent', 
+                                                        id: agent._id, 
+                                                        label: `${agent.firstName} ${agent.lastName} (${agent.uniqueId || 'No ID'})` 
+                                                    })}
                                                     className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
                                                     title="Remove agent"
                                                 >
@@ -656,6 +723,7 @@ const CounsellorAssignment = () => {
 
             <div className="mt-6 flex justify-end">
                 <button
+                    type="button"
                     onClick={handleSave}
                     disabled={saving}
                     className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50"
@@ -664,6 +732,22 @@ const CounsellorAssignment = () => {
                     Save Changes
                 </button>
             </div>
+            <AlertDialog open={confirmDelete.open} onOpenChange={(val) => !val && setConfirmDelete({ ...confirmDelete, open: false })}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold text-slate-900">Confirm Unassignment</AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-500 font-medium">
+                            Are you sure you want to remove <span className="text-red-600 font-bold">"{confirmDelete.label}"</span> from this counsellor? This action will take effect locally, and you must click "Save Changes" to persist it.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="mt-6">
+                        <AlertDialogCancel className="rounded-xl font-bold border-slate-200 text-slate-600">Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={confirmRemoval} className="rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white border-none transition-all">
+                            Confirm Removal
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 };

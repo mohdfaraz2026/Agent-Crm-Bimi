@@ -5,6 +5,7 @@ import { Check, RefreshCw, Search, Filter } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import eventService from '../../services/eventService';
 import agentService from '../../services/agentService';
+import { agentSourceService } from '../../services/agentSourceService';
 import { useToast } from '../../components/ui/toast';
 import {
   AlertDialog,
@@ -25,9 +26,10 @@ const EventList = () => {
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
 
-  const [filterInputs, setFilterInputs] = useState({ search: '', country: '', state: '', city: '' });
-  const [appliedFilters, setAppliedFilters] = useState({ search: '', country: '', state: '', city: '' });
+  const [filterInputs, setFilterInputs] = useState({ search: '', source: '', country: '', state: '', city: '' });
+  const [appliedFilters, setAppliedFilters] = useState({ search: '', source: '', country: '', state: '', city: '' });
   const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+  const [agentSources, setAgentSources] = useState([]);
   const [timeStatus, setTimeStatus] = useState('upcoming');
   const [deleteId, setDeleteId] = useState(null);
   const [deleteTitle, setDeleteTitle] = useState('');
@@ -40,6 +42,7 @@ const EventList = () => {
         page,
         limit: pagination.limit,
         search: appliedFilters.search,
+        source: appliedFilters.source,
         country: appliedFilters.country,
         state: appliedFilters.state,
         city: appliedFilters.city,
@@ -65,9 +68,28 @@ const EventList = () => {
   }, [appliedFilters, timeStatus]);
 
   useEffect(() => {
+    const fetchAgentSources = async () => {
+      try {
+        const res = await agentSourceService.getAllAgentSources();
+        if (res?.success) {
+          setAgentSources(res.data || []);
+        } else {
+          setAgentSources([]);
+        }
+      } catch (error) {
+        console.error('Failed to fetch agent sources', error);
+        setAgentSources([]);
+      }
+    };
+
+    fetchAgentSources();
+  }, []);
+
+  useEffect(() => {
     const fetchLocations = async () => {
       try {
         const res = await agentService.getUniqueLocations({
+          source: filterInputs.source,
           country: filterInputs.country,
           state: filterInputs.state,
         });
@@ -81,7 +103,11 @@ const EventList = () => {
     };
 
     fetchLocations();
-  }, [filterInputs.country, filterInputs.state]);
+  }, [filterInputs.source, filterInputs.country, filterInputs.state]);
+
+  const handleSourceChange = (value) => {
+    setFilterInputs((prev) => ({ ...prev, source: value, country: '', state: '', city: '' }));
+  };
 
   const handleCountryChange = (value) => {
     setFilterInputs((prev) => ({ ...prev, country: value, state: '', city: '' }));
@@ -96,7 +122,7 @@ const EventList = () => {
   };
 
   const handleResetFilters = () => {
-    const empty = { search: '', country: '', state: '', city: '' };
+    const empty = { search: '', source: '', country: '', state: '', city: '' };
     setFilterInputs(empty);
     setAppliedFilters(empty);
   };
@@ -181,7 +207,18 @@ const EventList = () => {
         </div>
 
         {/* Location grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
+            <select value={filterInputs.source} onChange={(e) => handleSourceChange(e.target.value)}
+              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700">
+              <option value="">All Sources</option>
+              {agentSources.map((source) => (
+                <option key={source._id} value={source._id}>{source.name}</option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Country</label>
             <select value={filterInputs.country} onChange={(e) => handleCountryChange(e.target.value)}
@@ -224,7 +261,7 @@ const EventList = () => {
           />
           <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
             <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
-              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
+              {Boolean(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
             </span>
           </div>
         </div>
@@ -244,9 +281,9 @@ const EventList = () => {
           <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-start text-blue-700 text-xs font-medium">
             <Search size={14} className="mr-2 mt-0.5 shrink-0" />
             <span>
-              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city)
-                ? 'Search results will be restricted to the selected Country, State, and City.'
-                : 'Since no location filters are selected, searching will run across all events globally.'}
+              {Boolean(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city)
+                ? 'Search results will be restricted to the selected Source and location filters.'
+                : 'Since no source or location filters are selected, searching will run across all events globally.'}
             </span>
           </div>
         </div>

@@ -148,6 +148,11 @@ import IssueAuthorizationPage from "./pages/admin/documents/IssueAuthorizationPa
 import AdmissionLetters from "./pages/admin/documents/AdmissionLetters";
 import IssueAdmissionLetterPage from "./pages/admin/documents/IssueAdmissionLetterPage";
 import MyDocuments from "./pages/agent/MyDocuments";
+import AgentRequests from "./pages/agent/AgentRequests";
+import CounsellorRequests from "./pages/counsellors/CounsellorRequests";
+import AllCRequests from "./pages/admin/AllCRequests";
+import CRequestStages from "./pages/admin/CRequestStages";
+import NotificationsPage from "./pages/notifications/NotificationsPage";
 
 const NetworkErrorManager = () => {
   const toast = useToast();
@@ -421,7 +426,7 @@ function AppContent() {
         <Route
           path="agents"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AgentList />
             </ProtectedRoute>
           }
@@ -429,7 +434,7 @@ function AppContent() {
         <Route
           path="agents/view/:id"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AgentDetailView />
             </ProtectedRoute>
           }
@@ -445,7 +450,7 @@ function AppContent() {
         <Route
           path="agents/create"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AdminCreateAgent />
             </ProtectedRoute>
           }
@@ -461,7 +466,7 @@ function AppContent() {
         <Route
           path="agents/:id"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <AgentDetailView />
             </ProtectedRoute>
           }
@@ -757,6 +762,16 @@ function AppContent() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="notifications"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}
+            >
+              <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Commissions */}
         <Route
@@ -997,6 +1012,62 @@ function AppContent() {
         />
         <Route path="agent/my-events" element={<Navigate to="/agent/events-and-webinar" replace />} />
         <Route path="agent/staff" element={<Navigate to="/agent/team" replace />} />
+
+        {/* CRequest System — Agent Requests */}
+        <Route
+          path="agent/requests"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+              <AgentRequests />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agent/requests/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+              <AgentRequests />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* CRequest System — Counsellor Requests */}
+        <Route
+          path="counsellor/requests"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.COUNSELLOR]}>
+              <CounsellorRequests />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="counsellor/requests/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.COUNSELLOR]}>
+              <CounsellorRequests />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* CRequest System — Admin All Requests */}
+        <Route
+          path="c-requests"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AllCRequests />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* CRequest System — Admin Manage Stages */}
+        <Route
+          path="c-request-stages"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CRequestStages />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Student Specific Routes */}
         <Route

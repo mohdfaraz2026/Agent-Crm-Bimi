@@ -22,15 +22,22 @@ const counsellorSchema = new mongoose.Schema({
   },
 
   // Personal Information
-  firstName: {
+  fullName: {
     type: String,
     required: true,
     trim: true
   },
+  firstName: {
+    type: String,
+    trim: true
+  },
   lastName: {
     type: String,
-    required: true,
     trim: true
+  },
+  countryCode: {
+    type: String,
+    default: '+91'
   },
   phone: {
     type: String,
@@ -120,6 +127,13 @@ const counsellorSchema = new mongoose.Schema({
 // Indexes (email is already indexed via unique: true)
 counsellorSchema.index({ approvalStatus: 1, status: 1 });
 
+// Pre-validate hook to ensure fullName is populated
+counsellorSchema.pre('validate', async function () {
+  if ((!this.fullName && (this.firstName || this.lastName)) || this.isModified('firstName') || this.isModified('lastName')) {
+    this.fullName = `${this.firstName || ''} ${this.lastName || ''}`.trim();
+  }
+});
+
 // Hash password before saving
 counsellorSchema.pre('save', async function () {
   // Handle password
@@ -149,10 +163,7 @@ counsellorSchema.methods.toJSON = function () {
 };
 
 // Virtual for full name
-counsellorSchema.virtual('fullName').get(function () {
-  return `${this.firstName || ''} ${this.lastName || ''}`.trim();
-});
-
+// No additional virtuals needed since fullName is now a persistent field
 // Ensure virtuals are included in toJSON
 counsellorSchema.set('toJSON', { virtuals: true });
 counsellorSchema.set('toObject', { virtuals: true });

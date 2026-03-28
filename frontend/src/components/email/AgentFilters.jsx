@@ -4,6 +4,7 @@ import EmailSchedulerService from '../../services/emailSchedulerService';
 
 const DEFAULT_FILTERS = {
     search: '',
+    source: '',
     country: '',
     state: '',
     city: '',
@@ -24,6 +25,7 @@ const AgentFilters = ({ onApply, onReset, loading, initialFilters = DEFAULT_FILT
             try {
                 setStatsLoading(true);
                 const data = await EmailSchedulerService.getStats({
+                    source: filters.source,
                     country: filters.country,
                     state: filters.state,
                     city: filters.city
@@ -36,11 +38,18 @@ const AgentFilters = ({ onApply, onReset, loading, initialFilters = DEFAULT_FILT
             }
         };
         fetchStats();
-    }, [filters.country, filters.state, filters.city]);
+    }, [filters.source, filters.country, filters.state, filters.city]);
 
     const handleFieldChange = (e) => {
         const { name, value } = e.target;
         const newFilters = { ...filters, [name]: value };
+
+        if (name === 'source') {
+            newFilters.country = '';
+            newFilters.state = '';
+            newFilters.city = '';
+            newFilters.alphabet = '';
+        }
 
         if (name === 'country') {
             newFilters.state = '';
@@ -70,7 +79,7 @@ const AgentFilters = ({ onApply, onReset, loading, initialFilters = DEFAULT_FILT
     };
 
     const hasAnySelection = Object.values(filters).some((value) => value !== '');
-    const hasScopedFilters = Boolean(filters.country || filters.state || filters.city || filters.alphabet);
+    const hasScopedFilters = Boolean(filters.source || filters.country || filters.state || filters.city || filters.alphabet);
 
     return (
         <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-100 mb-6">
@@ -82,7 +91,24 @@ const AgentFilters = ({ onApply, onReset, loading, initialFilters = DEFAULT_FILT
                 {(loading || statsLoading) && <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />}
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 pt-2 border-t border-gray-50">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 sm:gap-6 pt-2 border-t border-gray-50">
+                <div>
+                    <label className="block text-[11px] font-bold text-gray-400 mb-2 uppercase tracking-tighter">Source</label>
+                    <select
+                        name="source"
+                        value={filters.source}
+                        onChange={handleFieldChange}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 transition-all cursor-pointer font-medium text-gray-900"
+                    >
+                        <option value="">All Sources</option>
+                        {(stats.sources || []).map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.name} ({item.count})
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
                 <div>
                     <label className="block text-[11px] font-bold text-gray-400 mb-2 uppercase tracking-tighter">Country</label>
                     <select 
@@ -198,7 +224,7 @@ const AgentFilters = ({ onApply, onReset, loading, initialFilters = DEFAULT_FILT
                 <Search className="w-4 h-4 mr-2 mt-0.5 shrink-0" />
                 <span>
                     {hasScopedFilters
-                        ? 'Global search will work only within the selected Country/State/City/Alphabet scope.'
+                        ? 'Global search will work only within the selected Source/Country/State/City/Alphabet scope.'
                         : 'If no scope filter is active, global search will run across all agents.'}
                 </span>
             </div>

@@ -287,7 +287,7 @@ const CounsellorList = () => {
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="flex flex-col gap-1">
                                                 <div className="text-sm font-bold text-gray-900">
-                                                    {counsellor.firstName} {counsellor.lastName}
+                                                    {counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`}
                                                 </div>
                                                 <div className="text-xs font-semibold text-violet-600 bg-violet-50 px-2 py-0.5 rounded w-fit capitalize">
                                                     {counsellor.companyName}
@@ -300,9 +300,9 @@ const CounsellorList = () => {
                                                     <Mail size={14} className="text-gray-400" />
                                                     <span>{counsellor.email}</span>
                                                 </div>
-                                                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                                                <div className="flex items-center gap-1.5 text-sm text-gray-700">
                                                     <Phone size={14} className="text-gray-400" />
-                                                    <span>{counsellor.phone}</span>
+                                                    {counsellor.countryCode || ''} {counsellor.phone}
                                                 </div>
                                             </div>
                                         </td>
@@ -409,9 +409,9 @@ const CounsellorList = () => {
                                     {permissionConfirm?.canLogin ? 'Enable Login Access?' : 'Disable Login Access?'}
                                 </AlertDialogTitle>
                             </div>
-                            <AlertDialogDescription className="text-gray-600 text-sm leading-relaxed">
+                             <AlertDialogDescription className="text-gray-600 text-sm leading-relaxed">
                                 Are you sure you want to <strong>{permissionConfirm?.canLogin ? 'enable' : 'disable'}</strong> login access for{' '}
-                                <span className="text-gray-900 font-bold">{permissionConfirm?.firstName} {permissionConfirm?.lastName}</span>?
+                                <span className="text-gray-900 font-bold">{permissionConfirm?.fullName || `${permissionConfirm?.firstName || ''} ${permissionConfirm?.lastName || ''}`}</span>?
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter className="mt-6 flex gap-3">

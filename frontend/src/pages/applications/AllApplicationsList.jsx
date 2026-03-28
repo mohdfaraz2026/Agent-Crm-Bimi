@@ -8,9 +8,11 @@ import SearchableSelect from '../../components/ui/SearchableSelect';
 import PageHeader from '../../components/layout/PageHeader';
 import useCountries from '../../hooks/useCountries';
 import applicationService from '../../services/applicationService';
+import studentService from '../../services/studentService';
 import { departmentService } from '../../services/departmentService';
+import counsellorService from '../../services/counsellorService';
 import { useToast } from '../../components/ui/toast';
-import { ROLES } from '../../utils/constants';
+import { REQUIRED_STUDENT_DOCUMENTS, ROLES } from '../../utils/constants';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -106,37 +108,49 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
     const selectedStage = stages.find(s => s._id === selectedStageId);
     const hasSubStages = selectedStage && selectedStage.subStages && selectedStage.subStages.length > 0;
 
-    // ── Sequential lock helpers ──
-    const currentSavedIndex = stages.findIndex(s =>
-        s._id === (currentStageRef?._id || currentStageRef) ||
-        s._id?.toString() === (currentStageRef?._id?.toString() || currentStageRef?.toString())
-    );
+    const currentStageId = (currentStageRef?._id || currentStageRef || '').toString();
+    const currentSubStageId = (currentSubStageRef?._id || currentSubStageRef || '').toString();
+    const currentSavedIndex = stages.findIndex((s) => s._id?.toString() === currentStageId);
     const currentSavedStage = stages[currentSavedIndex];
     const currentSavedSubStages = currentSavedStage?.subStages || [];
-    const savedSubStageId = currentSubStageRef?._id?.toString() || currentSubStageRef?.toString();
-    const savedSubStageIndex = currentSavedSubStages.findIndex(ss => ss._id?.toString() === savedSubStageId);
-    const allCurrentSubStagesDone =
-        currentSavedSubStages.length === 0 ||
-        savedSubStageIndex === currentSavedSubStages.length - 1;
-    const maxAllowedIndex = currentSavedIndex < 0
-        ? 0
-        : allCurrentSubStagesDone ? currentSavedIndex + 1 : currentSavedIndex;
-    const isStageDisabled = (i) => i > maxAllowedIndex;
+    const savedSubStageIndex = currentSavedSubStages.findIndex((ss) => ss._id?.toString() === currentSubStageId);
 
-    const selectedStageIndex = stages.findIndex(s => s._id === selectedStageId);
+    const selectedStageIndex = stages.findIndex((s) => s._id?.toString() === selectedStageId?.toString());
     const isSelectingCurrentStage = selectedStageIndex === currentSavedIndex;
-    const maxAllowedSubIndex = isSelectingCurrentStage ? savedSubStageIndex + 1 : Infinity;
-    const isSubStageDisabled = (si) => isSelectingCurrentStage && si > maxAllowedSubIndex;
 
-    const canSave = !!selectedStageId;
+    const getPosition = (stageId, subStageId) => {
+        const stageIndex = stages.findIndex((s) => s._id?.toString() === stageId?.toString());
+        if (stageIndex < 0) return -1;
+
+        const stage = stages[stageIndex];
+        const subStages = stage?.subStages || [];
+        const subIndex = subStageId
+            ? subStages.findIndex((sub) => sub._id?.toString() === subStageId?.toString())
+            : -1;
+
+        const subOffset = subIndex >= 0 ? subIndex + 1 : 0;
+        return (stageIndex * 1000) + subOffset;
+    };
+
+    const currentPosition = getPosition(currentStageId, currentSubStageId);
+    const selectedPosition = getPosition(selectedStageId, selectedSubStageId);
+
+    const isStageDisabled = (i) => currentSavedIndex >= 0 && i < currentSavedIndex;
+    const isSubStageDisabled = (si) => isSelectingCurrentStage && savedSubStageIndex >= 0 && si < savedSubStageIndex;
+    const isBackwardSelection =
+        currentPosition >= 0 &&
+        selectedPosition >= 0 &&
+        selectedPosition < currentPosition;
+
+    const canSave = !!selectedStageId && !isBackwardSelection;
 
     const handleLockedStageClick = () => {
-        setLockNotice('Complete all sub-stages of the current stage before moving to the next one.');
+        setLockNotice('Backward stage movement is not allowed. You can only move forward.');
         setTimeout(() => setLockNotice(''), 3500);
     };
 
     const handleLockedSubClick = () => {
-        setLockNotice('Complete the previous sub-stage first before selecting this one.');
+        setLockNotice('Backward sub-stage movement is not allowed. You can only move forward.');
         setTimeout(() => setLockNotice(''), 3500);
     };
 
@@ -166,6 +180,9 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
                                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
                                     Select Stage
                                 </label>
+                                <p style={{ fontSize: '0.74rem', color: '#6b7280', marginBottom: '0.45rem' }}>
+                                    Note: You can jump forward to any stage/sub-stage, but cannot move backward.
+                                </p>
                                 <div className="sal-stage-grid">
                                     {stages.map((s, i) => {
                                         const disabled = isStageDisabled(i);
@@ -286,6 +303,55 @@ Hand Phone: +60-104306704, +91-9870406867
 WeChat, Kakao Talk: +60-104306704
 Facebook page: https://www.facebook.com/educationmalaysia.in`;
 
+const getDocumentValueUrl = (value) => {
+    if (!value) return '';
+    if (typeof value === 'string') return value.trim();
+    if (typeof value === 'object') {
+        return String(
+            value.documentUrl || value.path || value.url || value.filePath || value.previewUrl || ''
+        ).trim();
+    }
+    return '';
+};
+
+const getDocumentDisplayName = (key, value) => {
+    if (value && typeof value === 'object') {
+        const originalName = String(value.originalName || value.fileName || value.name || '').trim();
+        if (originalName) return originalName;
+    }
+
+    return REQUIRED_STUDENT_DOCUMENTS.find((doc) => doc.key === key)?.label ||
+        key.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
+const getResolvedStudentPayload = (payload) => {
+    if (!payload) return null;
+    if (payload.student) return payload.student;
+    if (payload.data?.student) return payload.data.student;
+    if (payload.data && !payload.data.student && typeof payload.data === 'object') return payload.data;
+    return payload;
+};
+
+const normalizeStudentDocuments = (documents) => {
+    if (!documents) return {};
+    if (documents instanceof Map) {
+        return Object.fromEntries(documents.entries());
+    }
+    if (Array.isArray(documents)) {
+        return documents.reduce((acc, item, index) => {
+            if (Array.isArray(item) && item.length >= 2) {
+                acc[item[0]] = item[1];
+            } else if (item && typeof item === 'object' && item.key) {
+                acc[item.key] = item.value ?? item.document ?? item.url ?? item.documentUrl ?? item.path ?? item;
+            } else {
+                acc[`document_${index + 1}`] = item;
+            }
+            return acc;
+        }, {});
+    }
+    return typeof documents === 'object' ? documents : {};
+};
+
 // Added import at the top of the file in the next step, assuming it's done or we'll add it along with the component updates.
 const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading }) => {
     const [form, setForm] = useState({
@@ -295,6 +361,41 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
     const [mailSignatures, setMailSignatures] = useState([]);
     const [selectedSignatureId, setSelectedSignatureId] = useState('');
     const [isLoadingSignatures, setIsLoadingSignatures] = useState(false);
+    const [resolvedStudent, setResolvedStudent] = useState(getResolvedStudentPayload(student));
+    const [loadingStudentDocs, setLoadingStudentDocs] = useState(false);
+
+    useEffect(() => {
+        setResolvedStudent(getResolvedStudentPayload(student));
+    }, [student]);
+
+    useEffect(() => {
+        if (!isOpen || !student?._id) return;
+
+        let isMounted = true;
+
+        const fetchStudentDocuments = async () => {
+            try {
+                setLoadingStudentDocs(true);
+                const response = await studentService.getStudentById(student._id);
+                const latestStudent = getResolvedStudentPayload(response);
+                if (isMounted && latestStudent) {
+                    setResolvedStudent(latestStudent);
+                }
+            } catch (error) {
+                console.error('Failed to load latest student documents:', error);
+            } finally {
+                if (isMounted) {
+                    setLoadingStudentDocs(false);
+                }
+            }
+        };
+
+        fetchStudentDocuments();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [isOpen, student?._id]);
 
     // Fetch signatures when modal opens
     useEffect(() => {
@@ -357,19 +458,8 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
     if (!isOpen) return null;
 
     // Extract student documents — handle both string paths AND object {path, originalName}
-    const studentDocs = student?.documents || {};
-    const docEntries = Object.entries(studentDocs).filter(([key, val]) => {
-        if (!val) return false;
-        if (typeof val === 'string') return val.length > 0;       // plain string path
-        if (typeof val === 'object' && val.path) return true;      // object with path
-        return false;
-    });
-
-    const getDocName = (key, val) => {
-        if (typeof val === 'object' && val.originalName) return val.originalName;
-        // Format key as readable name: marksheet_10 → Marksheet 10
-        return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    };
+    const studentDocs = normalizeStudentDocuments(resolvedStudent?.documents || student?.documents);
+    const docEntries = Object.entries(studentDocs).filter(([, val]) => Boolean(getDocumentValueUrl(val)));
 
     const toggleDoc = (key) => {
         setSelectedDocs(prev =>
@@ -402,7 +492,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                 style={{ maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
                 <div className="sal-modal-header sal-mail-header">
                     <Mail size={20} />
-                    <h3>Send Application Email</h3>
+                    <h3 style={{color:'white'}}>Send Application Email</h3>
                     <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
                 </div>
                 <div className="sal-modal-body sal-mail-body" style={{ overflowY: 'auto', flex: 1 }}>
@@ -491,7 +581,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                                         <label key={key} className={`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`}>
                                             <input type="checkbox" checked={selectedDocs.includes(key)}
                                                 onChange={() => toggleDoc(key)} />
-                                            <span>{getDocName(key, val)}</span>
+                                            <span>{getDocumentDisplayName(key, val)}</span>
                                         </label>
                                     ))}
                                 </div>
@@ -501,6 +591,8 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                                     </p>
                                 )}
                             </>
+                        ) : loadingStudentDocs ? (
+                            <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.25rem 0 0' }}>Loading linked student documents...</p>
                         ) : (
                             <p style={{ fontSize: '0.8rem', color: '#9ca3af', margin: '0.25rem 0 0' }}>No documents uploaded for this student</p>
                         )}
@@ -645,6 +737,8 @@ const AllApplicationsList = () => {
     const { departmentId } = useParams();
     const { success, error: showError } = useToast();
     const { user } = useSelector((state) => state.auth);
+    const canManageCounsellorAssignment = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
+    const showAssignedCounsellorColumn = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
 
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -663,6 +757,10 @@ const AllApplicationsList = () => {
         states: [],
         cities: []
     });
+    const [counsellors, setCounsellors] = useState([]);
+    const [selectedCounsellorId, setSelectedCounsellorId] = useState('');
+    const [selectedApplicationIds, setSelectedApplicationIds] = useState([]);
+    const [assigningCounsellor, setAssigningCounsellor] = useState(false);
     const { countries: countriesData } = useCountries();
     const nationalities = countriesData?.map(c => c.name) || [];
 
@@ -732,6 +830,32 @@ const AllApplicationsList = () => {
     }, [departmentId]);
 
     useEffect(() => () => clearWorkflowAlertTimer(), []);
+
+    useEffect(() => {
+        if (!canManageCounsellorAssignment) return;
+
+        let isMounted = true;
+        const fetchCounsellors = async () => {
+            try {
+                const res = await counsellorService.getCounsellors({
+                    page: 1,
+                    limit: 1000,
+                    status: 'approved'
+                });
+                if (!isMounted) return;
+                setCounsellors(res?.data || []);
+            } catch (err) {
+                console.error('Error fetching counsellors for assignment:', err);
+                if (isMounted) setCounsellors([]);
+            }
+        };
+
+        fetchCounsellors();
+        return () => {
+            isMounted = false;
+        };
+    }, [canManageCounsellorAssignment]);
+
     // Delete State
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [appToDelete, setAppToDelete] = useState(null);
@@ -884,7 +1008,9 @@ const AllApplicationsList = () => {
 
             const response = await applicationService.getApplications(params);
 
-            setApplications(response.data || []);
+            const nextApplications = response.data || [];
+            setApplications(nextApplications);
+            setSelectedApplicationIds((prev) => prev.filter((id) => nextApplications.some((app) => app._id === id)));
             if (response.pagination) {
                 setPagination(prev => ({
                     ...prev,
@@ -938,6 +1064,55 @@ const AllApplicationsList = () => {
     // Since we're doing server-side filtering now, filteredApplications is just applications
     const filteredApplications = applications;
 
+    const selectedVisibleCount = filteredApplications.filter((app) => selectedApplicationIds.includes(app._id)).length;
+    const allVisibleSelected = filteredApplications.length > 0 && selectedVisibleCount === filteredApplications.length;
+
+    const handleToggleApplicationSelection = (applicationId) => {
+        setSelectedApplicationIds((prev) => (
+            prev.includes(applicationId)
+                ? prev.filter((id) => id !== applicationId)
+                : [...prev, applicationId]
+        ));
+    };
+
+    const handleToggleSelectAllVisible = () => {
+        const visibleIds = filteredApplications.map((app) => app._id);
+        if (!visibleIds.length) return;
+
+        setSelectedApplicationIds((prev) => {
+            if (allVisibleSelected) {
+                return prev.filter((id) => !visibleIds.includes(id));
+            }
+            return Array.from(new Set([...prev, ...visibleIds]));
+        });
+    };
+
+    const handleAssignCounsellor = async () => {
+        if (!selectedCounsellorId) {
+            showError('Please select a counsellor');
+            return;
+        }
+
+        if (!selectedApplicationIds.length) {
+            showError('Please select at least one application');
+            return;
+        }
+
+        try {
+            setAssigningCounsellor(true);
+            const res = await applicationService.assignCounsellorBulk(selectedApplicationIds, selectedCounsellorId);
+            const assignedCount = res?.data?.assignedCount || 0;
+            const skippedCount = res?.data?.skipped?.length || 0;
+            success(`Assigned ${assignedCount} application(s)${skippedCount ? `, skipped ${skippedCount}` : ''}`);
+            setSelectedApplicationIds([]);
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to assign applications');
+        } finally {
+            setAssigningCounsellor(false);
+        }
+    };
+
     const handleApplyFilters = () => {
         setFilters({ ...tempFilters });
         fetchApplications(1);
@@ -989,15 +1164,23 @@ const AllApplicationsList = () => {
 
         return (
             <button
-                className={`sal-badge ${!isDisabled ? 'sal-badge-clickable' : ''} sal-badge-indigo`}
+                className={`group inline-flex w-full min-w-44 max-w-56 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all ${
+                    isDisabled
+                        ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400'
+                        : 'cursor-pointer border-indigo-200 bg-indigo-50 text-indigo-700 hover:border-indigo-300 hover:bg-indigo-100'
+                }`}
                 onClick={!isDisabled ? onClick : undefined}
                 disabled={isDisabled}
-                style={{ opacity: disabled ? 0.6 : 1, cursor: disabled ? 'not-allowed' : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', lineHeight: 1.3 }}
             >
-                <span>{stageName || 'N/A'}</span>
-                {subStageName && (
-                    <span style={{ fontSize: '0.65rem', opacity: 0.75, fontWeight: 500 }}>{subStageName}</span>
-                )}
+                <div className="min-w-0">
+                    <div className={`truncate text-xs font-bold ${isDisabled ? 'text-gray-500' : 'text-indigo-700'}`} title={stageName || 'N/A'}>
+                        {stageName || 'N/A'}
+                    </div>
+                    <div className={`mt-0.5 truncate text-[11px] ${isDisabled ? 'text-gray-400' : 'text-indigo-600/80'}`} title={subStageName || 'No sub-stage'}>
+                        {subStageName || 'No sub-stage'}
+                    </div>
+                </div>
+                {!isDisabled && <ChevronRight size={14} className="shrink-0 text-indigo-500 transition-transform group-hover:translate-x-0.5" />}
             </button>
         );
     };
@@ -1007,6 +1190,30 @@ const AllApplicationsList = () => {
             {isSent ? '✓ Sent' : 'Not Sent'}
         </span>
     );
+
+    const getAssignedCounsellors = (app) => {
+        const fromArray = Array.isArray(app?.assignedCounsellorIds)
+            ? app.assignedCounsellorIds.filter((c) => c && typeof c === 'object')
+            : [];
+
+        if (fromArray.length > 0) {
+            return fromArray.map((c) => ({
+                id: c._id,
+                name: c.fullName || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'N/A',
+                uniqueId: c.uniqueId || ''
+            }));
+        }
+
+        if (app?.recruitmentCounsellorId && typeof app.recruitmentCounsellorId === 'object') {
+            return [{
+                id: app.recruitmentCounsellorId._id,
+                name: app.recruitmentCounsellorId.fullName || `${app.recruitmentCounsellorId.firstName || ''} ${app.recruitmentCounsellorId.lastName || ''}`.trim() || 'N/A',
+                uniqueId: app.recruitmentCounsellorId.uniqueId || ''
+            }];
+        }
+
+        return [];
+    };
 
     const totalPages = Math.ceil(pagination.totalItems / pagination.limit) || 1;
 
@@ -1217,6 +1424,7 @@ const AllApplicationsList = () => {
                         </button>
                     </div>
                 </div>
+
             </div>
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -1231,22 +1439,70 @@ const AllApplicationsList = () => {
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-100 text-gray-600 text-xs uppercase tracking-wider">
-                                        <th className="py-3 px-4 font-semibold">App #</th>
+                                        {canManageCounsellorAssignment && (
+                                            <th className="py-3 px-4 font-semibold w-[44px]">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allVisibleSelected}
+                                                    onChange={handleToggleSelectAllVisible}
+                                                    className="w-4 h-4 cursor-pointer"
+                                                    aria-label="Select all visible applications"
+                                                />
+                                            </th>
+                                        )}
+                                        {showAssignedCounsellorColumn && <th className="py-3 px-4 font-semibold">Assigned Counsellor</th>}
+                                        <th className="py-3 px-4 font-semibold min-w-[130px]">App #</th>
                                         <th className="py-3 px-4 font-semibold">Student</th>
                                         <th className="py-3 px-4 font-semibold">Program</th>
                                         <th className="py-3 px-4 font-semibold">Status</th>
-                                        <th className="py-3 px-4 font-semibold">Stage</th>
+                                        <th className="py-3 px-4 font-semibold min-w-52">Stage</th>
                                         <th className="py-3 px-4 font-semibold">Payment Date</th>
                                         <th className="py-3 px-4 font-semibold text-center">Invoice</th>
                                         {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Send Mail</th>}
                                         {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Sent</th>}
-                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Action</th>}
+                                        <th className="py-3 px-4 font-semibold text-center">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 text-sm">
                                     {filteredApplications.map((app, index) => (
                                         <tr key={app._id} className="hover:bg-gray-50/50 transition-colors">
-                                            <td className="py-3 px-4">
+                                            {canManageCounsellorAssignment && (
+                                                <td className="py-3 px-4">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedApplicationIds.includes(app._id)}
+                                                        onChange={() => handleToggleApplicationSelection(app._id)}
+                                                        className="w-4 h-4 cursor-pointer"
+                                                        aria-label={`Select application ${app.applicationNo || app._id}`}
+                                                    />
+                                                </td>
+                                            )}
+                                            {showAssignedCounsellorColumn && (
+                                                <td className="py-3 px-4 min-w-[210px]">
+                                                    {(() => {
+                                                        const assignedCounsellors = getAssignedCounsellors(app);
+                                                        if (!assignedCounsellors.length) {
+                                                            return (
+                                                                <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md">
+                                                                    Unassigned
+                                                                </span>
+                                                            );
+                                                        }
+
+                                                        return (
+                                                            <div className="flex flex-col gap-1">
+                                                                {assignedCounsellors.map((c) => (
+                                                                    <div key={c.id || c.name} className="text-xs">
+                                                                        <span className="font-semibold text-gray-900">{c.name}</span>
+                                                                        {c.uniqueId ? <span className="text-primary-600 ml-1">({c.uniqueId})</span> : null}
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        );
+                                                    })()}
+                                                </td>
+                                            )}
+                                            <td className="py-3 px-4 min-w-[130px]">
                                                 <div className="font-semibold text-gray-500 mb-1 text-xs">
                                                     #{(pagination.page - 1) * pagination.limit + index + 1}
                                                 </div>
@@ -1296,7 +1552,7 @@ const AllApplicationsList = () => {
                                                     onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })}
                                                 />
                                             </td>
-                                            <td className="py-3 px-4">
+                                            <td className="py-3 px-4 min-w-52">
                                                 <StageBadge
                                                     stage={app.stage}
                                                     stageRef={app.stageRef}
@@ -1324,7 +1580,8 @@ const AllApplicationsList = () => {
                                                         onClick={() => setPayModal({ open: true, appId: app._id })}
                                                         disabled={app.paymentStatus === 'cancelled'}
                                                     >
-                                                        <Upload size={15} /> Upload
+                                                        {app.paymentProof?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
+                                                        {app.paymentProof?.length > 0 ? 'Uploaded' : 'Upload'}
                                                     </button>
                                                 </div>
                                             </td>
@@ -1347,33 +1604,67 @@ const AllApplicationsList = () => {
                                                     </td>
                                                 </>
                                             )}
-                                            {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
-                                                <td className="py-3 px-4 text-center">
-                                                    <div className="flex items-center justify-center gap-2">
+                                            <td className="py-3 px-4 text-center">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <button
+                                                        onClick={() => navigate(`/applications/${app._id}`)}
+                                                        className="inline-flex flex-col items-center justify-center p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                                                        title="View Application"
+                                                    >
+                                                        <Eye size={18} />
+                                                    </button>
+                                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
                                                         <button
-                                                            onClick={() => navigate(`/applications/${app._id}`)}
-                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-                                                            title="View Application"
+                                                            onClick={() => handleDeleteClick(app)}
+                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                            title="Delete Application"
                                                         >
-                                                            <Eye size={18} />
+                                                            <Trash2 size={18} />
                                                         </button>
-                                                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
-                                                            <button
-                                                                onClick={() => handleDeleteClick(app)}
-                                                                className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                                                title="Delete Application"
-                                                            >
-                                                                <Trash2 size={18} />
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            )}
+                                                    )}
+                                                </div>
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
+
+                        {canManageCounsellorAssignment && selectedApplicationIds.length > 0 && (
+                            <div className="px-6 py-4 border-t border-gray-100 bg-emerald-50/70 flex flex-col lg:flex-row gap-3 lg:items-end justify-between">
+                                <div className="text-sm text-emerald-900">
+                                    Selected Applications: <span className="font-semibold">{selectedApplicationIds.length}</span>
+                                </div>
+
+                                <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                                    <div className="min-w-[250px]">
+                                        <label className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest ml-1">Assign To Counsellor</label>
+                                        <select
+                                            value={selectedCounsellorId}
+                                            onChange={(e) => setSelectedCounsellorId(e.target.value)}
+                                            className="mt-1 w-full px-3 py-2.5 bg-white border border-emerald-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-sm font-medium text-gray-700 outline-none"
+                                        >
+                                            <option value="">Select Counsellor</option>
+                                            {counsellors.map((c) => {
+                                                const name = c.fullName || `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email;
+                                                return (
+                                                    <option key={c._id} value={c._id}>
+                                                        {name}{c.uniqueId ? ` (${c.uniqueId})` : ''}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
+                                    </div>
+                                    <button
+                                        onClick={handleAssignCounsellor}
+                                        disabled={assigningCounsellor || !selectedCounsellorId}
+                                        className="sm:self-end px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                        {assigningCounsellor ? 'Assigning...' : 'Assign Selected'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Pagination Controls */}
                         {pagination.totalItems > 0 && (

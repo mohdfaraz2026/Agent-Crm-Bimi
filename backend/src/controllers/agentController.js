@@ -1,4 +1,4 @@
-const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail, AgentSource } = require('../models');
+const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail, AgentSource, Counsellor } = require('../models');
 const { moveFileToEntityFolder } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
@@ -10,6 +10,7 @@ const { AGENT_APPROVAL_STATUS } = require('../utils/constants');
 const { generateAgentCode } = require('../utils/agentCodeGenerator');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 
 const normalizeDocumentKey = (value = '') =>
   String(value)
@@ -44,7 +45,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source } = req.query;
       const skip = (page - 1) * limit;
 
       const query = { approvalStatus: 'approved' };
@@ -55,16 +56,68 @@ class AgentController {
       if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
       if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
       if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
+      if (source && mongoose.Types.ObjectId.isValid(source)) {
+        query.source = source;
+      }
+
+      // Counsellor restriction logic
+      if (req.userRole === 'COUNSELLOR') {
+        const counsellor = await Counsellor.findById(req.userId);
+        if (counsellor) {
+          const assignmentConditions = [];
+          
+          // 1. Manually assigned agents
+          if (counsellor.assignedAgents && counsellor.assignedAgents.length > 0) {
+            assignmentConditions.push({ _id: { $in: counsellor.assignedAgents } });
+          }
+          
+          // 2. City/Location based assignment
+          if (counsellor.assignedCities && counsellor.assignedCities.length > 0) {
+            counsellor.assignedCities.forEach(cityString => {
+              const parts = cityString.split('|');
+              if (parts.length === 3) {
+                const [c, s, ct] = parts;
+                const locCriteria = {};
+                // If it's not '*', add to criteria
+                if (c && c !== '*') locCriteria.country = { $regex: new RegExp(`^${c}$`, 'i') };
+                if (s && s !== '*') locCriteria.state = { $regex: new RegExp(`^${s}$`, 'i') };
+                if (ct && ct !== '*') locCriteria.city = { $regex: new RegExp(`^${ct}$`, 'i') };
+                
+                if (Object.keys(locCriteria).length > 0) {
+                  assignmentConditions.push(locCriteria);
+                }
+              }
+            });
+          }
+          
+          if (assignmentConditions.length > 0) {
+            // Apply assignments as a mandatory filter
+            if (!query.$and) query.$and = [];
+            query.$and.push({ $or: assignmentConditions });
+          } else {
+            // No assignments mean no access to any agents
+            query._id = null;
+          }
+        }
+      }
 
       if (search) {
-        query.$or = [
-          { uniqueId: { $regex: search, $options: 'i' } },
-          { firstName: { $regex: search, $options: 'i' } },
-          { lastName: { $regex: search, $options: 'i' } },
-          { email: { $regex: search, $options: 'i' } },
-          { companyName: { $regex: search, $options: 'i' } },
-          { city: { $regex: search, $options: 'i' } },
-        ];
+        const searchOR = {
+          $or: [
+            { uniqueId: { $regex: search, $options: 'i' } },
+            { firstName: { $regex: search, $options: 'i' } },
+            { lastName: { $regex: search, $options: 'i' } },
+            { email: { $regex: search, $options: 'i' } },
+            { companyName: { $regex: search, $options: 'i' } },
+            { city: { $regex: search, $options: 'i' } },
+          ]
+        };
+        
+        if (query.$and) {
+          query.$and.push(searchOR);
+        } else {
+          query.$or = searchOR.$or;
+        }
       }
 
       const agents = await Agent.find(query)
@@ -386,7 +439,7 @@ class AgentController {
       // Define allowed fields to update (prevent updating sensitive fields like password, _id, etc.)
       const allowedFields = [
         'firstName', 'lastName', 'email', 'phone', 'countryCode',
-        'alternatePhone', 'alternateCountryCode', 'designation',
+        'email2', 'email3', 'alternatePhone', 'alternatePhone2', 'alternateCountryCode', 'alternateCountryCode2', 'designation',
         'experience', 'qualification', 'companyName', 'companyType',
         'registrationNumber', 'establishedYear', 'website', 'address',
         'city', 'state', 'pincode', 'country', 'specialization',
@@ -400,13 +453,21 @@ class AgentController {
       const fieldMapping = {
         first_name: 'firstName',
         last_name: 'lastName',
+        email2: 'email2',
+        email_2: 'email2',
+        email3: 'email3',
+        email_3: 'email3',
         phone: 'phone',
         country_code: 'countryCode',
         countryCode: 'countryCode',
         alternate_phone: 'alternatePhone',
         alternatePhone: 'alternatePhone',
+        alternate_phone2: 'alternatePhone2',
+        alternatePhone2: 'alternatePhone2',
         alternate_country_code: 'alternateCountryCode',
         alternateCountryCode: 'alternateCountryCode',
+        alternate_country_code2: 'alternateCountryCode2',
+        alternateCountryCode2: 'alternateCountryCode2',
         designation: 'designation',
         experience: 'experience',
         qualification: 'qualification',
@@ -1060,15 +1121,43 @@ class AgentController {
       dropDownSheet.getColumn(5).values = sourceNames;
 
       const headers = [
+        // Personal Information
         'Source *',
-        'First Name *', 'Last Name *', 'Email Address *', 'Legal Company Name *',
-        'Country *', 'State *', 'City *', 'PIN Code *', 'Country Code *', 'Phone Number *',
-        'Alternate Country Code', 'Alternate Phone Optional',
-        'Highest Qualification', 'Designation', 'Years of Experience',
-        'Company Type', 'Registration Number', 'Year Established', 'Company Website',
+        'First Name *',
+        'Last Name *',
+        'Email Address 1 *',
+        'Email Address 2',
+        'Email Address 3',
+        'Country Code *',
+        'Phone Number 1 *',
+        'Phone Number 2',
+        'Phone Number 3',
+        'Highest Qualification',
+        'Designation',
+        'Years of Experience',
+
+        // Company Information
+        'Legal Company Name *',
+        'Company Type',
+        'Registration Number',
+        'Year Established',
+        'Company Website',
         'Office Address',
-        'Student Base', 'Team Size', 'Annual Revenue',
-        'Partnership Type', 'Students Target/Year', 'Annual Marketing Budget', 'Any Additional Info', 'Why partner with us?', 'Professional References'
+        'Country *',
+        'State *',
+        'City *',
+        'PIN Code *',
+
+        // Business & Partnership
+        'Student Base',
+        'Team Size',
+        'Annual Revenue',
+        'Partnership Type',
+        'Students Target/Year',
+        'Annual Marketing Budget',
+        'Any Additional Info',
+        'Why partner with us?',
+        'Professional References'
       ];
 
       worksheet.addRow(headers);
@@ -1091,31 +1180,53 @@ class AgentController {
 
       const sampleRow = [
         sourceNames[0] || '',
-        'Harsh', 'Saini', 'harsh@gmail.com', 'Unibridgecrm', 
-        'India', 'Uttar Pradesh', 'Saharanpur', 247231, '+91', '9999999999',
-        '', '', 
-        'MBA', 'CEO', '3-5 years',
-        'Private Limited', 'ABCD1234', 2018, 'https://bimi.unibridgecrm.com',
+        'Harsh',
+        'Saini',
+        'harsh@gmail.com',
+        'harsh.alt1@gmail.com',
+        '',
+        '+91',
+        '9999999999',
+        '8888888888',
+        '',
+        '',
+        'MBA',
+        'CEO',
+        '3-5 years',
+        'Unibridgecrm',
+        'Private Limited',
+        'ABCD1234',
+        2018,
+        'https://bimi.unibridgecrm.com',
         'xyz zyx',
-        '51-100 students', '6-10 members', '10-25 Lakhs',
-        'Authorized Representative', '10-25 students', 'Under 1 Lakh', 'test', 'csdc', 'dssd'
+        'India',
+        'Uttar Pradesh',
+        'Saharanpur',
+        247231,
+        '51-100 students',
+        '6-10 members',
+        '10-25 Lakhs',
+        'Authorized Representative',
+        '10-25 students',
+        'Under 1 Lakh',
+        'test',
+        'csdc'
       ];
 
       worksheet.addRow(sampleRow);
 
       const sourceCol = 1;
-      const countryCol = 6;
-      const stateCol = 7;
-      const countryCodeCol = 10;
-      const altCountryCodeCol = 12;
-      const experienceCol = 16;
-      const companyTypeCol = 17;
-      const studentBaseCol = 22;
-      const teamSizeCol = 23;
-      const annualRevenueCol = 24;
-      const partnershipTypeCol = 25;
-      const studentsTargetCol = 26;
-      const marketingBudgetCol = 27;
+      const countryCode1Col = 7;
+      const experienceCol = 13;
+      const companyTypeCol = 15;
+      const countryCol = 20;
+      const stateCol = 21;
+      const studentBaseCol = 24;
+      const teamSizeCol = 25;
+      const annualRevenueCol = 26;
+      const partnershipTypeCol = 27;
+      const studentsTargetCol = 28;
+      const marketingBudgetCol = 29;
 
       const cLen = Math.max(countryNames.length, 1);
       const pLen = Math.max(allPhoneCodes.length, 1);
@@ -1144,20 +1255,16 @@ class AgentController {
            [`DropdownData!$B$1:$B$${cLen}`],
            'Please select a country from the dropdown list.'
          );
-         worksheet.getCell(i, countryCodeCol).dataValidation = buildListValidation(
+         worksheet.getCell(i, countryCode1Col).dataValidation = buildListValidation(
            [`DropdownData!$C$1:$C$${pLen}`],
            'Please select a country code from the dropdown list.'
-         );
-         worksheet.getCell(i, altCountryCodeCol).dataValidation = buildListValidation(
-           [`DropdownData!$C$1:$C$${pLen}`],
-           'Please select an alternate country code from the dropdown list.'
          );
          
          // State is dependent. We use a formula that returns the state list if India, or a single empty cell D1 otherwise.
          worksheet.getCell(i, stateCol).dataValidation = { 
            type: 'list', 
            allowBlank: true, 
-           formulae: [`IF(LOWER(F${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           formulae: [`IF(LOWER(T${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
            showInputMessage: true,
            promptTitle: 'State hint',
            prompt: 'If Country is India, choose State from dropdown. For other countries, you can type manually.',
@@ -1244,6 +1351,21 @@ class AgentController {
       const invalidRows = [];
       const seenEmails = new Set();
       const sourceList = await AgentSource.find({}).select('_id name').lean();
+      const allCountries = await CountryDetail.find({}).lean();
+      const validDialCodeDigits = new Set(
+        allCountries
+          .flatMap((country) => Array.isArray(country?.phone) ? country.phone : [])
+          .map((code) => String(code || '').replace(/\D/g, ''))
+          .filter(Boolean)
+      );
+      const normalizeImportedCountryCode = (value) => {
+        const raw = String(value || '').trim();
+        if (!raw) return '';
+        const digits = raw.replace(/\D/g, '');
+        if (!digits) return '';
+        if (!validDialCodeDigits.has(digits)) return null;
+        return `+${digits}`;
+      };
       const sourceMapByName = new Map();
       const sourceMapById = new Map();
       sourceList.forEach((source) => {
@@ -1261,18 +1383,31 @@ class AgentController {
         const sourceId = sourceMapById.get(rawSource) || sourceMapByName.get(rawSource.toLowerCase()) || '';
         const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
         const lastName  = String(row['Last Name *']  || row['Last Name']  || row['lastName']  || '').trim();
-        const email     = String(row['Email Address *'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
+        const email     = String(row['Email Address 1 *'] || row['Email Address *'] || row['Email Address 1'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
+        const email2    = String(row['Email Address 2'] || row['Email 2'] || row['email2'] || row['email_2'] || '').trim().toLowerCase();
+        const email3    = String(row['Email Address 3'] || row['Email 3'] || row['email3'] || row['email_3'] || '').trim().toLowerCase();
         const companyName = String(row['Legal Company Name *'] || row['Legal Company Name'] || row['Company Name'] || row['companyName'] || '').trim();
         const country   = String(row['Country *'] || row['Country'] || row['country'] || '').trim();
         const state     = String(row['State *']   || row['State']   || row['state']   || '').trim();
         const city      = String(row['City *']    || row['City']    || row['city']    || '').trim();
         const pincode   = String(row['PIN Code *'] || row['PIN Code'] || row['pincode'] || '').trim();
-        const countryCode = String(row['Country Code *'] || row['Country Code'] || row['countryCode'] || '').trim();
-        const phone     = String(row['Phone Number *'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
+        const countryCodeRaw = String(row['Country Code *'] || row['Country Code 1 *'] || row['Country Code 1'] || row['Country Code'] || row['countryCode'] || '').trim();
+        const phone     = String(row['Phone Number 1 *'] || row['Phone Number *'] || row['Phone Number 1'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
+        const alternatePhone = String(row['Phone Number 2'] || row['Alternate Phone Optional'] || row['Alternate Phone'] || row['alternatePhone'] || row['alternate_phone'] || '').trim();
+        const alternatePhone2 = String(row['Phone Number 3'] || row['alternatePhone2'] || row['alternate_phone2'] || '').trim();
+
+        const countryCode = normalizeImportedCountryCode(countryCodeRaw);
+        const alternateCountryCode = alternatePhone ? countryCode : '';
+        const alternateCountryCode2 = alternatePhone2 ? countryCode : '';
 
         // Required field check
-        if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
-          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Name, Email, Company, Country, State, City, PIN, Phone)' });
+        if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCodeRaw || !phone) {
+          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Name, Email 1, Company, Country, State, City, PIN, Phone 1)' });
+          continue;
+        }
+
+        if (!countryCode) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please use a valid country code from template dropdown.` });
           continue;
         }
 
@@ -1306,9 +1441,13 @@ class AgentController {
           agentData: {
             firstName, lastName,
             email,
+            email2,
+            email3,
             countryCode, phone,
-            alternateCountryCode: String(row['Alternate Country Code'] || '').trim(),
-            alternatePhone: String(row['Alternate Phone Optional'] || '').trim(),
+            alternateCountryCode,
+            alternatePhone,
+            alternateCountryCode2,
+            alternatePhone2,
             designation: String(row['Designation'] || '').trim(),
             experience: String(row['Years of Experience'] || '').trim(),
             qualification: String(row['Highest Qualification'] || '').trim(),
@@ -1557,9 +1696,41 @@ class AgentController {
    */
   static async getUniqueLocations(req, res) {
     try {
-      const { country, state } = req.query;
+      const { country, state, source } = req.query;
       
       const baseQuery = { approvalStatus: 'approved' };
+      if (source && mongoose.Types.ObjectId.isValid(source)) {
+        baseQuery.source = source;
+      }
+      
+      // Counsellor assignment filtering
+      if (req.userRole === 'COUNSELLOR') {
+        const counsellor = await Counsellor.findById(req.userId);
+        if (counsellor) {
+          const assignmentConditions = [];
+          if (counsellor.assignedAgents?.length > 0) {
+            assignmentConditions.push({ _id: { $in: counsellor.assignedAgents } });
+          }
+          if (counsellor.assignedCities?.length > 0) {
+            counsellor.assignedCities.forEach(cityString => {
+              const parts = cityString.split('|');
+              if (parts.length === 3) {
+                const [c, s, ct] = parts;
+                const locCriteria = {};
+                if (c && c !== '*') locCriteria.country = { $regex: new RegExp(`^${c}$`, 'i') };
+                if (s && s !== '*') locCriteria.state = { $regex: new RegExp(`^${s}$`, 'i') };
+                if (ct && ct !== '*') locCriteria.city = { $regex: new RegExp(`^${ct}$`, 'i') };
+                if (Object.keys(locCriteria).length > 0) assignmentConditions.push(locCriteria);
+              }
+            });
+          }
+          if (assignmentConditions.length > 0) {
+            baseQuery.$or = assignmentConditions;
+          } else {
+            baseQuery._id = null;
+          }
+        }
+      }
       
       const stateQuery = { ...baseQuery };
       if (country) {

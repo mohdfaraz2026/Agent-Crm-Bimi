@@ -145,11 +145,19 @@ const getAdmissionLetterPath = (student) => {
 
     return typeof admissionLetter === 'string'
         ? admissionLetter
-        : admissionLetter.url || admissionLetter.documentUrl || null;
+        : (
+            admissionLetter.path ||
+            admissionLetter.filePath ||
+            admissionLetter.url ||
+            admissionLetter.documentUrl ||
+            admissionLetter.location ||
+            null
+        );
 };
 
 const getFullUrl = (url) => {
     if (!url) return '';
+    if (/^https?:\/\//i.test(url)) return url;
     const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
     return `${baseUrl}/${url}`;
 };
@@ -163,6 +171,10 @@ const StudentList = () => {
     const { students, loading, error } = useSelector((state) => state.student);
     const queryParams = new URLSearchParams(location.search);
     const mine = queryParams.get('mine');
+    const isMultipleUniversityEnabled =
+        String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
+            .trim()
+            .toLowerCase() === "true";
 
     const [searchTerm, setSearchTerm] = useState('');
     const [filterRole, setFilterRole] = useState('All');
@@ -670,7 +682,9 @@ const StudentList = () => {
                                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recruitment Partner</th>
                                             </>
                                         )}
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applications</th>
+                                        {isMultipleUniversityEnabled && (
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applications</th>
+                                        )}
                                         {user?.role === ROLES.AGENT && (
                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
                                         )}
@@ -682,6 +696,7 @@ const StudentList = () => {
                                 <tbody>
                                     {filteredStudents.map((student, index) => {
                                         const rowContactLinks = buildStudentContactLinks(student);
+                                        const admissionLetterPath = getAdmissionLetterPath(student);
                                         return (
                                         <tr key={student._id || student.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -768,27 +783,29 @@ const StudentList = () => {
                                                     </td>
                                                 </>
                                             )}
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex flex-col items-start gap-1.5">
-                                                    <div className="text-xs font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-md">
-                                                        {student.applicationCount || 0} Application
+                                            {isMultipleUniversityEnabled && (
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex flex-col items-start gap-1.5">
+                                                        <div className="text-xs font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-md">
+                                                            {student.applicationCount || 0} Application
+                                                        </div>
+                                                        {((user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN) &&
+                                                            (student.referredByRole === 'Agent' || student.referredByRole === 'Agent Staff')) ? null : (
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    navigate(`/search-and-apply?studentId=${student._id || student.id}`);
+                                                                }}
+                                                                className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold uppercase transition-all"
+                                                                title="Apply for Program"
+                                                            >
+                                                                <PlusCircle size={14} />
+                                                                Apply
+                                                            </button>
+                                                        )}
                                                     </div>
-                                                    {((user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN) &&
-                                                        (student.referredByRole === 'Agent' || student.referredByRole === 'Agent Staff')) ? null : (
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                navigate(`/search-and-apply?studentId=${student._id || student.id}`);
-                                                            }}
-                                                            className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold uppercase transition-all"
-                                                            title="Apply for Program"
-                                                        >
-                                                            <PlusCircle size={14} />
-                                                            Apply
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
+                                                </td>
+                                            )}
                                             {user?.role === ROLES.AGENT && (
                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                     {student.addedByName === 'Self' || student.addedByName === 'Direct/Public' ? (
@@ -811,24 +828,24 @@ const StudentList = () => {
                                                 </td>
                                             )}
                                             <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-1.5">
                                                     <span
-                                                        className={`px-4 py-1.5 inline-flex text-sm leading-5 font-black rounded-full border shadow-sm transition-all ${getAdmissionLetterPath(student)
-                                                            ? 'bg-blue-50 text-blue-700 border-blue-200 ring-2 ring-blue-50'
-                                                            : 'bg-gray-50 text-gray-500 border-gray-100'
+                                                        className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${admissionLetterPath
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                            : 'bg-slate-50 text-slate-600 border-slate-200'
                                                             }`}
                                                     >
-                                                        {getAdmissionLetterPath(student) ? 'ISSUED' : 'NOT ISSUED'}
+                                                        {admissionLetterPath ? 'Issued' : 'Not Issued'}
                                                     </span>
-                                                    {getAdmissionLetterPath(student) && (
+                                                    {admissionLetterPath && (
                                                         <a
-                                                            href={getFullUrl(getAdmissionLetterPath(student))}
+                                                            href={getFullUrl(admissionLetterPath)}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="text-blue-600 hover:text-blue-800 transition-colors"
+                                                            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
                                                             title="View Admission Letter"
                                                         >
-                                                            <ExternalLink size={14} />
+                                                            <ExternalLink size={13} />
                                                         </a>
                                                     )}
                                                 </div>

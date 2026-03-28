@@ -14,7 +14,7 @@ import Alert from "../../components/common/Alert";
 import { ROLES } from "../../utils/constants";
 import { selectSettings } from "../../store/slices/settingsSlice";
 import { useToast } from "../../components/ui/toast";
-import { Mail, Lock, UserCircle, ArrowLeft, ShieldCheck, ChevronRight, Home } from "lucide-react";
+import { Mail, Lock, UserCircle, ArrowLeft, ShieldCheck, ChevronRight, Home, Eye, EyeOff } from "lucide-react";
 
 const Login = () => {
   const dispatch = useDispatch();
@@ -31,6 +31,7 @@ const Login = () => {
     role: initialRole,
   });
   const [logoutNotice, setLogoutNotice] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Check for logout reason (e.g., account disabled)
   useEffect(() => {
@@ -163,14 +164,21 @@ const Login = () => {
                 <div className="relative group">
                   <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={20} />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
                     placeholder="••••••••"
                     required
-                    className="w-full pl-12 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 focus:bg-white transition-all outline-none font-medium text-gray-700 hover:border-gray-300"
+                    className="w-full pl-12 pr-12 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 focus:bg-white transition-all outline-none font-medium text-gray-700 hover:border-gray-300"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
                 </div>
               </div>
 

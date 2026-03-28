@@ -75,6 +75,10 @@ const applicationSchema = new mongoose.Schema({
     ref: 'Counsellor',
     required: false
   },
+  assignedCounsellorIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Counsellor'
+  }],
 
   // Snapshots
   studentName: {
@@ -186,5 +190,6 @@ applicationSchema.index({ studentId: 1, programId: 1 }, { unique: true });
 applicationSchema.index({ stage: 1 });
 applicationSchema.index({ paymentStatus: 1 });
 applicationSchema.index({ recruitmentAgentId: 1, createdAt: -1 });
+applicationSchema.index({ assignedCounsellorIds: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Application', applicationSchema);

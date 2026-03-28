@@ -18,7 +18,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { Lock, Unlock } from 'lucide-react';
 
-const DEFAULT_FILTERS = { search: '', country: '', state: '', city: '', alphabet: '' };
+const DEFAULT_FILTERS = { search: '', source: '', country: '', state: '', city: '', alphabet: '' };
 
 const AdminEmailSender = () => {
     const toast = useToast();

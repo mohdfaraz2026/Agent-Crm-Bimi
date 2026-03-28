@@ -74,6 +74,50 @@ const DataField = ({ label, value, isEditing, onChange, type = "text", placehold
     );
 };
 
+const PhoneField = ({ label, isEditing, countryCode, phone, onCountryCodeChange, onPhoneChange, countries = [], disabled = false }) => {
+    const finalCountryCode = countryCode || '+91';
+
+    if (!isEditing || disabled) {
+        return (
+            <DataField
+                label={label}
+                value={`${finalCountryCode} ${phone || ''}`.trim()}
+                isEditing={false}
+                onChange={() => { }}
+                mono
+                disabled={disabled}
+            />
+        );
+    }
+
+    return (
+        <div className="space-y-1">
+            <label className="text-xs font-semibold text-gray-700 ml-1">{label}</label>
+            <div className="flex gap-2">
+                <select
+                    value={finalCountryCode}
+                    onChange={(e) => onCountryCodeChange(e.target.value)}
+                    className="w-28 bg-white border border-gray-300 rounded-md px-2 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-colors"
+                >
+                    {countries.map((country, i) => (
+                        <option key={`${country.code}-${i}`} value={`+${country.phone[0]}`}>
+                            {country.code} (+{country.phone[0]})
+                        </option>
+                    ))}
+                    {countries.length === 0 && <option value="+91">IN (+91)</option>}
+                </select>
+                <input
+                    type="tel"
+                    value={phone || ''}
+                    onChange={(e) => onPhoneChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    className="flex-1 bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-colors font-mono"
+                    placeholder="00000 00000"
+                />
+            </div>
+        </div>
+    );
+};
+
 const SectionHeader = ({ title, icon: Icon, isEditing, onEdit, onSave, onCancel, hideEditControls }) => (
     <div className="bg-gray-100/50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -111,6 +155,7 @@ const AgentProfile = () => {
     const [editMode, setEditMode] = useState({});
     const [editData, setEditData] = useState({});
     const [missingDocs, setMissingDocs] = useState([]);
+    const [countries, setCountries] = useState([]);
 
     // Refs for scrolling
     const sectionRefs = {
@@ -133,6 +178,21 @@ const AgentProfile = () => {
             fetchAgentProfile(userId);
         }
     }, [user?.id, user?._id, user?.agent_id, user?.role]);
+
+    useEffect(() => {
+        const fetchCountries = async () => {
+            try {
+                const response = await apiClient.get('/countries');
+                if (response.data?.success) {
+                    setCountries(response.data.data || []);
+                }
+            } catch (err) {
+                console.error('Failed to fetch countries:', err);
+            }
+        };
+
+        fetchCountries();
+    }, []);
 
     const requiredDocs = ['idProof', 'companyLicence', 'agentPhoto', 'companyPhoto', 'identityDocument', 'companyRegistration', 'resume'];
     
@@ -235,7 +295,12 @@ const AgentProfile = () => {
 
     const handleEditToggle = (section) => {
         setEditMode(prev => ({ ...prev, [section]: true }));
-        setEditData({ ...agentData });
+        setEditData({
+            ...agentData,
+            countryCode: agentData?.countryCode || '+91',
+            alternateCountryCode: agentData?.alternateCountryCode || '+91',
+            alternateCountryCode2: agentData?.alternateCountryCode2 || '+91'
+        });
     };
 
     const handleCancelEdit = (section) => {
@@ -375,6 +440,65 @@ const AgentProfile = () => {
                     </span>
                 </div>
             </div>
+            
+            {/* Relationship Manager Section - Synced with Dashboard Style */}
+            {user?.relationalManager && (
+                <div className="mb-8 border border-gray-100 bg-white shadow-sm overflow-hidden rounded-2xl">
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center">
+                        {/* Left Decorator */}
+                        <div className="hidden md:block w-1.5 bg-blue-600 self-stretch" />
+                        
+                        <div className="flex-1 p-5 md:p-6">
+                            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-5">
+                                <div className="flex items-center gap-4 md:gap-5">
+                                    {/* Avatar with Initials */}
+                                    <div className="h-12 w-12 md:h-14 md:w-14 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-lg md:text-xl shadow-lg shadow-blue-200 shrink-0 border-2 border-white">
+                                        {(user.relationalManager.fullName || user.relationalManager.firstName || 'RM').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                                    </div>
+                                    
+                                    <div className="space-y-1">
+                                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100">
+                                            <Users size={10} />
+                                            Relationship Manager
+                                        </div>
+                                        <h3 className="text-lg md:text-xl font-extrabold text-gray-900 tracking-tight">
+                                            {user.relationalManager.fullName || `${user.relationalManager.firstName} ${user.relationalManager.lastName}`}
+                                        </h3>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-gray-500 font-semibold tracking-tight">
+                                            <span>{user.relationalManager.designation}</span>
+                                            <span className="hidden sm:block w-1 h-1 bg-gray-300 rounded-full" />
+                                            <span className="text-blue-600 font-bold">{user.relationalManager.companyName}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex flex-col sm:flex-row items-stretch lg:items-center gap-3 w-full lg:w-auto">
+                                    <a 
+                                        href={`mailto:${user.relationalManager.email}`}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all text-sm font-bold shadow-sm group/mail w-full lg:w-auto"
+                                    >
+                                        <Mail size={16} className="text-gray-400 group-hover/mail:text-blue-600 transition-colors" />
+                                        <span>Email</span>
+                                    </a>
+                                    <a 
+                                        href={`tel:${user.relationalManager.countryCode || ''}${user.relationalManager.phone}`}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all text-sm font-black shadow-lg shadow-blue-200 group/phone w-full lg:w-auto"
+                                    >
+                                        <Phone size={16} className="text-blue-100 group-hover/phone:scale-110 transition-transform" />
+                                        <span>Call {user.relationalManager.countryCode || ''} {user.relationalManager.phone}</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div className="pt-4 border-t border-gray-50">
+                                <p className="text-[15px] text-gray-500 font-medium leading-relaxed">
+                                    Your Relationship Manager is here to assist you. Feel free to connect directly for any queries, support, or guidance.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Sticky Navigation */}
             <div className="">
@@ -495,7 +619,7 @@ const AgentProfile = () => {
                                         </div>
                                         <div className="text-left">
                                             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Phone</p>
-                                            <p className="text-xs font-semibold text-gray-700 font-mono">{agentData?.phone}</p>
+                                            <p className="text-xs font-semibold text-gray-700 font-mono">{`${agentData?.countryCode || ''} ${agentData?.phone || ''}`.trim() || 'Not Provided'}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -606,13 +730,45 @@ const AgentProfile = () => {
                                     disabled={true}
                                 />
                                 <DataField
-                                    label="Contact Number"
-                                    value={editMode.overview ? editData.phone : agentData.phone}
+                                    label="Email 2"
+                                    value={editMode.overview ? editData.email2 : agentData.email2}
                                     isEditing={editMode.overview}
-                                    onChange={(v) => handleFieldChange('phone', v)}
-                                    mono={true}
+                                    onChange={(v) => handleFieldChange('email2', v)}
                                     disabled={true}
-                                    validationType="number"
+                                />
+                                <DataField
+                                    label="Email 3"
+                                    value={editMode.overview ? editData.email3 : agentData.email3}
+                                    isEditing={editMode.overview}
+                                    onChange={(v) => handleFieldChange('email3', v)}
+                                    disabled={true}
+                                />
+                                <PhoneField
+                                    label="Contact Number 1"
+                                    isEditing={editMode.overview}
+                                    countryCode={editMode.overview ? editData.countryCode : agentData.countryCode}
+                                    phone={editMode.overview ? editData.phone : agentData.phone}
+                                    onCountryCodeChange={(v) => handleFieldChange('countryCode', v)}
+                                    onPhoneChange={(v) => handleFieldChange('phone', v)}
+                                    countries={countries}
+                                />
+                                <PhoneField
+                                    label="Contact Number 2"
+                                    isEditing={editMode.overview}
+                                    countryCode={editMode.overview ? editData.alternateCountryCode : agentData.alternateCountryCode}
+                                    phone={editMode.overview ? editData.alternatePhone : agentData.alternatePhone}
+                                    onCountryCodeChange={(v) => handleFieldChange('alternateCountryCode', v)}
+                                    onPhoneChange={(v) => handleFieldChange('alternatePhone', v)}
+                                    countries={countries}
+                                />
+                                <PhoneField
+                                    label="Contact Number 3"
+                                    isEditing={editMode.overview}
+                                    countryCode={editMode.overview ? editData.alternateCountryCode2 : agentData.alternateCountryCode2}
+                                    phone={editMode.overview ? editData.alternatePhone2 : agentData.alternatePhone2}
+                                    onCountryCodeChange={(v) => handleFieldChange('alternateCountryCode2', v)}
+                                    onPhoneChange={(v) => handleFieldChange('alternatePhone2', v)}
+                                    countries={countries}
                                 />
                                 <DataField
                                     label="Job Designation"

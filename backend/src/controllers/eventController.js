@@ -64,8 +64,12 @@ const parseAgentIds = (rawAgentIds) => {
   return uniqueValidIds;
 };
 
-const buildAgentQuery = ({ search, country, state, city }) => {
+const buildAgentQuery = ({ search, country, state, city, source }) => {
   const query = { approvalStatus: 'approved' };
+
+  if (isTruthyString(source) && mongoose.Types.ObjectId.isValid(source.trim())) {
+    query.source = source.trim();
+  }
 
   if (isTruthyString(country)) {
     query.country = { $regex: new RegExp(`^${escapeRegex(country.trim())}$`, 'i') };
@@ -270,6 +274,7 @@ class EventController {
       const { page, limit } = normalizePagination(req.query.page, req.query.limit, 100);
       const {
         search,
+        source,
         country,
         state,
         city,
@@ -321,9 +326,9 @@ class EventController {
         }
       }
 
-      if (isTruthyString(country) || isTruthyString(state) || isTruthyString(city)) {
+      if (isTruthyString(source) || isTruthyString(country) || isTruthyString(state) || isTruthyString(city)) {
         const locationAgentIds = await Agent.find(
-          buildAgentQuery({ country, state, city })
+          buildAgentQuery({ source, country, state, city })
         )
           .distinct('_id')
           .lean();
@@ -471,7 +476,7 @@ class EventController {
       const { page, limit } = normalizePagination(req.query.page, req.query.limit, 200);
       const { search, country, state, city, idsOnly } = req.query;
 
-      const query = buildAgentQuery({ search, country, state, city });
+      const query = buildAgentQuery({ search, country, state, city, source: req.query.source });
 
       if (parseBoolean(idsOnly, false)) {
         const agentIds = await Agent.find(query).distinct('_id').lean();
@@ -485,7 +490,7 @@ class EventController {
       const [agents, totalItems] = await Promise.all([
         Agent.find(query)
           .select(
-            '_id uniqueId firstName lastName email companyName country state city approvalStatus status'
+            '_id uniqueId firstName lastName email phone countryCode companyName country state city approvalStatus status'
           )
           .sort({ createdAt: -1 })
           .skip(skip)

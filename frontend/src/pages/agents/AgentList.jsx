@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { ROLES } from '../../utils/constants';
 import agentService from '../../services/agentService';
+import { agentSourceService } from '../../services/agentSourceService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
 import {
@@ -176,6 +179,9 @@ const buildContactLinks = (agent = {}) => {
 const AgentList = () => {
   const toast = useToast();
   const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
+  const userRole = user?.role;
+  const isCounsellor = userRole === ROLES.COUNSELLOR || userRole === ROLES.COUNSELLOR_STAFF;
   const [contactAction, setContactAction] = useState(null); // { type: 'phone' | 'email', agent: Object }
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -228,25 +234,48 @@ const AgentList = () => {
 
   // Filter state
   const [filterInputs, setFilterInputs] = useState({
+    source: '',
     search: '',
+    status: 'all',
     country: '',
     state: '',
     city: ''
   });
   const [appliedFilters, setAppliedFilters] = useState({
+    source: '',
     search: '',
+    status: 'all',
     country: '',
     state: '',
     city: ''
   });
-  const [statusFilter, setStatusFilter] = useState('approved');
+  const [agentSources, setAgentSources] = useState([]);
 
   const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+
+  useEffect(() => {
+    const fetchAgentSources = async () => {
+      try {
+        const res = await agentSourceService.getAllAgentSources();
+        if (res?.success) {
+          setAgentSources(res.data || []);
+        } else {
+          setAgentSources([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch agent sources', err);
+        setAgentSources([]);
+      }
+    };
+
+    fetchAgentSources();
+  }, []);
 
   useEffect(() => {
     const fetchLocations = async () => {
       try {
         const res = await agentService.getUniqueLocations({
+          source: filterInputs.source,
           country: filterInputs.country,
           state: filterInputs.state
         });
@@ -258,7 +287,7 @@ const AgentList = () => {
       }
     };
     fetchLocations();
-  }, [filterInputs.country, filterInputs.state]);
+  }, [filterInputs.source, filterInputs.country, filterInputs.state]);
 
   const handleCountryChange = (e) => {
     const value = e.target.value;
@@ -285,11 +314,12 @@ const AgentList = () => {
       const data = await agentService.getAgents({
         page,
         limit: pagination.limit,
+        source: appliedFilters.source,
         search: appliedFilters.search,
         country: appliedFilters.country,
         state: appliedFilters.state,
         city: appliedFilters.city,
-        status: statusFilter === 'all' ? '' : statusFilter,
+        status: appliedFilters.status === 'all' ? '' : appliedFilters.status,
       });
       setAgents(data.data || []);
       setPagination({
@@ -333,14 +363,14 @@ const AgentList = () => {
   };
 
   const handleResetFilter = () => {
-    const emptyFilters = { search: '', country: '', state: '', city: '' };
+    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '' };
     setFilterInputs(emptyFilters);
     setAppliedFilters(emptyFilters);
   };
 
   useEffect(() => {
     fetchAgents(1);
-  }, [appliedFilters, statusFilter]);
+  }, [appliedFilters]);
 
   useEffect(() => {
     try {
@@ -572,7 +602,7 @@ const AgentList = () => {
   const contactLinks = buildContactLinks(contactAction?.agent);
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
@@ -580,19 +610,19 @@ const AgentList = () => {
         ]}
       />
 
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-2xl font-bold text-gray-800">Agents</h1>
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           <button
             onClick={() => setIsBulkModalOpen(true)}
-            className="flex items-center justify-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-emerald-100"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 font-medium text-white transition duration-200 shadow-lg shadow-emerald-100 hover:bg-emerald-700 sm:w-auto"
           >
             <UploadCloud size={18} />
             <span>Bulk Add Agents</span>
           </button>
           <button
             onClick={() => navigate('/agents/create')}
-            className="flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 font-medium text-white transition duration-200 shadow-lg shadow-blue-100 hover:bg-blue-700 sm:w-auto"
           >
             <Plus size={18} />
             <span>Add New Agent</span>
@@ -607,20 +637,42 @@ const AgentList = () => {
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col gap-4">
-        {/* Top Row: Status (and other metadata if needed) */}
-        <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Filter size={18} className="text-blue-600" />
-            <h2 className="text-lg font-semibold text-gray-900">Advanced Filters</h2>
-          </div>
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <span className="text-sm font-bold text-gray-500 whitespace-nowrap">Status:</span>
+      {/* Unified Filter Bar */}
+      <div className="mb-6 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <Filter size={18} className="text-blue-600 shrink-0" />
+          <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-semibold text-gray-700 min-w-[150px]"
+              value={filterInputs.source}
+              onChange={(e) => setFilterInputs({
+                ...filterInputs,
+                source: e.target.value,
+                country: '',
+                state: '',
+                city: ''
+              })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            >
+              <option value="">All Sources</option>
+              {agentSources.map((source) => (
+                <option key={source._id} value={source._id}>
+                  {source.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Status</label>
+            <select
+              value={filterInputs.status}
+              onChange={(e) => setFilterInputs({ ...filterInputs, status: e.target.value })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
             >
               <option value="all">All Status</option>
               <option value="approved">Approved</option>
@@ -628,94 +680,79 @@ const AgentList = () => {
               <option value="declined">Declined</option>
             </select>
           </div>
-        </div>
 
-        {/* Location Filters Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Country</label>
             <select
               value={filterInputs.country}
               onChange={handleCountryChange}
-              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
             >
               <option value="">All Countries</option>
               {locations.countries.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
+
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">State</label>
             <select
               value={filterInputs.state}
               onChange={handleStateChange}
               disabled={!filterInputs.country}
-              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <option value="">All States</option>
               {locations.states.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
+
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">City</label>
             <select
               value={filterInputs.city}
               onChange={(e) => setFilterInputs({ ...filterInputs, city: e.target.value })}
               disabled={!filterInputs.state}
-              className="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <option value="">All Cities</option>
               {locations.cities.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-        </div>
 
-        {/* Search Bar Row */}
-        <div className="relative group">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search agents by name, email, company or unique ID..."
-            value={filterInputs.search}
-            onChange={(e) => setFilterInputs({ ...filterInputs, search: e.target.value })}
-            className="block w-full pl-11 pr-32 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all shadow-sm"
-          />
-          <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
-            <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
-              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
-            </span>
+          <div className="md:col-span-2 xl:col-span-5">
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Search</label>
+            <div className="relative group">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <Search className="h-4 w-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+              </div>
+              <input
+                type="text"
+                placeholder="Name, email, company or unique ID"
+                value={filterInputs.search}
+                onChange={(e) => setFilterInputs({ ...filterInputs, search: e.target.value })}
+                className="block w-full pl-10 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Action Buttons and Info Box */}
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-3">
-            <button
-              onClick={handleApplyFilter}
-              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all text-sm shadow-md shadow-blue-100 cursor-pointer flex items-center gap-2"
-            >
-              <Check size={16} />
-              Apply Filters
-            </button>
-            <button
-              onClick={handleResetFilter}
-              className="px-6 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-all text-sm shadow-sm cursor-pointer flex items-center gap-2"
-            >
-              <RefreshCw size={16} />
-              Reset Filters
-            </button>
-          </div>
-
-          <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-start text-blue-700 text-xs font-medium">
-            <Search size={14} className="mr-2 mt-0.5 shrink-0" />
-            <span>
-              {Boolean(filterInputs.country || filterInputs.state || filterInputs.city)
-                ? 'Search results will be restricted to the selected Country, State, and City.'
-                : 'Since no location filters are selected, searching will run across all approved agents globally.'}
-            </span>
-          </div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <button
+            onClick={handleResetFilter}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-6 py-2.5 text-sm font-bold text-gray-700 shadow-sm transition-all hover:bg-gray-50 sm:w-auto"
+          >
+            <RefreshCw size={16} />
+            Reset Filters
+          </button>
+          <button
+            onClick={handleApplyFilter}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-100 transition-all hover:bg-blue-700 sm:w-auto"
+          >
+            <Check size={16} />
+            Apply Filters
+          </button>
         </div>
+
       </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -727,8 +764,8 @@ const AgentList = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Agent ID</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent Profile</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
+                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
+                  {!isCounsellor && <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Permission</th>}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity Status</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Authorization Letter</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -791,23 +828,25 @@ const AgentList = () => {
                         {agent?.source?.name || 'N/A'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <button
-                        onClick={() => setPermissionConfirm({
-                          id: agent._id,
-                          canLogin: !(agent.canLogin !== false),
-                          firstName: agent.firstName,
-                          lastName: agent.lastName
-                        })}
-                        className={`cursor-pointer p-2 rounded-lg transition-all border ${agent.canLogin === false
-                          ? 'bg-red-50 text-red-600 border-red-100 ring-offset-2 focus:ring-2 focus:ring-red-200'
-                          : 'bg-green-50 text-green-600 border-green-100 ring-offset-2 focus:ring-2 focus:ring-green-200'
-                          }`}
-                        title={agent.canLogin === false ? "Enable Login Access" : "Disable Login Access"}
-                      >
-                        {agent.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
-                      </button>
-                    </td>
+                    {!isCounsellor && (
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <button
+                          onClick={() => setPermissionConfirm({
+                            id: agent._id,
+                            canLogin: !(agent.canLogin !== false),
+                            firstName: agent.firstName,
+                            lastName: agent.lastName
+                          })}
+                          className={`cursor-pointer p-2 rounded-lg transition-all border ${agent.canLogin === false
+                            ? 'bg-red-50 text-red-600 border-red-100 ring-offset-2 focus:ring-2 focus:ring-red-200'
+                            : 'bg-green-50 text-green-600 border-green-100 ring-offset-2 focus:ring-2 focus:ring-green-200'
+                            }`}
+                          title={agent.canLogin === false ? "Enable Login Access" : "Disable Login Access"}
+                        >
+                          {agent.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
+                        </button>
+                      </td>
+                    )}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${agent.activityStatus === 'Active'
@@ -1557,7 +1596,7 @@ const AgentList = () => {
                     : contactLinks.email}
                 </p>
               </div>
-              <div className={`p-2 rounded-full flex-shrink-0 ${contactAction?.type === 'phone' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'}`}>
+              <div className={`p-2 rounded-full shrink-0 ${contactAction?.type === 'phone' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'}`}>
                 {contactAction?.type === 'phone' ? <Phone size={16} /> : <Mail size={16} />}
               </div>
             </div>
