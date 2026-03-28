@@ -629,12 +629,8 @@ const AgentDetailView = () => {
 
                                 <div className="mt-8 space-y-3 text-left">
                                     {[
-                                        { icon: Mail, label: 'Email 1', value: agent.email, color: 'text-blue-500', bg: 'bg-blue-50' },
-                                        { icon: Mail, label: 'Email 2', value: agent.email2, color: 'text-sky-500', bg: 'bg-sky-50' },
-                                        { icon: Mail, label: 'Email 3', value: agent.email3, color: 'text-cyan-500', bg: 'bg-cyan-50' },
-                                        { icon: Phone, label: 'Phone 1', value: getPhoneWithCode(agent.countryCode, agent.phone), color: 'text-indigo-500', bg: 'bg-indigo-50' },
-                                        { icon: Phone, label: 'Phone 2', value: getPhoneWithCode(agent.alternateCountryCode, agent.alternatePhone), color: 'text-violet-500', bg: 'bg-violet-50' },
-                                        { icon: Phone, label: 'Phone 3', value: getPhoneWithCode(agent.alternateCountryCode2, agent.alternatePhone2), color: 'text-purple-500', bg: 'bg-purple-50' },
+                                        { icon: Mail, label: 'Email', value: agent.email, color: 'text-blue-500', bg: 'bg-blue-50' },
+                                        { icon: Phone, label: 'Phone', value: getPhoneWithCode(agent.countryCode, agent.phone), color: 'text-indigo-500', bg: 'bg-indigo-50' },
                                         { icon: MapPin, label: 'Location', value: `${agent.city}, ${agent.country}`, color: 'text-emerald-500', bg: 'bg-emerald-50' },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50/50 rounded-xl border border-gray-100">

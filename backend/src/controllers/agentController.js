@@ -1121,15 +1121,45 @@ class AgentController {
       dropDownSheet.getColumn(5).values = sourceNames;
 
       const headers = [
+        // Personal Information
         'Source *',
-        'First Name *', 'Last Name *', 'Email Address *', 'Legal Company Name *',
-        'Country *', 'State *', 'City *', 'PIN Code *', 'Country Code *', 'Phone Number *',
-        'Alternate Country Code', 'Alternate Phone Optional',
-        'Highest Qualification', 'Designation', 'Years of Experience',
-        'Company Type', 'Registration Number', 'Year Established', 'Company Website',
+        'First Name *',
+        'Last Name *',
+        'Email Address 1 *',
+        'Email Address 2',
+        'Email Address 3',
+        'Country Code 1 *',
+        'Phone Number 1 *',
+        'Country Code 2',
+        'Phone Number 2',
+        'Country Code 3',
+        'Phone Number 3',
+        'Highest Qualification',
+        'Designation',
+        'Years of Experience',
+
+        // Company Information
+        'Legal Company Name *',
+        'Company Type',
+        'Registration Number',
+        'Year Established',
+        'Company Website',
         'Office Address',
-        'Student Base', 'Team Size', 'Annual Revenue',
-        'Partnership Type', 'Students Target/Year', 'Annual Marketing Budget', 'Any Additional Info', 'Why partner with us?', 'Professional References'
+        'Country *',
+        'State *',
+        'City *',
+        'PIN Code *',
+
+        // Business & Partnership
+        'Student Base',
+        'Team Size',
+        'Annual Revenue',
+        'Partnership Type',
+        'Students Target/Year',
+        'Annual Marketing Budget',
+        'Any Additional Info',
+        'Why partner with us?',
+        'Professional References'
       ];
 
       worksheet.addRow(headers);
@@ -1152,31 +1182,57 @@ class AgentController {
 
       const sampleRow = [
         sourceNames[0] || '',
-        'Harsh', 'Saini', 'harsh@gmail.com', 'Unibridgecrm', 
-        'India', 'Uttar Pradesh', 'Saharanpur', 247231, '+91', '9999999999',
-        '', '', 
-        'MBA', 'CEO', '3-5 years',
-        'Private Limited', 'ABCD1234', 2018, 'https://bimi.unibridgecrm.com',
+        'Harsh',
+        'Saini',
+        'harsh@gmail.com',
+        'harsh.alt1@gmail.com',
+        '',
+        '+91',
+        '9999999999',
+        '+1',
+        '8888888888',
+        '',
+        '',
+        'MBA',
+        'CEO',
+        '3-5 years',
+        'Unibridgecrm',
+        'Private Limited',
+        'ABCD1234',
+        2018,
+        'https://bimi.unibridgecrm.com',
         'xyz zyx',
-        '51-100 students', '6-10 members', '10-25 Lakhs',
-        'Authorized Representative', '10-25 students', 'Under 1 Lakh', 'test', 'csdc', 'dssd'
+        'India',
+        'Uttar Pradesh',
+        'Saharanpur',
+        247231,
+        '51-100 students',
+        '6-10 members',
+        '10-25 Lakhs',
+        'Authorized Representative',
+        '10-25 students',
+        'Under 1 Lakh',
+        'test',
+        'csdc',
+        'dssd'
       ];
 
       worksheet.addRow(sampleRow);
 
       const sourceCol = 1;
-      const countryCol = 6;
-      const stateCol = 7;
-      const countryCodeCol = 10;
-      const altCountryCodeCol = 12;
-      const experienceCol = 16;
+      const countryCode1Col = 7;
+      const countryCode2Col = 9;
+      const countryCode3Col = 11;
+      const experienceCol = 15;
       const companyTypeCol = 17;
-      const studentBaseCol = 22;
-      const teamSizeCol = 23;
-      const annualRevenueCol = 24;
-      const partnershipTypeCol = 25;
-      const studentsTargetCol = 26;
-      const marketingBudgetCol = 27;
+      const countryCol = 22;
+      const stateCol = 23;
+      const studentBaseCol = 26;
+      const teamSizeCol = 27;
+      const annualRevenueCol = 28;
+      const partnershipTypeCol = 29;
+      const studentsTargetCol = 30;
+      const marketingBudgetCol = 31;
 
       const cLen = Math.max(countryNames.length, 1);
       const pLen = Math.max(allPhoneCodes.length, 1);
@@ -1205,20 +1261,24 @@ class AgentController {
            [`DropdownData!$B$1:$B$${cLen}`],
            'Please select a country from the dropdown list.'
          );
-         worksheet.getCell(i, countryCodeCol).dataValidation = buildListValidation(
+         worksheet.getCell(i, countryCode1Col).dataValidation = buildListValidation(
            [`DropdownData!$C$1:$C$${pLen}`],
            'Please select a country code from the dropdown list.'
          );
-         worksheet.getCell(i, altCountryCodeCol).dataValidation = buildListValidation(
+         worksheet.getCell(i, countryCode2Col).dataValidation = buildListValidation(
            [`DropdownData!$C$1:$C$${pLen}`],
-           'Please select an alternate country code from the dropdown list.'
+           'Please select country code 2 from the dropdown list.'
+         );
+         worksheet.getCell(i, countryCode3Col).dataValidation = buildListValidation(
+           [`DropdownData!$C$1:$C$${pLen}`],
+           'Please select country code 3 from the dropdown list.'
          );
          
          // State is dependent. We use a formula that returns the state list if India, or a single empty cell D1 otherwise.
          worksheet.getCell(i, stateCol).dataValidation = { 
            type: 'list', 
            allowBlank: true, 
-           formulae: [`IF(LOWER(F${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           formulae: [`IF(LOWER(V${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
            showInputMessage: true,
            promptTitle: 'State hint',
            prompt: 'If Country is India, choose State from dropdown. For other countries, you can type manually.',
@@ -1305,6 +1365,21 @@ class AgentController {
       const invalidRows = [];
       const seenEmails = new Set();
       const sourceList = await AgentSource.find({}).select('_id name').lean();
+      const allCountries = await CountryDetail.find({}).lean();
+      const validDialCodeDigits = new Set(
+        allCountries
+          .flatMap((country) => Array.isArray(country?.phone) ? country.phone : [])
+          .map((code) => String(code || '').replace(/\D/g, ''))
+          .filter(Boolean)
+      );
+      const normalizeImportedCountryCode = (value) => {
+        const raw = String(value || '').trim();
+        if (!raw) return '';
+        const digits = raw.replace(/\D/g, '');
+        if (!digits) return '';
+        if (!validDialCodeDigits.has(digits)) return null;
+        return `+${digits}`;
+      };
       const sourceMapByName = new Map();
       const sourceMapById = new Map();
       sourceList.forEach((source) => {
@@ -1322,18 +1397,43 @@ class AgentController {
         const sourceId = sourceMapById.get(rawSource) || sourceMapByName.get(rawSource.toLowerCase()) || '';
         const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
         const lastName  = String(row['Last Name *']  || row['Last Name']  || row['lastName']  || '').trim();
-        const email     = String(row['Email Address *'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
+        const email     = String(row['Email Address 1 *'] || row['Email Address *'] || row['Email Address 1'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
+        const email2    = String(row['Email Address 2'] || row['Email 2'] || row['email2'] || row['email_2'] || '').trim().toLowerCase();
+        const email3    = String(row['Email Address 3'] || row['Email 3'] || row['email3'] || row['email_3'] || '').trim().toLowerCase();
         const companyName = String(row['Legal Company Name *'] || row['Legal Company Name'] || row['Company Name'] || row['companyName'] || '').trim();
         const country   = String(row['Country *'] || row['Country'] || row['country'] || '').trim();
         const state     = String(row['State *']   || row['State']   || row['state']   || '').trim();
         const city      = String(row['City *']    || row['City']    || row['city']    || '').trim();
         const pincode   = String(row['PIN Code *'] || row['PIN Code'] || row['pincode'] || '').trim();
-        const countryCode = String(row['Country Code *'] || row['Country Code'] || row['countryCode'] || '').trim();
-        const phone     = String(row['Phone Number *'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
+        const countryCodeRaw = String(row['Country Code 1 *'] || row['Country Code *'] || row['Country Code 1'] || row['Country Code'] || row['countryCode'] || '').trim();
+        const phone     = String(row['Phone Number 1 *'] || row['Phone Number *'] || row['Phone Number 1'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
+        const alternateCountryCodeRaw = String(row['Country Code 2'] || row['Alternate Country Code'] || row['alternateCountryCode'] || row['alternate_country_code'] || '').trim();
+        const alternatePhone = String(row['Phone Number 2'] || row['Alternate Phone Optional'] || row['Alternate Phone'] || row['alternatePhone'] || row['alternate_phone'] || '').trim();
+        const alternateCountryCode2Raw = String(row['Country Code 3'] || row['alternateCountryCode2'] || row['alternate_country_code2'] || '').trim();
+        const alternatePhone2 = String(row['Phone Number 3'] || row['alternatePhone2'] || row['alternate_phone2'] || '').trim();
+
+        const countryCode = normalizeImportedCountryCode(countryCodeRaw);
+        const alternateCountryCode = normalizeImportedCountryCode(alternateCountryCodeRaw);
+        const alternateCountryCode2 = normalizeImportedCountryCode(alternateCountryCode2Raw);
 
         // Required field check
-        if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCode || !phone) {
-          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Name, Email, Company, Country, State, City, PIN, Phone)' });
+        if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCodeRaw || !phone) {
+          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Name, Email 1, Company, Country, State, City, PIN, Phone 1)' });
+          continue;
+        }
+
+        if (!countryCode) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code 1 "${countryCodeRaw}". Please use a valid country code from template dropdown.` });
+          continue;
+        }
+
+        if (alternateCountryCodeRaw && !alternateCountryCode) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code 2 "${alternateCountryCodeRaw}". Please use a valid country code from template dropdown.` });
+          continue;
+        }
+
+        if (alternateCountryCode2Raw && !alternateCountryCode2) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code 3 "${alternateCountryCode2Raw}". Please use a valid country code from template dropdown.` });
           continue;
         }
 
@@ -1367,9 +1467,13 @@ class AgentController {
           agentData: {
             firstName, lastName,
             email,
+            email2,
+            email3,
             countryCode, phone,
-            alternateCountryCode: String(row['Alternate Country Code'] || '').trim(),
-            alternatePhone: String(row['Alternate Phone Optional'] || '').trim(),
+            alternateCountryCode,
+            alternatePhone,
+            alternateCountryCode2,
+            alternatePhone2,
             designation: String(row['Designation'] || '').trim(),
             experience: String(row['Years of Experience'] || '').trim(),
             qualification: String(row['Highest Qualification'] || '').trim(),

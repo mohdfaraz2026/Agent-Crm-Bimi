@@ -603,7 +603,7 @@ const AgentProfile = () => {
                                             <Mail className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Email 1</p>
+                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Email</p>
                                             <p className="text-xs font-semibold text-gray-700 truncate max-w-[150px]">{agentData?.email}</p>
                                         </div>
                                     </div>
@@ -612,73 +612,17 @@ const AgentProfile = () => {
                                     </button>
                                 </div>
 
-                                {agentData?.email2 && (
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center text-sky-600">
-                                                <Mail className="w-4 h-4" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Email 2</p>
-                                                <p className="text-xs font-semibold text-gray-700 truncate max-w-[150px]">{agentData?.email2}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {agentData?.email3 && (
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 rounded-lg bg-cyan-100 flex items-center justify-center text-cyan-600">
-                                                <Mail className="w-4 h-4" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Email 3</p>
-                                                <p className="text-xs font-semibold text-gray-700 truncate max-w-[150px]">{agentData?.email3}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
                                 <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                                     <div className="flex items-center gap-3">
                                         <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
                                             <Phone className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Phone 1</p>
+                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Phone</p>
                                             <p className="text-xs font-semibold text-gray-700 font-mono">{`${agentData?.countryCode || ''} ${agentData?.phone || ''}`.trim() || 'Not Provided'}</p>
                                         </div>
                                     </div>
                                 </div>
-
-                                {agentData?.alternatePhone && (
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center text-violet-600">
-                                                <Phone className="w-4 h-4" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Phone 2</p>
-                                                <p className="text-xs font-semibold text-gray-700 font-mono">{`${agentData?.alternateCountryCode || ''} ${agentData?.alternatePhone || ''}`.trim()}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {agentData?.alternatePhone2 && (
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
-                                                <Phone className="w-4 h-4" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Phone 3</p>
-                                                <p className="text-xs font-semibold text-gray-700 font-mono">{`${agentData?.alternateCountryCode2 || ''} ${agentData?.alternatePhone2 || ''}`.trim()}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
 
                                 <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                                     <div className="flex items-center gap-3">
