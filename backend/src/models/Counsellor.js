@@ -127,6 +127,13 @@ const counsellorSchema = new mongoose.Schema({
 // Indexes (email is already indexed via unique: true)
 counsellorSchema.index({ approvalStatus: 1, status: 1 });
 
+// Pre-validate hook to ensure fullName is populated
+counsellorSchema.pre('validate', async function () {
+  if ((!this.fullName && (this.firstName || this.lastName)) || this.isModified('firstName') || this.isModified('lastName')) {
+    this.fullName = `${this.firstName || ''} ${this.lastName || ''}`.trim();
+  }
+});
+
 // Hash password before saving
 counsellorSchema.pre('save', async function () {
   // Handle password
