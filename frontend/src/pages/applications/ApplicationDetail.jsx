@@ -234,21 +234,99 @@ const ApplicationDetail = () => {
 
     const [application, setApplication] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [availableStages, setAvailableStages] = useState([]);
+    const [isSavingUpdates, setIsSavingUpdates] = useState(false);
+    const [statusForm, setStatusForm] = useState({ status: '' });
+    const [stageForm, setStageForm] = useState({ stageId: '', subStageId: '' });
+
+    const canManageApplication = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR].includes(user?.role);
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
             const response = await applicationService.getApplicationById(id);
             setApplication(response.data);
+
+            const stageRefId = response?.data?.stageRef?._id || response?.data?.stageRef || '';
+            const subStageRefId = response?.data?.subStageRef?._id || response?.data?.subStageRef || '';
+
+            setStatusForm((prev) => ({
+                ...prev,
+                status: response?.data?.paymentStatus || 'unpaid'
+            }));
+
+            setStageForm((prev) => ({
+                ...prev,
+                stageId: stageRefId?.toString() || '',
+                subStageId: subStageRefId?.toString() || ''
+            }));
         } catch (err) {
             console.error('Error:', err);
             toast.error(err.response?.data?.message || 'Failed to load application');
         } finally {
             setLoading(false);
         }
-    }, [id]);
+    }, [id, toast]);
+
+    const fetchStages = useCallback(async () => {
+        if (!canManageApplication) return;
+        try {
+            const response = await stageService.getStagesWithSubStages();
+            const stagesData = response?.data || (Array.isArray(response) ? response : []);
+            setAvailableStages(stagesData);
+        } catch (error) {
+            console.error('Error fetching stages:', error);
+            setAvailableStages([]);
+        }
+    }, [canManageApplication]);
 
     useEffect(() => { fetchData(); }, [fetchData]);
+    useEffect(() => { fetchStages(); }, [fetchStages]);
+
+    const selectedStage = availableStages.find((stage) => stage._id?.toString() === stageForm.stageId);
+    const selectedStageSubStages = selectedStage?.subStages || [];
+
+    const handleSaveUpdates = async () => {
+        if (!stageForm.stageId) {
+            toast.warning('Please select stage');
+            return;
+        }
+
+        const currentStageId = (application?.stageRef?._id || application?.stageRef || '').toString();
+        const currentSubStageId = (application?.subStageRef?._id || application?.subStageRef || '').toString();
+
+        const hasStatusChange = statusForm.status && statusForm.status !== application?.paymentStatus;
+        const hasStageChange = stageForm.stageId !== currentStageId || (stageForm.subStageId || '') !== currentSubStageId;
+
+        if (!hasStatusChange && !hasStageChange) {
+            toast.info('No changes to save');
+            return;
+        }
+
+        try {
+            setIsSavingUpdates(true);
+
+            if (hasStatusChange) {
+                await applicationService.updateStatus(id, statusForm.status);
+            }
+
+            if (hasStageChange) {
+                await applicationService.updateStage(
+                    id,
+                    stageForm.stageId,
+                    stageForm.subStageId || undefined
+                );
+            }
+
+            toast.success('Application updates saved successfully');
+            await fetchData();
+        } catch (error) {
+            console.error('Application update error:', error);
+            toast.error(error?.response?.data?.message || 'Failed to save updates');
+        } finally {
+            setIsSavingUpdates(false);
+        }
+    };
 
     if (loading) {
         return (
@@ -417,6 +495,89 @@ const ApplicationDetail = () => {
                             <InfoItem label="Payment Date" value={formatDate(application.paymentDate)} />
                             <InfoItem label="Submitted" value={application.submittedByAgent ? 'Yes' : 'No'} />
                         </div>
+
+                        {canManageApplication && (
+                            <div style={{ marginTop: '1rem', borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
+                                <div style={{
+                                    border: '1px solid #e5e7eb',
+                                    background: '#f8fafc',
+                                    borderRadius: '12px',
+                                    padding: '14px'
+                                }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1f2937' }}>
+                                            Update Payment & Stage
+                                        </div>
+                                        <span style={{ fontSize: '0.72rem', color: '#6b7280' }}>Changes save from one button</span>
+                                    </div>
+
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.65rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
+                                            Payment Status
+                                            </label>
+                                            <select
+                                                value={statusForm.status}
+                                                onChange={(e) => setStatusForm((prev) => ({ ...prev, status: e.target.value }))}
+                                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
+                                            >
+                                                <option value="unpaid">Unpaid</option>
+                                                <option value="paid">Paid</option>
+                                                <option value="cancelled">Cancelled</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
+                                            Stage
+                                            </label>
+                                            <select
+                                                value={stageForm.stageId}
+                                                onChange={(e) => {
+                                                    const nextStageId = e.target.value;
+                                                    setStageForm((prev) => ({ ...prev, stageId: nextStageId, subStageId: '' }));
+                                                }}
+                                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
+                                            >
+                                                <option value="">Select stage</option>
+                                                {availableStages.map((stageOption) => (
+                                                    <option key={stageOption._id} value={stageOption._id}>{stageOption.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
+                                            Sub Stage (Optional)
+                                            </label>
+                                            <select
+                                                value={stageForm.subStageId}
+                                                onChange={(e) => setStageForm((prev) => ({ ...prev, subStageId: e.target.value }))}
+                                                disabled={!stageForm.stageId || selectedStageSubStages.length === 0}
+                                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm disabled:bg-gray-100"
+                                            >
+                                                <option value="">Select sub stage</option>
+                                                {selectedStageSubStages.map((subStageOption) => (
+                                                    <option key={subStageOption._id} value={subStageOption._id}>{subStageOption.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={handleSaveUpdates}
+                                        disabled={isSavingUpdates || !stageForm.stageId}
+                                        className="sal-btn-primary"
+                                        style={{ minWidth: '170px', opacity: (isSavingUpdates || !stageForm.stageId) ? 0.7 : 1 }}
+                                    >
+                                        {isSavingUpdates ? 'Saving Changes...' : 'Save Updates'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        )}
                     </div>
                 </div>
 
@@ -446,7 +607,6 @@ const ApplicationDetail = () => {
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                                     {application.paymentProof.map((proof, i) => {
                                         const isPdf = proof.mimeType === 'application/pdf';
-                                        const isImage = proof.mimeType?.startsWith('image/');
                                         const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '');
                                         const fileUrl = `${backendUrl}/${proof.path}`;
                                         const formatSize = (bytes) => {
