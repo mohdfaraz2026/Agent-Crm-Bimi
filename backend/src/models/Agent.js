@@ -10,6 +10,16 @@ const agentSchema = new mongoose.Schema({
     lowercase: true,
     trim: true
   },
+  email2: {
+    type: String,
+    lowercase: true,
+    trim: true
+  },
+  email3: {
+    type: String,
+    lowercase: true,
+    trim: true
+  },
   password: {
     type: String,
     required: true
@@ -41,7 +51,12 @@ const agentSchema = new mongoose.Schema({
     trim: true
   },
   alternatePhone: String,
+  alternatePhone2: String,
   alternateCountryCode: {
+    type: String,
+    trim: true
+  },
+  alternateCountryCode2: {
     type: String,
     trim: true
   },

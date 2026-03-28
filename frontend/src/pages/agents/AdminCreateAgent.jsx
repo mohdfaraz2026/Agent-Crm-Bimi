@@ -19,10 +19,14 @@ const AdminCreateAgent = () => {
         firstName: '',
         lastName: '',
         email: '',
+        email2: '',
+        email3: '',
         phone: '',
         countryCode: '+91',
         alternatePhone: '',
+        alternatePhone2: '',
         alternateCountryCode: '+91',
+        alternateCountryCode2: '+91',
         companyName: '',
         source: '',
         companyType: '',
@@ -109,10 +113,10 @@ const AdminCreateAgent = () => {
 
     const handleInputChange = (field, value) => {
         // Numeric only validation for phone fields and pincode
-        if (['phone', 'alternatePhone', 'pincode'].includes(field)) {
+        if (['phone', 'alternatePhone', 'alternatePhone2', 'pincode'].includes(field)) {
             const numericValue = value.replace(/[^0-9]/g, '');
             // Limit phone to 10 digits
-            if (['phone', 'alternatePhone'].includes(field) && numericValue.length > 10) return;
+            if (['phone', 'alternatePhone', 'alternatePhone2'].includes(field) && numericValue.length > 10) return;
             // Limit pincode to 6 digits
             if (field === 'pincode' && numericValue.length > 6) return;
             // NEW: Limit establishedYear to 4 digits
@@ -425,15 +429,35 @@ const AdminCreateAgent = () => {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Email Address *</label>
+                                <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+                                    <div className="space-y-1.5 md:col-span-6">
+                                        <label className="text-sm font-semibold text-gray-700">Email Address 1 *</label>
                                         <input type="email" value={formData.email} onChange={(e) => handleInputChange('email', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.email ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="john@example.com" />
                                         {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Phone Number *</label>
+                                    <div className="space-y-1.5 md:col-span-6">
+                                        <label className="text-sm font-semibold text-gray-700">Email Address 2</label>
+                                        <input
+                                            type="email"
+                                            value={formData.email2}
+                                            onChange={(e) => handleInputChange('email2', e.target.value)}
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all"
+                                            placeholder="Optional"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 md:col-span-6">
+                                        <label className="text-sm font-semibold text-gray-700">Email Address 3</label>
+                                        <input
+                                            type="email"
+                                            value={formData.email3}
+                                            onChange={(e) => handleInputChange('email3', e.target.value)}
+                                            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all"
+                                            placeholder="Optional"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 md:col-span-6">
+                                        <label className="text-sm font-semibold text-gray-700">Phone Number 1 *</label>
                                         <div className="flex gap-2">
                                             <select
                                                 value={formData.countryCode}
@@ -452,17 +476,8 @@ const AdminCreateAgent = () => {
                                         </div>
                                         {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                                     </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Highest Qualification</label>
-                                        <input type="text" value={formData.qualification} onChange={(e) => handleInputChange('qualification', e.target.value)}
-                                            className={`w-full px-4 py-3 bg-white border ${errors.qualification ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="e.g. MBA, B.Tech" />
-                                        {errors.qualification && <p className="text-red-500 text-xs mt-1">{errors.qualification}</p>}
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Alternate Phone</label>
+                                    <div className="space-y-1.5 md:col-span-6">
+                                        <label className="text-sm font-semibold text-gray-700">Phone Number 2</label>
                                         <div className="flex gap-2">
                                             <select
                                                 value={formData.alternateCountryCode}
@@ -479,6 +494,39 @@ const AdminCreateAgent = () => {
                                             <input type="tel" value={formData.alternatePhone} onChange={(e) => handleInputChange('alternatePhone', e.target.value)}
                                                 className="flex-1 px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all" placeholder="Optional" />
                                         </div>
+                                    </div>
+                                    <div className="space-y-1.5 md:col-span-6">
+                                        <label className="text-sm font-semibold text-gray-700">Phone Number 3</label>
+                                        <div className="flex gap-2">
+                                            <select
+                                                value={formData.alternateCountryCode2}
+                                                onChange={(e) => handleInputChange('alternateCountryCode2', e.target.value)}
+                                                className="w-24 px-2 py-3 bg-white border border-gray-300 rounded-lg text-sm outline-none"
+                                            >
+                                                {countries.map((c, i) => (
+                                                    <option key={`alt2-${c.code}-${i}`} value={`+${c.phone[0]}`}>
+                                                        {c.code} (+{c.phone[0]})
+                                                    </option>
+                                                ))}
+                                                {countries.length === 0 && <option value="+91">IN (+91)</option>}
+                                            </select>
+                                            <input
+                                                type="tel"
+                                                value={formData.alternatePhone2}
+                                                onChange={(e) => handleInputChange('alternatePhone2', e.target.value)}
+                                                className="flex-1 px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all"
+                                                placeholder="Optional"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700">Highest Qualification</label>
+                                        <input type="text" value={formData.qualification} onChange={(e) => handleInputChange('qualification', e.target.value)}
+                                            className={`w-full px-4 py-3 bg-white border ${errors.qualification ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="e.g. MBA, B.Tech" />
+                                        {errors.qualification && <p className="text-red-500 text-xs mt-1">{errors.qualification}</p>}
                                     </div>
                                 </div>
 
@@ -837,11 +885,22 @@ const AdminCreateAgent = () => {
                                         <div>
                                             <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Primary Contact</h4>
                                             <p className="text-lg font-bold text-gray-900">{formData.firstName} {formData.lastName}</p>
-                                            <p className="text-gray-600"><span className="font-medium text-gray-500">Email:</span> {formData.email}</p>
-                                            <p className="text-gray-600"><span className="font-medium text-gray-500">Phone:</span> {formData.countryCode} {formData.phone}</p>
+                                            <p className="text-gray-600"><span className="font-medium text-gray-500">Email 1:</span> {formData.email}</p>
+                                            {formData.email2 && (
+                                                <p className="text-gray-600"><span className="font-medium text-gray-500">Email 2:</span> {formData.email2}</p>
+                                            )}
+                                            {formData.email3 && (
+                                                <p className="text-gray-600"><span className="font-medium text-gray-500">Email 3:</span> {formData.email3}</p>
+                                            )}
+                                            <p className="text-gray-600"><span className="font-medium text-gray-500">Phone 1:</span> {formData.countryCode} {formData.phone}</p>
                                             {formData.alternatePhone && (
                                                 <p className="text-gray-600">
-                                                    <span className="font-medium text-gray-500">Alt. Phone:</span> {formData.alternateCountryCode} {formData.alternatePhone}
+                                                    <span className="font-medium text-gray-500">Phone 2:</span> {formData.alternateCountryCode} {formData.alternatePhone}
+                                                </p>
+                                            )}
+                                            {formData.alternatePhone2 && (
+                                                <p className="text-gray-600">
+                                                    <span className="font-medium text-gray-500">Phone 3:</span> {formData.alternateCountryCode2} {formData.alternatePhone2}
                                                 </p>
                                             )}
                                             <p className="text-gray-600 mt-2"><span className="font-medium text-gray-500">Designation:</span> {formData.designation}</p>
