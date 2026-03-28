@@ -2,8 +2,21 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "../../components/ui/toast";
 import { crequestService } from "../../services/crequestService";
 import {
-  FiMessageSquare, FiRefreshCw, FiSearch, FiChevronLeft, FiPaperclip
+  FiMessageSquare, FiRefreshCw, FiSearch, FiChevronLeft, FiPaperclip,
+  FiSend, FiX, FiTrash2
 } from "react-icons/fi";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+import { useSelector } from "react-redux";
+import io from "socket.io-client";
 import { format, isToday, isYesterday } from "date-fns";
 
 const formatMsgTime = (date) => format(new Date(date), "hh:mm a");
@@ -19,28 +32,125 @@ const formatListTime = (date) => {
   return format(d, "dd MMM");
 };
 
-// ─── Admin Chat Panel (read-only) ─────────────────────────────────────────────
-const AdminChatPanel = ({ request, stages, onBack }) => {
+// ─── Admin Chat Panel ────────────────────────────────────────────────────────
+const AdminChatPanel = ({ request, stages, onBack, onUpdated, onDeleted }) => {
+  const { user } = useSelector(state => state.auth);
   const toast = useToast();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentStatus, setCurrentStatus] = useState(request.status);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const bottomRef = useRef(null);
 
-  useEffect(() => {
-    setLoading(true);
+  // Form states
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+  const fileInputRef = useRef(null);
+  const [isTyping, setIsTyping] = useState(null);
+  const socketRef = useRef(null);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      const res = await crequestService.deleteRequest(request._id);
+      if (res.success) {
+        toast.success("Request deleted permanently.");
+        setDeleteConfirm(false);
+        if (onDeleted) onDeleted();
+      } else {
+        toast.error(res.message || "Failed to delete");
+      }
+    } catch {
+      toast.error("An error occurred during deletion.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const fetchChat = useCallback(() => {
     crequestService.getRequestById(request._id)
       .then(res => {
         if (res.success) {
           setMessages(res.data.messages || []);
           setCurrentStatus(res.data.status);
+          if (onUpdated) onUpdated(res.data);
         }
       })
       .catch(() => toast.error("Failed to load conversation."))
       .finally(() => setLoading(false));
-  }, [request._id]);
+  }, [request._id, onUpdated, toast]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(() => {
+    setLoading(true);
+    fetchChat();
+  }, [fetchChat]);
+
+  // Read Receipts & Socket
+  useEffect(() => {
+    if (!user) return;
+    
+    // Auto-mark as read for admin doesn't exist yet but we listen for updates
+    const socketURL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5050';
+    socketRef.current = io(socketURL, { withCredentials: true });
+    socketRef.current.emit('join_room', request._id);
+    
+    socketRef.current.on('request_updated', fetchChat);
+    
+    socketRef.current.on('typing', ({ senderName }) => {
+      setIsTyping(senderName);
+    });
+    socketRef.current.on('stop_typing', () => {
+      setIsTyping(null);
+    });
+
+    return () => {
+      if (socketRef.current) socketRef.current.disconnect();
+    };
+  }, [request._id, user, fetchChat]);
+
+  let typingTimeout = null;
+  const handleTyping = (e) => {
+    setReply(e.target.value);
+    if (!socketRef.current) return;
+    socketRef.current.emit('typing', { room: request._id, senderName: 'Admin' });
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      socketRef.current.emit('stop_typing', { room: request._id });
+    }, 2000);
+  };
+
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files);
+    if (attachments.length + files.length > 5) return toast.error("Max 5 attachments allowed.");
+    const valid = files.filter(f => f.size <= 5 * 1024 * 1024);
+    if (valid.length !== files.length) toast.error("Some files exceed 5MB limit.");
+    setAttachments(prev => [...prev, ...valid]);
+    e.target.value = null; // reset
+  };
+
+  const handleSend = async (e) => {
+    e?.preventDefault();
+    if (!reply.trim() && attachments.length === 0) return;
+    setSending(true);
+    try {
+      const res = await crequestService.replyToRequest(request._id, reply, null, attachments);
+      if (res.success) {
+        setReply("");
+        setAttachments([]);
+        setMessages(res.data.messages);
+      } else {
+        toast.error(res.message);
+      }
+    } catch {
+      toast.error("Failed to send reply");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, isTyping]);
 
   const grouped = [];
   let lastDate = null;
@@ -53,6 +163,7 @@ const AdminChatPanel = ({ request, stages, onBack }) => {
   const stageObj = stages.find(s => s.value === currentStatus);
   const stageLabel = stageObj?.label || currentStatus || "Open";
   const stageColor = stageObj?.color || "#6366f1";
+  const isClosed = stageObj?.isTerminal || currentStatus?.toLowerCase() === 'closed';
 
   const BUBBLE = {
     agent: "bg-indigo-600 text-white rounded-br-sm",
@@ -124,24 +235,40 @@ const AdminChatPanel = ({ request, stages, onBack }) => {
                 </div>
               );
             }
+            if (item.type === "handler_change") {
+              return (
+                <div key={item._id || idx} className="flex items-center gap-2 my-5">
+                  <div className="flex-1 h-px bg-slate-200" />
+                  <div className="flex items-center gap-2 px-4 py-1.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                      {item.message}
+                    </span>
+                    <span className="text-[9px] font-medium text-slate-400 ml-1">{formatMsgTime(item.createdAt)}</span>
+                  </div>
+                  <div className="flex-1 h-px bg-slate-200" />
+                </div>
+              );
+            }
             const isRight = item.sender === "agent";
             const bubble = BUBBLE[item.sender] || BUBBLE.agent;
+            const displayName = item.sender === "admin" ? "Admin" : item.senderName;
+
             return (
               <div key={item._id || idx} className={`flex ${isRight ? "justify-end" : "justify-start"} mb-4 w-full`}>
                 
                 {/* Avatar for Incoming */}
                 {!isRight && (
                   <div className="h-7 w-7 rounded-full bg-white shadow-sm border border-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-black shrink-0 self-end mr-2 mb-5">
-                    {(item.senderName || "?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}
+                    {(displayName || "?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}
                   </div>
                 )}
 
                 <div className={`flex flex-col ${isRight ? "items-end" : "items-start"} max-w-[85%] sm:max-w-[70%]`}>
                   {!isRight && (
-                    <span className="text-[10px] font-bold text-slate-500 mb-1 ml-1">{item.senderName} · {item.sender}</span>
+                    <span className="text-[10px] font-bold text-slate-500 mb-1 ml-1">{displayName} · {item.sender}</span>
                   )}
                   {isRight && (
-                    <span className="text-[10px] font-bold text-slate-500 mb-1 mr-1">{item.senderName} · {item.sender}</span>
+                    <span className="text-[10px] font-bold text-slate-500 mb-1 mr-1">{displayName} · {item.sender}</span>
                   )}
                   
                   {/* Text Message */}
@@ -181,12 +308,114 @@ const AdminChatPanel = ({ request, stages, onBack }) => {
             );
           })
         )}
+        {isTyping && (
+           <div className="flex flex-col items-start mb-1">
+             <span className="text-[10px] font-bold text-slate-400 mb-1 ml-1">{isTyping} is typing...</span>
+             <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm w-16">
+               <div className="flex gap-1.5 justify-center">
+                 <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce"></span>
+                 <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></span>
+                 <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></span>
+               </div>
+             </div>
+           </div>
+        )}
         <div ref={bottomRef} />
+
+        {/* Delete Confirmation AlertDialog */}
+        <AlertDialog open={deleteConfirm} onOpenChange={setDeleteConfirm}>
+          <AlertDialogContent className="bg-white rounded-2xl p-6 overflow-hidden max-w-md border border-slate-200 shadow-2xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-2xl font-bold text-slate-800">
+                Are you absolutely sure?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-slate-500 text-base mt-3 leading-relaxed">
+                This will permanently delete the request <strong className="text-slate-900">#{request.referenceNumber}</strong> and all associated messages. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="mt-8 flex gap-3">
+              <AlertDialogCancel className="flex-1 py-2.5 rounded-xl border-2 border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition-all cursor-pointer">
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDelete}
+                className="flex-1 py-2.5 rounded-xl text-white font-bold transition-all bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 cursor-pointer border-none"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
 
-      {/* Read-only footer */}
-      <div className="px-4 py-3 bg-white border-t border-slate-100 text-center shrink-0">
-        <p className="text-xs text-slate-300 font-medium">Admin view — read only</p>
+      {/* Reply Box */}
+      <div className="px-4 py-3 bg-[#f0f2f5] border-t border-slate-200 shrink-0">
+        {isClosed ? (
+          <div className="text-center py-4 flex flex-col items-center gap-3">
+            <p className="text-xs font-medium text-slate-400 bg-white inline-block px-4 py-1.5 rounded-full shadow-sm border border-slate-200">
+              This conversation has been closed and cannot accept new replies.
+            </p>
+            <button
+              onClick={() => setDeleteConfirm(true)}
+              disabled={isDeleting}
+              className="text-[11px] font-bold text-red-500 hover:text-white hover:bg-red-500 border border-red-500/30 px-4 py-1.5 rounded-full transition-colors shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <FiTrash2 size={14} />
+              {isDeleting ? "Deleting Permanently..." : "Delete Request Permanently"}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSend} className="flex flex-col gap-2">
+            
+            {/* Attachment Previews */}
+            {attachments.length > 0 && (
+              <div className="flex gap-2 flex-wrap px-2">
+                {attachments.map((file, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5 px-3 py-1.5 bg-white shadow-sm border border-slate-200 text-emerald-700 rounded-xl text-[11px] font-bold w-max">
+                    <FiPaperclip size={12} className="text-slate-400" />
+                    <span className="max-w-[150px] truncate">{file.name}</span>
+                    <button type="button" onClick={() => setAttachments(p => p.filter((_, i) => i !== idx))} className="ml-1 text-slate-400 hover:text-rose-500"><FiX size={14}/></button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2">
+              <input 
+                type="file" 
+                multiple 
+                ref={fileInputRef} 
+                onChange={handleFileChange} 
+                className="hidden" 
+              />
+              <button 
+                type="button" 
+                onClick={() => fileInputRef.current?.click()}
+                className="h-[44px] w-[44px] flex items-center justify-center bg-transparent hover:bg-slate-200/50 text-slate-500 rounded-full transition-all shrink-0"
+                title="Attach file"
+              >
+                <FiPaperclip size={20} />
+              </button>
+              
+              <textarea
+                value={reply}
+                onChange={handleTyping}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }}
+                placeholder="Type a message as Admin"
+                rows={1}
+                className="flex-1 text-[15px] text-slate-700 bg-white border border-slate-200/60 shadow-sm rounded-3xl px-5 py-3 resize-none focus:outline-none max-h-32 overflow-y-auto placeholder-slate-400 font-medium"
+                style={{ minHeight: "44px" }}
+              />
+              <button
+                type="submit"
+                disabled={sending || (!reply.trim() && attachments.length === 0)}
+                className="h-[44px] w-[44px] flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white rounded-full transition-all disabled:opacity-40 shrink-0 shadow-sm"
+              >
+                {sending ? <FiRefreshCw size={18} className="animate-spin" /> : <FiSend size={18} className="mr-0.5" />}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -326,7 +555,9 @@ const AllCRequests = () => {
             key={selected._id}
             request={selected}
             stages={stages}
+            fetchChat={fetchRequests}
             onBack={() => setSelected(null)}
+            onDeleted={() => { fetchRequests(); setSelected(null); }}
           />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50">

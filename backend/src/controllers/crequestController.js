@@ -274,9 +274,16 @@ const getRequestById = async (req, res) => {
  */
 const replyToRequest = async (req, res) => {
   try {
-    const { message, stage } = req.body; 
+    const { stage } = req.body; 
+    let { message } = req.body;
+    
+    // Safeguard against message being an array or non-string
+    if (message && typeof message !== 'string') {
+      message = Array.isArray(message) ? message[0] : String(message);
+    }
+    const msgStr = message || '';
 
-    if ((!message || !message.trim()) && (!req.files || req.files.length === 0)) {
+    if (!msgStr.trim() && (!req.files || req.files.length === 0)) {
       return res.status(400).json({ success: false, message: 'Message or attachment is required.' });
     }
 
@@ -311,7 +318,7 @@ const replyToRequest = async (req, res) => {
       senderName = req.user.fullName || `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
     } else {
       senderType = 'admin';
-      senderName = req.user.name || req.user.email;
+      senderName = 'Admin';
     }
 
     // Process attachments
@@ -332,9 +339,43 @@ const replyToRequest = async (req, res) => {
       senderId: req.user._id,
       senderName,
       senderEmail: req.user.email,
-      message: message ? message.trim() : '',
+      message: msgStr.trim(),
       attachments
     };
+
+    // Detect Admin / Counsellor handler change
+    const isSenderAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN';
+    const isSenderCounsellor = role === 'COUNSELLOR';
+    
+    if (isSenderAdmin || isSenderCounsellor) {
+      // Look for the last message sent by someone acting as support (not agent, not system)
+      const lastSupportMsg = [...crequest.messages].reverse().find(m => m.sender !== 'agent' && m.sender !== 'system');
+      
+      const wasLastAdmin = lastSupportMsg && (lastSupportMsg.sender === 'admin' || lastSupportMsg.sender === 'superadmin');
+      const wasLastCounsellor = lastSupportMsg && lastSupportMsg.sender === 'counsellor';
+
+      if (isSenderAdmin && wasLastCounsellor) {
+        crequest.messages.push({
+          sender: 'system',
+          senderId: req.user._id,
+          senderName: 'System',
+          senderEmail: 'system@crm.com',
+          message: `Request moved to Admin`,
+          type: 'handler_change',
+          handlerValue: 'Admin'
+        });
+      } else if (isSenderCounsellor && wasLastAdmin) {
+        crequest.messages.push({
+          sender: 'system',
+          senderId: req.user._id,
+          senderName: 'System',
+          senderEmail: 'system@crm.com',
+          message: `Request moved to ${senderName}`,
+          type: 'handler_change',
+          handlerValue: 'Counsellor'
+        });
+      }
+    }
 
     crequest.messages.push(newMessage);
     crequest.lastRepliedAt = new Date();
@@ -491,6 +532,33 @@ const markAsRead = async (req, res) => {
   }
 };
 
+/**
+ * DELETE /api/crequests/:id — Delete a closed request
+ */
+const deleteRequest = async (req, res) => {
+  try {
+    const crequest = await CRequest.findById(req.params.id);
+    if (!crequest) return res.status(404).json({ success: false, message: 'Request not found.' });
+
+    const role = req.userRole;
+    if (role === 'COUNSELLOR' && crequest.counsellor.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+
+    // Verify terminal state
+    const currentStage = await CRequestStage.findOne({ value: crequest.status });
+    if (!currentStage?.isTerminal && crequest.status?.toLowerCase() !== 'closed' && crequest.status?.toLowerCase() !== 'resolved') {
+      return res.status(400).json({ success: false, message: 'Only closed requests can be deleted.' });
+    }
+
+    await CRequest.findByIdAndDelete(req.params.id);
+    return res.json({ success: true, message: 'Request deleted successfully.' });
+  } catch (error) {
+    logger.error('deleteRequest error', { error: error.message });
+    return res.status(500).json({ success: false, message: 'Failed to delete request.' });
+  }
+};
+
 module.exports = {
   // Stages
   getStages,
@@ -507,5 +575,6 @@ module.exports = {
   replyToRequest,
   updateRequestStatus,
   getMyRM,
-  markAsRead
+  markAsRead,
+  deleteRequest
 };

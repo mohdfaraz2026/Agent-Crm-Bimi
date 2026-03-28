@@ -5,7 +5,7 @@ const { roleMiddleware } = require('../middlewares/roleMiddleware');
 const {
   getStages, getAllStages, createStage, updateStage, deleteStage,
   createRequest, getAgentRequests, getCounsellorRequests, getAllRequests,
-  getRequestById, replyToRequest, updateRequestStatus, getMyRM, markAsRead
+  getRequestById, replyToRequest, updateRequestStatus, getMyRM, markAsRead, deleteRequest
 } = require('../controllers/crequestController');
 
 const multer = require('multer');
@@ -50,5 +50,6 @@ router.put('/:id/status', roleMiddleware(['COUNSELLOR', 'SUPER_ADMIN', 'ADMIN'])
 router.get('/:id', roleMiddleware(['AGENT', 'COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), getRequestById);
 router.post('/:id/reply', roleMiddleware(['AGENT', 'COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), upload.array('attachments', 5), replyToRequest);
 router.post('/:id/read', roleMiddleware(['AGENT', 'COUNSELLOR']), markAsRead);
+router.delete('/:id', roleMiddleware(['COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), deleteRequest);
 
 module.exports = router;

@@ -347,20 +347,36 @@ const ChatPanel = ({ request, onBack, onUpdated }) => {
                 </div>
               );
             }
+            if (item.type === "handler_change") {
+              return (
+                <div key={item._id || idx} className="flex items-center gap-2 my-5">
+                  <div className="flex-1 h-px bg-slate-200" />
+                  <div className="flex items-center gap-2 px-4 py-1.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                      {item.message}
+                    </span>
+                    <span className="text-[9px] font-medium text-slate-400 ml-1">{formatMsgTime(item.createdAt)}</span>
+                  </div>
+                  <div className="flex-1 h-px bg-slate-200" />
+                </div>
+              );
+            }
             const isMe = item.sender === "agent";
+            const displayName = item.sender === "admin" ? "Admin" : item.senderName;
+
             return (
               <div key={item._id || idx} className={`flex ${isMe ? "justify-end" : "justify-start"} mb-4 w-full`}>
                 
                 {/* Avatar for Incoming */}
                 {!isMe && (
                   <div className="h-7 w-7 rounded-full bg-white shadow-sm border border-slate-200 text-indigo-600 flex items-center justify-center text-[10px] font-black shrink-0 self-end mr-2 mb-5">
-                    {(item.senderName || "?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}
+                    {(displayName || "?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}
                   </div>
                 )}
 
                 <div className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-[85%] sm:max-w-[70%]`}>
                   {!isMe && (
-                    <span className="text-[10px] font-bold text-slate-500 mb-1 ml-1">{item.senderName}</span>
+                    <span className="text-[10px] font-bold text-slate-500 mb-1 ml-1">{displayName}</span>
                   )}
                   
                   {/* Text Message */}
@@ -429,56 +445,63 @@ const ChatPanel = ({ request, onBack, onUpdated }) => {
 
       {/* Reply Box */}
       <div className="px-4 py-3 bg-[#f0f2f5] border-t border-slate-200 shrink-0">
-        <form onSubmit={handleSend} className="flex flex-col gap-2">
-          
-          {/* Attachment Previews */}
-          {attachments.length > 0 && (
-            <div className="flex gap-2 flex-wrap px-2">
-              {attachments.map((file, idx) => (
-                <div key={idx} className="flex items-center gap-1.5 px-3 py-1.5 bg-white shadow-sm border border-slate-200 text-indigo-700 rounded-xl text-[11px] font-bold w-max">
-                  <FiPaperclip size={12} className="text-slate-400" />
-                  <span className="max-w-[150px] truncate">{file.name}</span>
-                  <button type="button" onClick={() => setAttachments(p => p.filter((_, i) => i !== idx))} className="ml-1 text-slate-400 hover:text-rose-500"><FiX size={14}/></button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-end gap-2">
-            <input 
-              type="file" 
-              multiple 
-              ref={fileInputRef} 
-              onChange={handleFileChange} 
-              className="hidden" 
-            />
-            <button 
-              type="button" 
-              onClick={() => fileInputRef.current?.click()}
-              className="h-[44px] w-[44px] flex items-center justify-center bg-transparent hover:bg-slate-200/50 text-slate-500 rounded-full transition-all shrink-0"
-              title="Attach file"
-            >
-              <FiPaperclip size={20} />
-            </button>
-            
-            <textarea
-              value={reply}
-              onChange={handleTyping}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }}
-              placeholder="Type a message"
-              rows={1}
-              className="flex-1 text-[15px] text-slate-700 bg-white border border-slate-200/60 shadow-sm rounded-3xl px-5 py-3 resize-none focus:outline-none max-h-32 overflow-y-auto placeholder-slate-400 font-medium"
-              style={{ minHeight: "44px" }}
-            />
-            <button
-              type="submit"
-              disabled={sending || (!reply.trim() && attachments.length === 0)}
-              className="h-[44px] w-[44px] flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 text-white rounded-full transition-all disabled:opacity-40 shrink-0 shadow-sm"
-            >
-              {sending ? <FiRefreshCw size={18} className="animate-spin" /> : <FiSend size={18} className="mr-0.5" />}
-            </button>
+        {stageObj?.isTerminal || statusBadge?.toLowerCase() === 'closed' || statusBadge?.toLowerCase() === 'resolved' ? (
+          <div className="text-center py-2 flex flex-col items-center">
+            <div className="bg-slate-200 text-slate-500 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest mb-1 shadow-inner">Closed</div>
+            <span className="text-xs font-medium text-slate-400">This conversation has been closed by your relationship manager.</span>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleSend} className="flex flex-col gap-2">
+            
+            {/* Attachment Previews */}
+            {attachments.length > 0 && (
+              <div className="flex gap-2 flex-wrap px-2">
+                {attachments.map((file, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5 px-3 py-1.5 bg-white shadow-sm border border-slate-200 text-indigo-700 rounded-xl text-[11px] font-bold w-max">
+                    <FiPaperclip size={12} className="text-slate-400" />
+                    <span className="max-w-[150px] truncate">{file.name}</span>
+                    <button type="button" onClick={() => setAttachments(p => p.filter((_, i) => i !== idx))} className="ml-1 text-slate-400 hover:text-rose-500"><FiX size={14}/></button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2">
+              <input 
+                type="file" 
+                multiple 
+                ref={fileInputRef} 
+                onChange={handleFileChange} 
+                className="hidden" 
+              />
+              <button 
+                type="button" 
+                onClick={() => fileInputRef.current?.click()}
+                className="h-[44px] w-[44px] flex items-center justify-center bg-transparent hover:bg-slate-200/50 text-slate-500 rounded-full transition-all shrink-0"
+                title="Attach file"
+              >
+                <FiPaperclip size={20} />
+              </button>
+              
+              <textarea
+                value={reply}
+                onChange={handleTyping}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }}
+                placeholder="Type a message"
+                rows={1}
+                className="flex-1 text-[15px] text-slate-700 bg-white border border-slate-200/60 shadow-sm rounded-3xl px-5 py-3 resize-none focus:outline-none max-h-32 overflow-y-auto placeholder-slate-400 font-medium"
+                style={{ minHeight: "44px" }}
+              />
+              <button
+                type="submit"
+                disabled={sending || (!reply.trim() && attachments.length === 0)}
+                className="h-[44px] w-[44px] flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 text-white rounded-full transition-all disabled:opacity-40 shrink-0 shadow-sm"
+              >
+                {sending ? <FiRefreshCw size={18} className="animate-spin" /> : <FiSend size={18} className="mr-0.5" />}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

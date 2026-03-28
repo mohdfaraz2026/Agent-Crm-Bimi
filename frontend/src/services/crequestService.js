@@ -34,7 +34,8 @@ export const crequestService = {
     return apiClient.post(`/crequests/${id}/reply`, { message, stage }).then(r => r.data);
   },
   updateStatus: (id, status) => apiClient.put(`/crequests/${id}/status`, { status }).then(r => r.data),
-  markAsRead: (id) => apiClient.post(`/crequests/${id}/read`).then(r => r.data)
+  markAsRead: (id) => apiClient.post(`/crequests/${id}/read`).then(r => r.data),
+  deleteRequest: (id) => apiClient.delete(`/crequests/${id}`).then(r => r.data)
 };
 
 export default crequestService;

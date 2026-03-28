@@ -4,8 +4,18 @@ import { useToast } from "../../components/ui/toast";
 import { crequestService } from "../../services/crequestService";
 import {
   FiMessageSquare, FiSend, FiRefreshCw, FiChevronLeft,
-  FiChevronDown, FiSearch, FiTag, FiPaperclip, FiX, FiCheck, FiCheckCircle
+  FiChevronDown, FiSearch, FiTag, FiPaperclip, FiX, FiCheck, FiCheckCircle, FiTrash2
 } from "react-icons/fi";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
 import { format, isToday, isYesterday } from "date-fns";
 import { io } from "socket.io-client";
 
@@ -25,7 +35,7 @@ const formatListTime = (date) => {
 const PRIORITY_DOT = { low: "bg-slate-400", normal: "bg-sky-400", high: "bg-rose-500" };
 
 // ─── Chat Panel ───────────────────────────────────────────────────────────────
-const CounsellorChatPanel = ({ request, onBack, onUpdated }) => {
+const CounsellorChatPanel = ({ request, onBack, onUpdated, onDeleted }) => {
   const toast = useToast();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +52,26 @@ const CounsellorChatPanel = ({ request, onBack, onUpdated }) => {
   const [attachments, setAttachments] = useState([]);
   const fileInputRef = useRef(null);
   const socketRef = useRef(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      const res = await crequestService.deleteRequest(request._id);
+      if (res.success) {
+        toast.success("Request deleted permanently.");
+        setDeleteConfirm(false);
+        if (onDeleted) onDeleted();
+      } else {
+        toast.error(res.message || "Failed to delete");
+      }
+    } catch {
+      toast.error("An error occurred during deletion.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Mark as read immediately when opened
   useEffect(() => {
@@ -220,6 +250,11 @@ const CounsellorChatPanel = ({ request, onBack, onUpdated }) => {
           </div>
           <p className="text-xs text-slate-400 truncate">{request.subject}</p>
         </div>
+        <div className="text-right flex flex-col items-end text-xs text-slate-300 font-medium shrink-0">
+          <div className="hidden sm:block">
+            <p>{format(new Date(request.createdAt), "dd MMM yyyy")}</p>
+          </div>
+        </div>
       </div>
 
       {/* Messages */}
@@ -264,20 +299,36 @@ const CounsellorChatPanel = ({ request, onBack, onUpdated }) => {
                 </div>
               );
             }
+            if (item.type === "handler_change") {
+              return (
+                <div key={item._id || idx} className="flex items-center gap-2 my-5">
+                  <div className="flex-1 h-px bg-slate-200" />
+                  <div className="flex items-center gap-2 px-4 py-1.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                      {item.message}
+                    </span>
+                    <span className="text-[9px] font-medium text-slate-400 ml-1">{formatMsgTime(item.createdAt)}</span>
+                  </div>
+                  <div className="flex-1 h-px bg-slate-200" />
+                </div>
+              );
+            }
             const isMe = item.sender === "counsellor";
+            const displayName = item.sender === "admin" ? "Admin" : item.senderName;
+
             return (
               <div key={item._id || idx} className={`flex ${isMe ? "justify-end" : "justify-start"} mb-4 w-full`}>
                 
                 {/* Avatar for Incoming */}
                 {!isMe && (
                   <div className="h-7 w-7 rounded-full bg-white shadow-sm border border-slate-200 text-violet-600 flex items-center justify-center text-[10px] font-black shrink-0 self-end mr-2 mb-5">
-                    {(item.senderName || "?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}
+                    {(displayName || "?").split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}
                   </div>
                 )}
 
                 <div className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-[85%] sm:max-w-[70%]`}>
                   {!isMe && (
-                    <span className="text-[10px] font-bold text-slate-500 mb-1 ml-1">{item.senderName}</span>
+                    <span className="text-[10px] font-bold text-slate-500 mb-1 ml-1">{displayName}</span>
                   )}
                   
                   {/* Text Message */}
@@ -342,6 +393,31 @@ const CounsellorChatPanel = ({ request, onBack, onUpdated }) => {
            </div>
         )}
         <div ref={bottomRef} />
+
+        {/* Delete Confirmation AlertDialog */}
+        <AlertDialog open={deleteConfirm} onOpenChange={setDeleteConfirm}>
+          <AlertDialogContent className="bg-white rounded-2xl p-6 overflow-hidden max-w-md border border-slate-200 shadow-2xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-2xl font-bold text-slate-800">
+                Are you absolutely sure?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-slate-500 text-base mt-3 leading-relaxed">
+                This will permanently delete the request from <strong className="text-slate-900">{request.agentName}</strong> and all associated messages. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="mt-8 flex gap-3">
+              <AlertDialogCancel className="flex-1 py-2.5 rounded-xl border-2 border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition-all cursor-pointer">
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDelete}
+                className="flex-1 py-2.5 rounded-xl text-white font-bold transition-all bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 cursor-pointer border-none"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
 
       {/* Bottom Area */}
@@ -374,9 +450,19 @@ const CounsellorChatPanel = ({ request, onBack, onUpdated }) => {
           </div>
         </div>
 
-        {isTerminal ? (
-          <div className="px-4 py-5 text-center bg-[#f0f2f5]">
-            <p className="text-xs text-slate-400 font-medium bg-white inline-block px-4 py-1.5 rounded-full shadow-sm border border-slate-200">This request is closed. Change the stage above to reopen.</p>
+        {isTerminal || currentStatus?.toLowerCase() === 'closed' || currentStatus?.toLowerCase() === 'resolved' ? (
+          <div className="px-4 py-5 text-center bg-[#f0f2f5] flex flex-col items-center justify-center gap-3">
+            <p className="text-xs text-slate-400 font-medium bg-white inline-block px-4 py-1.5 rounded-full shadow-sm border border-slate-200">
+              This request is closed. Change the stage above to reopen.
+            </p>
+            <button
+              onClick={() => setDeleteConfirm(true)}
+              disabled={isDeleting}
+              className="text-[11px] font-bold text-red-500 hover:text-white hover:bg-red-500 border border-red-500/30 px-4 py-1.5 rounded-full transition-colors shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <FiTrash2 size={14} />
+              {isDeleting ? "Deleting Permanently..." : "Delete Request Permanently"}
+            </button>
           </div>
         ) : (
           <div className="px-4 py-3 bg-[#f0f2f5] shrink-0">
@@ -603,8 +689,15 @@ const CounsellorRequests = () => {
             key={selected._id}
             request={selected}
             onBack={() => setSelected(null)}
-            onUpdated={handleUpdated}
+            onUpdated={(updatedReq) => {
+              setRequests(prev => prev.map(r => r._id === updatedReq._id ? updatedReq : r));
+              fetchRequests();
+            }}
             stages={stages}
+            onDeleted={() => {
+              fetchRequests();
+              setSelected(null);
+            }}
           />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50">

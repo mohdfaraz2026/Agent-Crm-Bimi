@@ -12,10 +12,13 @@ const messageSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['text', 'status_change'],
+    enum: ['text', 'status_change', 'handler_change'],
     default: 'text'
   },
   statusValue: {
+    type: String
+  },
+  handlerValue: {
     type: String
   },
   senderId: {
