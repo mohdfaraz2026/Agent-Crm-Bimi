@@ -1221,6 +1221,57 @@ class EmailService {
     const html = this.getEmailLayout(content, platformName, `Request ${statusLabel}`, logo, '#4f46e5');
     return this.sendEmail(crequest.agentEmail, subject, html);
   }
+
+  /**
+   * Notify admins/counsellors when an agent uploads payment receipt for an application
+   */
+  async sendPaymentReceiptUploadedEmail({
+    to,
+    recipientName,
+    applicationNo,
+    studentName,
+    programName,
+    universityName,
+    uploaderName,
+    uploaderRole,
+    paymentDate,
+    proofCount
+  }) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const subject = `Payment Receipt Uploaded - ${applicationNo} | ${platformName}`;
+
+    const formattedDate = paymentDate
+      ? new Date(paymentDate).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      })
+      : new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+
+    const content = `
+      <p>Dear ${recipientName || 'Team'},</p>
+      <p>An agent has uploaded payment receipt for a student application.</p>
+
+      <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:20px 0;">
+        <p style="margin:6px 0;"><strong>Application No:</strong> ${applicationNo}</p>
+        <p style="margin:6px 0;"><strong>Student:</strong> ${studentName}</p>
+        <p style="margin:6px 0;"><strong>Program:</strong> ${programName}</p>
+        <p style="margin:6px 0;"><strong>University:</strong> ${universityName}</p>
+        <p style="margin:6px 0;"><strong>Uploaded By:</strong> ${uploaderName} (${uploaderRole})</p>
+        <p style="margin:6px 0;"><strong>Invoice Date:</strong> ${formattedDate}</p>
+        <p style="margin:6px 0;"><strong>Files Uploaded:</strong> ${proofCount || 0}</p>
+      </div>
+
+      <p>Please review this application in the dashboard notifications and applications module.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Payment Receipt Uploaded', logo, '#059669');
+    return this.sendEmail(to, subject, html);
+  }
 }
 
 module.exports = new EmailService();

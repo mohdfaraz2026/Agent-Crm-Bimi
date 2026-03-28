@@ -1,4 +1,4 @@
-const { Application, Student, Counter, Counsellor } = require('../models');
+const { Application, Student, Counter, Counsellor, User, Notification } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
@@ -128,6 +128,12 @@ const resolveStoredDocumentAbsolutePath = (docPath) => {
   ];
 
   return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || '';
+};
+
+const getUserDisplayName = (user, fallback = 'User') => {
+  if (!user || typeof user !== 'object') return fallback;
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return user.name || user.fullName || fullName || user.email || fallback;
 };
 
 class ApplicationController {
@@ -1392,9 +1398,128 @@ class ApplicationController {
       await application.save();
 
       await AuditService.logStatusChange(req.user, 'Application', application._id, oldStatus, oldStatus, req);
+
+      const uploadedProofCount = req.files?.length || 0;
+      const isAgentUploader = req.userRole === 'AGENT';
+
+      if (isAgentUploader && uploadedProofCount > 0) {
+        try {
+          const assignedCounsellorIds = [
+            ...(Array.isArray(application.assignedCounsellorIds) ? application.assignedCounsellorIds : []),
+            application.recruitmentCounsellorId
+          ]
+            .filter(Boolean)
+            .map((id) => id.toString());
+
+          const uniqueAssignedCounsellorIds = [...new Set(assignedCounsellorIds)];
+
+          const [adminUsers, assignedCounsellors, fallbackAgentCounsellors] = await Promise.all([
+            User.find({
+              role: { $in: ['ADMIN', 'SUPER_ADMIN'] },
+              status: 'active'
+            })
+              .select('_id role name firstName lastName fullName email')
+              .lean(),
+            uniqueAssignedCounsellorIds.length
+              ? Counsellor.find({
+                _id: { $in: uniqueAssignedCounsellorIds },
+                status: 'active'
+              })
+                .select('_id fullName firstName lastName email')
+                .lean()
+              : [],
+            !uniqueAssignedCounsellorIds.length && application.recruitmentAgentId
+              ? Counsellor.find({
+                assignedAgents: application.recruitmentAgentId,
+                status: 'active'
+              })
+                .select('_id fullName firstName lastName email')
+                .lean()
+              : []
+          ]);
+
+          const recipientMap = new Map();
+
+          adminUsers.forEach((admin) => {
+            recipientMap.set(`${admin._id.toString()}_${admin.role}`, {
+              recipientId: admin._id,
+              recipientRole: admin.role,
+              email: admin.email,
+              name: getUserDisplayName(admin, admin.role)
+            });
+          });
+
+          [...assignedCounsellors, ...fallbackAgentCounsellors].forEach((counsellor) => {
+            recipientMap.set(`${counsellor._id.toString()}_COUNSELLOR`, {
+              recipientId: counsellor._id,
+              recipientRole: 'COUNSELLOR',
+              email: counsellor.email,
+              name: getUserDisplayName(counsellor, 'Counsellor')
+            });
+          });
+
+          const recipients = Array.from(recipientMap.values());
+          const uploaderName = getUserDisplayName(req.user, 'Agent');
+          const studentName = application.studentName || 'Student';
+          const universityName = application.programSnapshot?.universityName || 'N/A';
+          const programName = application.programSnapshot?.programName || 'N/A';
+
+          if (recipients.length > 0) {
+            const notificationTitle = 'Payment Receipt Uploaded';
+            const notificationMessage = `${uploaderName} uploaded payment receipt for ${studentName} (${application.applicationNo}).`;
+
+            await Notification.insertMany(
+              recipients.map((recipient) => ({
+                recipientId: recipient.recipientId,
+                recipientRole: recipient.recipientRole,
+                type: 'application_payment_receipt_uploaded',
+                title: notificationTitle,
+                message: notificationMessage,
+                metadata: {
+                  applicationId: application._id,
+                  applicationNo: application.applicationNo,
+                  studentId: application.studentId,
+                  studentName,
+                  programName,
+                  universityName,
+                  uploadedById: req.userId,
+                  uploadedByRole: req.userRole,
+                  uploadedByName: uploaderName,
+                  proofCount: uploadedProofCount
+                }
+              }))
+            );
+
+            await Promise.allSettled(
+              recipients
+                .filter((recipient) => Boolean(recipient.email))
+                .map((recipient) =>
+                  emailService.sendPaymentReceiptUploadedEmail({
+                    to: recipient.email,
+                    recipientName: recipient.name,
+                    applicationNo: application.applicationNo,
+                    studentName,
+                    programName,
+                    universityName,
+                    uploaderName,
+                    uploaderRole: req.userRole,
+                    paymentDate: application.paymentDate,
+                    proofCount: uploadedProofCount
+                  })
+                )
+            );
+          }
+        } catch (notifyError) {
+          logger.error('Payment upload notification/email dispatch failed', {
+            applicationId: application._id,
+            error: notifyError.message
+          });
+        }
+      }
+
       logger.info('Payment updated', {
         applicationNo: application.applicationNo,
-        proofCount: req.files?.length || 0
+        proofCount: uploadedProofCount
       });
 
       return ResponseHandler.success(res, 'Payment updated successfully', application);

@@ -48,6 +48,7 @@ const Event = require('./Event');
 const AdmissionLetter = require('./AdmissionLetter');
 const CRequest = require('./CRequest');
 const CRequestStage = require('./CRequestStage');
+const Notification = require('./Notification');
 
 
 // No need to define associations in Mongoose
@@ -100,5 +101,6 @@ module.exports = {
   Event,
   AdmissionLetter,
   CRequest,
-  CRequestStage
+  CRequestStage,
+  Notification
 };

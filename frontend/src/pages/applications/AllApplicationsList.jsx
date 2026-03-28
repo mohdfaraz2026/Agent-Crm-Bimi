@@ -1565,7 +1565,8 @@ const AllApplicationsList = () => {
                                                         onClick={() => setPayModal({ open: true, appId: app._id })}
                                                         disabled={app.paymentStatus === 'cancelled'}
                                                     >
-                                                        <Upload size={15} /> Upload
+                                                        {app.paymentProof?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
+                                                        {app.paymentProof?.length > 0 ? 'Uploaded' : 'Upload'}
                                                     </button>
                                                 </div>
                                             </td>

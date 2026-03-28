@@ -191,6 +191,7 @@ app.use('/api/admin/email-scheduler', require('./src/routes/admin/emailScheduler
 app.use('/api/terms', require('./src/routes/termRoutes'));
 app.use('/api/events', eventRoutes);
 app.use('/api/crequests', require('./src/routes/crequestRoutes'));
+app.use('/api/notifications', require('./src/routes/notificationRoutes'));
 
 
 // Serve static files
