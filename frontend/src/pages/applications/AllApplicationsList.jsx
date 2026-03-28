@@ -108,37 +108,49 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
     const selectedStage = stages.find(s => s._id === selectedStageId);
     const hasSubStages = selectedStage && selectedStage.subStages && selectedStage.subStages.length > 0;
 
-    // ── Sequential lock helpers ──
-    const currentSavedIndex = stages.findIndex(s =>
-        s._id === (currentStageRef?._id || currentStageRef) ||
-        s._id?.toString() === (currentStageRef?._id?.toString() || currentStageRef?.toString())
-    );
+    const currentStageId = (currentStageRef?._id || currentStageRef || '').toString();
+    const currentSubStageId = (currentSubStageRef?._id || currentSubStageRef || '').toString();
+    const currentSavedIndex = stages.findIndex((s) => s._id?.toString() === currentStageId);
     const currentSavedStage = stages[currentSavedIndex];
     const currentSavedSubStages = currentSavedStage?.subStages || [];
-    const savedSubStageId = currentSubStageRef?._id?.toString() || currentSubStageRef?.toString();
-    const savedSubStageIndex = currentSavedSubStages.findIndex(ss => ss._id?.toString() === savedSubStageId);
-    const allCurrentSubStagesDone =
-        currentSavedSubStages.length === 0 ||
-        savedSubStageIndex === currentSavedSubStages.length - 1;
-    const maxAllowedIndex = currentSavedIndex < 0
-        ? 0
-        : allCurrentSubStagesDone ? currentSavedIndex + 1 : currentSavedIndex;
-    const isStageDisabled = (i) => i > maxAllowedIndex;
+    const savedSubStageIndex = currentSavedSubStages.findIndex((ss) => ss._id?.toString() === currentSubStageId);
 
-    const selectedStageIndex = stages.findIndex(s => s._id === selectedStageId);
+    const selectedStageIndex = stages.findIndex((s) => s._id?.toString() === selectedStageId?.toString());
     const isSelectingCurrentStage = selectedStageIndex === currentSavedIndex;
-    const maxAllowedSubIndex = isSelectingCurrentStage ? savedSubStageIndex + 1 : Infinity;
-    const isSubStageDisabled = (si) => isSelectingCurrentStage && si > maxAllowedSubIndex;
 
-    const canSave = !!selectedStageId;
+    const getPosition = (stageId, subStageId) => {
+        const stageIndex = stages.findIndex((s) => s._id?.toString() === stageId?.toString());
+        if (stageIndex < 0) return -1;
+
+        const stage = stages[stageIndex];
+        const subStages = stage?.subStages || [];
+        const subIndex = subStageId
+            ? subStages.findIndex((sub) => sub._id?.toString() === subStageId?.toString())
+            : -1;
+
+        const subOffset = subIndex >= 0 ? subIndex + 1 : 0;
+        return (stageIndex * 1000) + subOffset;
+    };
+
+    const currentPosition = getPosition(currentStageId, currentSubStageId);
+    const selectedPosition = getPosition(selectedStageId, selectedSubStageId);
+
+    const isStageDisabled = (i) => currentSavedIndex >= 0 && i < currentSavedIndex;
+    const isSubStageDisabled = (si) => isSelectingCurrentStage && savedSubStageIndex >= 0 && si < savedSubStageIndex;
+    const isBackwardSelection =
+        currentPosition >= 0 &&
+        selectedPosition >= 0 &&
+        selectedPosition < currentPosition;
+
+    const canSave = !!selectedStageId && !isBackwardSelection;
 
     const handleLockedStageClick = () => {
-        setLockNotice('Complete all sub-stages of the current stage before moving to the next one.');
+        setLockNotice('Backward stage movement is not allowed. You can only move forward.');
         setTimeout(() => setLockNotice(''), 3500);
     };
 
     const handleLockedSubClick = () => {
-        setLockNotice('Complete the previous sub-stage first before selecting this one.');
+        setLockNotice('Backward sub-stage movement is not allowed. You can only move forward.');
         setTimeout(() => setLockNotice(''), 3500);
     };
 
@@ -168,6 +180,9 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
                                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
                                     Select Stage
                                 </label>
+                                <p style={{ fontSize: '0.74rem', color: '#6b7280', marginBottom: '0.45rem' }}>
+                                    Note: You can jump forward to any stage/sub-stage, but cannot move backward.
+                                </p>
                                 <div className="sal-stage-grid">
                                     {stages.map((s, i) => {
                                         const disabled = isStageDisabled(i);
@@ -1436,7 +1451,7 @@ const AllApplicationsList = () => {
                                             </th>
                                         )}
                                         {showAssignedCounsellorColumn && <th className="py-3 px-4 font-semibold">Assigned Counsellor</th>}
-                                        <th className="py-3 px-4 font-semibold">App #</th>
+                                        <th className="py-3 px-4 font-semibold min-w-[130px]">App #</th>
                                         <th className="py-3 px-4 font-semibold">Student</th>
                                         <th className="py-3 px-4 font-semibold">Program</th>
                                         <th className="py-3 px-4 font-semibold">Status</th>
@@ -1487,7 +1502,7 @@ const AllApplicationsList = () => {
                                                     })()}
                                                 </td>
                                             )}
-                                            <td className="py-3 px-4">
+                                            <td className="py-3 px-4 min-w-[130px]">
                                                 <div className="font-semibold text-gray-500 mb-1 text-xs">
                                                     #{(pagination.page - 1) * pagination.limit + index + 1}
                                                 </div>

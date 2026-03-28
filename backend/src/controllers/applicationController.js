@@ -1070,6 +1070,44 @@ class ApplicationController {
 
       const { Stage, SubStage } = require('../models');
 
+      const orderedStages = await Stage.find()
+        .sort({ order: 1, createdAt: -1 })
+        .lean();
+
+      const orderedSubStages = await SubStage.find()
+        .sort({ order: 1, createdAt: -1 })
+        .lean();
+
+      const subStagesByStageId = orderedSubStages.reduce((acc, item) => {
+        const key = item.stageId?.toString();
+        if (!key) return acc;
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(item);
+        return acc;
+      }, {});
+
+      const getStagePosition = (candidateStageId, candidateSubStageId) => {
+        if (!candidateStageId) return -1;
+
+        const stageIndex = orderedStages.findIndex(
+          (stage) => stage._id.toString() === candidateStageId.toString()
+        );
+
+        if (stageIndex < 0) return -1;
+
+        const relatedSubStages = subStagesByStageId[candidateStageId.toString()] || [];
+
+        let subStageOffset = 0;
+        if (candidateSubStageId) {
+          const subIndex = relatedSubStages.findIndex(
+            (item) => item._id.toString() === candidateSubStageId.toString()
+          );
+          subStageOffset = subIndex >= 0 ? subIndex + 1 : 0;
+        }
+
+        return (stageIndex * 1000) + subStageOffset;
+      };
+
       // Validate stage exists
       const stageDoc = await Stage.findById(stageId);
       if (!stageDoc) {
@@ -1096,6 +1134,16 @@ class ApplicationController {
       const canAccess = await ensureCounsellorDepartmentAccess(req, application);
       if (!canAccess) {
         return ResponseHandler.forbidden(res, 'Access denied');
+      }
+
+      const currentStagePosition = getStagePosition(application.stageRef, application.subStageRef);
+      const requestedStagePosition = getStagePosition(stageId, subStageId || null);
+
+      if (currentStagePosition >= 0 && requestedStagePosition >= 0 && requestedStagePosition < currentStagePosition) {
+        return ResponseHandler.badRequest(
+          res,
+          'Backward stage movement is not allowed. You can move only forward.'
+        );
       }
 
       const oldStageLabel = application.stage || 'None';

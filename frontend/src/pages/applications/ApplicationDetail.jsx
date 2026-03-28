@@ -286,6 +286,22 @@ const ApplicationDetail = () => {
     const selectedStage = availableStages.find((stage) => stage._id?.toString() === stageForm.stageId);
     const selectedStageSubStages = selectedStage?.subStages || [];
 
+    const getStagePosition = (stageId, subStageId) => {
+        if (!stageId) return -1;
+
+        const stageIndex = availableStages.findIndex((item) => item._id?.toString() === stageId?.toString());
+        if (stageIndex < 0) return -1;
+
+        const stage = availableStages[stageIndex];
+        const subStages = stage?.subStages || [];
+        const subIndex = subStageId
+            ? subStages.findIndex((sub) => sub._id?.toString() === subStageId?.toString())
+            : -1;
+
+        const subOffset = subIndex >= 0 ? subIndex + 1 : 0;
+        return (stageIndex * 1000) + subOffset;
+    };
+
     const handleSaveUpdates = async () => {
         if (!stageForm.stageId) {
             toast.warning('Please select stage');
@@ -294,6 +310,14 @@ const ApplicationDetail = () => {
 
         const currentStageId = (application?.stageRef?._id || application?.stageRef || '').toString();
         const currentSubStageId = (application?.subStageRef?._id || application?.subStageRef || '').toString();
+
+        const currentPosition = getStagePosition(currentStageId, currentSubStageId);
+        const requestedPosition = getStagePosition(stageForm.stageId, stageForm.subStageId || '');
+
+        if (currentPosition >= 0 && requestedPosition >= 0 && requestedPosition < currentPosition) {
+            toast.warning('Backward stage movement is not allowed. You can only move forward.');
+            return;
+        }
 
         const hasStatusChange = statusForm.status && statusForm.status !== application?.paymentStatus;
         const hasStageChange = stageForm.stageId !== currentStageId || (stageForm.subStageId || '') !== currentSubStageId;
@@ -351,6 +375,11 @@ const ApplicationDetail = () => {
     const snapshot = application.programSnapshot || {};
     const statusHistory = application.statusHistory || [];
     const mailHistory = application.mailHistory || [];
+    const currentStageId = (application?.stageRef?._id || application?.stageRef || '').toString();
+    const currentSubStageId = (application?.subStageRef?._id || application?.subStageRef || '').toString();
+    const currentStageIndex = availableStages.findIndex((item) => item._id?.toString() === currentStageId);
+    const currentStageObj = availableStages[currentStageIndex];
+    const currentSubStageIndex = (currentStageObj?.subStages || []).findIndex((sub) => sub._id?.toString() === currentSubStageId);
 
     const formatDate = (d) => {
         if (!d) return 'N/A';
@@ -510,6 +539,9 @@ const ApplicationDetail = () => {
                                         </div>
                                         <span style={{ fontSize: '0.72rem', color: '#6b7280' }}>Changes save from one button</span>
                                     </div>
+                                    <p style={{ fontSize: '0.74rem', color: '#6b7280', marginBottom: '0.6rem' }}>
+                                        Note: You can jump forward to any stage/sub-stage, but cannot move backward.
+                                    </p>
 
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.65rem' }}>
                                         <div>
@@ -540,8 +572,14 @@ const ApplicationDetail = () => {
                                                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
                                             >
                                                 <option value="">Select stage</option>
-                                                {availableStages.map((stageOption) => (
-                                                    <option key={stageOption._id} value={stageOption._id}>{stageOption.name}</option>
+                                                {availableStages.map((stageOption, stageIndex) => (
+                                                    <option
+                                                        key={stageOption._id}
+                                                        value={stageOption._id}
+                                                        disabled={currentStageIndex >= 0 && stageIndex < currentStageIndex}
+                                                    >
+                                                        {stageOption.name}
+                                                    </option>
                                                 ))}
                                             </select>
                                         </div>
@@ -557,8 +595,18 @@ const ApplicationDetail = () => {
                                                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm disabled:bg-gray-100"
                                             >
                                                 <option value="">Select sub stage</option>
-                                                {selectedStageSubStages.map((subStageOption) => (
-                                                    <option key={subStageOption._id} value={subStageOption._id}>{subStageOption.name}</option>
+                                                {selectedStageSubStages.map((subStageOption, subStageIndex) => (
+                                                    <option
+                                                        key={subStageOption._id}
+                                                        value={subStageOption._id}
+                                                        disabled={
+                                                            stageForm.stageId === currentStageId &&
+                                                            currentSubStageIndex >= 0 &&
+                                                            subStageIndex < currentSubStageIndex
+                                                        }
+                                                    >
+                                                        {subStageOption.name}
+                                                    </option>
                                                 ))}
                                             </select>
                                         </div>
