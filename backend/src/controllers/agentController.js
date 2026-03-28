@@ -1128,11 +1128,9 @@ class AgentController {
         'Email Address 1 *',
         'Email Address 2',
         'Email Address 3',
-        'Country Code 1 *',
+        'Country Code *',
         'Phone Number 1 *',
-        'Country Code 2',
         'Phone Number 2',
-        'Country Code 3',
         'Phone Number 3',
         'Highest Qualification',
         'Designation',
@@ -1189,7 +1187,6 @@ class AgentController {
         '',
         '+91',
         '9999999999',
-        '+1',
         '8888888888',
         '',
         '',
@@ -1213,26 +1210,23 @@ class AgentController {
         '10-25 students',
         'Under 1 Lakh',
         'test',
-        'csdc',
-        'dssd'
+        'csdc'
       ];
 
       worksheet.addRow(sampleRow);
 
       const sourceCol = 1;
       const countryCode1Col = 7;
-      const countryCode2Col = 9;
-      const countryCode3Col = 11;
-      const experienceCol = 15;
-      const companyTypeCol = 17;
-      const countryCol = 22;
-      const stateCol = 23;
-      const studentBaseCol = 26;
-      const teamSizeCol = 27;
-      const annualRevenueCol = 28;
-      const partnershipTypeCol = 29;
-      const studentsTargetCol = 30;
-      const marketingBudgetCol = 31;
+      const experienceCol = 13;
+      const companyTypeCol = 15;
+      const countryCol = 20;
+      const stateCol = 21;
+      const studentBaseCol = 24;
+      const teamSizeCol = 25;
+      const annualRevenueCol = 26;
+      const partnershipTypeCol = 27;
+      const studentsTargetCol = 28;
+      const marketingBudgetCol = 29;
 
       const cLen = Math.max(countryNames.length, 1);
       const pLen = Math.max(allPhoneCodes.length, 1);
@@ -1265,20 +1259,12 @@ class AgentController {
            [`DropdownData!$C$1:$C$${pLen}`],
            'Please select a country code from the dropdown list.'
          );
-         worksheet.getCell(i, countryCode2Col).dataValidation = buildListValidation(
-           [`DropdownData!$C$1:$C$${pLen}`],
-           'Please select country code 2 from the dropdown list.'
-         );
-         worksheet.getCell(i, countryCode3Col).dataValidation = buildListValidation(
-           [`DropdownData!$C$1:$C$${pLen}`],
-           'Please select country code 3 from the dropdown list.'
-         );
          
          // State is dependent. We use a formula that returns the state list if India, or a single empty cell D1 otherwise.
          worksheet.getCell(i, stateCol).dataValidation = { 
            type: 'list', 
            allowBlank: true, 
-           formulae: [`IF(LOWER(V${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           formulae: [`IF(LOWER(T${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
            showInputMessage: true,
            promptTitle: 'State hint',
            prompt: 'If Country is India, choose State from dropdown. For other countries, you can type manually.',
@@ -1405,16 +1391,14 @@ class AgentController {
         const state     = String(row['State *']   || row['State']   || row['state']   || '').trim();
         const city      = String(row['City *']    || row['City']    || row['city']    || '').trim();
         const pincode   = String(row['PIN Code *'] || row['PIN Code'] || row['pincode'] || '').trim();
-        const countryCodeRaw = String(row['Country Code 1 *'] || row['Country Code *'] || row['Country Code 1'] || row['Country Code'] || row['countryCode'] || '').trim();
+        const countryCodeRaw = String(row['Country Code *'] || row['Country Code 1 *'] || row['Country Code 1'] || row['Country Code'] || row['countryCode'] || '').trim();
         const phone     = String(row['Phone Number 1 *'] || row['Phone Number *'] || row['Phone Number 1'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
-        const alternateCountryCodeRaw = String(row['Country Code 2'] || row['Alternate Country Code'] || row['alternateCountryCode'] || row['alternate_country_code'] || '').trim();
         const alternatePhone = String(row['Phone Number 2'] || row['Alternate Phone Optional'] || row['Alternate Phone'] || row['alternatePhone'] || row['alternate_phone'] || '').trim();
-        const alternateCountryCode2Raw = String(row['Country Code 3'] || row['alternateCountryCode2'] || row['alternate_country_code2'] || '').trim();
         const alternatePhone2 = String(row['Phone Number 3'] || row['alternatePhone2'] || row['alternate_phone2'] || '').trim();
 
         const countryCode = normalizeImportedCountryCode(countryCodeRaw);
-        const alternateCountryCode = normalizeImportedCountryCode(alternateCountryCodeRaw);
-        const alternateCountryCode2 = normalizeImportedCountryCode(alternateCountryCode2Raw);
+        const alternateCountryCode = alternatePhone ? countryCode : '';
+        const alternateCountryCode2 = alternatePhone2 ? countryCode : '';
 
         // Required field check
         if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCodeRaw || !phone) {
@@ -1423,17 +1407,7 @@ class AgentController {
         }
 
         if (!countryCode) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code 1 "${countryCodeRaw}". Please use a valid country code from template dropdown.` });
-          continue;
-        }
-
-        if (alternateCountryCodeRaw && !alternateCountryCode) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code 2 "${alternateCountryCodeRaw}". Please use a valid country code from template dropdown.` });
-          continue;
-        }
-
-        if (alternateCountryCode2Raw && !alternateCountryCode2) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code 3 "${alternateCountryCode2Raw}". Please use a valid country code from template dropdown.` });
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please use a valid country code from template dropdown.` });
           continue;
         }
 
