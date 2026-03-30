@@ -123,6 +123,10 @@ class StudentController {
     try {
       const { page = 1, limit = 100, search, startDate, endDate, role, gender, status, mine, agent_id, country, state, city } = req.query;
       const skip = (page - 1) * limit;
+      const isMultipleUniversityEnabled =
+        String(process.env.MULTIPLE_UNIVERSITY || '')
+          .trim()
+          .toLowerCase() === 'true';
 
       // Build query
       const query = {};
@@ -504,6 +508,9 @@ class StudentController {
       return res.status(200).json({
         success: true,
         data: formattedStudents,
+        featureFlags: {
+          multipleUniversity: isMultipleUniversityEnabled
+        },
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),

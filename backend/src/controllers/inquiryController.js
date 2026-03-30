@@ -1,4 +1,4 @@
-const { Agent, Counsellor, AgentSource } = require('../models');
+const { Agent, Counsellor, AgentSource, User, Notification } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
@@ -221,6 +221,39 @@ class InquiryController {
                 // Documents
                 documents: documents || []
             });
+
+            try {
+                const adminUsers = await User.find({
+                    role: { $in: ['SUPER_ADMIN', 'ADMIN'] },
+                    status: 'active'
+                }).select('_id role').lean();
+
+                if (adminUsers.length > 0) {
+                    const applicantName = [firstName, lastName].filter(Boolean).join(' ').trim() || email || 'New Agent';
+                    const companyLabel = companyName || 'N/A';
+
+                    await Notification.insertMany(
+                        adminUsers.map((admin) => ({
+                            recipientId: admin._id,
+                            recipientRole: admin.role,
+                            type: 'partner_application_submitted',
+                            title: 'New Agent Application Received',
+                            message: `${applicantName} submitted an agent application (${companyLabel}).`,
+                            metadata: {
+                                agentApplicationId: user._id,
+                                applicantName,
+                                companyName: companyLabel,
+                                applicantEmail: email,
+                                applicantPhone: phone,
+                                trackingToken: user.trackingToken,
+                                redirectPath: '/agent-application'
+                            }
+                        }))
+                    );
+                }
+            } catch (notificationError) {
+                console.error('Partner application notification dispatch failed:', notificationError);
+            }
 
             // 6. Send "Under Review" Email
             try {

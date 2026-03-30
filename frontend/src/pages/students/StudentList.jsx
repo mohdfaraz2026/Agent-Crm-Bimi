@@ -171,10 +171,11 @@ const StudentList = () => {
     const { students, loading, error } = useSelector((state) => state.student);
     const queryParams = new URLSearchParams(location.search);
     const mine = queryParams.get('mine');
-    const isMultipleUniversityEnabled =
+    const isFrontendMultipleUniversityEnabled =
         String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
             .trim()
             .toLowerCase() === "true";
+    const [isBackendMultipleUniversityEnabled, setIsBackendMultipleUniversityEnabled] = useState(true);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [filterRole, setFilterRole] = useState('All');
@@ -227,6 +228,10 @@ const StudentList = () => {
                 mine: mine || undefined
             });
 
+            if (typeof response?.featureFlags?.multipleUniversity === 'boolean') {
+                setIsBackendMultipleUniversityEnabled(response.featureFlags.multipleUniversity);
+            }
+
             dispatch(setStudents({
                 students: response.data || [],
                 pagination: {
@@ -252,6 +257,14 @@ const StudentList = () => {
     // Search and filtering is now handled server-side for performance
     const filteredStudents = students;
     const contactLinks = buildStudentContactLinks(contactAction?.student);
+    const isMultipleUniversityEnabled = isFrontendMultipleUniversityEnabled || isBackendMultipleUniversityEnabled;
+    const shouldShowSuperAdminRoleOption = isMultipleUniversityEnabled;
+
+    useEffect(() => {
+        if (!shouldShowSuperAdminRoleOption && filterRole === 'Super Admin') {
+            setFilterRole('All');
+        }
+    }, [filterRole, shouldShowSuperAdminRoleOption]);
 
     const handleApplyFilters = () => {
         setPagination(prev => ({ ...prev, page: 1 }));
@@ -479,7 +492,9 @@ const StudentList = () => {
                                     <option value="Agent">Role: Agents</option>
                                     <option value="Counsellor">Role: Counsellors</option>
                                     <option value="Admin">Role: Admins</option>
-                                    <option value="Super Admin">Role: Super Admins</option>
+                                    {shouldShowSuperAdminRoleOption && (
+                                        <option value="Super Admin">Role: Super Admins</option>
+                                    )}
                                 </select>
                                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>

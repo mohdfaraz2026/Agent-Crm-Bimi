@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiBell, FiEye } from 'react-icons/fi';
 import notificationService from '../../services/notificationService';
+import PageHeader from '../../components/layout/PageHeader';
 
 const DEFAULT_LIMIT = 20;
 
@@ -76,7 +77,28 @@ const NotificationsPage = () => {
     fetchNotificationHistory({ nextPage: 1 });
   };
 
-  const handleViewApplication = async (notification) => {
+  const resolveNotificationPath = useCallback((notification) => {
+    const redirectPath = notification?.metadata?.redirectPath;
+    if (typeof redirectPath === 'string' && redirectPath.trim()) {
+      return redirectPath.trim();
+    }
+
+    const applicationId = notification?.metadata?.applicationId;
+    if (applicationId) {
+      return `/applications/${applicationId}`;
+    }
+
+    if (
+      notification?.type === 'partner_application_submitted' ||
+      notification?.metadata?.agentApplicationId
+    ) {
+      return '/agent-application';
+    }
+
+    return null;
+  }, []);
+
+  const handleViewApplication = useCallback(async (notification) => {
     if (!notification?.isRead) {
       try {
         await notificationService.markAsRead(notification._id);
@@ -90,11 +112,11 @@ const NotificationsPage = () => {
       }
     }
 
-    const applicationId = notification?.metadata?.applicationId;
-    if (applicationId) {
-      navigate(`/applications/${applicationId}`);
+    const targetPath = resolveNotificationPath(notification);
+    if (targetPath) {
+      navigate(targetPath);
     }
-  };
+  }, [navigate, resolveNotificationPath]);
 
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
@@ -106,13 +128,17 @@ const NotificationsPage = () => {
 
   return (
     <div className="p-4 md:p-6 lg:p-8">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Dashboard', link: '/dashboard' },
+          { label: 'Notifications' }
+        ]}
+        title={pageTitle}
+        subtitle={`Total: ${totalItems}`}
+      />
+
       <div className="bg-white border border-gray-100 rounded-2xl p-4 md:p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
-          <div>
-            <h1 className="text-xl md:text-2xl font-bold text-gray-900">{pageTitle}</h1>
-            <p className="text-sm text-gray-500 mt-1">Total: {totalItems}</p>
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 w-full md:w-auto">
             <input
               type="date"
