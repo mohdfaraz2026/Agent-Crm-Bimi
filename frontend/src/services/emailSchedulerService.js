@@ -21,6 +21,11 @@ const EmailSchedulerService = {
         return response.data;
     },
 
+    sendManualSignupEmail: async (data) => {
+        const response = await apiClient.post('/admin/email-scheduler/send-manual-signup-email', data);
+        return response.data;
+    },
+
     getSchedules: async () => {
         const response = await apiClient.get('/admin/email-scheduler/schedules');
         return response.data;

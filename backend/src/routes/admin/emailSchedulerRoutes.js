@@ -31,11 +31,11 @@ router.post('/filter-agents', emailSchedulerController.filterAgents);
 router.post('/generate-chunks', emailSchedulerController.generateChunks);
 router.post('/schedule', emailSchedulerController.scheduleEmails);
 router.post('/schedule-single', emailSchedulerController.scheduleSingleEmail);
+router.post('/send-manual-signup-email', emailSchedulerController.sendManualSignupEmail);
 router.get('/schedules', emailSchedulerController.getSchedules);
 router.get('/get-stats', emailSchedulerController.getFilterStats);
 router.delete('/schedule/:id', emailSchedulerController.deleteSchedule);
 router.post('/schedule/:id/toggle-pause', emailSchedulerController.togglePause);
 
 module.exports = router;
-
 

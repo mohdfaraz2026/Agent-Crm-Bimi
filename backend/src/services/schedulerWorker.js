@@ -92,7 +92,14 @@ const escapeHtml = (value = '') =>
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
-const buildResourceCardHtml = (groupedResources, loginUrl) => {
+const buildResourceCardHtml = (groupedResources = {}, options = {}) => {
+    const {
+        ctaUrl = '#',
+        ctaText = 'LOGIN TO YOUR PORTAL →',
+        ctaFooterText = 'Access all your resources and brochures anytime from the partner dashboard.',
+        emptyStateFooterText = 'Access your partner dashboard anytime.'
+    } = options;
+
     const sectionMap = {
         brochure: { label: 'BROCHURES', icon: '📄', docs: [] },
         commission: { label: 'COMMISSIONS', icon: '💲', docs: [] }, 
@@ -160,8 +167,8 @@ const buildResourceCardHtml = (groupedResources, loginUrl) => {
     if (!categorySections) {
         return `
             <div class="action-button-container" style="margin-top: 30px; text-align: center;">
-                <a href="${loginUrl}" class="login-button">LOGIN TO YOUR PORTAL →</a>
-                <div class="footer-text" style="margin-top: 15px;">Access your partner dashboard anytime.</div>
+                <a href="${ctaUrl}" class="login-button">${ctaText}</a>
+                <div class="footer-text" style="margin-top: 15px;">${emptyStateFooterText}</div>
             </div>
         `;
     }
@@ -171,10 +178,109 @@ const buildResourceCardHtml = (groupedResources, loginUrl) => {
             <div class="card-header">IMPORTANT RESOURCES</div>
             ${categorySections}
             <div class="action-button-container">
-                <a href="${loginUrl}" class="login-button">LOGIN TO YOUR PORTAL →</a>
+                <a href="${ctaUrl}" class="login-button">${ctaText}</a>
             </div>
         </div>
-        <div class="footer-text">Access all your resources and brochures anytime from the partner dashboard.</div>
+        <div class="footer-text">${ctaFooterText}</div>
+    `;
+};
+
+const buildPartnerEmailHtml = ({
+    platformName = 'Britannica Overseas',
+    fullName = 'Partner',
+    bodyText = '',
+    resourceCenterHtml = '',
+    signatureHtml = '',
+    frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173'
+}) => {
+    const platformNameUpper = platformName.toUpperCase();
+    const isBimiBrand = /bimi/i.test(platformName || '');
+    const headerBrandName = isBimiBrand
+        ? 'Bishkek International Medical Institute (BIMI)'
+        : platformName;
+    const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : '';
+    const bodyTextWithBreaks = (bodyText || '').replace(/\n/g, '<br />');
+
+    return `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>${platformName} Partner Resources</title>
+            <style>
+                body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e1b4b; margin: 0; padding: 0; background-color: #f1f5f9; }
+                .wrapper { width: 100%; table-layout: fixed; background-color: #f1f5f9; padding: 40px 0; }
+                .container { width: 95%; max-width: 680px; margin: 0 auto; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); }
+                .header { background-color: #312e81; color: white; padding: 50px 30px; text-align: center; }
+                .logo-icon { font-size: 28px; font-weight: 900; letter-spacing: -0.01em; margin-bottom: 6px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; line-height: 1.25; }
+                .logo-location { font-size: 15px; font-weight: 600; color: #dbeafe; letter-spacing: 0.02em; }
+                .content { padding: 32px 30px; background-color: #ffffff; }
+
+                .greeting { font-size: 19px; font-weight: bold; margin-bottom: 10px; color: #000; }
+                .body-text { font-size: 15px; line-height: 1.65; color: #555; margin-bottom: 25px; }
+                .resources-card { background: #ffffff; border-radius: 12px; border: 1px solid #eaeaea; overflow: hidden; margin-bottom: 25px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
+                .card-header { text-align: center; padding: 20px 15px; background: #132440; color: #e1eaf7; border-bottom: 1px solid #eaeaea; font-size: 17px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; }
+                .resource-section { border-bottom: 1px solid #eaeaea; padding: 15px 15px 10px; }
+                .resource-section:last-child { border-bottom: none; }
+                .section-subheader { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #777; margin-bottom: 10px; }
+                .resource-list { text-align: center; }
+                .resource-item-table { background: rgba(0,0,0,0.02); border-radius: 8px; margin: 0 auto 10px auto; }
+                .item-icon-cell { padding: 10px 0 10px 10px; vertical-align: middle; }
+                .item-content-cell { padding: 10px 8px; text-align: left; vertical-align: middle; }
+                .item-action-cell { padding: 10px 10px 10px 0; text-align: right; vertical-align: middle; }
+                .item-icon { display: inline-block; width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 6px; background: rgba(0,0,0,0.05); font-size: 18px; }
+                .item-text { font-size: 15px; font-weight: 500; color: #222; }
+                .item-meta { font-size: 12px; color: #777; margin-top: 2px; line-height: 1.45; }
+                .item-eye-link { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; color: #132440; text-decoration: none; font-size: 13px; font-weight: 700; border: 1px solid #132440; }
+                .item-eye-link:hover { background: #132440; color: #ffffff; }
+                .action-button-container { text-align: center; padding: 20px; background: #fafafa; }
+                .login-button { display: inline-block; padding: 12px 30px; border: 1px solid #132440; color: #132440; text-decoration: none; border-radius: 6px; font-size: 15px; font-weight: bold; transition: background 0.2s ease, color 0.2s ease; }
+                .login-button:hover { background: #132440; color: #ffffff; }
+                .footer-text { font-size: 14px; text-align: center; color: #999; line-height: 1.5; padding: 0 10px; }
+                .footer { background-color: #1e1b4b; color: #94a3b8; padding: 35px 30px; text-align: center; font-size: 14px; }
+                .footer p { margin: 5px 0; }
+                .footer a { color: #6366f1; text-decoration: none; font-weight: bold; }
+
+                @media only screen and (max-width: 600px) {
+                    .content { padding: 22px 14px !important; }
+                    .container { width: 100% !important; border-radius: 0 !important; }
+                    .header { padding: 40px 15px !important; }
+                    .resource-section { padding-left: 10px !important; padding-right: 10px !important; }
+                    .resource-item-table { width: 100% !important; }
+                    .item-content-cell { padding-right: 6px !important; }
+                    .item-action-cell { width: 30px !important; padding-right: 8px !important; }
+                }
+            </style>
+        </head>
+        <body>
+            <center class="wrapper">
+            <table class="container" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td class="header">
+                        <div class="logo-icon">${escapeHtml(headerBrandName)}</div>
+                        ${headerLocation ? `<div class="logo-location">${escapeHtml(headerLocation)}</div>` : ''}
+                    </td>
+                </tr>
+                <tr>
+                    <td class="content">
+                        <div class="greeting">Hello ${escapeHtml(fullName)},</div>
+                        <div class="body-text">${bodyTextWithBreaks}</div>
+                        ${resourceCenterHtml}
+                        ${signatureHtml}
+                    </td>
+                </tr>
+                <tr>
+                    <td class="footer">
+                        <p style="margin-bottom:15px; font-weight:bold; color:#ffffff;">&copy; ${new Date().getFullYear()} ${platformNameUpper}. All Rights Reserved.</p>
+                        <p>This is an automated notification from your partner account.</p>
+                        <p><a href="${frontendUrl}">Visit our website</a></p>
+                    </td>
+                </tr>
+            </table>
+            </center>
+        </body>
+        </html>
     `;
 };
 
@@ -192,41 +298,70 @@ const processSchedule = async (schedule) => {
     const results = [];
 
     try {
-        for (const agentId of schedule.agents) {
+        const agentRecipients = Array.isArray(schedule.agents) ? schedule.agents : [];
+        const customRecipients = (Array.isArray(schedule.customRecipients) ? schedule.customRecipients : [])
+            .map(email => String(email || '').trim().toLowerCase())
+            .filter(Boolean);
+
+        const recipientQueue = [
+            ...agentRecipients.map(agentRef => ({ type: 'agent', agentRef })),
+            ...customRecipients.map(email => ({ type: 'custom', email }))
+        ];
+
+        for (const recipient of recipientQueue) {
             try {
-                // Eligibility check
-                const isOneTime = !schedule.repeatDays || parseInt(schedule.repeatDays) === 0;
+                const isCustomRecipient = recipient.type === 'custom';
                 const now = new Date();
-                
-                // Eligibility check (PER CAMPAIGN GROUP)
-                // If it's a recurring schedule, we check if this specific agent already received this campaign group recently.
-                const lastHistory = await EmailHistory.findOne({ 
-                    agentId, 
-                    $or: [
-                        { scheduleId: schedule._id },
-                        { scheduleId: { $in: await EmailSchedule.find({ groupId: schedule.groupId || schedule._id }).distinct('_id') } }
-                    ]
-                }).sort({ nextEligibleAt: -1 });
+                const isOneTime = !schedule.repeatDays || parseInt(schedule.repeatDays) === 0;
 
-                if (!isOneTime && lastHistory && lastHistory.nextEligibleAt > now) {
-                    skipCount++;
-                    results.push({ agentId, status: 'skip', reason: 'Already sent in this campaign (cooldown active)', nextEligibleAt: lastHistory.nextEligibleAt, timestamp: new Date().toISOString() });
-                    continue;
-                }
+                let agentId = null;
+                let recipientEmail = '';
+                let fullName = 'Partner';
 
-                const agent = await Agent.findById(agentId);
-                if (!agent || !agent.email) {
-                    errorCount++;
-                    results.push({ agentId, status: 'fail', reason: 'Agent not found or no email', timestamp: new Date().toISOString() });
-                    console.error(`[SchedulerWorker] FAILED: Agent ${agentId} — not found or missing email`);
-                    continue;
-                }
+                if (isCustomRecipient) {
+                    recipientEmail = recipient.email;
+                    if (!isValidEmail(recipientEmail)) {
+                        errorCount++;
+                        results.push({ status: 'fail', email: recipientEmail, reason: `Invalid email format: ${recipientEmail}`, timestamp: new Date().toISOString() });
+                        console.error(`[SchedulerWorker] FAILED: custom recipient ${recipientEmail} — invalid email format`);
+                        continue;
+                    }
+                } else {
+                    agentId = recipient.agentRef?._id || recipient.agentRef;
 
-                if (!isValidEmail(agent.email)) {
-                    errorCount++;
-                    results.push({ agentId, status: 'fail', reason: `Invalid email format: ${agent.email}`, timestamp: new Date().toISOString() });
-                    console.error(`[SchedulerWorker] FAILED: Agent ${agentId} (${agent.email}) — invalid email format`);
-                    continue;
+                    // Eligibility check (PER CAMPAIGN GROUP)
+                    // If it's a recurring schedule, we check if this specific agent already received this campaign group recently.
+                    const lastHistory = await EmailHistory.findOne({
+                        agentId,
+                        $or: [
+                            { scheduleId: schedule._id },
+                            { scheduleId: { $in: await EmailSchedule.find({ groupId: schedule.groupId || schedule._id }).distinct('_id') } }
+                        ]
+                    }).sort({ nextEligibleAt: -1 });
+
+                    if (!isOneTime && lastHistory && lastHistory.nextEligibleAt > now) {
+                        skipCount++;
+                        results.push({ agentId, status: 'skip', reason: 'Already sent in this campaign (cooldown active)', nextEligibleAt: lastHistory.nextEligibleAt, timestamp: new Date().toISOString() });
+                        continue;
+                    }
+
+                    const agent = await Agent.findById(agentId);
+                    if (!agent || !agent.email) {
+                        errorCount++;
+                        results.push({ agentId, status: 'fail', reason: 'Agent not found or no email', timestamp: new Date().toISOString() });
+                        console.error(`[SchedulerWorker] FAILED: Agent ${agentId} — not found or missing email`);
+                        continue;
+                    }
+
+                    if (!isValidEmail(agent.email)) {
+                        errorCount++;
+                        results.push({ agentId, status: 'fail', reason: `Invalid email format: ${agent.email}`, timestamp: new Date().toISOString() });
+                        console.error(`[SchedulerWorker] FAILED: Agent ${agentId} (${agent.email}) — invalid email format`);
+                        continue;
+                    }
+
+                    recipientEmail = agent.email;
+                    fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
                 }
 
                 // ... (rest of the gathering and HTML construction)
@@ -239,102 +374,37 @@ const processSchedule = async (schedule) => {
                 // Fetch platform name from settings
                 const platformSetting = await Setting.findOne({ key: 'platform_name' });
                 const platformName = platformSetting?.value || 'Britannica Overseas';
-                const platformNameUpper = platformName.toUpperCase();
-
-                const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
-                const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?role=AGENT`;
+                const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+                const loginUrl = `${frontendUrl}/login?role=AGENT`;
+                const signupUrl = `${frontendUrl}/agent-register`;
                 const defaultBodyText = 'We are pleased to share the latest updates regarding the universities assigned to your agency. Below is the list of universities with their respective details attached for your reference.';
 
                 const emailBody = schedule.emailBody || '';
                 let bodyText = emailBody.replace(/\[AgentName\]/g, fullName).replace(/\[UniversityDetails\]/g, '').trim();
                 if (!bodyText) bodyText = defaultBodyText;
 
-                const resourceCenterHtml = buildResourceCardHtml(resources.grouped, loginUrl);
+                const resourceCenterHtml = buildResourceCardHtml(
+                    resources.grouped,
+                    isCustomRecipient
+                        ? {
+                            ctaUrl: signupUrl,
+                            ctaText: 'SIGNUP TO ACCESS ALL RESOURCES →',
+                            ctaFooterText: 'Signup to access all resources and brochures from the partner dashboard.',
+                            emptyStateFooterText: 'Signup to access all resources from the partner dashboard.'
+                        }
+                        : { ctaUrl: loginUrl }
+                );
                 const signatureHtml = schedule.mailSignature?.signatureContent
                     ? `<div style="margin-top: 24px;">${schedule.mailSignature.signatureContent}</div>`
                     : '';
-                const bodyTextWithBreaks = bodyText.replace(/\n/g, '<br />');
-
-                const finalHtml = `
-                    <!DOCTYPE html>
-                    <html>
-                    <head>
-                        <meta charset="UTF-8">
-                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                        <title>${platformName} Partner Resources</title>
-                        <style>
-                            body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e1b4b; margin: 0; padding: 0; background-color: #f1f5f9; }
-                            .wrapper { width: 100%; table-layout: fixed; background-color: #f1f5f9; padding: 40px 0; }
-                            .container { width: 95%; max-width: 680px; margin: 0 auto; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); }
-                            .header { background-color: #312e81; color: white; padding: 50px 30px; text-align: center; }
-                            .logo-icon { font-size: 32px; font-weight: 900; letter-spacing: -0.01em; text-transform: uppercase; margin-bottom: 8px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
-                            .logo-text { font-size: 26px; font-weight: 800; color: #ffffff; opacity: 0.95; }
-                            .content { padding: 32px 30px; background-color: #ffffff; }
-
-                            .greeting { font-size: 19px; font-weight: bold; margin-bottom: 10px; color: #000; }
-                            .body-text { font-size: 15px; line-height: 1.65; color: #555; margin-bottom: 25px; }
-                            .resources-card { background: #ffffff; border-radius: 12px; border: 1px solid #eaeaea; overflow: hidden; margin-bottom: 25px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
-                            .card-header { text-align: center; padding: 20px 15px; background: #132440; color: #e1eaf7; border-bottom: 1px solid #eaeaea; font-size: 17px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; }
-                            .resource-section { border-bottom: 1px solid #eaeaea; padding: 15px 15px 10px; }
-                            .resource-section:last-child { border-bottom: none; }
-                            .section-subheader { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #777; margin-bottom: 10px; }
-                            .resource-list { text-align: center; }
-                            .resource-item-table { background: rgba(0,0,0,0.02); border-radius: 8px; margin: 0 auto 10px auto; }
-                            .item-icon-cell { padding: 10px 0 10px 10px; vertical-align: middle; }
-                            .item-content-cell { padding: 10px 8px; text-align: left; vertical-align: middle; }
-                            .item-action-cell { padding: 10px 10px 10px 0; text-align: right; vertical-align: middle; }
-                            .item-icon { display: inline-block; width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 6px; background: rgba(0,0,0,0.05); font-size: 18px; }
-                            .item-text { font-size: 15px; font-weight: 500; color: #222; }
-                            .item-meta { font-size: 12px; color: #777; margin-top: 2px; line-height: 1.45; }
-                            .item-eye-link { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; color: #132440; text-decoration: none; font-size: 13px; font-weight: 700; border: 1px solid #132440; }
-                            .item-eye-link:hover { background: #132440; color: #ffffff; }
-                            .action-button-container { text-align: center; padding: 20px; background: #fafafa; }
-                            .login-button { display: inline-block; padding: 12px 30px; border: 1px solid #132440; color: #132440; text-decoration: none; border-radius: 6px; font-size: 15px; font-weight: bold; transition: background 0.2s ease, color 0.2s ease; }
-                            .login-button:hover { background: #132440; color: #ffffff; }
-                            .footer-text { font-size: 14px; text-align: center; color: #999; line-height: 1.5; padding: 0 10px; }
-                            .footer { background-color: #1e1b4b; color: #94a3b8; padding: 35px 30px; text-align: center; font-size: 14px; }
-                            .footer p { margin: 5px 0; }
-                            .footer a { color: #6366f1; text-decoration: none; font-weight: bold; }
-
-                            @media only screen and (max-width: 600px) {
-                                .content { padding: 22px 14px !important; }
-                                .container { width: 100% !important; border-radius: 0 !important; }
-                                .header { padding: 40px 15px !important; }
-                                .resource-section { padding-left: 10px !important; padding-right: 10px !important; }
-                                .resource-item-table { width: 100% !important; }
-                                .item-content-cell { padding-right: 6px !important; }
-                                .item-action-cell { width: 30px !important; padding-right: 8px !important; }
-                            }
-                        </style>
-                    </head>
-                    <body>
-                        <center class="wrapper">
-                        <table class="container" cellpadding="0" cellspacing="0" border="0">
-                            <tr>
-                                <td class="header">
-                                    <div class="logo-icon">${platformNameUpper}</div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="content">
-                                    <div class="greeting">Hello ${escapeHtml(fullName)},</div>
-                                    <div class="body-text">${bodyTextWithBreaks}</div>
-                                    ${resourceCenterHtml}
-                                    ${signatureHtml}
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="footer">
-                                    <p style="margin-bottom:15px; font-weight:bold; color:#ffffff;">&copy; ${new Date().getFullYear()} ${platformNameUpper}. All Rights Reserved.</p>
-                                    <p>This is an automated notification from your partner account.</p>
-                                    <p><a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}">Visit our website</a></p>
-                                </td>
-                            </tr>
-                        </table>
-                        </center>
-                    </body>
-                    </html>
-                `;
+                const finalHtml = buildPartnerEmailHtml({
+                    platformName,
+                    fullName,
+                    bodyText,
+                    resourceCenterHtml,
+                    signatureHtml,
+                    frontendUrl
+                });
 
                 // 5. Send custom email with attachments & 3min TIMEOUT
                 try {
@@ -344,7 +414,7 @@ const processSchedule = async (schedule) => {
                     }));
 
                     const sendWithTimeout = Promise.race([
-                        sendCustomEmail(agent.email, schedule.emailSubject, finalHtml, nodemailerAttachments),
+                        sendCustomEmail(recipientEmail, schedule.emailSubject, finalHtml, nodemailerAttachments),
                         new Promise((_, reject) => setTimeout(() => reject(new Error('SYSTEM_TIMEOUT')), 180000))
                     ]);
 
@@ -354,22 +424,24 @@ const processSchedule = async (schedule) => {
                         successCount++;
                         results.push({
                             agentId,
-                            email: agent.email,
+                            email: recipientEmail,
                             status: 'pass',
                             messageId: emailResult.messageId,
                             timestamp: new Date().toISOString()
                         });
-                        console.log(`[SchedulerWorker] SUCCESS: ${agent.email} | MessageId: ${emailResult.messageId}`);
-                        
-                        // Record history
-                        const nextEligibleAt = new Date();
-                        nextEligibleAt.setDate(nextEligibleAt.getDate() + (schedule.repeatDays || 0));
-                        await EmailHistory.create({
-                            agentId,
-                            scheduleId: schedule._id,
-                            sentAt: now,
-                            nextEligibleAt
-                        });
+                        console.log(`[SchedulerWorker] SUCCESS: ${recipientEmail} | MessageId: ${emailResult.messageId}`);
+
+                        if (!isCustomRecipient) {
+                            // Record history for registered agents only
+                            const nextEligibleAt = new Date();
+                            nextEligibleAt.setDate(nextEligibleAt.getDate() + (schedule.repeatDays || 0));
+                            await EmailHistory.create({
+                                agentId,
+                                scheduleId: schedule._id,
+                                sentAt: now,
+                                nextEligibleAt
+                            });
+                        }
                     } else {
                         // sendCustomEmail returned { success: false } without throwing
                         const reason = emailResult?.reason || emailResult?.message || 'SMTP logic failure: email not accepted';
@@ -379,13 +451,12 @@ const processSchedule = async (schedule) => {
                     const errorMsg = sendError.message === 'SYSTEM_TIMEOUT'
                         ? 'System timeout (180s) — SMTP server not responding'
                         : sendError.message;
-                    const isRejection = sendError.code === 'EMAIL_REJECTED' || sendError.code === 'EMAIL_NOT_ACCEPTED';
                     const resultStatus = 'fail';
-                    console.error(`[SchedulerWorker] fail for ${agent.email}: ${errorMsg}`);
+                    console.error(`[SchedulerWorker] fail for ${recipientEmail}: ${errorMsg}`);
                     errorCount++;
                     results.push({
                         agentId,
-                        email: agent.email,
+                        email: recipientEmail,
                         status: resultStatus,
                         reason: errorMsg,
                         code: sendError.code || undefined,
@@ -393,10 +464,9 @@ const processSchedule = async (schedule) => {
                     });
                 }
             } catch (err) {
-                console.error(`[SchedulerWorker] ERROR processing agent ${agentId} for schedule ${schedule._id}:`, err.message);
+                console.error(`[SchedulerWorker] ERROR processing recipient for schedule ${schedule._id}:`, err.message);
                 errorCount++;
                 results.push({
-                    agentId,
                     status: 'fail',
                     reason: err.message,
                     timestamp: new Date().toISOString()
@@ -425,6 +495,7 @@ const processSchedule = async (schedule) => {
                 const nextSchedule = new EmailSchedule({
                     type: schedule.type || 'chunk',
                     agents: agentIds,
+                    customRecipients: schedule.customRecipients || [],
                     emailSubject: schedule.emailSubject,
                     emailBody: schedule.emailBody,
                     scheduledTime: nextScheduledTime,
@@ -531,4 +602,9 @@ const stopScheduler = () => {
     }
 };
 
-module.exports = { startScheduler, stopScheduler };
+module.exports = { 
+    startScheduler, 
+    stopScheduler,
+    buildResourceCardHtml,
+    buildPartnerEmailHtml
+};

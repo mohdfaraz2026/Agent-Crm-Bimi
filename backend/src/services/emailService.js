@@ -198,6 +198,13 @@ class EmailService {
    * Wrap content in a common HTML layout
    */
   getEmailLayout(content, platformName, title, logo = null, headerColor = '#4F46E5') {
+    const resolvedPlatformName = String(platformName || '').trim();
+    const isBimiBrand = /bimi/i.test(resolvedPlatformName);
+    const headerBrandName = isBimiBrand
+      ? 'Bishkek International Medical Institute (BIMI)'
+      : (resolvedPlatformName || 'University CRM');
+    const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : 'Kyrgyzstan';
+
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -226,7 +233,8 @@ class EmailService {
           <!-- Header -->
           <tr>
             <td class="email-header" align="center" style="background: linear-gradient(135deg, ${headerColor} 0%, #312E81 100%); padding:48px 24px;">
-              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${platformName}, Kyrgyzstan</h1>
+              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.01em;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${headerBrandName}</h1>
+              <p style="color:#dbeafe;margin:8px 0 0 0;font-size:15px;font-weight:600;letter-spacing:0.02em;">${headerLocation}</p>
             </td>
           </tr>
           <!-- Body -->
@@ -246,8 +254,8 @@ class EmailService {
           <!-- Footer -->
           <tr>
             <td align="center" style="padding:24px;background:#111827;">
-              <p style="margin:4px 0;font-size:12px;color:#9ca3af;">© ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
-              <p style="margin:4px 0;font-size:11px;color:#6b7280;">This is an automated notification from your account.</p>
+              <p style="margin:4px 0;font-size:12px;color:#ffffff;">© ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
+              <p style="margin:4px 0;font-size:11px;color:#ffffff;">This is an automated notification from your account.</p>
               <p style="margin:8px 0 0 0;font-size:12px;"><a href="${process.env.FRONTEND_URL}" style="color:#818CF8;text-decoration:none;font-weight:700;">Visit our website</a></p>
             </td>
           </tr>
