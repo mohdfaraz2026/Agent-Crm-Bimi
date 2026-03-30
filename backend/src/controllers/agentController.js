@@ -530,7 +530,15 @@ class AgentController {
         agent.isPasswordSet = true;
       }
 
+      // Last name is optional in UI flows; prevent mongoose required validation failure.
+      if (Object.prototype.hasOwnProperty.call(updates, 'lastName') && !String(updates.lastName || '').trim()) {
+        updates.lastName = 'N/A';
+      }
+
       Object.assign(agent, updates);
+      if (!String(agent.lastName || '').trim()) {
+        agent.lastName = 'N/A';
+      }
       await agent.save();
 
       // Log audit
@@ -1124,7 +1132,7 @@ class AgentController {
         // Personal Information
         'Source *',
         'First Name *',
-        'Last Name *',
+        'Last Name',
         'Email Address 1 *',
         'Email Address 2',
         'Email Address 3',
@@ -1178,42 +1186,7 @@ class AgentController {
         column.width = 25;
       });
 
-      const sampleRow = [
-        sourceNames[0] || '',
-        'Harsh',
-        'Saini',
-        'harsh@gmail.com',
-        'harsh.alt1@gmail.com',
-        '',
-        '+91',
-        '9999999999',
-        '8888888888',
-        '',
-        '',
-        'MBA',
-        'CEO',
-        '3-5 years',
-        'Unibridgecrm',
-        'Private Limited',
-        'ABCD1234',
-        2018,
-        'https://bimi.unibridgecrm.com',
-        'xyz zyx',
-        'India',
-        'Uttar Pradesh',
-        'Saharanpur',
-        247231,
-        '51-100 students',
-        '6-10 members',
-        '10-25 Lakhs',
-        'Authorized Representative',
-        '10-25 students',
-        'Under 1 Lakh',
-        'test',
-        'csdc'
-      ];
-
-      worksheet.addRow(sampleRow);
+      // Keep template data rows empty; only headers should be present.
 
       const sourceCol = 1;
       const countryCode1Col = 7;
@@ -1236,7 +1209,7 @@ class AgentController {
         type: 'list',
         allowBlank: true,
         formulae,
-        showInputMessage: true,
+        showInputMessage: false,
         promptTitle: 'Dropdown + Custom',
         prompt: 'You can choose from dropdown or type a custom value.',
         showErrorMessage: true,
@@ -1265,12 +1238,13 @@ class AgentController {
            type: 'list', 
            allowBlank: true, 
            formulae: [`IF(LOWER(T${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
-           showInputMessage: true,
+           showInputMessage: false,
            promptTitle: 'State hint',
-           prompt: 'If Country is India, choose State from dropdown. For other countries, you can type manually.',
-           showErrorMessage: false,
-           errorTitle: 'State not in list',
-           error: 'For India, please use the dropdown. For other countries, you may type the state manually.'
+           prompt: 'Choose from dropdown or type your custom state.',
+           showErrorMessage: true,
+           errorStyle: 'warning',
+           errorTitle: 'Keep custom value?',
+           error: 'Custom state allowed. Click Yes to keep it, or No to select from dropdown.'
          };
 
          worksheet.getCell(i, experienceCol).dataValidation = buildListValidation(
@@ -1351,21 +1325,16 @@ class AgentController {
       const invalidRows = [];
       const seenEmails = new Set();
       const sourceList = await AgentSource.find({}).select('_id name').lean();
-      const allCountries = await CountryDetail.find({}).lean();
-      const validDialCodeDigits = new Set(
-        allCountries
-          .flatMap((country) => Array.isArray(country?.phone) ? country.phone : [])
-          .map((code) => String(code || '').replace(/\D/g, ''))
-          .filter(Boolean)
-      );
       const normalizeImportedCountryCode = (value) => {
         const raw = String(value || '').trim();
         if (!raw) return '';
         const digits = raw.replace(/\D/g, '');
         if (!digits) return '';
-        if (!validDialCodeDigits.has(digits)) return null;
+        // Allow custom dial codes too; keep a sane upper bound.
+        if (digits.length > 5) return null;
         return `+${digits}`;
       };
+      const escapeRegex = (value = '') => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const sourceMapByName = new Map();
       const sourceMapById = new Map();
       sourceList.forEach((source) => {
@@ -1374,15 +1343,57 @@ class AgentController {
         if (sourceId) sourceMapById.set(sourceId, sourceId);
         if (sourceName) sourceMapByName.set(sourceName.toLowerCase(), sourceId);
       });
+      const getOrCreateSourceId = async (rawSource) => {
+        const normalized = String(rawSource || '').trim();
+        if (!normalized) return '';
+
+        const cachedId =
+          sourceMapById.get(normalized) ||
+          sourceMapByName.get(normalized.toLowerCase());
+        if (cachedId) return cachedId;
+
+        const existing = await AgentSource.findOne({
+          name: { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') },
+        }).select('_id name').lean();
+        if (existing?._id) {
+          const existingId = String(existing._id);
+          const existingName = String(existing.name || normalized).trim();
+          sourceMapById.set(existingId, existingId);
+          if (existingName) sourceMapByName.set(existingName.toLowerCase(), existingId);
+          sourceMapByName.set(normalized.toLowerCase(), existingId);
+          return existingId;
+        }
+
+        try {
+          const created = await AgentSource.create({ name: normalized });
+          const createdId = String(created._id);
+          sourceMapById.set(createdId, createdId);
+          sourceMapByName.set(normalized.toLowerCase(), createdId);
+          return createdId;
+        } catch (error) {
+          if (error?.code === 11000) {
+            const duplicate = await AgentSource.findOne({
+              name: { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') },
+            }).select('_id name').lean();
+            if (duplicate?._id) {
+              const duplicateId = String(duplicate._id);
+              sourceMapById.set(duplicateId, duplicateId);
+              sourceMapByName.set(normalized.toLowerCase(), duplicateId);
+              return duplicateId;
+            }
+          }
+          throw error;
+        }
+      };
 
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         const rowNum = i + 2; // +1 for 0-index, +1 for header
 
         const rawSource = String(row['Source *'] || row['Source'] || row['source'] || '').trim();
-        const sourceId = sourceMapById.get(rawSource) || sourceMapByName.get(rawSource.toLowerCase()) || '';
         const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
         const lastName  = String(row['Last Name *']  || row['Last Name']  || row['lastName']  || '').trim();
+        const normalizedLastName = lastName || 'N/A';
         const email     = String(row['Email Address 1 *'] || row['Email Address *'] || row['Email Address 1'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
         const email2    = String(row['Email Address 2'] || row['Email 2'] || row['email2'] || row['email_2'] || '').trim().toLowerCase();
         const email3    = String(row['Email Address 3'] || row['Email 3'] || row['email3'] || row['email_3'] || '').trim().toLowerCase();
@@ -1395,24 +1406,30 @@ class AgentController {
         const phone     = String(row['Phone Number 1 *'] || row['Phone Number *'] || row['Phone Number 1'] || row['Phone Number'] || row['Phone'] || row['phone'] || '').trim();
         const alternatePhone = String(row['Phone Number 2'] || row['Alternate Phone Optional'] || row['Alternate Phone'] || row['alternatePhone'] || row['alternate_phone'] || '').trim();
         const alternatePhone2 = String(row['Phone Number 3'] || row['alternatePhone2'] || row['alternate_phone2'] || '').trim();
+        const sourceId = await getOrCreateSourceId(rawSource);
+
+        const isCompletelyBlankRow = !rawSource && !firstName && !lastName && !email && !companyName && !country && !state && !city && !pincode && !countryCodeRaw && !phone;
+        if (isCompletelyBlankRow) {
+          continue;
+        }
 
         const countryCode = normalizeImportedCountryCode(countryCodeRaw);
         const alternateCountryCode = alternatePhone ? countryCode : '';
         const alternateCountryCode2 = alternatePhone2 ? countryCode : '';
 
         // Required field check
-        if (!rawSource || !firstName || !lastName || !email || !companyName || !country || !state || !city || !pincode || !countryCodeRaw || !phone) {
-          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Name, Email 1, Company, Country, State, City, PIN, Phone 1)' });
+        if (!rawSource || !firstName || !email || !companyName || !country || !state || !city || !pincode || !countryCodeRaw || !phone) {
+          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, First Name, Email 1, Company, Country, State, City, PIN, Phone 1)' });
           continue;
         }
 
         if (!countryCode) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please use a valid country code from template dropdown.` });
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please enter a valid dialing code (example: +91 or 91).` });
           continue;
         }
 
         if (!sourceId) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid source "${rawSource}". Please use a value from template dropdown.` });
+          invalidRows.push({ row: rowNum, email, reason: `Invalid source "${rawSource}".` });
           continue;
         }
 
@@ -1437,9 +1454,10 @@ class AgentController {
         validRows.push({
           rowNum,
           email,
-          name: `${firstName} ${lastName}`.trim(),
+          name: `${firstName} ${normalizedLastName}`.trim(),
           agentData: {
-            firstName, lastName,
+            firstName,
+            lastName: normalizedLastName,
             email,
             email2,
             email3,
