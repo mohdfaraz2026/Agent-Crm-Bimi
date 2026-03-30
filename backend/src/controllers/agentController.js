@@ -1131,30 +1131,32 @@ class AgentController {
       const headers = [
         // Personal Information
         'Source *',
-        'First Name *',
+        'First Name',
         'Last Name',
         'Email Address 1 *',
         'Email Address 2',
         'Email Address 3',
-        'Country Code *',
-        'Phone Number 1 *',
+        'Country Code',
+        'Phone Number 1',
         'Phone Number 2',
         'Phone Number 3',
-        'Highest Qualification',
-        'Designation',
-        'Years of Experience',
+
+        // Location
+        'Country',
+        'State',
+        'City',
+        'PIN Code',
 
         // Company Information
-        'Legal Company Name *',
+        'Company Name',
         'Company Type',
         'Registration Number',
         'Year Established',
         'Company Website',
         'Office Address',
-        'Country *',
-        'State *',
-        'City *',
-        'PIN Code *',
+        'Designation',
+        'Highest Qualification',
+        'Years of Experience',
 
         // Business & Partnership
         'Student Base',
@@ -1163,9 +1165,9 @@ class AgentController {
         'Partnership Type',
         'Students Target/Year',
         'Annual Marketing Budget',
+        'Professional References',
         'Any Additional Info',
-        'Why partner with us?',
-        'Professional References'
+        'Why partner with us?'
       ];
 
       worksheet.addRow(headers);
@@ -1190,10 +1192,10 @@ class AgentController {
 
       const sourceCol = 1;
       const countryCode1Col = 7;
-      const experienceCol = 13;
-      const companyTypeCol = 15;
-      const countryCol = 20;
-      const stateCol = 21;
+      const countryCol = 11;
+      const stateCol = 12;
+      const companyTypeCol = 16;
+      const experienceCol = 23;
       const studentBaseCol = 24;
       const teamSizeCol = 25;
       const annualRevenueCol = 26;
@@ -1237,7 +1239,7 @@ class AgentController {
          worksheet.getCell(i, stateCol).dataValidation = { 
            type: 'list', 
            allowBlank: true, 
-           formulae: [`IF(LOWER(T${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
+           formulae: [`IF(LOWER(K${i})="india", DropdownData!$A$1:$A$${sLen}, DropdownData!$D$1:$D$1)`],
            showInputMessage: false,
            promptTitle: 'State hint',
            prompt: 'Choose from dropdown or type your custom state.',
@@ -1408,28 +1410,28 @@ class AgentController {
         const alternatePhone2 = String(row['Phone Number 3'] || row['alternatePhone2'] || row['alternate_phone2'] || '').trim();
         const sourceId = await getOrCreateSourceId(rawSource);
 
-        const isCompletelyBlankRow = !rawSource && !firstName && !lastName && !email && !companyName && !country && !state && !city && !pincode && !countryCodeRaw && !phone;
+        const isCompletelyBlankRow = !rawSource && !email;
         if (isCompletelyBlankRow) {
           continue;
         }
 
-        const countryCode = normalizeImportedCountryCode(countryCodeRaw);
+        const countryCode = countryCodeRaw ? normalizeImportedCountryCode(countryCodeRaw) : '';
         const alternateCountryCode = alternatePhone ? countryCode : '';
         const alternateCountryCode2 = alternatePhone2 ? countryCode : '';
 
-        // Required field check
-        if (!rawSource || !firstName || !email || !companyName || !country || !state || !city || !pincode || !countryCodeRaw || !phone) {
-          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, First Name, Email 1, Company, Country, State, City, PIN, Phone 1)' });
-          continue;
-        }
-
-        if (!countryCode) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please enter a valid dialing code (example: +91 or 91).` });
+        // Only Source and Email are required
+        if (!rawSource || !email) {
+          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Email Address 1)' });
           continue;
         }
 
         if (!sourceId) {
           invalidRows.push({ row: rowNum, email, reason: `Invalid source "${rawSource}".` });
+          continue;
+        }
+
+        if (countryCodeRaw && !countryCode) {
+          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please enter a valid dialing code (example: +91 or 91).` });
           continue;
         }
 
@@ -1454,14 +1456,15 @@ class AgentController {
         validRows.push({
           rowNum,
           email,
-          name: `${firstName} ${normalizedLastName}`.trim(),
+          name: `${firstName || 'N/A'} ${normalizedLastName}`.trim(),
           agentData: {
-            firstName,
+            firstName: firstName || 'N/A',
             lastName: normalizedLastName,
             email,
             email2,
             email3,
-            countryCode, phone,
+            countryCode,
+            phone: phone || 'N/A',
             alternateCountryCode,
             alternatePhone,
             alternateCountryCode2,
@@ -1469,13 +1472,16 @@ class AgentController {
             designation: String(row['Designation'] || '').trim(),
             experience: String(row['Years of Experience'] || '').trim(),
             qualification: String(row['Highest Qualification'] || '').trim(),
-            companyName,
+            companyName: companyName || 'N/A',
             companyType: String(row['Company Type'] || '').trim(),
             registrationNumber: String(row['Registration Number'] || '').trim(),
             establishedYear: parseNum(row['Year Established']),
             website: String(row['Company Website'] || '').trim(),
             address: String(row['Office Address'] || '').trim(),
-            city, state, pincode, country,
+            city: city || '',
+            state: state || '',
+            pincode: pincode || '',
+            country: country || 'India',
             currentStudents: String(row['Student Base'] || '').trim(),
             teamSize: String(row['Team Size'] || '').trim(),
             annualRevenue: String(row['Annual Revenue'] || '').trim(),
