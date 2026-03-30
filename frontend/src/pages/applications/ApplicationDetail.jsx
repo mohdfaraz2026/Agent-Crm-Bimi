@@ -231,6 +231,10 @@ const ApplicationDetail = () => {
     const navigate = useNavigate();
     const toast = useToast();
     const { user } = useSelector((state) => state.auth);
+    const isMultipleUniversityEnabled =
+        String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
+            .trim()
+            .toLowerCase() === "true";
 
     const [application, setApplication] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -411,9 +415,9 @@ const ApplicationDetail = () => {
     };
 
     // Sort combined timeline (newest first)
-    const timeline = [...statusHistory].sort((a, b) =>
-        new Date(b.changedAt) - new Date(a.changedAt)
-    );
+    const timeline = [...statusHistory]
+        .filter((entry) => isMultipleUniversityEnabled || entry?.actionType !== 'mail')
+        .sort((a, b) => new Date(b.changedAt) - new Date(a.changedAt));
 
     return (
         <div className="p-6 ad-container">
@@ -453,7 +457,7 @@ const ApplicationDetail = () => {
                                 <Clock size={12} />
                                 {application.stage}
                             </span>
-                            {application.isSent && (
+                            {isMultipleUniversityEnabled && application.isSent && (
                                 <span className="sal-badge sal-badge-emerald">
                                     <Mail size={12} /> Sent
                                 </span>
@@ -732,6 +736,110 @@ const ApplicationDetail = () => {
                     </div>
                 </div>
 
+                {/* Visa Letter Documents */}
+                <div className="ad-section">
+                    <div className="ad-section-header" style={{ color: '#7c3aed' }}><FileText size={16} /> Visa Letter</div>
+                    <div className="ad-section-body">
+                        {application.visaLetter && application.visaLetter.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '0.25rem' }}>
+                                    {application.visaLetter.length} file{application.visaLetter.length > 1 ? 's' : ''} uploaded
+                                </div>
+                                {application.visaLetter.map((doc, i) => {
+                                    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '');
+                                    const fileUrl = `${backendUrl}/${doc.path}`;
+                                    const formatSize = (b) => {
+                                        if (!b) return '';
+                                        if (b < 1024) return b + ' B';
+                                        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+                                        return (b / (1024 * 1024)).toFixed(1) + ' MB';
+                                    };
+                                    return (
+                                        <div key={doc._id || i} style={{
+                                            display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                            padding: '0.5rem 0.75rem', background: '#faf5ff', border: '1px solid #ddd6fe',
+                                            borderRadius: '0.375rem', fontSize: '0.82rem'
+                                        }}>
+                                            <FileText size={16} style={{ color: '#7c3aed', flexShrink: 0 }} />
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {doc.fileName}
+                                                </div>
+                                                <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                                                    {formatSize(doc.size)}{doc.uploadedAt && ` • Uploaded ${formatDateTime(doc.uploadedAt)}`}
+                                                </div>
+                                            </div>
+                                            <a href={fileUrl} target="_blank" rel="noopener noreferrer"
+                                                style={{
+                                                    display: 'flex', alignItems: 'center', gap: '0.25rem',
+                                                    padding: '0.25rem 0.5rem', background: '#7c3aed', color: 'white',
+                                                    borderRadius: '0.25rem', fontSize: '0.72rem', textDecoration: 'none',
+                                                    fontWeight: 500, flexShrink: 0
+                                                }}>
+                                                <Download size={12} /> View
+                                            </a>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <p style={{ color: '#9ca3af', fontSize: '0.82rem' }}>No visa letter uploaded yet</p>
+                        )}
+                    </div>
+                </div>
+
+                {/* Offer Letter Documents */}
+                <div className="ad-section">
+                    <div className="ad-section-header" style={{ color: '#0369a1' }}><FileText size={16} /> Offer Letter</div>
+                    <div className="ad-section-body">
+                        {application.offerLetter && application.offerLetter.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '0.25rem' }}>
+                                    {application.offerLetter.length} file{application.offerLetter.length > 1 ? 's' : ''} uploaded
+                                </div>
+                                {application.offerLetter.map((doc, i) => {
+                                    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '');
+                                    const fileUrl = `${backendUrl}/${doc.path}`;
+                                    const formatSize = (b) => {
+                                        if (!b) return '';
+                                        if (b < 1024) return b + ' B';
+                                        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+                                        return (b / (1024 * 1024)).toFixed(1) + ' MB';
+                                    };
+                                    return (
+                                        <div key={doc._id || i} style={{
+                                            display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                            padding: '0.5rem 0.75rem', background: '#f0f9ff', border: '1px solid #bae6fd',
+                                            borderRadius: '0.375rem', fontSize: '0.82rem'
+                                        }}>
+                                            <FileText size={16} style={{ color: '#0369a1', flexShrink: 0 }} />
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {doc.fileName}
+                                                </div>
+                                                <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                                                    {formatSize(doc.size)}{doc.uploadedAt && ` • Uploaded ${formatDateTime(doc.uploadedAt)}`}
+                                                </div>
+                                            </div>
+                                            <a href={fileUrl} target="_blank" rel="noopener noreferrer"
+                                                style={{
+                                                    display: 'flex', alignItems: 'center', gap: '0.25rem',
+                                                    padding: '0.25rem 0.5rem', background: '#0369a1', color: 'white',
+                                                    borderRadius: '0.25rem', fontSize: '0.72rem', textDecoration: 'none',
+                                                    fontWeight: 500, flexShrink: 0
+                                                }}>
+                                                <Download size={12} /> View
+                                            </a>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <p style={{ color: '#9ca3af', fontSize: '0.82rem' }}>No offer letter uploaded yet</p>
+                        )}
+                    </div>
+                </div>
+
                 {/* Documents */}
                 <div className="ad-section">
                     <div className="ad-section-header"><FileText size={16} /> Uploaded Documents</div>
@@ -787,7 +895,7 @@ const ApplicationDetail = () => {
                 </div>
 
                 {/* Mail History */}
-                {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                {isMultipleUniversityEnabled && user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
                     <div className="ad-section ad-section-full">
                         <div className="ad-section-header"><Mail size={16} /> Mail History</div>
                         <div className="ad-section-body">

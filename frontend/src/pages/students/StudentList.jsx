@@ -688,6 +688,8 @@ const StudentList = () => {
                                         {user?.role === ROLES.AGENT && (
                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
                                         )}
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Visa Letter</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offer Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registered On</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -783,6 +785,7 @@ const StudentList = () => {
                                                     </td>
                                                 </>
                                             )}
+
                                             {isMultipleUniversityEnabled && (
                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                     <div className="flex flex-col items-start gap-1.5">
@@ -827,7 +830,53 @@ const StudentList = () => {
                                                     )}
                                                 </td>
                                             )}
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${student.hasVisaLetter
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                                }`}
+                                                        >
+                                                            {student.hasVisaLetter ? 'Issued' : 'Not Issued'}
+                                                        </span>
+                                                        {student.hasVisaLetter && student.visaLetterPath && (
+                                                            <a
+                                                                href={getFullUrl(student.visaLetterPath)}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                                                                title="View Visa Letter"
+                                                            >
+                                                                <ExternalLink size={13} />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${student.hasOfferLetter
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                                }`}
+                                                        >
+                                                            {student.hasOfferLetter ? 'Issued' : 'Not Issued'}
+                                                        </span>
+                                                        {student.hasOfferLetter && student.offerLetterPath && (
+                                                            <a
+                                                                href={getFullUrl(student.offerLetterPath)}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                                                                title="View Offer Letter"
+                                                            >
+                                                                <ExternalLink size={13} />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     <span
                                                         className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${admissionLetterPath

@@ -119,10 +119,26 @@ class AdmissionLetterController {
             // 7. Send Email if requested
             if (sendInMail) {
                 try {
+                    // Send to student
                     await emailService.sendAdmissionLetterEmail(student, pdfBuffer, hexNo);
+
+                    // Also send to Agent if student is referred/managed by one
+                    const Application = require('../models/Application');
+                    const Agent = require('../models/Agent');
+
+                    const application = await Application.findOne({ studentId: student._id }).sort({ createdAt: -1 });
+                    const agentId = application?.recruitmentAgentId || student.agentId;
+
+                    if (agentId) {
+                        const agent = await Agent.findById(agentId);
+                        if (agent && agent.email) {
+                            await emailService.sendAdmissionLetterToAgent(agent, student, application, pdfBuffer, hexNo);
+                        }
+                    }
+
                     admissionLetter.mailStatus = 'sent';
                 } catch (emailError) {
-                    console.error('Error sending admission letter email:', emailError);
+                    console.error('Error sending admission letter emails:', emailError);
                     admissionLetter.mailStatus = 'failed';
                 }
             }

@@ -132,6 +132,22 @@ export const applicationService = {
     });
     return response.data;
   },
+
+  // Upload Visa Letter
+  uploadVisaLetter: async (id, formData) => {
+    const response = await apiClient.put(`/applications/${id}/visa-letter`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+  },
+
+  // Upload Offer Letter
+  uploadOfferLetter: async (id, formData) => {
+    const response = await apiClient.put(`/applications/${id}/offer-letter`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+  },
 };
 
 export default applicationService;

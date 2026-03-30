@@ -586,7 +586,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                                     ))}
                                 </div>
                                 {selectedDocs.length > 0 && (
-                                    <p style={{ fontSize: '0.72rem', color: '#059669', margin: '0.35rem 0 0' }}>
+                                    <p style={{ fontSize: '0.72rem', color: 'var(--color-primary-600)', margin: '0.35rem 0 0' }}>
                                         ✓ {selectedDocs.length} document(s) will be attached to the email
                                     </p>
                                 )}
@@ -658,9 +658,9 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
     return (
         <div className="sal-modal-overlay" onClick={onClose}>
             <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header" style={{ background: 'linear-gradient(135deg, #059669, #10b981)', color: 'white', border: 'none' }}>
+                <div className="sal-modal-header" style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
                     <FileText size={20} />
-                    <h3>Upload Invoice</h3>
+                    <h3 style={{color:'white'}}>Upload Invoice</h3>
                     <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
                 </div>
                 <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -703,10 +703,10 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                                 {files.map((f, i) => (
                                     <div key={i} style={{
                                         display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                        padding: '0.4rem 0.6rem', background: '#ecfdf5', border: '1px solid #a7f3d0',
+                                        padding: '0.4rem 0.6rem', background: 'var(--color-primary-50)', border: '1px solid var(--color-primary-200)',
                                         borderRadius: '0.375rem', fontSize: '0.8rem'
                                     }}>
-                                        <FileText size={14} style={{ color: '#059669', flexShrink: 0 }} />
+                                        <FileText size={14} style={{ color: 'var(--color-primary-600)', flexShrink: 0 }} />
                                         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
                                         <span style={{ color: '#6b7280', fontSize: '0.72rem', flexShrink: 0 }}>{formatSize(f.size)}</span>
                                         <button onClick={() => removeFile(i)} style={{
@@ -721,9 +721,177 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                 <div className="sal-modal-footer">
                     <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
                     <button onClick={handleSubmit} className="sal-btn-primary"
-                        style={{ background: 'linear-gradient(135deg, #059669, #10b981)' }}
+                        style={{ background: 'var(--color-primary-600)' }}
                         disabled={loading || !paymentDate}>
                         {loading ? 'Saving...' : 'Upload Validation'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Visa Letter Upload Modal                      */
+/* ────────────────────────────────────────────── */
+const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
+    const [files, setFiles] = useState([]);
+
+    useEffect(() => {
+        if (isOpen) { setFiles([]); }
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const handleFileChange = (e) => {
+        const selected = Array.from(e.target.files);
+        if (files.length + selected.length > 5) { alert('Maximum 5 files allowed'); return; }
+        setFiles(prev => [...prev, ...selected]);
+    };
+
+    const removeFile = (index) => setFiles(prev => prev.filter((_, i) => i !== index));
+
+    const handleSubmit = () => {
+        const formData = new FormData();
+        files.forEach(f => formData.append('visaLetter', f));
+        onSave(formData);
+    };
+
+    const formatSize = (bytes) => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    return (
+        <div className="sal-modal-overlay" onClick={onClose}>
+            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
+                <div className="sal-modal-header" style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
+                    <FileText size={20} />
+                    <h3 style={{color:'white'}}>Upload Visa Letter</h3>
+                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                </div>
+                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div className="sal-mail-docs">
+                        <h4><Upload size={16} /> Visa Letter (Photo / PDF)</h4>
+                        <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
+                        <label style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                            padding: '1rem', border: '2px dashed #d1d5db', borderRadius: '0.5rem',
+                            cursor: 'pointer', color: '#6b7280', fontSize: '0.85rem',
+                            transition: 'all 0.15s', background: 'white'
+                        }}>
+                            <Upload size={18} /><span>Click to upload visa letter</span>
+                            <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf" onChange={handleFileChange} style={{ display: 'none' }} />
+                        </label>
+                        {files.length > 0 && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                                {files.map((f, i) => (
+                                    <div key={i} style={{
+                                        display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                        padding: '0.4rem 0.6rem', background: 'var(--color-primary-50)', border: '1px solid var(--color-primary-200)',
+                                        borderRadius: '0.375rem', fontSize: '0.8rem'
+                                    }}>
+                                        <FileText size={14} style={{ color: 'var(--color-primary-600)', flexShrink: 0 }} />
+                                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                                        <span style={{ color: '#6b7280', fontSize: '0.72rem', flexShrink: 0 }}>{formatSize(f.size)}</span>
+                                        <button onClick={() => removeFile(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: '0.15rem' }}><X size={14} /></button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+                <div className="sal-modal-footer">
+                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className="sal-btn-primary"
+                        style={{ background: 'var(--color-primary-600)' }}
+                        disabled={loading || files.length === 0}>
+                        {loading ? 'Uploading...' : 'Upload Visa Letter'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Offer Letter Upload Modal                     */
+/* ────────────────────────────────────────────── */
+const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
+    const [files, setFiles] = useState([]);
+
+    useEffect(() => {
+        if (isOpen) { setFiles([]); }
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const handleFileChange = (e) => {
+        const selected = Array.from(e.target.files);
+        if (files.length + selected.length > 5) { alert('Maximum 5 files allowed'); return; }
+        setFiles(prev => [...prev, ...selected]);
+    };
+
+    const removeFile = (index) => setFiles(prev => prev.filter((_, i) => i !== index));
+
+    const handleSubmit = () => {
+        const formData = new FormData();
+        files.forEach(f => formData.append('offerLetter', f));
+        onSave(formData);
+    };
+
+    const formatSize = (bytes) => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    return (
+        <div className="sal-modal-overlay" onClick={onClose}>
+            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
+                <div className="sal-modal-header" style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
+                    <FileText size={20} />
+                    <h3 style={{color:'white'}}>Upload Offer Letter</h3>
+                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                </div>
+                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div className="sal-mail-docs">
+                        <h4><Upload size={16} /> Offer Letter (Photo / PDF)</h4>
+                        <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
+                        <label style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                            padding: '1rem', border: '2px dashed #d1d5db', borderRadius: '0.5rem',
+                            cursor: 'pointer', color: '#6b7280', fontSize: '0.85rem',
+                            transition: 'all 0.15s', background: 'white'
+                        }}>
+                            <Upload size={18} /><span>Click to upload offer letter</span>
+                            <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf" onChange={handleFileChange} style={{ display: 'none' }} />
+                        </label>
+                        {files.length > 0 && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                                {files.map((f, i) => (
+                                    <div key={i} style={{
+                                        display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                        padding: '0.4rem 0.6rem', background: 'var(--color-primary-50)', border: '1px solid var(--color-primary-200)',
+                                        borderRadius: '0.375rem', fontSize: '0.8rem'
+                                    }}>
+                                        <FileText size={14} style={{ color: 'var(--color-primary-600)', flexShrink: 0 }} />
+                                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                                        <span style={{ color: '#6b7280', fontSize: '0.72rem', flexShrink: 0 }}>{formatSize(f.size)}</span>
+                                        <button onClick={() => removeFile(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: '0.15rem' }}><X size={14} /></button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+                <div className="sal-modal-footer">
+                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className="sal-btn-primary"
+                        style={{ background: 'var(--color-primary-600)' }}
+                        disabled={loading || files.length === 0}>
+                        {loading ? 'Uploading...' : 'Upload Offer Letter'}
                     </button>
                 </div>
             </div>
@@ -739,6 +907,11 @@ const AllApplicationsList = () => {
     const { user } = useSelector((state) => state.auth);
     const canManageCounsellorAssignment = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
     const showAssignedCounsellorColumn = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
+    const isMultipleUniversityEnabled =
+        String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
+            .trim()
+            .toLowerCase() === "true";
+    const showMailColumns = isMultipleUniversityEnabled && user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF;
 
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -867,6 +1040,8 @@ const AllApplicationsList = () => {
     const [stageModal, setStageModal] = useState({ open: false, appId: null, stageRef: null, subStageRef: null });
     const [mailModal, setMailModal] = useState({ open: false, appId: null, app: null, student: null });
     const [payModal, setPayModal] = useState({ open: false, appId: null });
+    const [visaModal, setVisaModal] = useState({ open: false, appId: null });
+    const [offerModal, setOfferModal] = useState({ open: false, appId: null });
 
     // ── Status Update ──
     const handleStatusSave = async (newStatus) => {
@@ -942,6 +1117,32 @@ const AllApplicationsList = () => {
             fetchApplications(pagination.page);
         } catch (err) {
             showError(err.response?.data?.message || 'Failed to record payment');
+        } finally { setActionLoading(false); }
+    };
+
+    // ── Visa Letter ──
+    const handleVisaLetter = async (formData) => {
+        try {
+            setActionLoading(true);
+            await applicationService.uploadVisaLetter(visaModal.appId, formData);
+            success('Visa letter uploaded successfully');
+            setVisaModal({ open: false, appId: null });
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to upload visa letter');
+        } finally { setActionLoading(false); }
+    };
+
+    // ── Offer Letter ──
+    const handleOfferLetter = async (formData) => {
+        try {
+            setActionLoading(true);
+            await applicationService.uploadOfferLetter(offerModal.appId, formData);
+            success('Offer letter uploaded successfully');
+            setOfferModal({ open: false, appId: null });
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to upload offer letter');
         } finally { setActionLoading(false); }
     };
 
@@ -1450,7 +1651,7 @@ const AllApplicationsList = () => {
                                                 />
                                             </th>
                                         )}
-                                        {showAssignedCounsellorColumn && <th className="py-3 px-4 font-semibold">Assigned Counsellor</th>}
+                                        {showAssignedCounsellorColumn && <th className="py-3 px-4 font-semibold">Assigned Lead</th>}
                                         <th className="py-3 px-4 font-semibold min-w-[130px]">App #</th>
                                         <th className="py-3 px-4 font-semibold">Student</th>
                                         <th className="py-3 px-4 font-semibold">Program</th>
@@ -1458,8 +1659,10 @@ const AllApplicationsList = () => {
                                         <th className="py-3 px-4 font-semibold min-w-52">Stage</th>
                                         <th className="py-3 px-4 font-semibold">Payment Date</th>
                                         <th className="py-3 px-4 font-semibold text-center">Invoice</th>
-                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Send Mail</th>}
-                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th className="py-3 px-4 font-semibold text-center">Sent</th>}
+                                        <th className="py-3 px-4 font-semibold text-center" style={{ color: '#7c3aed' }}>Visa Letter</th>
+                                        <th className="py-3 px-4 font-semibold text-center" style={{ color: '#0369a1' }}>Offer Letter</th>
+                                        {showMailColumns && <th className="py-3 px-4 font-semibold text-center">Send Mail</th>}
+                                        {showMailColumns && <th className="py-3 px-4 font-semibold text-center">Sent</th>}
                                         <th className="py-3 px-4 font-semibold text-center">Action</th>
                                     </tr>
                                 </thead>
@@ -1572,9 +1775,9 @@ const AllApplicationsList = () => {
                                                         <span className="sal-badge sal-badge-emerald" style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
                                                     )}
                                                     <button className="sal-mail-btn" style={{
-                                                        background: app.paymentStatus === 'cancelled' ? '#f3f4f6' : '#ecfdf5',
-                                                        color: app.paymentStatus === 'cancelled' ? '#9ca3af' : '#059669',
-                                                        borderColor: app.paymentStatus === 'cancelled' ? '#e5e7eb' : '#a7f3d0',
+                                                        background: app.paymentStatus === 'cancelled' ? '#f3f4f6' : 'var(--color-primary-50)',
+                                                        color: app.paymentStatus === 'cancelled' ? '#9ca3af' : 'var(--color-primary-600)',
+                                                        borderColor: app.paymentStatus === 'cancelled' ? '#e5e7eb' : 'var(--color-primary-200)',
                                                         cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer'
                                                     }}
                                                         onClick={() => setPayModal({ open: true, appId: app._id })}
@@ -1585,7 +1788,71 @@ const AllApplicationsList = () => {
                                                     </button>
                                                 </div>
                                             </td>
-                                            {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                            {/* Visa Letter */}
+                                            <td className="py-3 px-4 text-center">
+                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                                    <button className="sal-mail-btn" style={{
+                                                        background: '#faf5ff', color: '#7c3aed',
+                                                        borderColor: '#c4b5fd', cursor: 'pointer'
+                                                    }}
+                                                        onClick={() => setVisaModal({ open: true, appId: app._id })}
+                                                    >
+                                                        {app.visaLetter?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
+                                                        {app.visaLetter?.length > 0 ? 'Uploaded' : 'Upload'}
+                                                    </button>
+                                                ) : (
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'center' }}>
+                                                        {app.visaLetter?.length > 0 ? (
+                                                            <>
+                                                                <span className="text-emerald-600 font-bold text-xs uppercase">Issued</span>
+                                                                <a 
+                                                                    href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.visaLetter[0].path}`}
+                                                                    target="_blank" 
+                                                                    rel="noopener noreferrer"
+                                                                    className="text-[10px] text-primary-600 hover:underline flex items-center gap-1"
+                                                                >
+                                                                    <Download size={10} /> Download
+                                                                </a>
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-gray-400 font-medium text-xs">Not Issued</span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            {/* Offer Letter */}
+                                            <td className="py-3 px-4 text-center">
+                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                                    <button className="sal-mail-btn" style={{
+                                                        background: '#f0f9ff', color: '#0369a1',
+                                                        borderColor: '#7dd3fc', cursor: 'pointer'
+                                                    }}
+                                                        onClick={() => setOfferModal({ open: true, appId: app._id })}
+                                                    >
+                                                        {app.offerLetter?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
+                                                        {app.offerLetter?.length > 0 ? 'Uploaded' : 'Upload'}
+                                                    </button>
+                                                ) : (
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'center' }}>
+                                                        {app.offerLetter?.length > 0 ? (
+                                                            <>
+                                                                <span className="text-emerald-600 font-bold text-xs uppercase">Issued</span>
+                                                                <a 
+                                                                    href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.offerLetter[0].path}`}
+                                                                    target="_blank" 
+                                                                    rel="noopener noreferrer"
+                                                                    className="text-[10px] text-primary-600 hover:underline flex items-center gap-1"
+                                                                >
+                                                                    <Download size={10} /> Download
+                                                                </a>
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-gray-400 font-medium text-xs">Not Issued</span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            {showMailColumns && (
                                                 <>
                                                     <td className="py-3 px-4 text-center">
                                                         <button className="sal-mail-btn"
@@ -1760,6 +2027,14 @@ const AllApplicationsList = () => {
             <PaymentModal isOpen={payModal.open}
                 onClose={() => setPayModal({ open: false, appId: null })}
                 onSave={handlePayment} loading={actionLoading} />
+
+            <VisaLetterModal isOpen={visaModal.open}
+                onClose={() => setVisaModal({ open: false, appId: null })}
+                onSave={handleVisaLetter} loading={actionLoading} />
+
+            <OfferLetterModal isOpen={offerModal.open}
+                onClose={() => setOfferModal({ open: false, appId: null })}
+                onSave={handleOfferLetter} loading={actionLoading} />
 
             <SendMailModal isOpen={mailModal.open}
                 onClose={() => setMailModal({ open: false, appId: null, app: null, student: null })}

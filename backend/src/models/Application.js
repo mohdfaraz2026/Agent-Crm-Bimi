@@ -159,6 +159,24 @@ const applicationSchema = new mongoose.Schema({
     default: Date.now
   },
 
+  // Visa Letter Upload
+  visaLetter: [{
+    fileName: String,
+    path: String,
+    mimeType: String,
+    size: Number,
+    uploadedAt: { type: Date, default: Date.now }
+  }],
+
+  // Offer Letter Upload
+  offerLetter: [{
+    fileName: String,
+    path: String,
+    mimeType: String,
+    size: Number,
+    uploadedAt: { type: Date, default: Date.now }
+  }],
+
   // Transmission
   isSent: {
     type: Boolean,

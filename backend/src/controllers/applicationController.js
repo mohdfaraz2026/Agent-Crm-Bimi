@@ -1485,9 +1485,10 @@ class ApplicationController {
           fs.mkdirSync(paymentDir, { recursive: true });
         }
 
+        let fileCount = 1;
         for (const file of req.files) {
           const ext = path.extname(file.originalname);
-          const safeName = `payment_${Date.now()}${ext}`;
+          const safeName = req.files.length > 1 ? `invoice_${fileCount++}${ext}` : `invoice${ext}`;
           const targetPath = path.join(paymentDir, safeName);
 
           // Move from temp to payment folder
@@ -1666,6 +1667,176 @@ class ApplicationController {
     } catch (error) {
       logger.error('Update Payment Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to update payment', error);
+    }
+  }
+
+  /**
+   * Upload Visa Letter
+   * PUT /api/applications/:id/visa-letter
+   */
+  static async uploadVisaLetter(req, res) {
+    return ApplicationController._uploadLetterDocument(req, res, 'visaLetter', 'visa-letters', 'Visa Letter');
+  }
+
+  /**
+   * Upload Offer Letter
+   * PUT /api/applications/:id/offer-letter
+   */
+  static async uploadOfferLetter(req, res) {
+    return ApplicationController._uploadLetterDocument(req, res, 'offerLetter', 'offer-letters', 'Offer Letter');
+  }
+
+  /**
+   * Shared helper for visa/offer letter uploads
+   */
+  static async _uploadLetterDocument(req, res, fieldName, folderName, displayName) {
+    try {
+      const { id } = req.params;
+      const { notes } = req.body;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid application ID');
+      }
+
+      const application = await Application.findById(id)
+        .populate('studentId', 'firstName lastName email phone referredBy')
+        .populate('recruitmentAgentId', 'firstName lastName email');
+
+      if (!application) {
+        return ResponseHandler.notFound(res, 'Application not found');
+      }
+
+      // Move uploaded files from temp to final folder
+      const uploadedFiles = [];
+      if (req.files && req.files.length > 0) {
+        const destDir = path.join(process.cwd(), 'uploads', folderName, application.applicationNo);
+        if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+
+        let fileCount = 1;
+        for (const file of req.files) {
+          const ext = path.extname(file.originalname);
+          // Rename based on user request (visa_letter, offer_letter)
+          const prefix = fieldName === 'visaLetter' ? 'visa_letter' : (fieldName === 'offerLetter' ? 'offer_letter' : fieldName);
+          const safeName = req.files.length > 1 ? `${prefix}_${fileCount++}${ext}` : `${prefix}${ext}`;
+          const targetPath = path.join(destDir, safeName);
+
+          try { fs.renameSync(file.path, targetPath); }
+          catch (e) { fs.copyFileSync(file.path, targetPath); fs.unlinkSync(file.path); }
+
+          const relativePath = path.join('uploads', folderName, application.applicationNo, safeName);
+          const fileEntry = {
+            fileName: safeName,
+            path: relativePath,
+            mimeType: file.mimetype,
+            size: file.size,
+            uploadedAt: new Date()
+          };
+
+          application[fieldName].push(fileEntry);
+          uploadedFiles.push({
+            filename: file.originalname || safeName,
+            path: targetPath,
+            contentType: file.mimetype
+          });
+        }
+      }
+
+      // Record in status history
+      const userName = req.user?.firstName
+        ? `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim()
+        : 'System';
+
+      application.statusHistory.push({
+        actionType: 'status',
+        oldValue: application.paymentStatus,
+        newValue: application.paymentStatus,
+        oldStatus: application.paymentStatus,
+        newStatus: application.paymentStatus,
+        changedBy: req.userId,
+        changedByName: userName,
+        notes: notes || `${displayName} uploaded`,
+        changedAt: new Date()
+      });
+
+      await application.save();
+
+      // Send notification emails to student and agent
+      try {
+        const student = application.studentId;
+        const agent = application.recruitmentAgentId;
+        const studentName = student ? `${student.firstName || ''} ${student.lastName || ''}`.trim() : (application.studentName || 'Student');
+        
+        const emailPromises = [];
+        const sentEmailSet = new Set();
+
+        // Determine which email service method to use
+        const sendEmailMethod = fieldName === 'visaLetter' ? 'sendVisaLetterEmail' : 'sendOfferLetterEmail';
+        const mapReferrerRoleToLoginRole = (roleLabel = '') => {
+          const normalized = String(roleLabel || '').trim().toUpperCase();
+          if (normalized === 'SUPER ADMIN') return 'SUPER_ADMIN';
+          if (normalized === 'ADMIN') return 'ADMIN';
+          if (normalized === 'COUNSELLOR') return 'COUNSELLOR';
+          if (normalized === 'AGENT') return 'AGENT';
+          if (normalized === 'AGENT STAFF') return 'AGENT';
+          return '';
+        };
+
+        const queueRecipientEmail = (email, recipientLabel, recipientRole = '') => {
+          const normalizedEmail = String(email || '').trim().toLowerCase();
+          if (!normalizedEmail || sentEmailSet.has(normalizedEmail)) return;
+          sentEmailSet.add(normalizedEmail);
+          emailPromises.push(
+            emailService[sendEmailMethod](email, recipientLabel, studentName, application, uploadedFiles, { recipientRole })
+              .catch(err => logger.error(`Failed to send ${displayName} email`, {
+                recipient: email,
+                role: recipientLabel,
+                error: err.message
+              }))
+          );
+        };
+
+        // Send to student
+        if (student?.email) {
+          const studentRecipient = student.firstName || 'Student';
+          queueRecipientEmail(student.email, studentRecipient, 'STUDENT');
+        }
+
+        // Send to recruitment agent
+        if (agent?.email) {
+          const agentRecipient = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Agent';
+          queueRecipientEmail(agent.email, agentRecipient, 'AGENT');
+        }
+
+        // Send to role user whose uniqueId/ObjectId was used while registering student (Agent/Counsellor/Admin/etc)
+        if (student?.referredBy) {
+          try {
+            const referrerMap = await StudentController.resolveReferrerNames([student.referredBy]);
+            const referrer = referrerMap[student.referredBy?.toString()] || referrerMap[student.referredBy];
+
+            if (referrer?.email && referrer.email !== 'N/A') {
+              const referrerRecipient = referrer.name || referrer.role || 'Referrer';
+              const referrerRole = mapReferrerRoleToLoginRole(referrer.role);
+              queueRecipientEmail(referrer.email, referrerRecipient, referrerRole);
+            }
+          } catch (referrerError) {
+            logger.error(`${displayName} — referrer resolve failed`, {
+              applicationId: application._id,
+              referredBy: student.referredBy,
+              error: referrerError.message
+            });
+          }
+        }
+
+        await Promise.allSettled(emailPromises);
+      } catch (emailErr) {
+        logger.error(`${displayName} — email dispatch failed`, { applicationId: application._id, error: emailErr.message });
+      }
+
+      logger.info(`${displayName} uploaded`, { applicationNo: application.applicationNo, count: uploadedFiles.length });
+      return ResponseHandler.success(res, `${displayName} uploaded successfully`, application);
+    } catch (error) {
+      logger.error(`Upload ${displayName} Error`, { error: error.message });
+      return ResponseHandler.serverError(res, `Failed to upload ${displayName}`, error);
     }
   }
 
