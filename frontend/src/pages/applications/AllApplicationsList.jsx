@@ -736,9 +736,13 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
 /* ────────────────────────────────────────────── */
 const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     const [files, setFiles] = useState([]);
+    const [sendToStudent, setSendToStudent] = useState(true);
 
     useEffect(() => {
-        if (isOpen) { setFiles([]); }
+        if (isOpen) {
+            setFiles([]);
+            setSendToStudent(true);
+        }
     }, [isOpen]);
 
     if (!isOpen) return null;
@@ -754,6 +758,7 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     const handleSubmit = () => {
         const formData = new FormData();
         files.forEach(f => formData.append('visaLetter', f));
+        formData.append('sendToStudent', String(sendToStudent));
         onSave(formData);
     };
 
@@ -800,6 +805,24 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
                                 ))}
                             </div>
                         )}
+
+                        <label style={{
+                            marginTop: '0.75rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            fontSize: '0.82rem',
+                            color: '#374151',
+                            fontWeight: 500,
+                            cursor: 'pointer'
+                        }}>
+                            <input
+                                type="checkbox"
+                                checked={sendToStudent}
+                                onChange={(e) => setSendToStudent(e.target.checked)}
+                            />
+                            Send to student
+                        </label>
                     </div>
                 </div>
                 <div className="sal-modal-footer">
@@ -820,9 +843,13 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
 /* ────────────────────────────────────────────── */
 const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     const [files, setFiles] = useState([]);
+    const [sendToStudent, setSendToStudent] = useState(true);
 
     useEffect(() => {
-        if (isOpen) { setFiles([]); }
+        if (isOpen) {
+            setFiles([]);
+            setSendToStudent(true);
+        }
     }, [isOpen]);
 
     if (!isOpen) return null;
@@ -838,6 +865,7 @@ const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     const handleSubmit = () => {
         const formData = new FormData();
         files.forEach(f => formData.append('offerLetter', f));
+        formData.append('sendToStudent', String(sendToStudent));
         onSave(formData);
     };
 
@@ -884,6 +912,24 @@ const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
                                 ))}
                             </div>
                         )}
+
+                        <label style={{
+                            marginTop: '0.75rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            fontSize: '0.82rem',
+                            color: '#374151',
+                            fontWeight: 500,
+                            cursor: 'pointer'
+                        }}>
+                            <input
+                                type="checkbox"
+                                checked={sendToStudent}
+                                onChange={(e) => setSendToStudent(e.target.checked)}
+                            />
+                            Send to student
+                        </label>
                     </div>
                 </div>
                 <div className="sal-modal-footer">

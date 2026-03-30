@@ -52,13 +52,38 @@ router.post(
   authMiddleware,
   roleMiddleware(roles.ALL_ADMINS),
   [
-    body('firstName').trim().notEmpty().withMessage('First Name is required'),
-    body('lastName').trim().notEmpty().withMessage('Last Name is required'),
+    body('fullName')
+      .optional()
+      .trim(),
+    body('firstName')
+      .optional()
+      .trim(),
+    body('lastName')
+      .optional()
+      .trim(),
+    body()
+      .custom((value, { req }) => {
+        const fullName = String(req.body?.fullName || '').trim();
+        const firstName = String(req.body?.firstName || '').trim();
+        const lastName = String(req.body?.lastName || '').trim();
+
+        if (!fullName && (!firstName || !lastName)) {
+          throw new Error('Either fullName or both firstName and lastName are required');
+        }
+        return true;
+      }),
     body('email').isEmail().withMessage('Valid email is required'),
     body('phone').trim().notEmpty().withMessage('Phone is required'),
-    body('password').trim().notEmpty().withMessage('Password is required'),
+    body('password').optional().trim(),
     body('designation').optional().trim(),
-    body('companyName').trim().notEmpty().withMessage('Company name is required'),
+    body()
+      .custom((value, { req }) => {
+        const companyName = String(req.body?.companyName || req.body?.company_name || '').trim();
+        if (!companyName) {
+          throw new Error('Company name is required');
+        }
+        return true;
+      }),
   ],
   validateRequest,
   CounsellorController.createCounsellor

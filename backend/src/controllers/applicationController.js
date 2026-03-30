@@ -1692,7 +1692,10 @@ class ApplicationController {
   static async _uploadLetterDocument(req, res, fieldName, folderName, displayName) {
     try {
       const { id } = req.params;
-      const { notes } = req.body;
+      const { notes, sendToStudent } = req.body;
+      const shouldSendToStudent = typeof sendToStudent === 'undefined'
+        ? true
+        : ['true', '1', 'yes', 'on'].includes(String(sendToStudent).trim().toLowerCase());
 
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return ResponseHandler.badRequest(res, 'Invalid application ID');
@@ -1795,8 +1798,8 @@ class ApplicationController {
           );
         };
 
-        // Send to student
-        if (student?.email) {
+        // Send to student only when explicitly enabled from upload form
+        if (shouldSendToStudent && student?.email) {
           const studentRecipient = student.firstName || 'Student';
           queueRecipientEmail(student.email, studentRecipient, 'STUDENT');
         }
