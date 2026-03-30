@@ -1237,27 +1237,27 @@ class AgentController {
         allowBlank: true,
         formulae,
         showInputMessage: true,
-        promptTitle: 'Choose from dropdown',
-        prompt: 'Start typing, then press Alt+Down (or click arrow) to pick a suggested value.',
+        promptTitle: 'Dropdown + Custom',
+        prompt: 'You can choose from dropdown or type a custom value.',
         showErrorMessage: true,
-        errorStyle: 'stop',
-        errorTitle: 'Invalid value',
+        errorStyle: 'warning',
+        errorTitle: 'Keep custom value?',
         error: errorMessage
       });
 
       for (let i = 2; i <= 500; i++) {
          worksheet.getCell(i, sourceCol).dataValidation = buildListValidation(
            [`DropdownData!$E$1:$E$${sourceLen}`],
-           'Please select a source from the dropdown list.'
+           'Custom source allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          // Country & Phone dropdowns
          worksheet.getCell(i, countryCol).dataValidation = buildListValidation(
            [`DropdownData!$B$1:$B$${cLen}`],
-           'Please select a country from the dropdown list.'
+           'Custom country allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, countryCode1Col).dataValidation = buildListValidation(
            [`DropdownData!$C$1:$C$${pLen}`],
-           'Please select a country code from the dropdown list.'
+           'Custom country code allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          
          // State is dependent. We use a formula that returns the state list if India, or a single empty cell D1 otherwise.
@@ -1275,36 +1275,36 @@ class AgentController {
 
          worksheet.getCell(i, experienceCol).dataValidation = buildListValidation(
            ['"1-2 years,3-5 years,6-10 years,11-15 years,15+ years"'],
-           'Please select Years of Experience from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, companyTypeCol).dataValidation = buildListValidation(
            ['"Private Limited,Public Limited,Partnership,Proprietorship,LLP,NGO / Trust"'],
-           'Please select Company Type from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          
          worksheet.getCell(i, studentBaseCol).dataValidation = buildListValidation(
            ['"1-50 students,51-100 students,101-250 students,251-500 students,500+ students"'],
-           'Please select Student Base from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, teamSizeCol).dataValidation = buildListValidation(
            ['"1-5 members,6-10 members,11-25 members,26-50 members,50+ members"'],
-           'Please select Team Size from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, annualRevenueCol).dataValidation = buildListValidation(
            ['"Under 10 Lakhs,10-25 Lakhs,25-50 Lakhs,50 Lakhs - 1 Crore,1-5 Crores,5+ Crores"'],
-           'Please select Annual Revenue from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, partnershipTypeCol).dataValidation = buildListValidation(
            ['"Authorized Representative,Regional Partner,Referral Partner,Franchise Partner"'],
-           'Please select Partnership Type from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, studentsTargetCol).dataValidation = buildListValidation(
            ['"10-25 students,26-50 students,51-100 students,100+ students"'],
-           'Please select Students Target/Year from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
          worksheet.getCell(i, marketingBudgetCol).dataValidation = buildListValidation(
            ['"Under 1 Lakh,1-5 Lakhs,5-10 Lakhs,10+ Lakhs"'],
-           'Please select Annual Marketing Budget from dropdown.'
+           'Custom value allowed. Click Yes to keep it, or No to select from dropdown.'
          );
       }
 
