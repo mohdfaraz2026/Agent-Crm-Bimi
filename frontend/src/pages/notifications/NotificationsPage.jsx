@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiBell, FiEye } from 'react-icons/fi';
+import { FiBell, FiCalendar, FiEye, FiFilter } from 'react-icons/fi';
 import notificationService from '../../services/notificationService';
 import PageHeader from '../../components/layout/PageHeader';
 
@@ -120,11 +120,15 @@ const NotificationsPage = () => {
 
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
+  const hasActiveFilters = Boolean(filters.fromDate || filters.toDate);
+  const unreadOnPage = notifications.filter((item) => !item?.isRead).length;
 
-  const pageTitle = useMemo(() => {
-    if (filters.fromDate || filters.toDate) return 'Notifications';
-    return 'Notifications (Last 30 Days)';
-  }, [filters.fromDate, filters.toDate]);
+  const pageTitle = useMemo(() => 'Notifications', []);
+  const pageSubtitle = useMemo(() => (
+    hasActiveFilters
+      ? `Showing filtered results • Total: ${totalItems}`
+      : `Last 30 days activity • Total: ${totalItems}`
+  ), [hasActiveFilters, totalItems]);
 
   return (
     <div className="p-4 md:p-6 lg:p-8">
@@ -133,42 +137,69 @@ const NotificationsPage = () => {
           { label: 'Dashboard', link: '/dashboard' },
           { label: 'Notifications' }
         ]}
-        title={pageTitle}
-        subtitle={`Total: ${totalItems}`}
       />
 
-      <div className="bg-white border border-gray-100 rounded-2xl p-4 md:p-6 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 w-full md:w-auto">
-            <input
-              type="date"
-              value={filters.fromDate}
-              onChange={(e) => onFilterChange('fromDate', e.target.value)}
-              className="h-10 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:ring-2 focus:ring-primary-500/20"
-            />
-            <input
-              type="date"
-              value={filters.toDate}
-              onChange={(e) => onFilterChange('toDate', e.target.value)}
-              className="h-10 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:ring-2 focus:ring-primary-500/20"
-            />
-            <button
-              type="button"
-              onClick={applyFilter}
-              className="h-10 px-4 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
-            >
-              Apply
-            </button>
-            <button
-              type="button"
-              onClick={resetFilter}
-              className="h-10 px-4 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors"
-            >
-              Reset
-            </button>
+      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-4 md:px-6 py-4 border-b border-gray-100 bg-gray-50/60">
+          <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
+            <div className="flex items-center gap-3 text-sm font-semibold text-gray-700">
+              <FiFilter className="text-primary-600" size={16} />
+              <span>Filter Notifications</span>
+              {hasActiveFilters && (
+                <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
+                  Active
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 w-full xl:w-auto">
+              <label className="relative">
+                <span className="sr-only">From date</span>
+                <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                <input
+                  type="date"
+                  value={filters.fromDate}
+                  onChange={(e) => onFilterChange('fromDate', e.target.value)}
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary-500/20"
+                />
+              </label>
+
+              <label className="relative">
+                <span className="sr-only">To date</span>
+                <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                <input
+                  type="date"
+                  value={filters.toDate}
+                  onChange={(e) => onFilterChange('toDate', e.target.value)}
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary-500/20"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={applyFilter}
+                className="h-10 px-4 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
+              >
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={resetFilter}
+                className="h-10 px-4 rounded-xl border border-gray-200 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors"
+              >
+                Reset
+              </button>
+            </div>
           </div>
         </div>
 
+        <div className="px-4 md:px-6 py-3 border-b border-gray-100 flex flex-wrap items-center gap-2 text-xs">
+          <span className="px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 font-semibold">Page: {page}/{totalPages}</span>
+          <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">On this page: {notifications.length}</span>
+          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-semibold">Unread: {unreadOnPage}</span>
+        </div>
+
+        <div className="p-4 md:p-6">
         {loading ? (
           <div className="py-14 text-center text-sm text-gray-500">Loading notifications...</div>
         ) : notifications.length === 0 ? (
@@ -179,14 +210,19 @@ const NotificationsPage = () => {
             <p className="text-sm text-gray-500 font-medium">No notifications found</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {notifications.map((notification) => (
               <div
                 key={notification._id}
-                className={`border rounded-xl p-3 md:p-4 flex items-start justify-between gap-3 ${notification.isRead ? 'border-gray-200 bg-white' : 'border-blue-100 bg-blue-50/60'}`}
+                className={`border rounded-xl p-3 md:p-4 flex items-start justify-between gap-3 transition-colors ${notification.isRead ? 'border-gray-200 bg-white hover:bg-gray-50/70' : 'border-blue-200 bg-blue-50/60 hover:bg-blue-50'}`}
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">{notification.title}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                    {notification.title}
+                    {!notification.isRead && (
+                      <span className="inline-flex h-2 w-2 rounded-full bg-blue-500" />
+                    )}
+                  </p>
                   <p className="text-sm text-gray-600 mt-0.5">{notification.message}</p>
                   <p className="text-xs text-gray-400 mt-2">{formatDateTime(notification.createdAt)}</p>
                 </div>
@@ -204,24 +240,27 @@ const NotificationsPage = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100">
-          <button
-            type="button"
-            disabled={!hasPrev || loading}
-            onClick={() => fetchNotificationHistory({ nextPage: page - 1, fromDate: filters.fromDate, toDate: filters.toDate })}
-            className="h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Previous
-          </button>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-5 pt-4 border-t border-gray-100">
           <p className="text-sm text-gray-500">Page {page} of {totalPages}</p>
-          <button
-            type="button"
-            disabled={!hasNext || loading}
-            onClick={() => fetchNotificationHistory({ nextPage: page + 1, fromDate: filters.fromDate, toDate: filters.toDate })}
-            className="h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Next
-          </button>
+          <div className="flex items-center gap-2 sm:justify-end">
+            <button
+              type="button"
+              disabled={!hasPrev || loading}
+              onClick={() => fetchNotificationHistory({ nextPage: page - 1, fromDate: filters.fromDate, toDate: filters.toDate })}
+              className="h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={!hasNext || loading}
+              onClick={() => fetchNotificationHistory({ nextPage: page + 1, fromDate: filters.fromDate, toDate: filters.toDate })}
+              className="h-9 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+          </div>
+        </div>
         </div>
       </div>
     </div>
