@@ -736,12 +736,12 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
 /* ────────────────────────────────────────────── */
 const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     const [files, setFiles] = useState([]);
-    const [sendToStudent, setSendToStudent] = useState(true);
+    const [sendToStudent, setSendToStudent] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
             setFiles([]);
-            setSendToStudent(true);
+            setSendToStudent(false);
         }
     }, [isOpen]);
 
@@ -806,24 +806,25 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
                             </div>
                         )}
 
-                        <label style={{
-                            marginTop: '0.75rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.45rem',
-                            fontSize: '0.82rem',
-                            color: '#374151',
-                            fontWeight: 500,
-                            cursor: 'pointer'
-                        }}>
-                            <input
-                                type="checkbox"
-                                checked={sendToStudent}
-                                onChange={(e) => setSendToStudent(e.target.checked)}
-                            />
-                            Send to student
-                        </label>
                     </div>
+                    <label style={{
+                        marginTop: '0.5rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.7rem',
+                        fontSize: '0.95rem',
+                        color: '#1f2937',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                    }}>
+                        <input
+                            type="checkbox"
+                            checked={sendToStudent}
+                            onChange={(e) => setSendToStudent(e.target.checked)}
+                            style={{ width: '20px', height: '20px', cursor: 'pointer' }}
+                        />
+                        Send to student
+                    </label>
                 </div>
                 <div className="sal-modal-footer">
                     <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
@@ -843,12 +844,12 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
 /* ────────────────────────────────────────────── */
 const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     const [files, setFiles] = useState([]);
-    const [sendToStudent, setSendToStudent] = useState(true);
+    const [sendToStudent, setSendToStudent] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
             setFiles([]);
-            setSendToStudent(true);
+            setSendToStudent(false);
         }
     }, [isOpen]);
 
@@ -913,24 +914,25 @@ const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
                             </div>
                         )}
 
-                        <label style={{
-                            marginTop: '0.75rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.45rem',
-                            fontSize: '0.82rem',
-                            color: '#374151',
-                            fontWeight: 500,
-                            cursor: 'pointer'
-                        }}>
-                            <input
-                                type="checkbox"
-                                checked={sendToStudent}
-                                onChange={(e) => setSendToStudent(e.target.checked)}
-                            />
-                            Send to student
-                        </label>
                     </div>
+                    <label style={{
+                        marginTop: '0.5rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.7rem',
+                        fontSize: '0.95rem',
+                        color: '#1f2937',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                    }}>
+                        <input
+                            type="checkbox"
+                            checked={sendToStudent}
+                            onChange={(e) => setSendToStudent(e.target.checked)}
+                            style={{ width: '20px', height: '20px', cursor: 'pointer' }}
+                        />
+                        Send to student
+                    </label>
                 </div>
                 <div className="sal-modal-footer">
                     <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>

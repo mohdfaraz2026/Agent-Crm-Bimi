@@ -1148,7 +1148,7 @@ class EmailService {
   async sendOfferLetterEmail(recipientEmail, recipientName, studentName, application, attachments = [], options = {}) {
     const { platformName, logo } = await this.getPlatformSettings();
     const themeColor = '#1e3a8a';
-    const subject = `Official Offer Letter Issued - ${studentName} (${application.applicationNo}) | ${platformName}`;
+    const subject = `Offer Letter - ${studentName} (${application.applicationNo}) | ${platformName}`;
     const portalUrl = `${process.env.FRONTEND_URL}/applications/${application._id}`;
     const role = String(options?.recipientRole || '').trim().toUpperCase();
     const allowedRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'AGENT', 'COUNSELLOR', 'STUDENT']);
@@ -1159,7 +1159,7 @@ class EmailService {
       <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${recipientName}</strong>,</p>
 
       <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
-        This is to inform you that the <strong>Official Offer Letter</strong> has been issued and uploaded for the application of <strong>${studentName}</strong>.
+        This is to inform you that the <strong>Offer Letter</strong> has been issued and uploaded for the application of <strong>${studentName}</strong>.
       </p>
 
       <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:12px; margin:30px 0;">
@@ -1215,7 +1215,7 @@ class EmailService {
       </p>
     `;
 
-    const html = this.getEmailLayout(content, platformName, 'Offer Letter Issued', logo, themeColor);
+    const html = this.getEmailLayout(content, platformName, 'Offer Letter', logo, themeColor);
     return this.sendEmail(recipientEmail, subject, html, attachments);
   }
 
@@ -1225,7 +1225,7 @@ class EmailService {
   async sendVisaLetterEmail(recipientEmail, recipientName, studentName, application, attachments = [], options = {}) {
     const { platformName, logo } = await this.getPlatformSettings();
     const themeColor = '#1e3a8a';
-    const subject = `Official Visa Support Letter Issued - ${studentName} (${application.applicationNo}) | ${platformName}`;
+    const subject = `Visa Letter - ${studentName} (${application.applicationNo}) | ${platformName}`;
     const portalUrl = `${process.env.FRONTEND_URL}/applications/${application._id}`;
     const role = String(options?.recipientRole || '').trim().toUpperCase();
     const allowedRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'AGENT', 'COUNSELLOR', 'STUDENT']);
@@ -1236,7 +1236,7 @@ class EmailService {
       <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${recipientName}</strong>,</p>
 
       <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
-        This is to inform you that the <strong>Official Visa Support Letter</strong> has been issued and uploaded for <strong>${studentName}</strong>.
+        This is to inform you that the <strong>Visa Letter</strong> has been issued and uploaded for <strong>${studentName}</strong>.
       </p>
 
       <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:12px; margin:30px 0;">
@@ -1288,7 +1288,7 @@ class EmailService {
       </p>
     `;
 
-    const html = this.getEmailLayout(content, platformName, 'Visa Support Letter Issued', logo, themeColor);
+    const html = this.getEmailLayout(content, platformName, 'Visa Letter', logo, themeColor);
     return this.sendEmail(recipientEmail, subject, html, attachments);
   }
 
