@@ -19,6 +19,7 @@ import {
 import { Lock, Unlock } from 'lucide-react';
 
 const DEFAULT_FILTERS = { search: '', source: '', country: '', state: '', city: '', alphabet: '' };
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AdminEmailSender = () => {
     const toast = useToast();
@@ -198,6 +199,43 @@ const AdminEmailSender = () => {
         }
     };
 
+    const parseEmailTokens = (raw = '') =>
+        raw
+            .split(/[\s,;]+/)
+            .map(email => email.trim().toLowerCase())
+            .filter(Boolean);
+
+    const splitValidInvalidEmails = (emails = []) => {
+        const valid = [];
+        const invalid = [];
+
+        emails.forEach(email => {
+            if (EMAIL_REGEX.test(email)) valid.push(email);
+            else invalid.push(email);
+        });
+
+        return { valid, invalid };
+    };
+
+    const addUniqueCustomEmails = (emailsToAdd = []) => {
+        const unique = Array.from(new Set(emailsToAdd));
+        if (unique.length === 0) return 0;
+
+        let addedCount = 0;
+        setCustomEmails(prev => {
+            const merged = new Set(prev);
+            unique.forEach(email => {
+                if (!merged.has(email)) {
+                    merged.add(email);
+                    addedCount += 1;
+                }
+            });
+            return Array.from(merged);
+        });
+
+        return addedCount;
+    };
+
     const handleAddCustomEmails = () => {
         const raw = customEmailInput.trim().toLowerCase();
         if (!raw) {
@@ -205,33 +243,52 @@ const AdminEmailSender = () => {
             return;
         }
 
-        const parsed = raw
-            .split(/[\s,;]+/)
-            .map(email => email.trim())
-            .filter(Boolean);
+        const parsed = parseEmailTokens(raw);
+        const { valid, invalid } = splitValidInvalidEmails(parsed);
 
-        const validEmails = [];
-        const invalidEmails = [];
-        parsed.forEach(email => {
-            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) validEmails.push(email);
-            else invalidEmails.push(email);
-        });
-
-        if (invalidEmails.length > 0) {
-            toast.error(`Invalid email(s): ${invalidEmails.slice(0, 3).join(', ')}${invalidEmails.length > 3 ? '...' : ''}`);
+        if (invalid.length > 0) {
+            toast.error(`Invalid email(s): ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? '...' : ''}`);
         }
 
-        if (validEmails.length === 0) {
+        const addedCount = addUniqueCustomEmails(valid);
+        if (addedCount > 0) {
+            toast.success(`${addedCount} custom recipient(s) added.`);
+        }
+
+        setCustomEmailInput('');
+    };
+
+    const handleCustomEmailInputChange = (e) => {
+        const value = e.target.value;
+
+        if (!value.includes(',')) {
+            setCustomEmailInput(value);
             return;
         }
 
-        setCustomEmails(prev => Array.from(new Set([...prev, ...validEmails])));
-        setCustomEmailInput('');
-        toast.success(`${validEmails.length} custom recipient(s) added.`);
+        const segments = value.split(',');
+        const completed = segments.slice(0, -1);
+        const trailingSegment = segments[segments.length - 1] || '';
+
+        const completedTokens = parseEmailTokens(completed.join(' '));
+        const { valid, invalid } = splitValidInvalidEmails(completedTokens);
+        addUniqueCustomEmails(valid);
+
+        const nextInput = [...invalid, trailingSegment.trimStart()].filter(Boolean).join(', ');
+        setCustomEmailInput(nextInput);
     };
 
     const removeCustomEmail = (email) => {
         setCustomEmails(prev => prev.filter(item => item !== email));
+    };
+
+    const editCustomEmail = (email) => {
+        setCustomEmails(prev => prev.filter(item => item !== email));
+        setCustomEmailInput(prev => {
+            const trimmed = prev.trim();
+            if (!trimmed) return email;
+            return `${trimmed}${trimmed.endsWith(',') ? ' ' : ', '}${email}`;
+        });
     };
 
     const getGroupInfo = (item) => {
@@ -881,7 +938,7 @@ const AdminEmailSender = () => {
                             <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
                                 <textarea
                                     value={customEmailInput}
-                                    onChange={(e) => setCustomEmailInput(e.target.value)}
+                                    onChange={handleCustomEmailInputChange}
                                     placeholder="example1@mail.com, example2@mail.com"
                                     rows={2}
                                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500 resize-none"
@@ -898,15 +955,27 @@ const AdminEmailSender = () => {
                             {customEmails.length > 0 && (
                                 <div className="flex flex-wrap gap-2">
                                     {customEmails.map(email => (
-                                        <button
+                                        <div
                                             key={email}
-                                            type="button"
-                                            onClick={() => removeCustomEmail(email)}
-                                            className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100"
-                                            title="Remove recipient"
+                                            className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold overflow-hidden"
                                         >
-                                            {email} ×
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => editCustomEmail(email)}
+                                                className="px-2.5 py-1 hover:bg-indigo-100 text-left"
+                                                title="Click to edit recipient"
+                                            >
+                                                {email}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeCustomEmail(email)}
+                                                className="px-2 py-1 border-l border-indigo-200 hover:bg-red-100 hover:text-red-600"
+                                                title="Remove recipient"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
                                     ))}
                                 </div>
                             )}
