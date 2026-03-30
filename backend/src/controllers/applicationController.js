@@ -2048,6 +2048,65 @@ class ApplicationController {
       return ResponseHandler.serverError(res, 'Failed to assign applications', error);
     }
   }
+
+  /**
+   * Unassign a counsellor from an application
+   * DELETE /api/applications/:id/counsellors/:counsellorId
+   */
+  static async unassignCounsellorFromApplication(req, res) {
+    try {
+      const { id, counsellorId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid application ID');
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(counsellorId)) {
+        return ResponseHandler.badRequest(res, 'Invalid counsellor ID');
+      }
+
+      const application = await Application.findById(id).select('_id applicationNo assignedCounsellorIds recruitmentCounsellorId');
+      if (!application) {
+        return ResponseHandler.notFound(res, 'Application not found');
+      }
+
+      const targetCounsellorId = counsellorId.toString();
+      const assignedCounsellorIds = Array.isArray(application.assignedCounsellorIds)
+        ? application.assignedCounsellorIds.map((item) => item?.toString()).filter(Boolean)
+        : [];
+      const recruitmentCounsellorId = application.recruitmentCounsellorId ? application.recruitmentCounsellorId.toString() : '';
+
+      const isAssigned = assignedCounsellorIds.includes(targetCounsellorId);
+      const isRecruitmentCounsellor = recruitmentCounsellorId === targetCounsellorId;
+
+      if (!isAssigned && !isRecruitmentCounsellor) {
+        return ResponseHandler.badRequest(res, 'Selected counsellor is not assigned to this application');
+      }
+
+      application.assignedCounsellorIds = application.assignedCounsellorIds.filter(
+        (item) => item?.toString() !== targetCounsellorId
+      );
+
+      if (isRecruitmentCounsellor) {
+        const remainingCounsellor = application.assignedCounsellorIds.length > 0
+          ? application.assignedCounsellorIds[0]
+          : null;
+        application.recruitmentCounsellorId = remainingCounsellor;
+      }
+
+      await application.save();
+
+      return ResponseHandler.success(res, 'Counsellor unassigned successfully', {
+        applicationId: application._id,
+        applicationNo: application.applicationNo,
+        assignedCounsellorIds: application.assignedCounsellorIds,
+        recruitmentCounsellorId: application.recruitmentCounsellorId
+      });
+    } catch (error) {
+      logger.error('Unassign Counsellor From Application Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to unassign counsellor', error);
+    }
+  }
 }
 
 module.exports = ApplicationController;

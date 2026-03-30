@@ -111,6 +111,19 @@ router.post(
 
 // ── Param routes ──
 
+
+/**
+ * @route   DELETE /api/applications/:id/counsellors/:counsellorId
+ * @desc    Unassign counsellor from an application
+ * @access  Private (Admin, Super Admin)
+ */
+router.delete(
+  '/:id/counsellors/:counsellorId',
+  authMiddleware,
+  roleMiddleware(roles.ADMIN_AND_SUPER_ADMIN),
+  ApplicationController.unassignCounsellorFromApplication
+);
+
 /**
  * @route   GET /api/applications/:id
  * @desc    Get single application by ID

@@ -133,6 +133,12 @@ export const applicationService = {
     return response.data;
   },
 
+
+  // Unassign counsellor from application
+  unassignCounsellorFromApplication: async (applicationId, counsellorId) => {
+    const response = await apiClient.delete(`/applications/${applicationId}/counsellors/${counsellorId}`);
+    return response.data;
+  },
   // Upload Visa Letter
   uploadVisaLetter: async (id, formData) => {
     const response = await apiClient.put(`/applications/${id}/visa-letter`, formData, {

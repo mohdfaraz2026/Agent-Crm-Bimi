@@ -1033,6 +1033,9 @@ const AllApplicationsList = () => {
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [appToDelete, setAppToDelete] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [unassignModalOpen, setUnassignModalOpen] = useState(false);
+    const [unassignTarget, setUnassignTarget] = useState(null);
+    const [isUnassigning, setIsUnassigning] = useState(false);
 
     // Modal & Action states
     const [actionLoading, setActionLoading] = useState(false);
@@ -1259,6 +1262,36 @@ const AllApplicationsList = () => {
             showError(err.response?.data?.message || 'Failed to delete application');
         } finally {
             setIsDeleting(false);
+        }
+    };
+
+    const handleUnassignClick = (application, counsellor) => {
+        setUnassignTarget({
+            applicationId: application?._id,
+            applicationNo: application?.applicationNo,
+            counsellorId: counsellor?.id,
+            counsellorName: counsellor?.name
+        });
+        setUnassignModalOpen(true);
+    };
+
+    const confirmUnassignCounsellor = async () => {
+        if (!unassignTarget?.applicationId || !unassignTarget?.counsellorId) return;
+
+        try {
+            setIsUnassigning(true);
+            await applicationService.unassignCounsellorFromApplication(
+                unassignTarget.applicationId,
+                unassignTarget.counsellorId
+            );
+            success(`Lead unassigned: ${unassignTarget.counsellorName}`);
+            setUnassignModalOpen(false);
+            setUnassignTarget(null);
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to unassign lead');
+        } finally {
+            setIsUnassigning(false);
         }
     };
 
@@ -1695,9 +1728,17 @@ const AllApplicationsList = () => {
                                                         return (
                                                             <div className="flex flex-col gap-1">
                                                                 {assignedCounsellors.map((c) => (
-                                                                    <div key={c.id || c.name} className="text-xs">
+                                                                    <div key={c.id || c.name} className="text-xs flex items-center gap-1.5">
                                                                         <span className="font-semibold text-gray-900">{c.name}</span>
                                                                         {c.uniqueId ? <span className="text-primary-600 ml-1">({c.uniqueId})</span> : null}
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleUnassignClick(app, c)}
+                                                                            className="ml-1 inline-flex items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 w-5 h-5"
+                                                                            title="Unassign lead"
+                                                                        >
+                                                                            <X size={11} />
+                                                                        </button>
                                                                     </div>
                                                                 ))}
                                                             </div>
@@ -2060,6 +2101,27 @@ const AllApplicationsList = () => {
                             className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
                         >
                             {isDeleting ? 'Deleting...' : 'Delete Application'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={unassignModalOpen} onOpenChange={setUnassignModalOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Unassign Lead</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to unassign <strong>{unassignTarget?.counsellorName}</strong> from application <strong>{unassignTarget?.applicationNo}</strong>?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isUnassigning}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmUnassignCounsellor}
+                            disabled={isUnassigning}
+                            className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+                        >
+                            {isUnassigning ? 'Unassigning...' : 'Unassign'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
