@@ -719,7 +719,6 @@ const AgentProfile = () => {
                                     value={editMode.overview ? editData.lastName : agentData.lastName}
                                     isEditing={editMode.overview}
                                     onChange={(v) => handleFieldChange('lastName', v)}
-                                    disabled={true}
                                     validationType="alpha"
                                 />
                                 <DataField
@@ -734,14 +733,12 @@ const AgentProfile = () => {
                                     value={editMode.overview ? editData.email2 : agentData.email2}
                                     isEditing={editMode.overview}
                                     onChange={(v) => handleFieldChange('email2', v)}
-                                    disabled={true}
                                 />
                                 <DataField
                                     label="Email 3"
                                     value={editMode.overview ? editData.email3 : agentData.email3}
                                     isEditing={editMode.overview}
                                     onChange={(v) => handleFieldChange('email3', v)}
-                                    disabled={true}
                                 />
                                 <PhoneField
                                     label="Contact Number 1"
@@ -808,7 +805,6 @@ const AgentProfile = () => {
                                         value={editMode.company ? editData.companyName : agentData.companyName}
                                         isEditing={editMode.company}
                                         onChange={(v) => handleFieldChange('companyName', v)}
-                                        disabled={true}
                                     />
                                 </div>
                                 <DataField
@@ -855,7 +851,6 @@ const AgentProfile = () => {
                                     value={editMode.company ? editData.city : agentData.city}
                                     isEditing={editMode.company}
                                     onChange={(v) => handleFieldChange('city', v)}
-                                    disabled={true}
                                     validationType="alpha"
                                 />
                                 <DataField
@@ -864,7 +859,6 @@ const AgentProfile = () => {
                                     isEditing={editMode.company}
                                     onChange={(v) => handleFieldChange('state', v)}
                                     options={states}
-                                    disabled={true}
                                 />
                                 <DataField
                                     label="Zip/Postal Code"
@@ -872,7 +866,6 @@ const AgentProfile = () => {
                                     isEditing={editMode.company}
                                     onChange={(v) => handleFieldChange('pincode', v)}
                                     mono={true}
-                                    disabled={true}
                                     validationType="number"
                                 />
                                 <DataField
@@ -880,7 +873,6 @@ const AgentProfile = () => {
                                     value={editMode.company ? editData.country : agentData.country}
                                     isEditing={editMode.company}
                                     onChange={(v) => handleFieldChange('country', v)}
-                                    disabled={true}
                                     validationType="alpha"
                                 />
                             </div>
