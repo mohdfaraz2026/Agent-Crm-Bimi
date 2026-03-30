@@ -333,6 +333,12 @@ class AgentController {
       const agentId = req.userRole === 'AGENT_STAFF' ? req.user.agent_id : req.userId;
       req.params.id = agentId;
 
+      // Strictly prevent agent from updating their own First Name and Primary Email
+      delete req.body.firstName;
+      delete req.body.first_name;
+      delete req.body.email;
+      // We keep email2, email3 as they are not primary
+
       // Call updateAgent logic
       return AgentController.updateAgent(req, res);
     } catch (error) {
