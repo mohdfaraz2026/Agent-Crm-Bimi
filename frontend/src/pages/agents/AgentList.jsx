@@ -103,6 +103,18 @@ const getAgentPhone = (agent = {}) =>
     ''
   ).trim();
 
+const normalizeDisplayNamePart = (value = '') => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  return /^n\/?a$/i.test(trimmed) ? '' : trimmed;
+};
+
+const getAgentDisplayName = (firstName = '', lastName = '') => {
+  const first = normalizeDisplayNamePart(firstName);
+  const last = normalizeDisplayNamePart(lastName);
+  return [first, last].filter(Boolean).join(' ').trim() || first || last || '';
+};
+
 const buildDisplayPhone = (agent = {}) => {
   const phoneRaw = getAgentPhone(agent);
   const phoneDigits = sanitizeDigits(phoneRaw);
@@ -794,7 +806,7 @@ const AgentList = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
                         <div className="text-sm font-bold text-gray-900">
-                          {agent.firstName} {agent.lastName}
+                          {getAgentDisplayName(agent.firstName, agent.lastName)}
                         </div>
                         <div className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded w-fit capitalize">
                           {agent.companyName}
@@ -1536,7 +1548,7 @@ const AgentList = () => {
               </div>
               <AlertDialogDescription className="text-gray-600 text-sm leading-relaxed">
                 Are you sure you want to <strong>{permissionConfirm?.canLogin ? 'enable' : 'disable'}</strong> login access for{' '}
-                <span className="text-gray-900 font-bold">{permissionConfirm?.firstName} {permissionConfirm?.lastName}</span>?
+                <span className="text-gray-900 font-bold">{getAgentDisplayName(permissionConfirm?.firstName, permissionConfirm?.lastName)}</span>?
                 {permissionConfirm?.canLogin === false && (
                   <p className="mt-2 text-red-600 font-medium bg-red-50 p-3 rounded-lg border border-red-100 text-xs">
                     This will immediately prevent the agent from accessing their dashboard.
@@ -1580,7 +1592,7 @@ const AgentList = () => {
               </AlertDialogTitle>
             </div>
             <AlertDialogDescription className="text-gray-600 text-sm">
-              Choose how you would like to reach {contactAction?.agent?.firstName} {contactAction?.agent?.lastName}.
+              Choose how you would like to reach {getAgentDisplayName(contactAction?.agent?.firstName, contactAction?.agent?.lastName)}.
             </AlertDialogDescription>
           </AlertDialogHeader>
 

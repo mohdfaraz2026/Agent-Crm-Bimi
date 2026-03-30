@@ -8,8 +8,8 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Multer for payment proof uploads
-const paymentStorage = multer.diskStorage({
+// Shared multer helper for document uploads
+const createDiskStorage = (prefix) => multer.diskStorage({
   destination: function (req, file, cb) {
     const tempDir = path.join(__dirname, '../../uploads/temp');
     if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
@@ -17,18 +17,17 @@ const paymentStorage = multer.diskStorage({
   },
   filename: function (req, file, cb) {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, `pay-${uniqueSuffix}${path.extname(file.originalname)}`);
+    cb(null, `${prefix}-${uniqueSuffix}${path.extname(file.originalname)}`);
   }
 });
-const paymentUpload = multer({
-  storage: paymentStorage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
-  fileFilter: (req, file, cb) => {
-    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-    if (allowed.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Only JPG, PNG, PDF files are allowed'), false);
-  }
-});
+const documentFileFilter = (req, file, cb) => {
+  const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+  if (allowed.includes(file.mimetype)) cb(null, true);
+  else cb(new Error('Only JPG, PNG, PDF files are allowed'), false);
+};
+const paymentUpload = multer({ storage: createDiskStorage('pay'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
+const visaLetterUpload = multer({ storage: createDiskStorage('visa'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
+const offerLetterUpload = multer({ storage: createDiskStorage('offer'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
 
 const validateRequest = (req, res, next) => {
   const { validationResult } = require('express-validator');
@@ -112,6 +111,19 @@ router.post(
 
 // ── Param routes ──
 
+
+/**
+ * @route   DELETE /api/applications/:id/counsellors/:counsellorId
+ * @desc    Unassign counsellor from an application
+ * @access  Private (Admin, Super Admin)
+ */
+router.delete(
+  '/:id/counsellors/:counsellorId',
+  authMiddleware,
+  roleMiddleware(roles.ADMIN_AND_SUPER_ADMIN),
+  ApplicationController.unassignCounsellorFromApplication
+);
+
 /**
  * @route   GET /api/applications/:id
  * @desc    Get single application by ID
@@ -183,6 +195,30 @@ router.put(
   authMiddleware,
   paymentUpload.array('paymentProof', 5),
   ApplicationController.updatePayment
+);
+
+/**
+ * @route   PUT /api/applications/:id/visa-letter
+ * @desc    Upload visa letter documents for application
+ * @access  Private
+ */
+router.put(
+  '/:id/visa-letter',
+  authMiddleware,
+  visaLetterUpload.array('visaLetter', 5),
+  ApplicationController.uploadVisaLetter
+);
+
+/**
+ * @route   PUT /api/applications/:id/offer-letter
+ * @desc    Upload offer letter documents for application
+ * @access  Private
+ */
+router.put(
+  '/:id/offer-letter',
+  authMiddleware,
+  offerLetterUpload.array('offerLetter', 5),
+  ApplicationController.uploadOfferLetter
 );
 
 module.exports = router;

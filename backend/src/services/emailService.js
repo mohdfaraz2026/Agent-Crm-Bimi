@@ -995,6 +995,88 @@ class EmailService {
   }
 
   /**
+   * Notify agent when Admission Letter is issued for their student
+   */
+  async sendAdmissionLetterToAgent(agent, student, application, pdfBuffer, hexNo) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const agentName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+    const studentName = `${student.firstName} ${student.lastName}`;
+    
+    const subject = `Admission Letter Issued: ${studentName} (${application.applicationNo}) | ${platformName}`;
+
+    const content = `
+      <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${agentName}</strong>,</p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        We are pleased to inform you that the <strong>Official Admission Letter</strong> has been issued for your student, <strong>${studentName}</strong>.
+      </p>
+
+      <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:12px; margin:30px 0;">
+        <h4 style="margin:0 0 12px 0; color:#4f46e5; font-size:13px; text-transform:uppercase; letter-spacing:0.05em;">
+          Student & Application Details
+        </h4>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; color:#4b5563;">
+          <tr>
+            <td style="padding:4px 0; width:140px;"><strong>Student Name:</strong></td>
+            <td style="padding:4px 0;">${studentName}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Student Email:</strong></td>
+            <td style="padding:4px 0;">${student.email}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Student Phone:</strong></td>
+            <td style="padding:4px 0;">${student.phone || 'N/A'}</td>
+          </tr>
+          <tr style="height:10px;"><td colspan="2"></td></tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Application No:</strong></td>
+            <td style="padding:4px 0; font-weight:700; color:#111827;">${application.applicationNo}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>University:</strong></td>
+            <td style="padding:4px 0;">${application.programSnapshot?.universityName || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Course:</strong></td>
+            <td style="padding:4px 0;">${application.programSnapshot?.programName || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Intake:</strong></td>
+            <td style="padding:4px 0;">${application.programSnapshot?.intake || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Letter Ref No:</strong></td>
+            <td style="padding:4px 0;">${hexNo}</td>
+          </tr>
+        </table>
+      </div>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        The admission letter is attached to this email. Please review the document and proceed with the next steps of the application process.
+      </p>
+
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${process.env.FRONTEND_URL}/applications/${application._id}" 
+           style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+          View Application in Portal
+        </a>
+      </div>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Student Admission Letter Issued', logo, '#4f46e5');
+
+    const attachments = [{
+      filename: `Admission_Letter_${studentName.replace(/\s+/g, '_')}_${hexNo}.pdf`,
+      content: pdfBuffer,
+      contentType: 'application/pdf'
+    }];
+
+    return this.sendEmail(agent.email, subject, html, attachments);
+  }
+
+  /**
    * Send Official Authorization Letter email to agent
    */
   async sendAuthorizationLetterEmail(agent, pdfBuffer) {
@@ -1058,6 +1140,156 @@ class EmailService {
     }];
 
     return this.sendEmail(agent.email, subject, html, attachments);
+  }
+
+  /**
+   * Send Offer Letter email to student and agent
+   */
+  async sendOfferLetterEmail(recipientEmail, recipientName, studentName, application, attachments = [], options = {}) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const themeColor = '#1e3a8a';
+    const subject = `Offer Letter - ${studentName} (${application.applicationNo}) | ${platformName}`;
+    const portalUrl = `${process.env.FRONTEND_URL}/applications/${application._id}`;
+    const role = String(options?.recipientRole || '').trim().toUpperCase();
+    const allowedRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'AGENT', 'COUNSELLOR', 'STUDENT']);
+    const loginUrl = `${process.env.FRONTEND_URL}/login${allowedRoles.has(role) ? `?role=${role}` : ''}`;
+    const shouldShowPortalButton = role !== 'STUDENT';
+
+    const content = `
+      <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${recipientName}</strong>,</p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        This is to inform you that the <strong>Offer Letter</strong> has been issued and uploaded for the application of <strong>${studentName}</strong>.
+      </p>
+
+      <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:12px; margin:30px 0;">
+        <h4 style="margin:0 0 12px 0; color:${themeColor}; font-size:13px; text-transform:uppercase; letter-spacing:0.05em;">
+          Application Summary
+        </h4>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; color:#4b5563;">
+          <tr>
+            <td style="padding:4px 0; width:140px;"><strong>Student Name:</strong></td>
+            <td style="padding:4px 0;">${studentName}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Application No:</strong></td>
+            <td style="padding:4px 0; font-weight:700; color:#111827;">${application.applicationNo}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>University:</strong></td>
+            <td style="padding:4px 0;">${application.programSnapshot?.universityName || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Course:</strong></td>
+            <td style="padding:4px 0;">${application.programSnapshot?.programName || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Issue Date:</strong></td>
+            <td style="padding:4px 0;">${new Date().toLocaleDateString('en-GB')}</td>
+          </tr>
+        </table>
+      </div>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        The offer letter is attached to this email. Please review all terms and conditions carefully and proceed with the next required steps.
+      </p>
+
+      ${shouldShowPortalButton ? `
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${portalUrl}" 
+           style="background-color: ${themeColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+          View in Portal
+        </a>
+      </div>` : ''}
+
+      <div style="text-align: center; margin: 0 0 26px 0;">
+        <a href="${loginUrl}" 
+           style="background-color: #ffffff; color: ${themeColor}; padding: 11px 22px; text-decoration: none; border-radius: 8px; font-weight: 700; display: inline-block; border: 1px solid ${themeColor};">
+          Login to Portal
+        </a>
+      </div>
+
+      <p style="margin:0; font-size:13px; color:#6b7280;">
+        If you require any assistance, please contact the ${platformName} support team.
+      </p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Offer Letter', logo, themeColor);
+    return this.sendEmail(recipientEmail, subject, html, attachments);
+  }
+
+  /**
+   * Send Visa Letter email to student and agent
+   */
+  async sendVisaLetterEmail(recipientEmail, recipientName, studentName, application, attachments = [], options = {}) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const themeColor = '#1e3a8a';
+    const subject = `Visa Letter - ${studentName} (${application.applicationNo}) | ${platformName}`;
+    const portalUrl = `${process.env.FRONTEND_URL}/applications/${application._id}`;
+    const role = String(options?.recipientRole || '').trim().toUpperCase();
+    const allowedRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'AGENT', 'COUNSELLOR', 'STUDENT']);
+    const loginUrl = `${process.env.FRONTEND_URL}/login${allowedRoles.has(role) ? `?role=${role}` : ''}`;
+    const shouldShowPortalButton = role !== 'STUDENT';
+
+    const content = `
+      <p style="font-size:16px; margin:0 0 16px 0;">Dear <strong>${recipientName}</strong>,</p>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        This is to inform you that the <strong>Visa Letter</strong> has been issued and uploaded for <strong>${studentName}</strong>.
+      </p>
+
+      <div style="background-color:#f8fafc; border:1px solid #e5e7eb; padding:24px; border-radius:12px; margin:30px 0;">
+        <h4 style="margin:0 0 12px 0; color:${themeColor}; font-size:13px; text-transform:uppercase; letter-spacing:0.05em;">
+          Application Details
+        </h4>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; color:#4b5563;">
+          <tr>
+            <td style="padding:4px 0; width:140px;"><strong>Student Name:</strong></td>
+            <td style="padding:4px 0;">${studentName}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Application No:</strong></td>
+            <td style="padding:4px 0; font-weight:700; color:#111827;">${application.applicationNo}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>University:</strong></td>
+            <td style="padding:4px 0;">${application.programSnapshot?.universityName || 'N/A'}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong>Issue Date:</strong></td>
+            <td style="padding:4px 0;">${new Date().toLocaleDateString('en-GB')}</td>
+          </tr>
+        </table>
+      </div>
+
+      <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
+        The visa support letter is attached to this email. Please use this document for the visa process and keep a copy for future reference.
+      </p>
+
+      ${shouldShowPortalButton ? `
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${portalUrl}" 
+           style="background-color: ${themeColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+          View in Portal
+        </a>
+      </div>` : ''}
+
+      <div style="text-align: center; margin: 0 0 26px 0;">
+        <a href="${loginUrl}" 
+           style="background-color: #ffffff; color: ${themeColor}; padding: 11px 22px; text-decoration: none; border-radius: 8px; font-weight: 700; display: inline-block; border: 1px solid ${themeColor};">
+          Login to Portal
+        </a>
+      </div>
+
+      <p style="margin:0; font-size:13px; color:#6b7280;">
+        If you need further guidance, please reach out to the ${platformName} team.
+      </p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'Visa Letter', logo, themeColor);
+    return this.sendEmail(recipientEmail, subject, html, attachments);
   }
 
   /**

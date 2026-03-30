@@ -11,7 +11,6 @@ export const validateAgentStep1 = (data, options = {}) => {
 
     if (!isAdmin) {
         if (!data.firstName?.trim()) errors.firstName = 'First name is required';
-        if (!data.lastName?.trim()) errors.lastName = 'Last name is required';
     }
 
     if (data.email?.trim() || !isAdmin) {

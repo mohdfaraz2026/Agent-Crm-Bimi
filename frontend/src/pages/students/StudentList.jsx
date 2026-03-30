@@ -171,10 +171,11 @@ const StudentList = () => {
     const { students, loading, error } = useSelector((state) => state.student);
     const queryParams = new URLSearchParams(location.search);
     const mine = queryParams.get('mine');
-    const isMultipleUniversityEnabled =
+    const isFrontendMultipleUniversityEnabled =
         String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
             .trim()
             .toLowerCase() === "true";
+    const [isBackendMultipleUniversityEnabled, setIsBackendMultipleUniversityEnabled] = useState(true);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [filterRole, setFilterRole] = useState('All');
@@ -227,6 +228,10 @@ const StudentList = () => {
                 mine: mine || undefined
             });
 
+            if (typeof response?.featureFlags?.multipleUniversity === 'boolean') {
+                setIsBackendMultipleUniversityEnabled(response.featureFlags.multipleUniversity);
+            }
+
             dispatch(setStudents({
                 students: response.data || [],
                 pagination: {
@@ -252,6 +257,14 @@ const StudentList = () => {
     // Search and filtering is now handled server-side for performance
     const filteredStudents = students;
     const contactLinks = buildStudentContactLinks(contactAction?.student);
+    const isMultipleUniversityEnabled = isFrontendMultipleUniversityEnabled || isBackendMultipleUniversityEnabled;
+    const shouldShowSuperAdminRoleOption = isMultipleUniversityEnabled;
+
+    useEffect(() => {
+        if (!shouldShowSuperAdminRoleOption && filterRole === 'Super Admin') {
+            setFilterRole('All');
+        }
+    }, [filterRole, shouldShowSuperAdminRoleOption]);
 
     const handleApplyFilters = () => {
         setPagination(prev => ({ ...prev, page: 1 }));
@@ -479,7 +492,9 @@ const StudentList = () => {
                                     <option value="Agent">Role: Agents</option>
                                     <option value="Counsellor">Role: Counsellors</option>
                                     <option value="Admin">Role: Admins</option>
-                                    <option value="Super Admin">Role: Super Admins</option>
+                                    {shouldShowSuperAdminRoleOption && (
+                                        <option value="Super Admin">Role: Super Admins</option>
+                                    )}
                                 </select>
                                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
@@ -688,6 +703,8 @@ const StudentList = () => {
                                         {user?.role === ROLES.AGENT && (
                                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
                                         )}
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Visa Letter</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offer Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registered On</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -783,6 +800,7 @@ const StudentList = () => {
                                                     </td>
                                                 </>
                                             )}
+
                                             {isMultipleUniversityEnabled && (
                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                     <div className="flex flex-col items-start gap-1.5">
@@ -827,7 +845,53 @@ const StudentList = () => {
                                                     )}
                                                 </td>
                                             )}
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${student.hasVisaLetter
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                                }`}
+                                                        >
+                                                            {student.hasVisaLetter ? 'Issued' : 'Not Issued'}
+                                                        </span>
+                                                        {student.hasVisaLetter && student.visaLetterPath && (
+                                                            <a
+                                                                href={getFullUrl(student.visaLetterPath)}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                                                                title="View Visa Letter"
+                                                            >
+                                                                <ExternalLink size={13} />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${student.hasOfferLetter
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                                }`}
+                                                        >
+                                                            {student.hasOfferLetter ? 'Issued' : 'Not Issued'}
+                                                        </span>
+                                                        {student.hasOfferLetter && student.offerLetterPath && (
+                                                            <a
+                                                                href={getFullUrl(student.offerLetterPath)}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                                                                title="View Offer Letter"
+                                                            >
+                                                                <ExternalLink size={13} />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     <span
                                                         className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${admissionLetterPath

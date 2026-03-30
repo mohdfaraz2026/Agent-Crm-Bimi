@@ -7,7 +7,11 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-require('dotenv').config({ path: path.join(__dirname, '.env') });
+require('dotenv').config({
+  path: path.join(__dirname, '.env'),
+  // In local/dev, prefer backend/.env over inherited shell/PM2 env to avoid stale SMTP values.
+  override: process.env.NODE_ENV !== 'production'
+});
 
 const connectDB = require('./src/config/database');
 const { Setting, AgentSource } = require('./src/models');

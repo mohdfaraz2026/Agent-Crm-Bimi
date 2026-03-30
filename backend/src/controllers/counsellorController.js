@@ -161,6 +161,14 @@ class CounsellorController {
 
       const finalCompanyName = company_name || companyName;
       const trimmedPassword = String(providedPassword || '').trim();
+      const normalizedFullName = String(fullName || '').trim();
+      const normalizedFirstName = String(firstName || '').trim();
+      const normalizedLastName = String(lastName || '').trim();
+
+      const splitNameParts = normalizedFullName.split(/\s+/).filter(Boolean);
+      const derivedFirstName = normalizedFirstName || splitNameParts[0] || '';
+      const derivedLastName = normalizedLastName || splitNameParts.slice(1).join(' ') || '';
+      const finalFullName = normalizedFullName || `${derivedFirstName} ${derivedLastName}`.trim();
 
       // 2. Check if email exists
       const existingCounsellor = await Counsellor.findOne({ email });
@@ -183,9 +191,9 @@ class CounsellorController {
       // 5. Create counsellor
       const counsellorData = {
         uniqueId,
-        fullName: fullName || `${firstName || ''} ${lastName || ''}`.trim(),
-        firstName,
-        lastName,
+        fullName: finalFullName,
+        firstName: derivedFirstName,
+        lastName: derivedLastName,
         email,
         phone,
         countryCode: countryCode || '+91',

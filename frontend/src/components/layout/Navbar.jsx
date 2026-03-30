@@ -92,14 +92,35 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
     }
   }, [notifications.length, unreadCount]);
 
-  const handleNotificationClick = useCallback(async (notification) => {
-    await markNotificationRead(notification);
+  const resolveNotificationPath = useCallback((notification) => {
+    const redirectPath = notification?.metadata?.redirectPath;
+    if (typeof redirectPath === 'string' && redirectPath.trim()) {
+      return redirectPath.trim();
+    }
+
     const applicationId = notification?.metadata?.applicationId;
     if (applicationId) {
-      navigate(`/applications/${applicationId}`);
+      return `/applications/${applicationId}`;
+    }
+
+    if (
+      notification?.type === 'partner_application_submitted' ||
+      notification?.metadata?.agentApplicationId
+    ) {
+      return '/agent-application';
+    }
+
+    return null;
+  }, []);
+
+  const handleNotificationClick = useCallback(async (notification) => {
+    await markNotificationRead(notification);
+    const targetPath = resolveNotificationPath(notification);
+    if (targetPath) {
+      navigate(targetPath);
       setShowNotifications(false);
     }
-  }, [markNotificationRead, navigate]);
+  }, [markNotificationRead, navigate, resolveNotificationPath]);
 
   const handleViewAllNotifications = useCallback(() => {
     navigate('/notifications');

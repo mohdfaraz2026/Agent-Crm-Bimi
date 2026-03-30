@@ -123,6 +123,10 @@ class StudentController {
     try {
       const { page = 1, limit = 100, search, startDate, endDate, role, gender, status, mine, agent_id, country, state, city } = req.query;
       const skip = (page - 1) * limit;
+      const isMultipleUniversityEnabled =
+        String(process.env.MULTIPLE_UNIVERSITY || '')
+          .trim()
+          .toLowerCase() === 'true';
 
       // Build query
       const query = {};
@@ -335,18 +339,63 @@ class StudentController {
       const allResolveIds = [...new Set([...referrerIds, ...addedByIds])];
       const resolveMap = await StudentController.resolveReferrerNames(allResolveIds);
 
-      // Check which students have applications
-      // Check which students have applications and count them
+      // Check which students have applications and letters
       const studentIds = students.map(s => s._id);
-
-      const applicationCounts = await Application.aggregate([
+      const appData = await Application.aggregate([
         { $match: { studentId: { $in: studentIds } } },
-        { $group: { _id: '$studentId', count: { $sum: 1 } } }
+        { 
+          $group: { 
+            _id: '$studentId', 
+            count: { $sum: 1 },
+            hasVisaLetter: { 
+              $max: { 
+                $cond: [
+                  { $and: [{ $isArray: '$visaLetter' }, { $gt: [{ $size: '$visaLetter' }, 0] }] }, 
+                  true, 
+                  false 
+                ] 
+              } 
+            },
+            visaLetterPath: {
+              $max: {
+                $cond: [
+                  { $and: [{ $isArray: '$visaLetter' }, { $gt: [{ $size: '$visaLetter' }, 0] }] },
+                  { $arrayElemAt: ['$visaLetter.path', 0] },
+                  null
+                ]
+              }
+            },
+            hasOfferLetter: { 
+              $max: { 
+                $cond: [
+                  { $and: [{ $isArray: '$offerLetter' }, { $gt: [{ $size: '$offerLetter' }, 0] }] }, 
+                  true, 
+                  false 
+                ] 
+              } 
+            },
+            offerLetterPath: {
+              $max: {
+                $cond: [
+                  { $and: [{ $isArray: '$offerLetter' }, { $gt: [{ $size: '$offerLetter' }, 0] }] },
+                  { $arrayElemAt: ['$offerLetter.path', 0] },
+                  null
+                ]
+              }
+            }
+          } 
+        }
       ]);
 
-      const countMap = {};
-      applicationCounts.forEach(app => {
-        countMap[app._id.toString()] = app.count;
+      const appDataMap = {};
+      appData.forEach(app => {
+        appDataMap[app._id.toString()] = {
+          count: app.count,
+          hasVisaLetter: app.hasVisaLetter,
+          visaLetterPath: app.visaLetterPath,
+          hasOfferLetter: app.hasOfferLetter,
+          offerLetterPath: app.offerLetterPath
+        };
       });
 
       // Map to frontend-friendly format
@@ -361,7 +410,8 @@ class StudentController {
           };
         }
 
-        const appCount = countMap[student._id.toString()] || 0;
+        const studentAppData = appDataMap[student._id.toString()] || { count: 0, hasVisaLetter: false, hasOfferLetter: false };
+        const appCount = studentAppData.count;
 
         return {
           _id: student._id,
@@ -385,6 +435,10 @@ class StudentController {
           referrerUniqueId: refInfo ? refInfo.uniqueId : 'N/A',
           referrerObjectId: refInfo ? refInfo.objectId : null,
           addedBy: student.addedBy,
+          hasVisaLetter: studentAppData.hasVisaLetter,
+          visaLetterPath: studentAppData.visaLetterPath,
+          hasOfferLetter: studentAppData.hasOfferLetter,
+          offerLetterPath: studentAppData.offerLetterPath,
           // Refined Added By Logic for Agent Panel
           addedByDetails: (() => {
             if (req.userRole !== 'AGENT') return resolveMap[student.addedBy?.toString()] ? {
@@ -454,6 +508,9 @@ class StudentController {
       return res.status(200).json({
         success: true,
         data: formattedStudents,
+        featureFlags: {
+          multipleUniversity: isMultipleUniversityEnabled
+        },
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),

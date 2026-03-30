@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const { User } = require('../models');
 
 const authMiddleware = async (req, res, next) => {
@@ -15,6 +16,14 @@ const authMiddleware = async (req, res, next) => {
 
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decodedId = decoded?.id;
+
+    if (!decodedId || !mongoose.Types.ObjectId.isValid(decodedId)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid token payload',
+      });
+    }
 
     let user = null;
 
@@ -109,6 +118,12 @@ const authMiddleware = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: 'Token expired',
+      });
+    }
+    if (error.name === 'CastError') {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid token payload',
       });
     }
     return res.status(500).json({
