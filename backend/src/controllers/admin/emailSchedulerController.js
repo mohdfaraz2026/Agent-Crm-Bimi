@@ -4,6 +4,51 @@ const mongoose = require('mongoose');
 const { sendCustomEmail } = require('../../utils/emailService');
 const { buildResourceCardHtml, buildPartnerEmailHtml } = require('../../services/schedulerWorker');
 
+const trimTrailingSlashes = (value = '') => String(value || '').trim().replace(/\/+$/, '');
+
+const parseUrl = (value = '') => {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+
+    try {
+        return new URL(raw);
+    } catch (error) {
+        try {
+            return new URL(`https://${raw}`);
+        } catch (fallbackError) {
+            return null;
+        }
+    }
+};
+
+const toOrigin = (value = '') => {
+    const parsed = parseUrl(value);
+    return parsed ? parsed.origin : '';
+};
+
+const resolveFrontendUrl = () => {
+    const configuredFrontend = trimTrailingSlashes(process.env.FRONTEND_URL || '');
+    if (configuredFrontend) return configuredFrontend;
+
+    const backendOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.BACKEND_URL || '');
+    if (backendOrigin) return backendOrigin;
+
+    return 'http://localhost:5173';
+};
+
+const resolveAssetBaseUrl = () => {
+    const explicitAssetOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '');
+    if (explicitAssetOrigin) return explicitAssetOrigin;
+
+    const backendOrigin = toOrigin(process.env.BACKEND_URL || '');
+    if (backendOrigin) return backendOrigin;
+
+    const frontendOrigin = toOrigin(process.env.FRONTEND_URL || '');
+    if (frontendOrigin) return frontendOrigin;
+
+    return `http://localhost:${process.env.PORT || 5050}`;
+};
+
 /**
  * Filter agents based on criteria
  */
@@ -282,7 +327,7 @@ exports.sendManualSignupEmail = async (req, res) => {
 
         const platformSetting = await Setting.findOne({ key: 'platform_name' });
         const platformName = platformSetting?.value || 'Britannica Overseas';
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const frontendUrl = resolveFrontendUrl();
         const signupUrl = `${frontendUrl}/agent-register`;
         const defaultBodyText = 'We are pleased to share the latest updates regarding the universities assigned to your agency. Below is the list of universities with their respective details attached for your reference.';
 
@@ -475,11 +520,12 @@ exports.previewEmail = async (req, res) => {
         const includeCommission = req.query.includeCommission !== 'false';
         const includeLeaflet = req.query.includeLeaflet !== 'false';
 
-        const baseUrl = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5050}`;
+        const baseUrl = resolveAssetBaseUrl();
         const getFullUrl = (relativeUrl) => {
             if (!relativeUrl) return '#';
-            if (relativeUrl.startsWith('http')) return relativeUrl;
-            return `${baseUrl}${relativeUrl.startsWith('/') ? '' : '/'}${relativeUrl}`;
+            if (/^https?:\/\//i.test(relativeUrl)) return relativeUrl;
+            const normalizedPath = relativeUrl.startsWith('/') ? relativeUrl : `/${relativeUrl}`;
+            return `${baseUrl}${normalizedPath}`;
         };
 
         const assignments = await AgentUniversityAssignment.find({ agentId }).populate('universityId');
