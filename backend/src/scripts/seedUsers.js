@@ -14,7 +14,7 @@ const seedUsers = async () => {
                 data: {
                     role: 'SUPER_ADMIN',
                     email: 'superadmin@gmail.com',
-                    password: '0562950@Temp',
+                    password: '215488084@Temp',
                     name: 'Super Admin',
                     status: 'active'
                 },
@@ -88,7 +88,18 @@ const seedUsers = async () => {
         for (const user of usersToSeed) {
             const existing = await user.model.findOne({ email: user.data.email });
             if (existing) {
-                console.log(`⏩ Skipping ${user.label}: Record with email ${user.data.email} already exists.`);
+                if (user.data.role === 'SUPER_ADMIN') {
+                    existing.set({
+                        role: user.data.role,
+                        password: user.data.password,
+                        name: user.data.name,
+                        status: user.data.status
+                    });
+                    await existing.save();
+                    console.log(`♻️ Updated ${user.label}: ${user.data.email}`);
+                } else {
+                    console.log(`⏩ Skipping ${user.label}: Record with email ${user.data.email} already exists.`);
+                }
             } else {
                 // Generate uniqueId if not provided
                 if (!user.data.uniqueId) {

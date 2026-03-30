@@ -10,17 +10,87 @@ const {
 } = require('../models');
 const { sendCustomEmail } = require('../utils/emailService');
 
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1']);
+const HTML_TAG_REGEX = /<\/?[a-z][\s\S]*>/i;
+
+const trimTrailingSlashes = (value = '') => String(value || '').trim().replace(/\/+$/, '');
+
+const parseUrl = (value = '') => {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+
+    try {
+        return new URL(raw);
+    } catch (error) {
+        try {
+            return new URL(`https://${raw}`);
+        } catch (fallbackError) {
+            return null;
+        }
+    }
+};
+
+const toOrigin = (value = '') => {
+    const parsed = parseUrl(value);
+    return parsed ? parsed.origin : '';
+};
+
+const resolveFrontendUrl = () => {
+    const configuredFrontend = trimTrailingSlashes(process.env.FRONTEND_URL || '');
+    if (configuredFrontend) return configuredFrontend;
+
+    const backendOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.BACKEND_URL || '');
+    if (backendOrigin) return backendOrigin;
+
+    return 'http://localhost:5173';
+};
+
+const resolveAssetBaseUrl = () => {
+    const explicitAssetOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '');
+    if (explicitAssetOrigin) return explicitAssetOrigin;
+
+    const backendOrigin = toOrigin(process.env.BACKEND_URL || '');
+    if (backendOrigin) return backendOrigin;
+
+    const frontendParsed = parseUrl(process.env.FRONTEND_URL || '');
+    if (frontendParsed) {
+        const cloned = new URL(frontendParsed.origin);
+
+        // Local dev convenience: frontend may run on 5173/3000 while uploads are served by backend port.
+        if (LOCAL_HOSTNAMES.has(cloned.hostname) && ['5173', '4173', '3000'].includes(cloned.port)) {
+            cloned.port = String(process.env.PORT || 5050);
+        }
+
+        return cloned.origin;
+    }
+
+    return `http://localhost:${process.env.PORT || 5050}`;
+};
+
 /**
  * Helper to get the full public URL of an asset
  */
-const getFullUrl = (relativeUrl) => {
+const getFullUrl = (relativeUrl, baseUrl = resolveAssetBaseUrl()) => {
     if (!relativeUrl) return '';
-    if (relativeUrl.startsWith('http')) return relativeUrl;
-    // Assuming the app base URL is stored in environment or can be inferred
-    // For now, we use a standard relative mapping or placeholder
-    const baseUrl = process.env.BACKEND_URL || 'http://localhost:5050';
-    const path = relativeUrl.startsWith('/') ? relativeUrl : `/${relativeUrl}`;
-    return `${baseUrl}${path}`;
+
+    const rawUrl = String(relativeUrl).trim();
+    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+    if (rawUrl.startsWith('//')) return `https:${rawUrl}`;
+
+    const normalizedBase = trimTrailingSlashes(baseUrl);
+    const normalizedPath = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
+    return `${normalizedBase}${normalizedPath}`;
+};
+
+const renderEmailBodyContent = (rawBody = '') => {
+    const body = String(rawBody || '').replace(/\r\n/g, '\n');
+    if (!body.trim()) return '';
+
+    // Preserve editor HTML exactly as stored in template.
+    if (HTML_TAG_REGEX.test(body)) return body;
+
+    // Plain text fallback: keep line breaks as user wrote them.
+    return escapeHtml(body).replace(/\n/g, '<br />');
 };
 
 /**
@@ -191,7 +261,7 @@ const buildPartnerEmailHtml = ({
     bodyText = '',
     resourceCenterHtml = '',
     signatureHtml = '',
-    frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173'
+    frontendUrl = resolveFrontendUrl()
 }) => {
     const platformNameUpper = platformName.toUpperCase();
     const isBimiBrand = /bimi/i.test(platformName || '');
@@ -199,7 +269,7 @@ const buildPartnerEmailHtml = ({
         ? 'Bishkek International Medical Institute (BIMI)'
         : platformName;
     const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : '';
-    const bodyTextWithBreaks = (bodyText || '').replace(/\n/g, '<br />');
+    const bodyHtml = renderEmailBodyContent(bodyText);
 
     return `
         <!DOCTYPE html>
@@ -218,7 +288,9 @@ const buildPartnerEmailHtml = ({
                 .content { padding: 32px 30px; background-color: #ffffff; }
 
                 .greeting { font-size: 19px; font-weight: bold; margin-bottom: 10px; color: #000; }
-                .body-text { font-size: 15px; line-height: 1.65; color: #555; margin-bottom: 25px; }
+                .body-text { color: #555; margin-bottom: 25px; font-size: 15px; line-height: 1.75; }
+                .body-text p, .body-text div, .body-text li, .body-text blockquote { margin: 0 0 0.9em 0; line-height: 1.75; }
+                .body-text p:last-child, .body-text div:last-child, .body-text li:last-child, .body-text blockquote:last-child { margin-bottom: 0; }
                 .resources-card { background: #ffffff; border-radius: 12px; border: 1px solid #eaeaea; overflow: hidden; margin-bottom: 25px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
                 .card-header { text-align: center; padding: 20px 15px; background: #132440; color: #e1eaf7; border-bottom: 1px solid #eaeaea; font-size: 17px; font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase; }
                 .resource-section { border-bottom: 1px solid #eaeaea; padding: 15px 15px 10px; }
@@ -265,7 +337,7 @@ const buildPartnerEmailHtml = ({
                 <tr>
                     <td class="content">
                         <div class="greeting">Hello ${escapeHtml(fullName)},</div>
-                        <div class="body-text">${bodyTextWithBreaks}</div>
+                        <div class="body-text">${bodyHtml}</div>
                         ${resourceCenterHtml}
                         ${signatureHtml}
                     </td>
@@ -374,14 +446,14 @@ const processSchedule = async (schedule) => {
                 // Fetch platform name from settings
                 const platformSetting = await Setting.findOne({ key: 'platform_name' });
                 const platformName = platformSetting?.value || 'Britannica Overseas';
-                const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+                const frontendUrl = resolveFrontendUrl();
                 const loginUrl = `${frontendUrl}/login?role=AGENT`;
                 const signupUrl = `${frontendUrl}/agent-register`;
                 const defaultBodyText = 'We are pleased to share the latest updates regarding the universities assigned to your agency. Below is the list of universities with their respective details attached for your reference.';
 
                 const emailBody = schedule.emailBody || '';
-                let bodyText = emailBody.replace(/\[AgentName\]/g, fullName).replace(/\[UniversityDetails\]/g, '').trim();
-                if (!bodyText) bodyText = defaultBodyText;
+                let bodyText = emailBody.replace(/\[AgentName\]/g, fullName).replace(/\[UniversityDetails\]/g, '');
+                if (!bodyText || !bodyText.trim()) bodyText = defaultBodyText;
 
                 const resourceCenterHtml = buildResourceCardHtml(
                     resources.grouped,
