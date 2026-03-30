@@ -19,6 +19,7 @@ import {
 import { Lock, Unlock } from 'lucide-react';
 
 const DEFAULT_FILTERS = { search: '', source: '', country: '', state: '', city: '', alphabet: '' };
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AdminEmailSender = () => {
     const toast = useToast();
@@ -32,6 +33,30 @@ const AdminEmailSender = () => {
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [expandedChunks, setExpandedChunks] = useState([]);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
+    const [customEmailInput, setCustomEmailInput] = useState('');
+    const [customEmails, setCustomEmails] = useState([]);
+
+    const totalSelectedRecipients = selectedIds.length + customEmails.length;
+
+    const getScheduleRecipients = (item) => {
+        const agentRecipients = Array.isArray(item?.agents) ? item.agents : [];
+        const customRecipients = Array.isArray(item?.customRecipients) ? item.customRecipients : [];
+
+        const customRows = customRecipients.map(email => ({
+            _id: `custom:${email}`,
+            email,
+            firstName: 'Custom',
+            lastName: 'Recipient',
+            uniqueId: 'CUSTOM',
+            country: 'N/A',
+            state: 'N/A',
+            isCustomRecipient: true
+        }));
+
+        return [...agentRecipients, ...customRows];
+    };
+
+    const getRecipientCount = (item) => getScheduleRecipients(item).length;
 
     const performSearch = useCallback(async (searchFilters) => {
         setLoading(true);
@@ -76,13 +101,19 @@ const AdminEmailSender = () => {
     };
 
     const handleGenerateChunks = async () => {
-        if (selectedIds.length === 0) {
-            toast.error('Please select at least one agent from the list.');
+        const recipientIds = [
+            ...selectedIds,
+            ...customEmails.map(email => `custom:${email}`)
+        ];
+
+        if (recipientIds.length === 0) {
+            toast.error('Please select at least one recipient.');
             return;
         }
+
         setLoading(true);
         try {
-            const data = await EmailSchedulerService.generateChunks({ agentIds: selectedIds, chunkSize });
+            const data = await EmailSchedulerService.generateChunks({ agentIds: recipientIds, chunkSize });
             setChunks(data.chunks);
             toast.success(`Generated ${data.chunkCount} groups.`);
         } catch (error) {
@@ -105,6 +136,8 @@ const AdminEmailSender = () => {
             
             setChunks([]);
             setSelectedIds([]);
+            setCustomEmails([]);
+            setCustomEmailInput('');
             setActiveTab('pending');
         } catch (error) {
             console.error('Schedule error detail:', error);
@@ -166,6 +199,98 @@ const AdminEmailSender = () => {
         }
     };
 
+    const parseEmailTokens = (raw = '') =>
+        raw
+            .split(/[\s,;]+/)
+            .map(email => email.trim().toLowerCase())
+            .filter(Boolean);
+
+    const splitValidInvalidEmails = (emails = []) => {
+        const valid = [];
+        const invalid = [];
+
+        emails.forEach(email => {
+            if (EMAIL_REGEX.test(email)) valid.push(email);
+            else invalid.push(email);
+        });
+
+        return { valid, invalid };
+    };
+
+    const addUniqueCustomEmails = (emailsToAdd = []) => {
+        const unique = Array.from(new Set(emailsToAdd));
+        if (unique.length === 0) return 0;
+
+        let addedCount = 0;
+        setCustomEmails(prev => {
+            const merged = new Set(prev);
+            unique.forEach(email => {
+                if (!merged.has(email)) {
+                    merged.add(email);
+                    addedCount += 1;
+                }
+            });
+            return Array.from(merged);
+        });
+
+        return addedCount;
+    };
+
+    const handleAddCustomEmails = () => {
+        const raw = customEmailInput.trim().toLowerCase();
+        if (!raw) {
+            toast.error('Please enter one or more emails.');
+            return;
+        }
+
+        const parsed = parseEmailTokens(raw);
+        const { valid, invalid } = splitValidInvalidEmails(parsed);
+
+        if (invalid.length > 0) {
+            toast.error(`Invalid email(s): ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? '...' : ''}`);
+        }
+
+        const addedCount = addUniqueCustomEmails(valid);
+        if (addedCount > 0) {
+            toast.success(`${addedCount} custom recipient(s) added.`);
+        }
+
+        setCustomEmailInput('');
+    };
+
+    const handleCustomEmailInputChange = (e) => {
+        const value = e.target.value;
+
+        if (!value.includes(',')) {
+            setCustomEmailInput(value);
+            return;
+        }
+
+        const segments = value.split(',');
+        const completed = segments.slice(0, -1);
+        const trailingSegment = segments[segments.length - 1] || '';
+
+        const completedTokens = parseEmailTokens(completed.join(' '));
+        const { valid, invalid } = splitValidInvalidEmails(completedTokens);
+        addUniqueCustomEmails(valid);
+
+        const nextInput = [...invalid, trailingSegment.trimStart()].filter(Boolean).join(', ');
+        setCustomEmailInput(nextInput);
+    };
+
+    const removeCustomEmail = (email) => {
+        setCustomEmails(prev => prev.filter(item => item !== email));
+    };
+
+    const editCustomEmail = (email) => {
+        setCustomEmails(prev => prev.filter(item => item !== email));
+        setCustomEmailInput(prev => {
+            const trimmed = prev.trim();
+            if (!trimmed) return email;
+            return `${trimmed}${trimmed.endsWith(',') ? ' ' : ', '}${email}`;
+        });
+    };
+
     const getGroupInfo = (item) => {
         if (!item) return { first: null, next: null };
         
@@ -197,6 +322,7 @@ const AdminEmailSender = () => {
 
     const generatePDFReport = (item) => {
         const doc = new jsPDF();
+        const recipients = getScheduleRecipients(item);
         
         // Header
         doc.setFontSize(20);
@@ -262,7 +388,7 @@ const AdminEmailSender = () => {
         doc.setFontSize(10);
         doc.setTextColor(80);
         doc.text("S.N.", 10, y);
-        doc.text("Agent Details (UID & Name)", 25, y);
+        doc.text("Recipient Details (UID & Name)", 25, y);
         doc.text("Contact (Email & Phone)", 85, y);
         doc.text("Location (Country & State)", 135, y);
         doc.text("Status", 180, y);
@@ -273,7 +399,7 @@ const AdminEmailSender = () => {
         y += 7;
         
         doc.setTextColor(0);
-        item.agents.forEach((agent, index) => {
+        recipients.forEach((agent, index) => {
             if (y > 270) {
                 doc.addPage();
                 y = 20;
@@ -291,7 +417,10 @@ const AdminEmailSender = () => {
             // Get status from results array if exists
             let status = "N/A";
             if (item.results && item.results.length > 0) {
-                const res = item.results.find(r => (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent));
+                const res = item.results.find(r => (
+                    (agent?._id && (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent)) ||
+                    (agent?.isCustomRecipient && r.email === agent.email)
+                ));
                 if (res) status = res.status === 'pass' ? 'PASS' : (res.status === 'fail' ? 'FAILED' : 'SKIP');
             } else if (item.status === 'sent') {
                 status = 'PASS'; // Fallback for old records
@@ -373,6 +502,7 @@ const AdminEmailSender = () => {
                 <tbody className="divide-y divide-gray-100">
                     {filteredSchedules.map((item, index) => {
                         const groupInfo = isRepeatedTab ? getGroupInfo(item) : null;
+                        const recipients = getScheduleRecipients(item);
                         
                         return (
                             <React.Fragment key={item._id}>
@@ -393,7 +523,7 @@ const AdminEmailSender = () => {
                                     <div className="flex items-center space-x-3 text-[11px] text-gray-500 mt-1">
                                         <div className="flex items-center">
                                             <Users className="w-3 h-3 mr-1" />
-                                            {item.agents.length} Agents
+                                            {getRecipientCount(item)} Recipients
                                         </div>
                                         {item.repeatDays > 0 && (
                                             <div className="flex items-center text-purple-600 font-bold">
@@ -650,13 +780,17 @@ const AdminEmailSender = () => {
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-gray-100">
-                                                        {item.agents.map((agent, i) => {
+                                                        {recipients.map((agent, i) => {
                                                             const isObject = agent && typeof agent === 'object';
+                                                            const isCustomRecipient = !!agent?.isCustomRecipient;
                                                             
                                                             // Determine per-agent status
                                                             let mailStatus = { label: 'Pending', color: 'text-gray-400' };
                                                             if (item.results && item.results.length > 0) {
-                                                                const res = item.results.find(r => (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent));
+                                                                const res = item.results.find(r => (
+                                                                    (agent?._id && (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent)) ||
+                                                                    (isCustomRecipient && r.email === agent.email)
+                                                                ));
                                                                 if (res) {
                                                                     if (res.status === 'pass') mailStatus = { label: 'PASS', color: 'text-green-600' };
                                                                     else if (res.status === 'fail') mailStatus = { label: 'FAILED', color: 'text-red-600' };
@@ -676,18 +810,18 @@ const AdminEmailSender = () => {
                                                                             {!isObject && <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5" />}
                                                                             <div>
                                                                                 <div className="flex flex-col gap-1">
-                                                                                    {isObject && <span className="text-xs text-indigo-600 font-bold italic">#{agent.uniqueId}</span>}
+                                                                                    {isObject && <span className="text-xs text-indigo-600 font-bold italic">{isCustomRecipient ? 'CUSTOM EMAIL' : `#${agent.uniqueId}`}</span>}
                                                                                     <div className={`text-sm font-bold leading-tight ${!isObject ? 'text-amber-700' : 'text-gray-900 uppercase'}`}>
                                                                                         {isObject ? `${agent.firstName} ${agent.lastName}` : "Agent Deleted/Missing"}
                                                                                     </div>
-                                                                                    {isObject && <div className="text-xs text-gray-500 font-medium">{agent.companyName}</div>}
+                                                                                    {isObject && <div className="text-xs text-gray-500 font-medium">{isCustomRecipient ? 'Unregistered Recipient' : agent.companyName}</div>}
                                                                                 </div>
                                                                             </div>
                                                                         </div>
                                                                     </td>
                                                                     <td className="px-6 py-5">
                                                                         <div className="text-sm font-medium text-gray-700">{isObject ? agent.email : (typeof agent === 'string' ? "ID: " + agent : "Incomplete Data")}</div>
-                                                                        {isObject && <div className="text-xs text-gray-400 mt-0.5">{agent.phone}</div>}
+                                                                        {isObject && <div className="text-xs text-gray-400 mt-0.5">{isCustomRecipient ? '-' : agent.phone}</div>}
                                                                     </td>
                                                                     <td className="px-6 py-5">
                                                                         <div className="text-sm text-gray-800 font-medium">
@@ -706,7 +840,7 @@ const AdminEmailSender = () => {
                                                         })}
                                                     </tbody>
                                                 </table>
-                                                {item.agents.length === 0 && <div className="text-center text-sm text-gray-400 italic py-10 bg-gray-50/30">No recipient data found for this campaign group.</div>}
+                                                {recipients.length === 0 && <div className="text-center text-sm text-gray-400 italic py-10 bg-gray-50/30">No recipient data found for this campaign group.</div>}
                                             </div>
                                             {item.status === 'sent' && (
                                                 <div className="pt-2 border-t flex justify-end">
@@ -793,6 +927,61 @@ const AdminEmailSender = () => {
                         initialFilters={filters}
                     />
 
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div className="p-4 border-b border-gray-100 bg-gray-50/60">
+                            <h3 className="text-sm font-bold text-gray-900">Add Custom Recipients</h3>
+                            <p className="text-xs text-gray-500 mt-1">
+                                Add one or many emails (comma, space, or new line separated). These emails will be chunked and scheduled in the same campaign flow.
+                            </p>
+                        </div>
+                        <div className="p-4 space-y-3">
+                            <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+                                <textarea
+                                    value={customEmailInput}
+                                    onChange={handleCustomEmailInputChange}
+                                    placeholder="example1@mail.com, example2@mail.com"
+                                    rows={2}
+                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500 resize-none"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={handleAddCustomEmails}
+                                    disabled={!customEmailInput.trim()}
+                                    className="w-full sm:w-auto whitespace-nowrap px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                                >
+                                    Add Email(s)
+                                </button>
+                            </div>
+                            {customEmails.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                    {customEmails.map(email => (
+                                        <div
+                                            key={email}
+                                            className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold overflow-hidden"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() => editCustomEmail(email)}
+                                                className="px-2.5 py-1 hover:bg-indigo-100 text-left"
+                                                title="Click to edit recipient"
+                                            >
+                                                {email}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeCustomEmail(email)}
+                                                className="px-2 py-1 border-l border-indigo-200 hover:bg-red-100 hover:text-red-600"
+                                                title="Remove recipient"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
                     <AgentTable 
                         agents={agents} 
                         selectedIds={selectedIds} 
@@ -800,12 +989,12 @@ const AdminEmailSender = () => {
                         onSelectAll={handleSelectAll}
                     />
 
-                    {selectedIds.length > 0 && chunks.length === 0 && (
+                    {totalSelectedRecipients > 0 && chunks.length === 0 && (
                         <div className="bg-gray-50 rounded-xl p-4 sm:p-6 border border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
                             <div className="flex items-center space-x-4">
                                 <Users className="w-6 h-6 text-gray-400" />
                                 <div>
-                                    <h3 className="text-base font-bold text-gray-900">{selectedIds.length} Agents Selected</h3>
+                                    <h3 className="text-base font-bold text-gray-900">{totalSelectedRecipients} Recipients Selected</h3>
                                     <p className="text-xs text-gray-500 font-medium">Split your campaign into manageable delivery groups.</p>
                                 </div>
                             </div>

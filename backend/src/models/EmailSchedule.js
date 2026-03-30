@@ -11,6 +11,11 @@ const emailScheduleSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Agent'
     }],
+    customRecipients: [{
+        type: String,
+        trim: true,
+        lowercase: true
+    }],
     filterUsed: {
         type: mongoose.Schema.Types.Mixed,
         default: {}

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { leafletService } from "../../services/leafletService";
 import { brochureService } from "../../services/brochureService";
 import {
-    FiGlobe, FiFileText, FiFolder, FiChevronLeft, FiInfo, FiClock, FiGrid, FiDownload, FiTrash2, FiEdit, FiEye, FiChevronDown, FiUploadCloud, FiInbox
+    FiGlobe, FiFileText, FiFolder, FiInfo, FiClock, FiGrid, FiDownload, FiTrash2, FiEdit, FiEye, FiChevronDown, FiUploadCloud, FiExternalLink, FiCopy
 } from "react-icons/fi";
 import { useToast } from "../../components/ui/toast";
 import PageHeader from "../../components/layout/PageHeader";
@@ -25,6 +26,8 @@ const LeafletDetails = () => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [types, setTypes] = useState([]);
+    const { user } = useSelector((s) => s.auth);
+    const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
 
     // Global Filter State
     const [allCountries, setAllCountries] = useState([]);
@@ -35,7 +38,7 @@ const LeafletDetails = () => {
     // -- Edit / Delete --
     const [deleteItem, setDeleteItem] = useState(null); // {type, id, label}
     const [editItem, setEditItem] = useState(null); // { type, id, name, data }
-    const [editForm, setEditForm] = useState({ name: "", title: "", file: null });
+    const [editForm, setEditForm] = useState({ name: "", title: "", file: null, url: "" });
     const editFileRef = React.useRef(null);
 
     // Sync editForm when editItem changes
@@ -44,6 +47,7 @@ const LeafletDetails = () => {
             setEditForm({
                 name: editItem.name || "",
                 title: editItem.data?.title || "",
+                url: (editItem.data?.url && editItem.data.url.startsWith("http")) ? editItem.data.url : "",
                 file: null,
             });
             if (editFileRef.current) editFileRef.current.value = "";
@@ -57,6 +61,7 @@ const LeafletDetails = () => {
             const fd = new FormData();
             fd.append('title', editForm.title);
             if (editForm.file) fd.append('file', editForm.file);
+            if (editForm.url?.trim()) fd.append('url', editForm.url.trim());
             await leafletService.updateLeaflet(editItem.id, fd);
 
             toast.success('Updated successfully');
@@ -178,7 +183,7 @@ const LeafletDetails = () => {
                 <div className="bg-white border border-indigo-100 rounded-2xl p-4 mb-6 shadow-sm flex flex-col md:flex-row items-end md:items-center gap-4 transition-all hover:shadow-md">
                     <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5 px-1">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Destination Country</label>
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Select Country</label>
                             <div className="relative group">
                                 <FiGlobe className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={16} />
                                 <select
@@ -187,7 +192,7 @@ const LeafletDetails = () => {
                                         setFilterCountry(e.target.value);
                                         setFilterUni("");
                                     }}
-                                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all appearance-none cursor-pointer"
+                                    className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all appearance-none cursor-pointer"
                                 >
                                     <option value="">Select Country</option>
                                     {allCountries.map(c => <option key={c._id || c.name} value={c.name}>{c.name}</option>)}
@@ -197,13 +202,13 @@ const LeafletDetails = () => {
                         </div>
 
                         <div className="space-y-1.5 px-1">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Target University</label>
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Select University</label>
                             <div className="relative group">
                                 <FiGrid className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={16} />
                                 <select
                                     value={filterUni}
                                     onChange={(e) => setFilterUni(e.target.value)}
-                                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all appearance-none cursor-pointer"
+                                    className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all appearance-none cursor-pointer"
                                 >
                                     <option value="">Select University</option>
                                     {filteredUnisForCountry.map(u => (
@@ -218,47 +223,34 @@ const LeafletDetails = () => {
                     <button
                         onClick={handleApplyFilter}
                         disabled={!filterUni || filterUni === id}
-                        className={`px-8 py-3.5 h-[52px] rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all shadow-lg min-w-[160px] ${!filterUni || filterUni === id
-                            ? "bg-slate-100 text-slate-300 cursor-not-allowed shadow-none"
-                            : "bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-100 active:scale-95"
+                        className={`px-6 py-2 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all shadow-lg ${!filterUni || filterUni === id
+                            ? "bg-slate-100 text-slate-300 cursor-not-allowed"
+                            : "bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-200 active:scale-95"
                             }`}
                     >
-                        {loading ? <FiRefreshCw className="animate-spin" /> : <FiSearch />}
-                        <span>Switch View</span>
+                        <span>Apply Filter</span>
                     </button>
                 </div>
 
                 {/* University Info Bar */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-8 mb-10 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-8 relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/50 rounded-full -mr-16 -mt-16 transition-transform duration-700 group-hover:scale-110" />
-
-                    <div className="flex items-center gap-6 relative z-10">
-                        <div className="w-16 h-16 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-100 group-hover:rotate-3 transition-transform">
-                            <FiGrid size={32} />
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 mb-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center shadow-sm">
+                            <FiGrid size={24} />
                         </div>
                         <div>
-                            <div className="flex items-center gap-3 mb-1.5">
-                                <div className="flex items-center gap-1.5 px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-md border border-indigo-100">
-                                    <FiGlobe size={11} />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">{university.country}</span>
-                                </div>
-                                <span className="w-1 h-1 bg-slate-200 rounded-full" />
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{id.slice(-6)}</span>
+                            <div className="flex items-center gap-2 mb-0.5">
+                                <FiGlobe className="text-slate-400" size={12} />
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{university.country}</span>
                             </div>
-                            <h1 className="text-3xl font-black text-slate-800 tracking-tight leading-none">{university.name}</h1>
+                            <h1 className="text-2xl font-black text-slate-800">{university.name}</h1>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4 relative z-10">
-                        <div className="px-6 py-3 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col items-center justify-center min-w-[120px]">
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-2">Leaflet Assets</span>
-                            <span className="text-indigo-600 font-black text-xl leading-none flex items-center gap-1.5">
-                                {docs.length} <FiFileText size={16} className="text-indigo-300" />
-                            </span>
-                        </div>
-                        <div className="px-6 py-3 bg-indigo-600 text-white rounded-2xl flex flex-col items-center justify-center min-w-[120px] shadow-lg shadow-indigo-100">
-                            <span className="text-[10px] font-black text-white/60 uppercase tracking-widest leading-none mb-2 font-bold">Health Score</span>
-                            <span className="font-black text-xl leading-none">100%</span>
+                    <div className="flex items-center gap-3">
+                        <div className="px-4 py-2 bg-indigo-50 border border-indigo-100 rounded-lg flex flex-col">
+                            <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest leading-none mb-1">Total Assets</span>
+                            <span className="text-indigo-700 font-bold text-xs">{docs.length} Documents</span>
                         </div>
                     </div>
                 </div>
@@ -302,15 +294,16 @@ const LeafletDetails = () => {
                                                             <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-16">Sr. No.</th>
                                                             <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-40">Date</th>
                                                             <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Document Title</th>
-                                                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-44 text-center">Asset Asset</th>
+                                                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-44 text-center">File</th>
+                                                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-32 text-center">Url</th>
                                                             <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 w-40 text-center">Action</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-slate-50">
                                                         {typeDocs.map((doc, idx) => {
-                                                            const fileUrl = doc.fileUrl
-                                                                ? getFullUrl(doc.fileUrl)
-                                                                : null;
+                                                            const localFile = doc.fileUrl ? getFullUrl(doc.fileUrl) : null;
+                                                            const externalUrl = (doc.url && doc.url.startsWith('http')) ? doc.url : null;
+                                                            const fileUrl = localFile || externalUrl;
                                                             const date = doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : "—";
 
                                                             return (
@@ -329,10 +322,10 @@ const LeafletDetails = () => {
                                                                     </td>
                                                                     <td className="px-6 py-5">
                                                                         <div className="flex items-center justify-center gap-2">
-                                                                            {fileUrl ? (
+                                                                            {localFile ? (
                                                                                 <>
                                                                                     <a
-                                                                                        href={fileUrl}
+                                                                                        href={localFile}
                                                                                         target="_blank"
                                                                                         rel="noopener noreferrer"
                                                                                         className="p-2 bg-indigo-50 text-indigo-600 rounded-xl hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
@@ -341,7 +334,7 @@ const LeafletDetails = () => {
                                                                                         <FiEye size={16} />
                                                                                     </a>
                                                                                     <a
-                                                                                        href={fileUrl}
+                                                                                        href={localFile}
                                                                                         download
                                                                                         className="p-2 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-600 hover:text-white transition-all shadow-sm"
                                                                                         title="Download Asset"
@@ -355,21 +348,58 @@ const LeafletDetails = () => {
                                                                         </div>
                                                                     </td>
                                                                     <td className="px-6 py-5">
+                                                                        <div className="flex items-center justify-center gap-2">
+                                                                            {externalUrl ? (
+                                                                                <>
+                                                                                    <a
+                                                                                        href={externalUrl}
+                                                                                        target="_blank"
+                                                                                        rel="noopener noreferrer"
+                                                                                        className="p-2 bg-indigo-50 text-indigo-600 rounded-xl hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
+                                                                                        title="Open URL"
+                                                                                    >
+                                                                                        <FiExternalLink size={16} />
+                                                                                    </a>
+                                                                                    <button
+                                                                                        onClick={async () => {
+                                                                                            try {
+                                                                                                await navigator.clipboard.writeText(externalUrl);
+                                                                                                toast.success("URL copied");
+                                                                                            } catch {
+                                                                                                toast.error("Failed to copy URL");
+                                                                                            }
+                                                                                        }}
+                                                                                        className="p-2 bg-slate-50 text-slate-500 rounded-xl hover:bg-slate-100 transition-all shadow-sm"
+                                                                                        title="Copy URL"
+                                                                                    >
+                                                                                        <FiCopy size={16} />
+                                                                                    </button>
+                                                                                </>
+                                                                            ) : (
+                                                                                <span className="text-[10px] font-black text-slate-300 italic uppercase">No URL</span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-6 py-5">
                                                                         <div className="flex justify-center gap-2">
-                                                                            <button
-                                                                                onClick={() => setEditItem({ type: 'doc', id: doc._id, name: doc.title, data: doc })}
-                                                                                className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all shadow-sm hover:shadow-md"
-                                                                                title="Edit Leaflet"
-                                                                            >
-                                                                                <FiEdit size={16} />
-                                                                            </button>
-                                                                            <button
-                                                                                onClick={() => setDeleteItem({ type: 'doc', id: doc._id, label: doc.title })}
-                                                                                className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all shadow-sm hover:shadow-md"
-                                                                                title="Delete Leaflet"
-                                                                            >
-                                                                                <FiTrash2 size={16} />
-                                                                            </button>
+                                                                            {isAdmin && (
+                                                                                <>
+                                                                                    <button
+                                                                                        onClick={() => setEditItem({ type: 'doc', id: doc._id, name: doc.title, data: doc })}
+                                                                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all shadow-sm hover:shadow-md"
+                                                                                        title="Edit Leaflet"
+                                                                                    >
+                                                                                        <FiEdit size={16} />
+                                                                                    </button>
+                                                                                    <button
+                                                                                        onClick={() => setDeleteItem({ type: 'doc', id: doc._id, label: doc.title })}
+                                                                                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all shadow-sm hover:shadow-md"
+                                                                                        title="Delete Leaflet"
+                                                                                    >
+                                                                                        <FiTrash2 size={16} />
+                                                                                    </button>
+                                                                                </>
+                                                                            )}
                                                                         </div>
                                                                     </td>
                                                                 </tr>
@@ -439,6 +469,20 @@ const LeafletDetails = () => {
                                             {!editForm.file && <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight mt-0.5 whitespace-nowrap">PDF, DOCX, Images, etc.</p>}
                                         </div>
                                     </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">External URL (Optional)</label>
+                                <div className="relative group">
+                                    <FiExternalLink className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18} />
+                                    <input
+                                        type="url"
+                                        value={editForm.url}
+                                        onChange={(e) => setEditForm({ ...editForm, url: e.target.value })}
+                                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl font-black text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:bg-white transition-all text-sm"
+                                        placeholder="https://example.com/document.pdf"
+                                    />
                                 </div>
                             </div>
 

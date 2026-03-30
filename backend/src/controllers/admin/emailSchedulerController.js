@@ -1,6 +1,8 @@
-const { Agent, EmailSchedule, EmailHistory, AgentUniversityAssignment, Brochure, CommissionDocument, Leaflet, UniversityProgram } = require('../../models');
+const { Agent, EmailSchedule, EmailHistory, AgentUniversityAssignment, Brochure, CommissionDocument, Leaflet, UniversityProgram, Setting } = require('../../models');
 const path = require('path');
 const mongoose = require('mongoose');
+const { sendCustomEmail } = require('../../utils/emailService');
+const { buildResourceCardHtml, buildPartnerEmailHtml } = require('../../services/schedulerWorker');
 
 /**
  * Filter agents based on criteria
@@ -135,10 +137,30 @@ exports.scheduleEmails = async (req, res) => {
         const schedules = [];
         for (const chunk of chunks) {
             try {
-                console.log(`Creating schedule for chunk ${chunk.chunkNumber} with ${chunk.agents?.length} agents`);
+                const chunkRecipients = Array.isArray(chunk.agents) ? chunk.agents : [];
+                const customRecipients = chunkRecipients
+                    .filter(item => typeof item === 'string' && item.startsWith('custom:'))
+                    .map(item => item.replace(/^custom:/, '').trim().toLowerCase())
+                    .filter(email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+
+                const agentIds = chunkRecipients
+                    .filter(item => !(typeof item === 'string' && item.startsWith('custom:')))
+                    .map(item => {
+                        if (typeof item === 'string') return item.trim();
+                        if (item && typeof item === 'object' && item._id) return item._id.toString();
+                        return null;
+                    })
+                    .filter(id => id && mongoose.Types.ObjectId.isValid(id));
+
+                if (agentIds.length === 0 && customRecipients.length === 0) {
+                    throw new Error(`Chunk ${chunk.chunkNumber || ''} has no valid recipients`);
+                }
+
+                console.log(`Creating schedule for chunk ${chunk.chunkNumber} with ${agentIds.length} agents and ${customRecipients.length} custom recipients`);
                 const schedule = await EmailSchedule.create({
                     type: 'chunk',
-                    agents: chunk.agents,
+                    agents: agentIds,
+                    customRecipients,
                     scheduledTime: new Date(chunk.scheduledTime),
                     includeBrochure,
                     includeLeaflet,
@@ -238,6 +260,65 @@ exports.scheduleSingleEmail = async (req, res) => {
     } catch (error) {
         console.error('Schedule single email error:', error);
         res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+/**
+ * Send instant invite email to a manual recipient (non-registered flow)
+ */
+exports.sendManualSignupEmail = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email || typeof email !== 'string') {
+            return res.status(400).json({ success: false, message: 'Email is required' });
+        }
+
+        const recipient = email.trim().toLowerCase();
+        const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient);
+        if (!isValidEmail) {
+            return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+        }
+
+        const platformSetting = await Setting.findOne({ key: 'platform_name' });
+        const platformName = platformSetting?.value || 'Britannica Overseas';
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const signupUrl = `${frontendUrl}/agent-register`;
+        const defaultBodyText = 'We are pleased to share the latest updates regarding the universities assigned to your agency. Below is the list of universities with their respective details attached for your reference.';
+
+        const resourceCenterHtml = buildResourceCardHtml({}, {
+            ctaUrl: signupUrl,
+            ctaText: 'SIGNUP TO ACCESS ALL RESOURCES →',
+            ctaFooterText: 'Signup to access all resources and brochures from the partner dashboard.',
+            emptyStateFooterText: 'Signup to access all resources from the partner dashboard.'
+        });
+
+        const finalHtml = buildPartnerEmailHtml({
+            platformName,
+            fullName: 'Partner',
+            bodyText: defaultBodyText,
+            resourceCenterHtml,
+            frontendUrl
+        });
+
+        const subject = `${platformName} - Signup to Access All Resources`;
+        const sendResult = await sendCustomEmail(recipient, subject, finalHtml);
+
+        if (!sendResult?.success) {
+            return res.status(400).json({
+                success: false,
+                message: sendResult?.reason || 'Unable to send email to this address'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Signup invite email sent successfully',
+            messageId: sendResult.messageId
+        });
+    } catch (error) {
+        console.error('Send manual signup email error:', error);
+        return res.status(500).json({ success: false, message: error.message });
     }
 };
 
