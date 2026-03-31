@@ -1221,30 +1221,29 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
 
     return (
         <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-            {/* Wide two-column modal */}
-            <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-[1000px] h-[92vh] md:h-auto md:max-h-[90vh] rounded-2xl p-0 border-0 shadow-2xl overflow-hidden">
+            <DialogContent className="w-[calc(100vw-1rem)] sm:w-[95vw] md:w-full max-w-[1000px] h-[95vh] md:h-[560px] md:max-h-[90vh] rounded-2xl p-0 border-0 shadow-2xl flex flex-col overflow-hidden">
                 <DialogTitle className="sr-only">Apply for Program</DialogTitle>
                 <DialogDescription className="sr-only">Select a student to apply for the chosen program.</DialogDescription>
-                <div className="flex h-full min-h-0 flex-col md:h-[560px] md:flex-row">
+                <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
 
                     {/* ── LEFT — Program Details (blue gradient, ~42%) */}
-                    <div className="relative md:w-[42%] flex-shrink-0 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex flex-col px-4 sm:px-7 py-5 md:py-8 overflow-y-auto max-h-[38vh] md:max-h-none">
+                    <div className="relative shrink-0 md:w-[40%] lg:w-[42%] bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex flex-col px-4 sm:px-6 py-5 md:py-8 overflow-y-auto max-h-[40vh] md:max-h-none border-b md:border-b-0 md:border-r border-indigo-900/40">
                         {/* Decorative blobs */}
                         <div className="absolute -bottom-12 -right-12 w-48 h-48 rounded-full bg-white/5 pointer-events-none" />
                         <div className="absolute -top-8 -left-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
                         <div className="absolute top-1/2 right-0 w-16 h-16 rounded-full bg-indigo-400/20 pointer-events-none" />
 
-                        {/* Close button */}
+                        {/* Close button (Mobile only; top right of screen) */}
                         <button onClick={handleClose}
-                            className="absolute top-4 right-4 w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-all z-10">
+                            className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-all z-10 md:hidden">
                             <X className="w-3.5 h-3.5" />
                         </button>
 
                         {/* Tag */}
-                        <p className="text-[11px] font-black uppercase tracking-widest text-blue-200 mb-2">Apply for Program</p>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-blue-200 mb-2 mt-1 md:mt-0">Apply for Program</p>
 
                         {/* Course name — forced white via inline style */}
-                        <h2 className="text-[19px] font-black leading-snug pr-6 mb-5 line-clamp-3" style={{ color: '#ffffff' }}>{course}</h2>
+                        <h2 className="text-[17px] md:text-[19px] font-black leading-snug pr-8 md:pr-0 mb-4 line-clamp-3" style={{ color: '#ffffff' }}>{course}</h2>
 
                         {/* Detail cards — all full-width rows, no grid overflow */}
                         <div className="flex flex-col gap-2 overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
@@ -1254,9 +1253,9 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                     <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
                                         <Building2 className="w-3.5 h-3.5 text-white" />
                                     </div>
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 flex-1">
                                         <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">University</p>
-                                        <p className="text-sm font-bold leading-snug" style={{ color: '#fff' }}>{uni}</p>
+                                        <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{uni}</p>
                                     </div>
                                 </div>
                             )}
@@ -1268,7 +1267,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                     </div>
                                     <div className="min-w-0">
                                         <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Degree</p>
-                                        <p className="text-sm font-bold" style={{ color: '#fff' }}>{level}</p>
+                                        <p className="text-[13px] md:text-sm font-bold truncate" style={{ color: '#fff' }}>{level}</p>
                                     </div>
                                 </div>
                             )}
@@ -1278,9 +1277,9 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                     <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
                                         <Layers className="w-3.5 h-3.5 text-white" />
                                     </div>
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 flex-1">
                                         <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Category</p>
-                                        <p className="text-sm font-bold leading-snug" style={{ color: '#fff' }}>{category}</p>
+                                        <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{category}</p>
                                     </div>
                                 </div>
                             )}
@@ -1290,33 +1289,33 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                     <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
                                         <Tag className="w-3.5 h-3.5 text-white" />
                                     </div>
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 flex-1">
                                         <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Specialization</p>
-                                        <p className="text-sm font-bold leading-snug" style={{ color: '#fff' }}>{specialization}</p>
+                                        <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{specialization}</p>
                                     </div>
                                 </div>
                             )}
                             {/* Duration + Intake in a row */}
-                            <div className="grid grid-cols-1 gap-2">
+                            <div className="grid grid-cols-2 gap-2">
                                 {duration && (
                                     <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-3 py-2.5 border border-white/10">
-                                        <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0">
+                                        <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0 hidden sm:flex">
                                             <Clock className="w-3 h-3 text-white" />
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Duration</p>
-                                            <p className="text-sm font-bold" style={{ color: '#fff' }}>{duration}</p>
+                                            <p className="text-[12px] md:text-sm font-bold truncate" style={{ color: '#fff' }}>{duration}</p>
                                         </div>
                                     </div>
                                 )}
                                 {intake && (
                                     <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-3 py-2.5 border border-white/10">
-                                        <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0">
+                                        <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0 hidden sm:flex">
                                             <Calendar className="w-3 h-3 text-white" />
                                         </div>
                                         <div className="min-w-0 overflow-hidden">
                                             <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Intake</p>
-                                            <p className="text-[12px] font-bold leading-tight line-clamp-2" style={{ color: '#fff' }}>{intake}</p>
+                                            <p className="text-[12px] md:text-[13px] font-bold leading-tight line-clamp-1 truncate" style={{ color: '#fff' }}>{intake}</p>
                                         </div>
                                     </div>
                                 )}
@@ -1325,28 +1324,34 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                     </div>
 
                     {/* ── RIGHT — Student Selection (~58%) — NO outer scroll */}
-                    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
+                    <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-white relative">
+
+                        {/* Close button (Desktop only; top right of modal) */}
+                        <button onClick={handleClose}
+                            className="absolute top-4 right-4 w-7 h-7 hidden md:flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 transition-all z-10">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
 
                         {students?.length === 1 ? (
-                            <div className="px-4 sm:px-7 pt-7 md:pt-10 pb-4 shrink-0 bg-blue-50/30 flex-1 flex flex-col items-center justify-center border-b border-gray-100">
+                            <div className="p-4 sm:p-7 pt-7 md:pt-10 shrink-0 bg-blue-50/30 flex-1 flex flex-col items-center justify-center border-b border-gray-100">
                                 <div className="w-16 h-16 bg-blue-100/50 rounded-full flex items-center justify-center mb-4 text-blue-500 shadow-sm border border-blue-100">
                                     <User className="w-8 h-8 opacity-80" />
                                 </div>
                                 <h3 className="text-lg font-black text-gray-800 text-center mb-1">Applying for Student</h3>
-                                <p className="text-sm text-gray-500 text-center px-4 leading-relaxed">Please review the program details on the left before submitting the application.</p>
+                                <p className="text-sm text-gray-500 text-center px-4 leading-relaxed">Please review the program details across before submitting the application.</p>
                             </div>
                         ) : (
                             <>
                                 {/* Static header: title + search */}
-                                <div className="px-4 sm:px-7 pt-5 md:pt-6 pb-4 shrink-0 border-b border-gray-100">
-                                    <p className="text-sm font-bold text-gray-800 mb-3">Select a student to apply for this program</p>
+                                <div className="px-4 sm:px-7 pt-5 pb-3 md:pb-4 shrink-0 border-b border-gray-100">
+                                    <p className="text-sm font-bold text-gray-800 mb-3 pr-8 md:pr-0">Select a student</p>
                                     <div className="relative">
                                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                         <input
                                             type="text"
                                             value={search}
                                             onChange={(e) => setSearch(e.target.value)}
-                                            placeholder="Search by name, ID or email..."
+                                            placeholder="Search name, ID or email..."
                                             autoFocus
                                             className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-medium text-gray-700 bg-gray-50 focus:outline-none focus:border-blue-400 focus:bg-white transition-all"
                                         />
@@ -1374,11 +1379,11 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                                 </div>
                                                 {/* Info */}
                                                 <div className="flex-1 min-w-0">
-                                                    <p className={`text-sm font-bold truncate ${isSel ? 'text-blue-800' : 'text-gray-800'}`}>
+                                                    <p className={`text-[13px] md:text-sm font-bold truncate ${isSel ? 'text-blue-800' : 'text-gray-800'}`}>
                                                         {s.uniqueId && <span className="text-gray-400 font-black mr-1">[{s.uniqueId}]</span>}
                                                         {s.firstName} {s.lastName}
                                                     </p>
-                                                    {s.email && <p className={`text-xs truncate mt-0.5 ${isSel ? 'text-blue-500' : 'text-gray-500'}`}>{s.email}</p>}
+                                                    {s.email && <p className={`text-[11px] md:text-xs truncate mt-[1px] ${isSel ? 'text-blue-500' : 'text-gray-500'}`}>{s.email}</p>}
                                                 </div>
                                                 {/* Check */}
                                                 {isSel && (
@@ -1395,23 +1400,22 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
 
                         {/* Selected badge and Apply button — pinned at bottom, never scrolls */}
                         {selectedStudent && (
-                            <div className="px-4 sm:px-6 pb-4 sm:pb-6 pt-4 shrink-0 border-t border-gray-100 bg-white">
-                                <div className="flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 mb-4">
-                                    <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0">
+                            <div className="px-4 sm:px-6 py-4 shrink-0 border-t border-gray-100 bg-white">
+                                <div className="flex items-center gap-2.5 md:gap-3 bg-blue-50 border border-blue-100 rounded-xl px-3 md:px-4 py-2.5 md:py-3 mb-3 md:mb-4">
+                                    <div className="w-7 h-7 md:w-8 md:h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-[10px] md:text-xs font-black shrink-0">
                                         {(selectedStudent.firstName?.[0] || '?').toUpperCase()}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-bold text-blue-800 truncate">
+                                        <p className="text-[12px] md:text-sm font-bold text-blue-800 truncate">
                                             {selectedStudent.uniqueId && <span className="text-blue-400 mr-1">[{selectedStudent.uniqueId}]</span>}
                                             {selectedStudent.firstName} {selectedStudent.lastName}
                                         </p>
-                                        {selectedStudent.email && <p className="text-xs text-blue-500 truncate">{selectedStudent.email}</p>}
                                     </div>
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-blue-400">Selected</span>
+                                    <span className="text-[9px] md:text-[10px] font-black uppercase tracking-widest text-blue-400 bg-white px-2 py-1 rounded-md">Selected</span>
                                 </div>
 
                                 {docError && (
-                                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2 text-red-700 text-xs font-medium shadow-sm transition-all animate-in fade-in slide-in-from-bottom-2">
+                                    <div className="mb-3 md:mb-4 p-2.5 md:p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2 text-red-700 text-xs font-medium shadow-sm transition-all animate-in fade-in slide-in-from-bottom-2">
                                         <div className="mt-0.5 shrink-0">
                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -1424,7 +1428,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                 <button
                                     onClick={handleApply}
                                     disabled={!selectedStudent || isApplying || isAlreadyApplied || isLimitReached || !!docError}
-                                    className={`w-full flex items-center justify-center gap-2 py-3 text-sm font-bold rounded-xl transition-all shadow-lg shadow-blue-200 
+                                    className={`w-full flex items-center justify-center gap-2 py-3 md:py-3.5 text-sm font-bold rounded-xl transition-all shadow-lg shadow-blue-200 
                                         ${(!selectedStudent || isApplying || isAlreadyApplied || isLimitReached || docError)
                                             ? 'bg-gray-100 text-gray-400 cursor-not-allowed shadow-none border border-gray-200'
                                             : 'bg-blue-600 text-white hover:bg-blue-700'}`}
@@ -1435,7 +1439,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                     ) : isAlreadyApplied ? (
                                         <>Already Applied</>
                                     ) : isLimitReached ? (
-                                        <><AlertCircle className="w-4 h-4 text-red-500" /> <span className="text-red-500">Maximum Limit Reached (3 Apps)</span></>
+                                        <><AlertCircle className="w-4 h-4 text-red-500" /> <span className="text-red-500">Max Limit Reached</span></>
                                     ) : (
                                         <>Proceed Application</>
                                     )}
