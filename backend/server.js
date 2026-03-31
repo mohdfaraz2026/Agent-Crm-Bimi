@@ -140,6 +140,7 @@ const mailTemplateRoutes = require('./src/routes/mailTemplateRoutes');
 const documentTemplateRoutes = require('./src/routes/documentTemplateRoutes');
 const eventRoutes = require('./src/routes/eventRoutes');
 const admissionLetterRoutes = require('./src/routes/admissionLetterRoutes');
+const trackingRoutes = require('./src/routes/trackingRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
 // Public referral validation endpoint (no auth required)
@@ -192,6 +193,7 @@ app.use('/api/agent-sources', agentSourceRoutes);
 app.use('/api/custom-programs', require('./src/routes/customProgramRoutes'));
 app.use('/api/commission-documents', require('./src/routes/commissionDocumentRoutes'));
 app.use('/api/admin/email-scheduler', require('./src/routes/admin/emailSchedulerRoutes'));
+app.use('/api/track', trackingRoutes);
 app.use('/api/terms', require('./src/routes/termRoutes'));
 app.use('/api/events', eventRoutes);
 app.use('/api/crequests', require('./src/routes/crequestRoutes'));

@@ -18,6 +18,18 @@ const emailHistorySchema = new mongoose.Schema({
     nextEligibleAt: {
         type: Date,
         required: true
+    },
+    trackingId: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
+    isOpened: {
+        type: Boolean,
+        default: false
+    },
+    openedAt: {
+        type: Date
     }
 }, {
     timestamps: true

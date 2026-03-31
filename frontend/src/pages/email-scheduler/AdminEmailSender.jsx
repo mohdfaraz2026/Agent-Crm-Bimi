@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Mail, Users, History, AlertCircle, CheckCircle, Info, ChevronRight, ChevronDown, List, Eye, Timer, Download, FileText, Trash2, Pause, Play } from 'lucide-react';
+import { Mail, Users, History, AlertCircle, CheckCircle, Info, ChevronRight, ChevronDown, List, Eye, Timer, Download, FileText, Trash2, Pause, Play, MailOpen } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import AgentFilters from '../../components/email/AgentFilters';
 import ChunkManager from '../../components/email/ChunkManager';
@@ -776,7 +776,8 @@ const AdminEmailSender = () => {
                                                             <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Contact</th>
                                                             <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Location</th>
                                                             <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Mail Status</th>
-                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap" colSpan={isRepeatedTab ? "2" : "1"}></th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Open Status</th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-16 whitespace-nowrap" colSpan={isRepeatedTab ? "2" : "1"}></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-gray-100">
@@ -785,20 +786,22 @@ const AdminEmailSender = () => {
                                                             const isCustomRecipient = !!agent?.isCustomRecipient;
                                                             
                                                             // Determine per-agent status
+                                                            const res = (item.results || []).find(r => (
+                                                                (agent?._id && (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent)) ||
+                                                                (isCustomRecipient && r.email === agent.email)
+                                                            ));
+                                                            
                                                             let mailStatus = { label: 'Pending', color: 'text-gray-400' };
-                                                            if (item.results && item.results.length > 0) {
-                                                                const res = item.results.find(r => (
-                                                                    (agent?._id && (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent)) ||
-                                                                    (isCustomRecipient && r.email === agent.email)
-                                                                ));
-                                                                if (res) {
-                                                                    if (res.status === 'pass') mailStatus = { label: 'PASS', color: 'text-green-600' };
-                                                                    else if (res.status === 'fail') mailStatus = { label: 'FAILED', color: 'text-red-600' };
-                                                                    else if (res.status === 'skip') mailStatus = { label: 'SKIP', color: 'text-blue-600' };
-                                                                }
+                                                            if (res) {
+                                                                if (res.status === 'pass') mailStatus = { label: 'PASS', color: 'text-green-600' };
+                                                                else if (res.status === 'fail') mailStatus = { label: 'FAILED', color: 'text-red-600' };
+                                                                else if (res.status === 'skip') mailStatus = { label: 'SKIP', color: 'text-blue-600' };
                                                             } else if (item.status === 'sent') {
                                                                 mailStatus = { label: 'PASS', color: 'text-green-600' };
                                                             }
+
+                                                            const isOpened = res?.isOpened || false;
+                                                            const openedAt = res?.openedAt;
 
                                                             return (
                                                                 <tr key={i} className={`hover:bg-indigo-50/30 transition-colors ${!isObject ? 'bg-amber-50/30' : ''}`}>
@@ -833,6 +836,28 @@ const AdminEmailSender = () => {
                                                                         <span className={`text-[11px] font-black italic tracking-widest px-2 py-1 rounded bg-white shadow-sm border ${mailStatus.color.replace('text-', 'border-').replace('600', '200').replace('500', '200')} ${mailStatus.color}`}>
                                                                             {mailStatus.label}
                                                                         </span>
+                                                                    </td>
+                                                                    <td className="px-4 sm:px-6 py-5">
+                                                                        {isOpened ? (
+                                                                            <div className="flex flex-col">
+                                                                                <div className="flex items-center text-green-600 font-bold text-xs uppercase tracking-wider">
+                                                                                    <MailOpen className="w-3.5 h-3.5 mr-1.5" />
+                                                                                    Opened
+                                                                                </div>
+                                                                                {openedAt && (
+                                                                                    <div className="text-[10px] text-gray-500 font-medium mt-0.5">
+                                                                                        {new Date(openedAt).toLocaleString('en-IN', {
+                                                                                            day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+                                                                                        })}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                        ) : (
+                                                                            <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest flex items-center">
+                                                                                <Eye className="w-3.5 h-3.5 mr-1.5 opacity-40" />
+                                                                                Unopened
+                                                                            </div>
+                                                                        )}
                                                                     </td>
                                                                     <td className="px-4 sm:px-6 py-5"></td>
                                                                 </tr>
