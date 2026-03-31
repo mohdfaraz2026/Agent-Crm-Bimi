@@ -410,7 +410,7 @@ class AgentController {
 
       // 7. Log audit
       await AuditService.logCreate(req.user, 'Agent', agent._id, {
-        agentName: `${firstName} ${lastName}`,
+        agentName: [firstName, lastName].filter(Boolean).join(' ') || email,
         email: agent.email,
         companyName: agent.companyName
       }, req);
