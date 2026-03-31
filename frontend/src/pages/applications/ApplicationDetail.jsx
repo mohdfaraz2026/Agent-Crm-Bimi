@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-    ArrowLeft, User, GraduationCap, Building2, DollarSign,
-    Clock, Mail, FileText, Activity, MapPin, Calendar,
-    CheckCircle2, AlertCircle, RefreshCw, CreditCard, Download, Tag
+    User, GraduationCap, Building2, DollarSign,
+    Clock, Mail, FileText, Activity,
+    AlertCircle, CreditCard, Download, Tag
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import applicationService from '../../services/applicationService';
@@ -11,7 +11,6 @@ import { stageService } from '../../services/stageService';
 import { useToast } from '../../components/ui/toast';
 import { useSelector } from 'react-redux';
 import { ROLES } from '../../utils/constants';
-import './StudentApplicationsList.css';
 
 /* ────────────────────────────────────────────── */
 /*  Progress Bar Component (Dynamic from DB)      */
@@ -217,11 +216,25 @@ const StageProgressBar = ({ currentStageRef, currentSubStageRef, currentStageNam
 /*  Info Row Component                            */
 /* ────────────────────────────────────────────── */
 const InfoItem = ({ label, value }) => (
-    <div className="ad-info-item">
-        <span className="ad-info-label">{label}</span>
-        <span className="ad-info-value">{value || 'N/A'}</span>
+    <div className="flex flex-col gap-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.03em] text-gray-400">{label}</span>
+        <span className="text-sm font-medium text-gray-900">{value || 'N/A'}</span>
     </div>
 );
+
+const BADGE_BASE_CLASS = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold';
+
+const getPaymentStatusBadgeClass = (status) => {
+    if (status === 'paid') return `${BADGE_BASE_CLASS} border-emerald-200 bg-emerald-50 text-emerald-800`;
+    if (status === 'cancelled') return `${BADGE_BASE_CLASS} border-red-200 bg-red-50 text-red-800`;
+    return `${BADGE_BASE_CLASS} border-amber-200 bg-amber-50 text-amber-800`;
+};
+
+const getTimelineDotClass = (actionType) => {
+    if (actionType === 'stage') return 'border-2 border-indigo-400 bg-indigo-600';
+    if (actionType === 'mail') return 'border-2 border-cyan-300 bg-cyan-500';
+    return 'border-2 border-amber-300 bg-amber-500';
+};
 
 /* ════════════════════════════════════════════════ */
 /*  Main Component: ApplicationDetail              */
@@ -368,19 +381,24 @@ const ApplicationDetail = () => {
 
     if (loading) {
         return (
-            <div className="sal-loading">
-                <div className="sal-spinner" />
+            <div className="flex justify-center py-20">
+                <div className="h-12 w-12 animate-spin rounded-full border-[3px] border-gray-200 border-t-indigo-600" />
             </div>
         );
     }
 
     if (!application) {
         return (
-            <div className="sal-empty">
-                <AlertCircle size={48} className="sal-empty-icon" />
-                <h3>Application Not Found</h3>
-                <p>The application you're looking for doesn't exist or has been removed.</p>
-                <button onClick={() => navigate(-1)} className="sal-btn-primary mt-4">Go Back</button>
+            <div className="rounded-2xl border border-gray-200 bg-white px-8 py-16 text-center">
+                <AlertCircle size={48} className="mx-auto mb-4 text-gray-300" />
+                <h3 className="mb-2 text-xl font-bold text-gray-900">Application Not Found</h3>
+                <p className="text-gray-500">The application you're looking for doesn't exist or has been removed.</p>
+                <button
+                    onClick={() => navigate(-1)}
+                    className="mt-4 rounded-md bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                >
+                    Go Back
+                </button>
             </div>
         );
     }
@@ -419,8 +437,13 @@ const ApplicationDetail = () => {
         .filter((entry) => isMultipleUniversityEnabled || entry?.actionType !== 'mail')
         .sort((a, b) => new Date(b.changedAt) - new Date(a.changedAt));
 
+    const sectionCardClass = 'overflow-hidden rounded-xl border border-gray-200 bg-white';
+    const sectionHeaderClass = 'flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3 text-sm font-semibold text-gray-700';
+    const sectionBodyClass = 'p-4';
+    const infoGridClass = 'grid grid-cols-1 gap-3 sm:grid-cols-2';
+
     return (
-        <div className="p-6 ad-container">
+        <div className="w-full p-4 sm:p-6">
             <PageHeader breadcrumbs={[
                 { label: 'Dashboard', link: '/dashboard' },
                 { label: 'Applications', link: '/applications' },
@@ -428,10 +451,10 @@ const ApplicationDetail = () => {
             ]} />
 
             {/* Header */}
-            <div className="ad-header">
-                <div className="ad-header-left">
-                    <div className="ad-header-info">
-                        <h1>{application.applicationNo}</h1>
+            <div className="mb-8 flex flex-col items-start justify-between gap-3 md:flex-row">
+                <div className="flex items-center gap-3">
+                    <div>
+                        <h1 className="text-2xl font-bold text-gray-900">{application.applicationNo}</h1>
                         <div className="mt-2 flex flex-col gap-1.5 sm:gap-1 text-sm text-gray-600">
                             <span className="flex items-center gap-2">
                                 <GraduationCap size={16} className="text-gray-400 shrink-0" />
@@ -444,21 +467,19 @@ const ApplicationDetail = () => {
                         </div>
                     </div>
                 </div>
-                <div className="ad-badges">
-                    <span className={`sal-badge ${application.paymentStatus === 'paid' ? 'sal-badge-emerald' :
-                        application.paymentStatus === 'cancelled' ? 'sal-badge-red' : 'sal-badge-amber'
-                        }`}>
+                <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
+                    <span className={getPaymentStatusBadgeClass(application.paymentStatus)}>
                         <DollarSign size={12} />
                         {application.paymentStatus.charAt(0).toUpperCase() + application.paymentStatus.slice(1)}
                     </span>
                     {application.paymentStatus !== 'cancelled' && (
                         <>
-                            <span className="sal-badge sal-badge-indigo">
+                            <span className={`${BADGE_BASE_CLASS} border-indigo-200 bg-indigo-50 text-indigo-800`}>
                                 <Clock size={12} />
                                 {application.stage}
                             </span>
                             {isMultipleUniversityEnabled && application.isSent && (
-                                <span className="sal-badge sal-badge-emerald">
+                                <span className={`${BADGE_BASE_CLASS} border-emerald-200 bg-emerald-50 text-emerald-800`}>
                                     <Mail size={12} /> Sent
                                 </span>
                             )}
@@ -475,12 +496,12 @@ const ApplicationDetail = () => {
             />
 
             {/* Info Sections */}
-            <div className="ad-grid">
+            <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
                 {/* Student Info */}
-                <div className="ad-section">
-                    <div className="ad-section-header"><User size={16} /> Student Information</div>
-                    <div className="ad-section-body">
-                        <div className="ad-info-grid">
+                <div className={sectionCardClass}>
+                    <div className={sectionHeaderClass}><User size={16} /> Student Information</div>
+                    <div className={sectionBodyClass}>
+                        <div className={infoGridClass}>
                             <InfoItem label="Name" value={`${student.firstName || ''} ${student.lastName || ''}`.trim()} />
                             <InfoItem label="Email" value={student.email} />
                             <InfoItem label="Phone" value={student.phone} />
@@ -492,10 +513,10 @@ const ApplicationDetail = () => {
                 </div>
 
                 {/* Program Info */}
-                <div className="ad-section">
-                    <div className="ad-section-header"><GraduationCap size={16} /> Program Information</div>
-                    <div className="ad-section-body">
-                        <div className="ad-info-grid">
+                <div className={sectionCardClass}>
+                    <div className={sectionHeaderClass}><GraduationCap size={16} /> Program Information</div>
+                    <div className={sectionBodyClass}>
+                        <div className={infoGridClass}>
                             <InfoItem label="Program" value={snapshot.programName} />
                             <InfoItem label="University" value={snapshot.universityName} />
                             <InfoItem label="Country" value={snapshot.countryName} />
@@ -508,21 +529,13 @@ const ApplicationDetail = () => {
                             <InfoItem label="Total Tuition" value={snapshot.totalTuitionFee} />
                             <InfoItem label="Deadline" value={snapshot.applicationDeadline} />
                             {user?.role !== ROLES.STUDENT && (
-                                <div className="col-span-1 sm:col-span-2 mt-2">
-                                    <div style={{
-                                        background: '#eff6ff',
-                                        border: '1px solid #bfdbfe',
-                                        borderRadius: '8px',
-                                        padding: '10px 14px',
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center'
-                                    }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <div className="col-span-1 mt-2 sm:col-span-2">
+                                    <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5">
+                                        <div className="flex items-center gap-2">
                                             <Tag size={14} className="text-blue-600" />
-                                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e40af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Agent Commission</span>
+                                            <span className="text-xs font-bold uppercase tracking-[0.05em] text-blue-800">Agent Commission</span>
                                         </div>
-                                        <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1d4ed8' }}>{snapshot.commission || 'N/A'}</span>
+                                        <span className="text-sm font-extrabold text-blue-700">{snapshot.commission || 'N/A'}</span>
                                     </div>
                                 </div>
                             )}
@@ -531,10 +544,10 @@ const ApplicationDetail = () => {
                 </div>
 
                 {/* Application Status */}
-                <div className="ad-section">
-                    <div className="ad-section-header"><Activity size={16} /> Application Status</div>
-                    <div className="ad-section-body">
-                        <div className="ad-info-grid">
+                <div className={sectionCardClass}>
+                    <div className={sectionHeaderClass}><Activity size={16} /> Application Status</div>
+                    <div className={sectionBodyClass}>
+                        <div className={infoGridClass}>
                             <InfoItem label="Application No" value={application.applicationNo} />
                             <InfoItem label="Stage" value={application.stage} />
                             <InfoItem label="Payment Status" value={application.paymentStatus} />
@@ -544,27 +557,22 @@ const ApplicationDetail = () => {
                         </div>
 
                         {canManageApplication && (
-                            <div style={{ marginTop: '1rem', borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
-                                <div style={{
-                                    border: '1px solid #e5e7eb',
-                                    background: '#f8fafc',
-                                    borderRadius: '12px',
-                                    padding: '14px'
-                                }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1f2937' }}>
+                            <div className="mt-4 border-t border-gray-200 pt-4">
+                                <div className="rounded-xl border border-gray-200 bg-slate-50 p-3.5">
+                                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="text-sm font-bold text-gray-800">
                                             Update Payment & Stage
                                         </div>
-                                        <span style={{ fontSize: '0.72rem', color: '#6b7280' }}>Changes save from one button</span>
+                                        <span className="text-[11px] text-gray-500">Changes save from one button</span>
                                     </div>
-                                    <p style={{ fontSize: '0.74rem', color: '#6b7280', marginBottom: '0.6rem' }}>
+                                    <p className="mb-2.5 text-xs text-gray-500">
                                         Note: You can jump forward to any stage/sub-stage, but cannot move backward.
                                     </p>
 
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.65rem' }}>
+                                    <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2.5">
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
-                                            Payment Status
+                                            <label className="mb-1.5 block text-[11px] font-semibold text-gray-500">
+                                                Payment Status
                                             </label>
                                             <select
                                                 value={statusForm.status}
@@ -578,8 +586,8 @@ const ApplicationDetail = () => {
                                         </div>
 
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
-                                            Stage
+                                            <label className="mb-1.5 block text-[11px] font-semibold text-gray-500">
+                                                Stage
                                             </label>
                                             <select
                                                 value={stageForm.stageId}
@@ -603,8 +611,8 @@ const ApplicationDetail = () => {
                                         </div>
 
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
-                                            Sub Stage (Optional)
+                                            <label className="mb-1.5 block text-[11px] font-semibold text-gray-500">
+                                                Sub Stage (Optional)
                                             </label>
                                             <select
                                                 value={stageForm.subStageId}
@@ -630,7 +638,7 @@ const ApplicationDetail = () => {
                                         </div>
 
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.35rem' }}>
+                                            <label className="mb-1.5 block text-[11px] font-semibold text-gray-500">
                                                 Department (Moved To)
                                             </label>
                                             <input
@@ -642,34 +650,34 @@ const ApplicationDetail = () => {
                                         </div>
                                     </div>
 
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
-                                    <button
-                                        type="button"
-                                        onClick={handleSaveUpdates}
-                                        disabled={isSavingUpdates || !stageForm.stageId}
-                                        className="sal-btn-primary"
-                                        style={{ minWidth: '170px', opacity: (isSavingUpdates || !stageForm.stageId) ? 0.7 : 1 }}
-                                    >
-                                        {isSavingUpdates ? 'Saving Changes...' : 'Save Updates'}
-                                    </button>
+                                    <div className="mt-3 flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={handleSaveUpdates}
+                                            disabled={isSavingUpdates || !stageForm.stageId}
+                                            className="min-w-[170px] rounded-md bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70"
+                                        >
+                                            {isSavingUpdates ? 'Saving Changes...' : 'Save Updates'}
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
                         )}
                     </div>
                 </div>
 
                 {/* Payment Details */}
-                <div className="ad-section">
-                    <div className="ad-section-header" style={{ color: '#059669' }}><CreditCard size={16} /> Payment Details</div>
-                    <div className="ad-section-body">
-                        <div className="ad-info-grid">
+                <div className={sectionCardClass}>
+                    <div className={`${sectionHeaderClass} text-emerald-600`}><CreditCard size={16} /> Payment Details</div>
+                    <div className={sectionBodyClass}>
+                        <div className={infoGridClass}>
                             <InfoItem label="Payment Status" value={
-                                <span style={{
-                                    padding: '0.15rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.8rem', fontWeight: 600,
-                                    background: application.paymentStatus === 'paid' ? '#ecfdf5' : application.paymentStatus === 'cancelled' ? '#fef2f2' : '#fffbeb',
-                                    color: application.paymentStatus === 'paid' ? '#059669' : application.paymentStatus === 'cancelled' ? '#dc2626' : '#d97706',
-                                }}>
+                                <span className={`inline-flex rounded px-2 py-0.5 text-xs font-semibold ${application.paymentStatus === 'paid'
+                                    ? 'bg-emerald-50 text-emerald-600'
+                                    : application.paymentStatus === 'cancelled'
+                                        ? 'bg-red-50 text-red-600'
+                                        : 'bg-amber-50 text-amber-600'
+                                    }`}>
                                     {application.paymentStatus.charAt(0).toUpperCase() + application.paymentStatus.slice(1)}
                                 </span>
                             } />
@@ -737,9 +745,9 @@ const ApplicationDetail = () => {
                 </div>
 
                 {/* Visa Letter Documents */}
-                <div className="ad-section">
-                    <div className="ad-section-header" style={{ color: '#7c3aed' }}><FileText size={16} /> Visa Letter</div>
-                    <div className="ad-section-body">
+                <div className={sectionCardClass}>
+                    <div className={`${sectionHeaderClass} text-violet-700`}><FileText size={16} /> Visa Letter</div>
+                    <div className={sectionBodyClass}>
                         {application.visaLetter && application.visaLetter.length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                                 <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '0.25rem' }}>
@@ -789,9 +797,9 @@ const ApplicationDetail = () => {
                 </div>
 
                 {/* Offer Letter Documents */}
-                <div className="ad-section">
-                    <div className="ad-section-header" style={{ color: '#0369a1' }}><FileText size={16} /> Offer Letter</div>
-                    <div className="ad-section-body">
+                <div className={sectionCardClass}>
+                    <div className={`${sectionHeaderClass} text-sky-700`}><FileText size={16} /> Offer Letter</div>
+                    <div className={sectionBodyClass}>
                         {application.offerLetter && application.offerLetter.length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                                 <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '0.25rem' }}>
@@ -841,9 +849,9 @@ const ApplicationDetail = () => {
                 </div>
 
                 {/* Documents */}
-                <div className="ad-section">
-                    <div className="ad-section-header"><FileText size={16} /> Uploaded Documents</div>
-                    <div className="ad-section-body">
+                <div className={sectionCardClass}>
+                    <div className={sectionHeaderClass}><FileText size={16} /> Uploaded Documents</div>
+                    <div className={sectionBodyClass}>
                         {student.documents && Object.keys(student.documents).length > 0 ? (() => {
                             const docEntries = Object.entries(student.documents).filter(([, val]) => {
                                 if (!val) return false;
@@ -896,15 +904,15 @@ const ApplicationDetail = () => {
 
                 {/* Mail History */}
                 {isMultipleUniversityEnabled && user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
-                    <div className="ad-section ad-section-full">
-                        <div className="ad-section-header"><Mail size={16} /> Mail History</div>
-                        <div className="ad-section-body">
+                    <div className={`${sectionCardClass} xl:col-span-2`}>
+                        <div className={sectionHeaderClass}><Mail size={16} /> Mail History</div>
+                        <div className={sectionBodyClass}>
                             {mailHistory.length > 0 ? (
                                 mailHistory.sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt)).map((mail, i) => (
-                                    <div key={mail._id || i} className="ad-mail-item">
+                                    <div key={mail._id || i} className="mb-3 rounded-lg border border-gray-200 bg-slate-50 p-3 last:mb-0">
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <span className="ad-mail-to">To: {mail.sentTo}</span>
-                                            <span className="ad-mail-date">{formatDateTime(mail.sentAt)}</span>
+                                            <span className="text-sm font-semibold text-gray-900">To: {mail.sentTo}</span>
+                                            <span className="text-[11px] text-gray-400">{formatDateTime(mail.sentAt)}</span>
                                         </div>
                                         {mail.subject && (
                                             <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1f2937', marginTop: '0.25rem' }}>
@@ -917,7 +925,7 @@ const ApplicationDetail = () => {
                                             </div>
                                         )}
                                         {mail.messageBody && (
-                                            <div className="ad-mail-body-preview">{mail.messageBody}</div>
+                                            <div className="mt-1.5 max-h-[60px] overflow-hidden text-sm text-gray-500">{mail.messageBody}</div>
                                         )}
                                         {mail.attachedDocuments?.length > 0 && (
                                             <div style={{ marginTop: '0.5rem' }}>
@@ -955,16 +963,17 @@ const ApplicationDetail = () => {
                 )}
 
                 {/* Activity Timeline */}
-                <div className="ad-section ad-section-full">
-                    <div className="ad-section-header"><Clock size={16} /> Activity Timeline</div>
-                    <div className="ad-section-body">
+                <div className={`${sectionCardClass} xl:col-span-2`}>
+                    <div className={sectionHeaderClass}><Clock size={16} /> Activity Timeline</div>
+                    <div className={sectionBodyClass}>
                         {timeline.length > 0 ? (
-                            <div className="ad-timeline">
+                            <div className="relative flex flex-col pl-6">
+                                <div className="absolute bottom-0 left-2 top-0 w-0.5 bg-gray-200" />
                                 {timeline.map((entry, i) => (
-                                    <div key={entry._id || i} className="ad-timeline-item">
-                                        <div className={`ad-timeline-dot ${entry.actionType || 'status'}`} />
-                                        <div className="ad-timeline-date">{formatDateTime(entry.changedAt)}</div>
-                                        <div className="ad-timeline-text">
+                                    <div key={entry._id || i} className="relative py-3 pl-4">
+                                        <div className={`absolute -left-5 top-4 h-3 w-3 rounded-full ${getTimelineDotClass(entry.actionType || 'status')}`} />
+                                        <div className="mb-0.5 text-[11px] text-gray-400">{formatDateTime(entry.changedAt)}</div>
+                                        <div className="text-sm font-medium text-gray-700">
                                             {entry.actionType === 'status' && (
                                                 <>Status changed: <strong>{entry.oldValue || entry.oldStatus}</strong> → <strong>{entry.newValue || entry.newStatus}</strong></>
                                             )}
@@ -979,7 +988,7 @@ const ApplicationDetail = () => {
                                             )}
                                         </div>
                                         {entry.changedByName && (
-                                            <div className="ad-timeline-by">by {entry.changedByName}</div>
+                                            <div className="mt-0.5 text-xs text-gray-400">by {entry.changedByName}</div>
                                         )}
                                     </div>
                                 ))}
