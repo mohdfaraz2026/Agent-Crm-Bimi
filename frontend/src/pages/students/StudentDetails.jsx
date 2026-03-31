@@ -29,7 +29,14 @@ const EditableField = ({ label, value, isEditing, onChange, type = "text", optio
   const getInputValue = () => {
     if (type === 'date' && value) {
       if (typeof value === 'string') {
-        return value.includes('T') ? value.split('T')[0] : value;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+        if (value.includes('T')) return value.split('T')[0];
+
+        const parsedFromString = new Date(value);
+        if (!Number.isNaN(parsedFromString.getTime())) {
+          return parsedFromString.toISOString().split('T')[0];
+        }
+        return "";
       }
       try {
         return new Date(value).toISOString().split('T')[0];
@@ -118,9 +125,26 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
   const isManualScroll = useRef(false);
   const scrollTimeout = useRef(null);
 
+  const normalizeDateForInput = (value) => {
+    if (!value) return "";
+    if (typeof value === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+      if (value.includes('T')) return value.split('T')[0];
+    }
+
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return parsed.toISOString().split('T')[0];
+  };
+
   const handleEditToggle = () => {
     setIsEditing(true);
-    setEditData({ ...studentData });
+    setEditData({
+      ...studentData,
+      dob: normalizeDateForInput(studentData.dob),
+      passport_expiry: normalizeDateForInput(studentData.passport_expiry),
+      examDate: normalizeDateForInput(studentData.examDate),
+    });
   };
 
   const handleEditCancel = () => {
@@ -596,38 +620,19 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           </h1>
 
           <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto items-stretch md:items-center">
+            {!isEditing && (isAdmin || isStudent) && !forceReadOnly && (
+              <button
+                onClick={handleEditToggle}
+                className="w-full md:w-auto px-4 py-2 bg-blue-50 text-blue-700 text-sm font-bold rounded-xl border border-blue-100 hover:bg-blue-100 flex items-center justify-center gap-2"
+              >
+                <Edit className="w-4 h-4" /> Edit Profile
+              </button>
+            )}
 
-            {isEditing ? (
-              <>
-                <button
-                  onClick={handleEditCancel}
-                  disabled={savingEdit}
-                  className="w-full md:w-auto px-4 py-2 bg-gray-100 text-gray-700 text-sm font-bold rounded-xl border border-gray-200 hover:bg-gray-200"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  onClick={handleEditSave}
-                  disabled={savingEdit}
-                  className="w-full md:w-auto px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 flex items-center justify-center gap-2"
-                >
-                  {savingEdit
-                    ? <Loader2 className="w-4 h-4 animate-spin" />
-                    : <Save className="w-4 h-4" />
-                  }
-                  Save Changes
-                </button>
-              </>
-            ) : (
-              (isAdmin || isStudent) && !forceReadOnly && (
-                <button
-                  onClick={handleEditToggle}
-                  className="w-full md:w-auto px-4 py-2 bg-blue-50 text-blue-700 text-sm font-bold rounded-xl border border-blue-100 hover:bg-blue-100 flex items-center justify-center gap-2"
-                >
-                  <Edit className="w-4 h-4" /> Edit Profile
-                </button>
-              )
+            {isEditing && (
+              <span className="w-full md:w-auto px-3 py-2 bg-blue-50 text-blue-700 text-xs font-bold rounded-xl border border-blue-100 uppercase tracking-wider text-center">
+                Editing Mode
+              </span>
             )}
 
             <span className="hidden md:inline px-3 py-1 bg-green-50 text-green-700 text-xs font-bold rounded-full border border-green-100 uppercase tracking-wider h-fit">
@@ -691,14 +696,14 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
 
         </div>
       </div>
-      <div className="w-full px-6 space-y-6 mt-6">
+      <div className="w-full px-4 sm:px-6 space-y-6 mt-6">
         {/* Missing Documents Alert - Same as Agent Profile */}
         {missingDocs.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
             <div className="p-2 bg-amber-100 rounded-full text-amber-600 shrink-0">
-              <AlertCircle className="w-6 h-6" />
+              <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
+            <div className="w-full bg-white/60 border border-amber-100 rounded-xl p-3 sm:p-4">
               <h4 className="text-lg font-bold text-amber-900 mb-1">Action Required: Complete Student Profile</h4>
               <p className="text-sm text-amber-700 mb-2">This student profile is missing required documents. Please upload them to ensure full verification and application readiness.</p>
               <div className="flex flex-wrap gap-2">
@@ -710,7 +715,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
               </div>
               <button
                 onClick={() => handleTabClick('uploadDocs', uploadRef)}
-                className="mt-3 text-sm font-bold text-amber-800 hover:text-amber-900 underline decoration-2 underline-offset-2"
+                className="mt-3 w-full sm:w-auto text-sm font-bold text-amber-800 hover:text-amber-900 underline decoration-2 underline-offset-2 text-left"
               >
                 Jump to Documents Section &rarr;
               </button>
@@ -1278,6 +1283,32 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           </div>
         </div>
       </div>
+
+      {isEditing && (
+        <div className="w-full px-6 mt-6">
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row gap-3 sm:justify-end">
+            <button
+              onClick={handleEditCancel}
+              disabled={savingEdit}
+              className="w-full sm:w-auto px-5 py-2.5 bg-gray-100 text-gray-700 text-sm font-bold rounded-xl border border-gray-200 hover:bg-gray-200"
+            >
+              Cancel
+            </button>
+
+            <button
+              onClick={handleEditSave}
+              disabled={savingEdit}
+              className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 flex items-center justify-center gap-2"
+            >
+              {savingEdit
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Save className="w-4 h-4" />
+              }
+              Save Changes
+            </button>
+          </div>
+        </div>
+      )}
       <ProgramDetailsModal
         isOpen={!!selectedApp}
         onClose={() => setSelectedApp(null)}

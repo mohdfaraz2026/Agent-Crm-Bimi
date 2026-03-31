@@ -484,19 +484,19 @@ const AdminEmailSender = () => {
 
     const renderSchedulesTable = (filteredSchedules, isRepeatedTab = false) => (
         <div className="bg-white rounded-lg sm:rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[1000px]">
+            <table className="w-full text-left border-collapse min-w-250">
                 <thead className="bg-gray-50 border-b">
                     <tr>
-                        <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase w-10"></th>
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-12 text-center whitespace-nowrap">S.N.</th>
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase min-w-[200px]">Subject</th>
-                        {isRepeatedTab && <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">First Scheduled</th>}
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">{isRepeatedTab ? 'Occurrence Date' : 'Scheduled Time'}</th>
-                        {isRepeatedTab && <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-purple-600 whitespace-nowrap">Next Scheduled</th>}
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-24 text-center whitespace-nowrap">Status</th>
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap">Email Status</th>
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-28 text-center whitespace-nowrap">Report</th>
-                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 text-right whitespace-nowrap">Actions</th>
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-400 uppercase w-10"></th>
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-12 text-center whitespace-nowrap">S.N.</th>
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase min-w-50">Subject</th>
+                        {isRepeatedTab && <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">First Scheduled</th>}
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">{isRepeatedTab ? 'Occurrence Date' : 'Scheduled Time'}</th>
+                        {isRepeatedTab && <th className="px-4 sm:px-6 py-4 text-xs font-bold text-purple-600 uppercase whitespace-nowrap">Next Scheduled</th>}
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-24 text-center whitespace-nowrap">Status</th>
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap">Email Status</th>
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-28 text-center whitespace-nowrap">Report</th>
+                        <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 text-right whitespace-nowrap">Actions</th>
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -510,14 +510,14 @@ const AdminEmailSender = () => {
                                     className="hover:bg-gray-50 transition-colors cursor-pointer"
                                     onClick={() => toggleExpand(item._id)}
                                 >
-                                <td className="px-6 py-4">
+                                <td className="px-4 sm:px-6 py-4">
                                     {expandedChunks.includes(item._id) ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
                                 </td>
-                                <td className="px-6 py-4 text-sm font-bold text-gray-400">
+                                <td className="px-4 sm:px-6 py-4 text-sm font-bold text-gray-400">
                                     {index + 1}
                                 </td>
-                                <td className="px-6 py-4">
-                                    <div className="font-bold text-gray-900 text-sm max-w-[300px] truncate" title={item.emailSubject}>
+                                <td className="px-4 sm:px-6 py-4">
+                                    <div className="font-bold text-gray-900 text-sm max-w-75 truncate" title={item.emailSubject}>
                                         {item.emailSubject}
                                     </div>
                                     <div className="flex items-center space-x-3 text-[11px] text-gray-500 mt-1">
@@ -534,15 +534,15 @@ const AdminEmailSender = () => {
                                     </div>
                                 </td>
                                 {isRepeatedTab && (
-                                    <td className="px-6 py-4 text-sm text-gray-600 font-medium">
+                                    <td className="px-4 sm:px-6 py-4 text-sm text-gray-600 font-medium">
                                         {new Date(groupInfo.first).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                                     </td>
                                 )}
-                                <td className="px-6 py-4 text-sm text-gray-600 font-medium">
+                                <td className="px-4 sm:px-6 py-4 text-sm text-gray-600 font-medium">
                                     {new Date(item.scheduledTime).toLocaleString('en-IN')}
                                 </td>
                                 {isRepeatedTab && (
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 sm:px-6 py-4">
                                         {groupInfo?.next ? (
                                             <div className="flex flex-col">
                                                 <div className="text-sm font-medium text-gray-700">
@@ -575,7 +575,7 @@ const AdminEmailSender = () => {
                                         )}
                                     </td>
                                 )}
-                                 <td className="px-6 py-4">
+                                 <td className="px-4 sm:px-6 py-4">
                                     <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
                                         item.status === 'sent' ? 'bg-green-100 text-green-700' :
                                         item.status === 'processing' ? 'bg-blue-100 text-blue-700 animate-pulse' :
@@ -586,7 +586,7 @@ const AdminEmailSender = () => {
                                         {item.status}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td className="px-4 sm:px-6 py-4">
                                     <div className="flex flex-col space-y-1">
                                         {item.status === 'pending' || item.status === 'paused' ? (
                                             <div className="text-sm text-gray-400 italic font-medium">Awaiting execution...</div>
@@ -607,7 +607,7 @@ const AdminEmailSender = () => {
                                         )}
                                     </div>
                                 </td>
-                                <td className="px-6 py-4 text-center">
+                                <td className="px-4 sm:px-6 py-4 text-center">
                                     <button 
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -619,7 +619,7 @@ const AdminEmailSender = () => {
                                         <span className="text-xs font-bold">REPORT</span>
                                     </button>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td className="px-4 sm:px-6 py-4">
                                     <div className="flex items-center justify-end gap-2">
                                         {(item.status === 'pending' || item.status === 'paused') && (
                                             <button
@@ -666,30 +666,30 @@ const AdminEmailSender = () => {
                                                             {item.results.filter(r => r.status !== 'pass').length} Issues Detected
                                                         </span>
                                                     </div>
-                                                    <div className="max-h-[250px] overflow-y-auto">
+                                                    <div className="max-h-62.5 overflow-y-auto overflow-x-auto">
                                                         <table className="w-full text-left">
                                                             <thead className="bg-gray-50 text-xs font-bold text-gray-400 uppercase">
                                                                 <tr>
-                                                                    <th className="px-6 py-3">Agent Details</th>
-                                                                    <th className="px-6 py-3">Status</th>
-                                                                    <th className="px-6 py-3">Reason / Error Message</th>
+                                                                    <th className="px-4 sm:px-6 py-3">Agent Details</th>
+                                                                    <th className="px-4 sm:px-6 py-3">Status</th>
+                                                                    <th className="px-4 sm:px-6 py-3">Reason / Error Message</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-gray-100">
                                                                 {item.results.filter(r => r.status !== 'pass').map((res, ridx) => (
                                                                     <tr key={ridx} className="hover:bg-red-50/20 transition-colors">
-                                                                        <td className="px-6 py-3">
+                                                                        <td className="px-4 sm:px-6 py-3">
                                                                             <div className="text-sm font-bold text-gray-900">{res.agentId?.firstName} {res.agentId?.lastName}</div>
                                                                             <div className="text-[10px] text-gray-400">{res.agentId?.uniqueId} | {res.agentId?.email}</div>
                                                                         </td>
-                                                                        <td className="px-6 py-3">
+                                                                        <td className="px-4 sm:px-6 py-3">
                                                                             <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
                                                                                 res.status === 'skip' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'
                                                                             }`}>
                                                                                 {res.status === 'skip' ? 'Skipped' : 'Failed'}
                                                                             </span>
                                                                         </td>
-                                                                        <td className="px-6 py-3 text-xs text-gray-600 font-medium italic">
+                                                                        <td className="px-4 sm:px-6 py-3 text-xs text-gray-600 font-medium italic">
                                                                             {res.error || (res.status === 'skip' ? 'Agent recently emailed (7-day cooldown active)' : 'Technical failure')}
                                                                         </td>
                                                                     </tr>
@@ -768,15 +768,15 @@ const AdminEmailSender = () => {
                                                 </div>
                                             </div>
                                             <div className="overflow-x-auto bg-white rounded-xl border border-gray-200">
-                                                <table className="w-full text-left border-collapse min-w-[780px]">
+                                                <table className="w-full text-left border-collapse min-w-195">
                                                     <thead className="bg-gray-100 border-b">
                                                         <tr>
-                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-16 text-center whitespace-nowrap">S.N.</th>
-                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Agent Name</th>
-                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Contact</th>
-                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Location</th>
-                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Mail Status</th>
-                                                            <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap" colSpan={isRepeatedTab ? "2" : "1"}></th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-16 text-center whitespace-nowrap">S.N.</th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Agent Name</th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Contact</th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Location</th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase whitespace-nowrap">Mail Status</th>
+                                                            <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase w-32 whitespace-nowrap" colSpan={isRepeatedTab ? "2" : "1"}></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-gray-100">
@@ -802,10 +802,10 @@ const AdminEmailSender = () => {
 
                                                             return (
                                                                 <tr key={i} className={`hover:bg-indigo-50/30 transition-colors ${!isObject ? 'bg-amber-50/30' : ''}`}>
-                                                                    <td className="px-6 py-5 text-sm text-gray-400 font-bold align-top text-center border-r border-gray-100">
+                                                                    <td className="px-4 sm:px-6 py-5 text-sm text-gray-400 font-bold align-top text-center border-r border-gray-100">
                                                                         {i + 1}
                                                                     </td>
-                                                                    <td className="px-6 py-5 align-top">
+                                                                    <td className="px-4 sm:px-6 py-5 align-top">
                                                                         <div className="flex items-start space-x-3">
                                                                             {!isObject && <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5" />}
                                                                             <div>
@@ -819,22 +819,22 @@ const AdminEmailSender = () => {
                                                                             </div>
                                                                         </div>
                                                                     </td>
-                                                                    <td className="px-6 py-5">
+                                                                    <td className="px-4 sm:px-6 py-5">
                                                                         <div className="text-sm font-medium text-gray-700">{isObject ? agent.email : (typeof agent === 'string' ? "ID: " + agent : "Incomplete Data")}</div>
                                                                         {isObject && <div className="text-xs text-gray-400 mt-0.5">{isCustomRecipient ? '-' : agent.phone}</div>}
                                                                     </td>
-                                                                    <td className="px-6 py-5">
+                                                                    <td className="px-4 sm:px-6 py-5">
                                                                         <div className="text-sm text-gray-800 font-medium">
                                                                             {isObject ? agent.country : "N/A"}
                                                                         </div>
                                                                         {isObject && <div className="text-xs text-gray-500">{agent.state}</div>}
                                                                     </td>
-                                                                    <td className="px-6 py-5">
+                                                                    <td className="px-4 sm:px-6 py-5">
                                                                         <span className={`text-[11px] font-black italic tracking-widest px-2 py-1 rounded bg-white shadow-sm border ${mailStatus.color.replace('text-', 'border-').replace('600', '200').replace('500', '200')} ${mailStatus.color}`}>
                                                                             {mailStatus.label}
                                                                         </span>
                                                                     </td>
-                                                                    <td className="px-6 py-5"></td>
+                                                                    <td className="px-4 sm:px-6 py-5"></td>
                                                                 </tr>
                                                             );
                                                         })}
@@ -864,7 +864,7 @@ const AdminEmailSender = () => {
                     })}
                     {filteredSchedules.length === 0 && (
                         <tr>
-                            <td colSpan={isRepeatedTab ? "10" : "8"} className="px-6 py-12 text-center text-gray-400 italic font-medium">No records found matching this category.</td>
+                            <td colSpan={isRepeatedTab ? "10" : "8"} className="px-4 sm:px-6 py-12 text-center text-gray-400 italic font-medium">No records found matching this category.</td>
                         </tr>
                     )}
                 </tbody>
@@ -876,8 +876,8 @@ const AdminEmailSender = () => {
         <div className="p-3 sm:p-6 bg-white min-h-screen">
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900 flex items-center">
-                        <Mail className="w-6 h-6 mr-2 text-indigo-600" />
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center">
+                        <Mail className="w-5 h-5 sm:w-6 sm:h-6 mr-2 text-indigo-600 shrink-0" />
                         Email Scheduler
                     </h1>
                     <p className="text-gray-500 text-sm font-medium">Manage and monitor automatic email campaigns.</p>
@@ -1026,7 +1026,7 @@ const AdminEmailSender = () => {
                 <div className="space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <h2 className="text-lg font-bold text-gray-900">Upcoming Email Queues (One-time)</h2>
-                        <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
+                        <button onClick={fetchHistory} className="self-start text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
                     </div>
                     {renderSchedulesTable(schedules.filter(s => (s.status === 'pending' || s.status === 'processing')))}
                 </div>
@@ -1036,7 +1036,7 @@ const AdminEmailSender = () => {
                 <div className="space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <h2 className="text-lg font-bold text-gray-900">Active Recurring Campaigns</h2>
-                        <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
+                        <button onClick={fetchHistory} className="self-start text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
                     </div>
                     {renderSchedulesTable(schedules.filter(s => parseInt(s.repeatDays) > 0), true)}
                 </div>
@@ -1046,14 +1046,14 @@ const AdminEmailSender = () => {
                 <div className="space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <h2 className="text-lg font-bold text-gray-900">Past Execution Records</h2>
-                        <button onClick={fetchHistory} className="text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
+                        <button onClick={fetchHistory} className="self-start text-xs font-bold text-indigo-600 hover:underline">Refresh List</button>
                     </div>
                     {renderSchedulesTable(schedules.filter(s => s.status === 'sent' || s.status === 'failed'))}
                 </div>
             )}
             {/* Premium Delete Confirmation AlertDialog */}
             <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
-                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md w-[95vw] sm:w-full">
+                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden w-[calc(100vw-2rem)] max-w-md">
                     <div className="h-2 w-full bg-red-500" />
                     <div className="p-6">
                         <AlertDialogHeader>
@@ -1071,7 +1071,7 @@ const AdminEmailSender = () => {
                                         <div className="space-y-3">
                                             <p>This is a <span className="text-purple-600 font-bold uppercase tracking-wider">Recurring Campaign</span> that repeats every <strong>{deleteConfirm?.repeatDays} days</strong>.</p>
                                             <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-amber-800 text-xs font-semibold flex items-start gap-2">
-                                                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                                                <AlertCircle className="w-4 h-4 shrink-0" />
                                                 <span>Deleting this will stop all future automatic deliveries for this group. Historical logs will remain available in the 'History' tab.</span>
                                             </div>
                                         </div>
@@ -1081,7 +1081,7 @@ const AdminEmailSender = () => {
                                 </div>
                             </AlertDialogDescription>
                         </AlertDialogHeader>
-                        <AlertDialogFooter className="mt-8 gap-3">
+                        <AlertDialogFooter className="mt-6 sm:mt-8 flex-col-reverse sm:flex-row gap-3">
                             <AlertDialogCancel className="flex-1 py-2.5 rounded-xl border-gray-200 text-gray-500 font-bold hover:bg-gray-50 transition-all cursor-pointer">
                                 Keep It
                             </AlertDialogCancel>

@@ -17,8 +17,11 @@ export const validateCounsellorStep = (step, formData, options = {}) => {
     const newErrors = {};
 
     if (step === 1) {
-        if (!formData.firstName) newErrors.firstName = "First Name is required";
-        if (!formData.lastName) newErrors.lastName = "Last Name is required";
+        const hasFullName = !!formData.fullName?.trim();
+        const hasFirstLastName = !!formData.firstName?.trim() && !!formData.lastName?.trim();
+        if (!hasFullName && !hasFirstLastName) {
+            newErrors.fullName = "Full Name is required";
+        }
 
         const emailError = validateEmail(formData.email);
         if (emailError) newErrors.email = emailError;
@@ -26,69 +29,20 @@ export const validateCounsellorStep = (step, formData, options = {}) => {
         const phoneError = validateMobile(formData.phone);
         if (phoneError) newErrors.phone = phoneError;
 
-        if (!formData.qualification) newErrors.qualification = "Qualification is required";
-        if (!formData.designation) newErrors.designation = "Designation is required";
-        if (!formData.experience) newErrors.experience = "Experience is required";
+        if ('password' in formData) {
+            if (!formData.password?.trim()) {
+                newErrors.password = "Password is required";
+            } else if (formData.password.length < 8) {
+                newErrors.password = "Password must be at least 8 characters";
+            }
+        }
 
         if (!isAdmin && !isEmailVerified) newErrors.emailVerified = "Please verify your email";
     }
 
     if (step === 2) {
-        // For counsellors, company details might be optional or different, 
-        // but user asked for "same copy paste", so we keep it for now.
-        // Actually, many counsellors are individuals, but we'll stick to the model.
-        if (!formData.companyName) newErrors.companyName = "Organization Name is required";
-        if (!formData.companyType) newErrors.companyType = "Organization Type is required";
-
-        const currentYear = new Date().getFullYear();
-        const yearStr = formData.establishedYear?.toString() || '';
-        const year = parseInt(yearStr);
-        if (yearStr && (!/^\d{4}$/.test(yearStr) || year > currentYear || year < 1900)) {
-            newErrors.establishedYear = "Enter a valid 4-digit year between 1900 and " + currentYear;
-        }
-
-        if (!formData.address) newErrors.address = "Address is required";
-        if (!formData.city) newErrors.city = "City is required";
-        if (!formData.state) newErrors.state = "State is required";
-
-        if (!formData.pincode) {
-            newErrors.pincode = "PIN Code is required";
-        } else if (!/^\d{6}$/.test(formData.pincode)) {
-            newErrors.pincode = "PIN Code must be exactly 6 digits";
-        }
-    }
-
-    if (step === 3) {
-        if (!formData.specialization || formData.specialization.length === 0) {
-            newErrors.specialization = "Select at least one specialization";
-        }
-        if (!formData.servicesOffered || formData.servicesOffered.length === 0) {
-            newErrors.servicesOffered = "Select at least one service";
-        }
-        if (!formData.currentStudents) newErrors.currentStudents = "Current Student Base is required";
-        if (!formData.teamSize) newErrors.teamSize = "Team Size is required";
-    }
-
-    if (step === 4) {
-        if (!formData.partnershipType) newErrors.partnershipType = "Collaboration Type is required";
-        if (!formData.expectedStudents) newErrors.expectedStudents = "Expected Student Count is required";
-        if (!formData.whyPartner) newErrors.whyPartner = "This field is required";
-    }
-
-    if (step === 5) {
-        // Documents are optional for Admin, but required for Public Form
-        if (!isAdmin) {
-            if (!formData.documents.idProof) newErrors.idProof = "ID Proof is required";
-            if (!formData.documents.companyLicence) newErrors.companyLicence = "Certification/Licence is required";
-            if (!formData.documents.agentPhoto) newErrors.agentPhoto = "Passport Photo is required";
-            if (!formData.documents.companyPhoto) newErrors.companyPhoto = "Office/Identity Photo is required";
-        }
-    }
-
-    if (step === 6) {
-        if (!isAdmin) {
-            if (!formData.termsAccepted) newErrors.termsAccepted = "You must accept the terms";
-            if (!formData.dataConsent) newErrors.dataConsent = "You must provide data consent";
+        if (!formData.companyName?.trim()) {
+            newErrors.companyName = "Branch is required";
         }
     }
 
@@ -130,4 +84,26 @@ export const validateCounsellorFile = (fieldName, file) => {
     }
 
     return { isValid: true, error: null };
+};
+
+/**
+ * Validates counsellor profile fields during inline edit (Detail View).
+ * Only checks fields that are actually present on a counsellor: fullName, email, phone.
+ * @param {Object} data - counsellor edit data
+ * @returns {Object} errors - { fieldName: errorMessage }
+ */
+export const validateCounsellorProfile = (data) => {
+    const errors = {};
+
+    if (!data.fullName?.trim()) {
+        errors.fullName = 'Full name is required';
+    }
+
+    const emailError = validateEmail(data.email);
+    if (emailError) errors.email = emailError;
+
+    const phoneError = validateMobile(data.phone);
+    if (phoneError) errors.phone = phoneError;
+
+    return errors;
 };

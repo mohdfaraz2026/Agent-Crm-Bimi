@@ -291,76 +291,89 @@ const CustomPrograms = () => {
                 ]}
             />
 
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Custom Course Programs</h1>
                     <p className="text-sm text-gray-500 mt-1">Manage all custom courses and their requirements here.</p>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                    <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-2 py-1">
-                        <Filter size={16} className="text-gray-400 ml-1" />
-                        <select
-                            className="bg-transparent text-sm focus:outline-none min-w-[120px]"
-                            value={filters.country}
-                            onChange={e => setFilters(f => ({ ...f, country: e.target.value, university_id: '', category_id: '', specialization_id: '' }))}
-                        >
-                            <option value="">All Countries</option>
-                            {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                        <select
-                            className="bg-transparent text-sm focus:outline-none min-w-[150px] border-l border-gray-200 pl-2"
-                            value={filters.university_id}
-                            onChange={e => setFilters(f => ({ ...f, university_id: e.target.value, category_id: '', specialization_id: '' }))}
-                        >
-                            <option value="">All Universities</option>
-                            <optgroup label="Custom Universities">
-                                {localUniversities
-                                    .filter(u => !filters.country || u.country === filters.country)
-                                    .map(u => <option key={u._id} value={u._id}>{u.university_name}</option>)}
-                            </optgroup>
-                        </select>
-                        <select
-                            className="bg-transparent text-sm focus:outline-none min-w-[150px] border-l border-gray-200 pl-2"
-                            value={filters.category_id}
-                            onChange={e => setFilters(f => ({ ...f, category_id: e.target.value, specialization_id: '' }))}
-                        >
-                            <option value="">All Categories</option>
-                            {availableFilterCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select>
-                        <select
-                            className="bg-transparent text-sm focus:outline-none min-w-[150px] border-l border-gray-200 pl-2"
-                            value={filters.specialization_id}
-                            onChange={e => setFilters(f => ({ ...f, specialization_id: e.target.value }))}
-                        >
-                            <option value="">All Specializations</option>
-                            {availableFilterSpecializations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </select>
-                    </div>
-                    <button
-                        onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}
-                        className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                <button
+                    onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}
+                    className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                >
+                    {showForm ? <X size={18} /> : <Plus size={18} />}
+                    {showForm ? 'Cancel' : 'Add Program'}
+                </button>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm flex flex-col md:flex-row md:items-center gap-3">
+                <div className="flex items-center gap-2 px-1 text-gray-400 font-bold text-sm md:border-r md:pr-4 border-gray-100 shrink-0 uppercase tracking-widest text-[11px]">
+                    <Filter size={16} /> Filters
+                </div>
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <select
+                        className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                        value={filters.country}
+                        onChange={e => setFilters(f => ({ ...f, country: e.target.value, university_id: '', category_id: '', specialization_id: '' }))}
                     >
-                        {showForm ? <X size={18} /> : <Plus size={18} />}
-                        {showForm ? 'Cancel' : 'Add Program'}
-                    </button>
+                        <option value="">All Countries</option>
+                        {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select
+                        className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                        value={filters.university_id}
+                        onChange={e => setFilters(f => ({ ...f, university_id: e.target.value, category_id: '', specialization_id: '' }))}
+                    >
+                        <option value="">All Universities</option>
+                        <optgroup label="Custom Universities">
+                            {localUniversities
+                                .filter(u => !filters.country || u.country === filters.country)
+                                .map(u => <option key={u._id} value={u._id}>{u.university_name}</option>)}
+                        </optgroup>
+                    </select>
+                    <select
+                        className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                        value={filters.category_id}
+                        onChange={e => setFilters(f => ({ ...f, category_id: e.target.value, specialization_id: '' }))}
+                    >
+                        <option value="">All Categories</option>
+                        {availableFilterCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                    <select
+                        className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                        value={filters.specialization_id}
+                        onChange={e => setFilters(f => ({ ...f, specialization_id: e.target.value }))}
+                    >
+                        <option value="">All Specializations</option>
+                        {availableFilterSpecializations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
                 </div>
             </div>
 
             {showForm && (
-                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
-                    <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
-                        <BookOpen className="text-blue-600" size={20} />
-                        <h2 className="text-lg font-bold text-gray-800">{editId ? 'Edit Program' : 'New Program Entry'}</h2>
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
+                    <div className="flex items-center gap-4 pb-5 border-b border-gray-100">
+                        <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 shadow-sm border border-blue-100/50">
+                            <BookOpen size={22} strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h2 className="text-[17px] font-black text-gray-900 tracking-tight">
+                                {editId ? 'Edit Program' : 'Create New Program'}
+                            </h2>
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mt-0.5">
+                                {editId ? 'Modify existing course details' : 'Configure a new educational offering'}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         <div className="space-y-4 lg:col-span-3 pb-4 border-b border-gray-50">
                             <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">Base Information</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                                 <div>
                                     <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">Country</label>
                                     <select
-                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-gray-50 focus:bg-white"
                                         value={form.country}
                                         onChange={e => setForm(f => ({
                                             ...f, country: e.target.value,
@@ -376,7 +389,7 @@ const CustomPrograms = () => {
                                 <div>
                                     <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">University *</label>
                                     <select
-                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-gray-50 focus:bg-white"
                                         value={form.university_id}
                                         onChange={e => {
                                             const val = e.target.value;
@@ -413,7 +426,7 @@ const CustomPrograms = () => {
                                 <div>
                                     <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">Course Category</label>
                                     <select
-                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-gray-50 focus:bg-white"
                                         value={form.course_category_id}
                                         onChange={e => {
                                             const val = e.target.value;
@@ -448,7 +461,7 @@ const CustomPrograms = () => {
                                 <div>
                                     <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">Specialization</label>
                                     <select
-                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-gray-50 focus:bg-white"
                                         value={form.specialization_id}
                                         onChange={e => {
                                             const val = e.target.value;
@@ -478,7 +491,7 @@ const CustomPrograms = () => {
                         <div className="md:col-span-2">
                             <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Course / Program Name *</label>
                             <input
-                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all focus:bg-white"
                                 value={form.course_name}
                                 onChange={e => setForm(f => ({ ...f, course_name: e.target.value }))}
                                 placeholder="e.g. Bachelor of Science in Information Technology"
@@ -488,7 +501,7 @@ const CustomPrograms = () => {
                         <div>
                             <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Study Level *</label>
                             <select
-                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-gray-50 focus:bg-white"
                                 value={form.level}
                                 onChange={e => setForm(f => ({ ...f, level: e.target.value }))}
                             >
@@ -509,7 +522,7 @@ const CustomPrograms = () => {
                             <div key={key}>
                                 <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">{label}</label>
                                 <input
-                                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all focus:bg-white"
                                     value={form[key]}
                                     onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
                                     placeholder={placeholder}
@@ -519,7 +532,7 @@ const CustomPrograms = () => {
 
                         <div className="space-y-4 lg:col-span-3 mt-4 pt-4 border-t border-gray-50">
                             <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">Fees & Financials</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                                 {[
                                     { key: 'tuition_fee', label: 'Annual Tuition Fee' },
                                     { key: 'total_tuition_fee', label: 'Total Tuition Fee' },
@@ -528,7 +541,7 @@ const CustomPrograms = () => {
                                     <div key={key}>
                                         <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase">{label}</label>
                                         <input
-                                            className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                            className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all focus:bg-white"
                                             value={form[key]}
                                             onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
                                             placeholder="e.g. $15,000 / £12,000"
@@ -539,29 +552,34 @@ const CustomPrograms = () => {
                         </div>
                     </div>
 
-                    <div className="flex justify-between items-center pt-8 border-t border-gray-100">
-                        <div>
-                            <label className="flex items-center gap-2 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={form.status === 'active'}
-                                    onChange={e => setForm(f => ({ ...f, status: e.target.checked ? 'active' : 'inactive' }))}
-                                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
-                                />
-                                <span className="text-sm font-bold text-gray-700">Active (Visible in Search & Apply)</span>
+                    <div className="flex flex-col sm:flex-row justify-between sm:items-center pt-8 border-t border-gray-100 gap-6">
+                        <div className="bg-blue-50/50 px-4 py-3 rounded-xl border border-blue-100/50 w-full sm:w-auto">
+                            <label className="flex items-center gap-3 cursor-pointer">
+                                <div className="relative flex items-center">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.status === 'active'}
+                                        onChange={e => setForm(f => ({ ...f, status: e.target.checked ? 'active' : 'inactive' }))}
+                                        className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 transition-all"
+                                    />
+                                </div>
+                                <div>
+                                    <span className="text-sm font-bold text-gray-800 block">Active Status</span>
+                                    <span className="text-xs text-gray-500">Visible to agents in Search & Apply</span>
+                                </div>
                             </label>
                         </div>
-                        <div className="flex gap-3">
+                        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                             <button
                                 onClick={resetForm}
-                                className="px-6 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 transition-colors"
+                                className="w-full sm:w-auto px-6 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 transition-colors text-center"
                             >
                                 Discard
                             </button>
                             <button
                                 onClick={handleSave}
                                 disabled={saving}
-                                className="flex items-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-100"
+                                className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-100"
                             >
                                 {saving ? <RefreshCw size={18} className="animate-spin" /> : <Check size={18} />}
                                 {saving ? 'Saving...' : (editId ? 'Update Program' : 'Publish Program')}
@@ -578,7 +596,7 @@ const CustomPrograms = () => {
                         <p className="text-sm font-medium text-gray-500">Syncing programs...</p>
                     </div>
                 ) : filteredItems.length === 0 ? (
-                    <div className="py-20 text-center">
+                    <div className="py-20 text-center px-4">
                         <div className="bg-gray-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                             <BookOpen size={32} className="text-gray-300" />
                         </div>
@@ -586,72 +604,131 @@ const CustomPrograms = () => {
                         <p className="text-sm text-gray-500 mt-1">Try adjusting your filters or create a new program.</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="bg-gray-50/50 border-b border-gray-100 text-gray-600">
-                                <tr>
-                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Program Detail</th>
-                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">University</th>
-                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Category</th>
-                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Intake / Deadlines</th>
-                                    <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Fees</th>
-                                    <th className="px-6 py-5 text-center font-bold uppercase tracking-wider text-[11px]">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {filteredItems.map(p => (
-                                    <tr key={p._id} className="hover:bg-blue-50/30 transition-colors group">
-                                        <td className="px-6 py-5">
-                                            <div className="flex items-center gap-2 mb-1">
-                                                {p.status === 'active' ? (
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-sm shadow-green-200"></span>
-                                                ) : (
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
-                                                )}
-                                                <div className="font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{p.course_name}</div>
-                                            </div>
-                                            <div className="flex items-center gap-2 text-[11px]">
-                                                <span className="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded font-bold">{p.level}</span>
-                                                <span className="text-gray-400">• {p.duration}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-5">
-                                            <div className="text-gray-800 font-bold">{p.university_id?.university_name || '—'}</div>
-                                            <div className="text-xs text-gray-400 mt-0.5">{p.university_id?.country}</div>
-                                        </td>
-                                        <td className="px-6 py-5">
-                                            <div className="text-gray-700 font-medium">{p.specialization_id?.specialization_name || p.course_category_id?.category_name || '—'}</div>
-                                            {p.specialization_id && <div className="text-[10px] text-gray-400">{p.course_category_id?.category_name}</div>}
-                                        </td>
-                                        <td className="px-6 py-5">
-                                            <div className="text-gray-700 font-medium">{p.intake}</div>
-                                            <div className="text-[10px] text-red-500 font-bold mt-0.5">Deadline: {p.application_deadline || 'Open'}</div>
-                                        </td>
-                                        <td className="px-6 py-5">
-                                            <div className="text-gray-900 font-bold">{p.tuition_fee || '—'}</div>
-                                            <div className="text-[10px] text-gray-400">Annually</div>
-                                        </td>
-                                        <td className="px-6 py-5">
-                                            <div className="flex justify-center gap-3">
-                                                <button
-                                                    onClick={() => handleEdit(p)}
-                                                    className="p-2 text-blue-600 hover:bg-blue-100 rounded-xl transition-colors shadow-sm bg-white border border-blue-50"
-                                                >
-                                                    <Pencil size={16} />
-                                                </button>
-                                                <button
-                                                    onClick={() => setDeleteDialog({ open: true, id: p._id, name: p.course_name })}
-                                                    className="p-2 text-red-600 hover:bg-red-100 rounded-xl transition-colors shadow-sm bg-white border border-red-50"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
-                                        </td>
+                    <>
+                        {/* Mobile View */}
+                        <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-gray-50/30">
+                            {filteredItems.map(p => (
+                                <div key={p._id} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow relative">
+                                    <div className="absolute top-4 right-4">
+                                        {p.status === 'active' 
+                                            ? <span className="px-2 py-1 bg-green-50 text-green-700 rounded-md text-[9px] font-black uppercase tracking-widest border border-green-200 shadow-sm shadow-green-100">Active</span> 
+                                            : <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded-md text-[9px] font-black uppercase tracking-widest border border-gray-200 shadow-sm shadow-gray-100">Inactive</span>}
+                                    </div>
+                                    
+                                    <div className="pr-16 mb-3 border-b border-gray-100 pb-3">
+                                        <div className="font-bold text-[15px] leading-tight text-gray-900 mb-1.5">{p.course_name}</div>
+                                        <div className="flex items-center gap-2 text-[11px] mb-2.5">
+                                            <span className="bg-blue-50 border border-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">{p.level}</span>
+                                            <span className="text-gray-500 flex items-center gap-1 font-medium">• {p.duration}</span>
+                                        </div>
+                                        <div className="text-[13px] font-bold text-gray-700 bg-white inline-flex mb-1">
+                                            {p.university_id?.university_name || '—'}
+                                            <span className="text-gray-400 font-bold ml-1.5">({p.university_id?.country})</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3 mb-4">
+                                        <div>
+                                            <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-0.5">Category</div>
+                                            <div className="text-xs font-bold text-gray-800 line-clamp-2 leading-tight" title={p.course_category_id?.category_name}>{p.course_category_id?.category_name || '—'}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-0.5">Specialization</div>
+                                            <div className="text-xs font-bold text-gray-800 line-clamp-2 leading-tight" title={p.specialization_id?.specialization_name}>{p.specialization_id?.specialization_name || '—'}</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-blue-50/50 rounded-lg border border-blue-100/50 p-2.5 grid grid-cols-2 gap-3 mb-4">
+                                        <div>
+                                            <div className="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-0.5">Intake</div>
+                                            <div className="text-xs font-bold text-gray-800 truncate">{p.intake || '—'}</div>
+                                            {p.application_deadline && <div className="text-[10px] text-red-500 font-bold mt-1.5 border-t border-blue-100/50 pt-1.5 truncate">Due: {p.application_deadline}</div>}
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-0.5">Tuition Fee</div>
+                                            <div className="text-xs font-bold text-gray-800 truncate">{p.tuition_fee || '—'}</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-2 pt-3 border-t border-gray-100 mt-2">
+                                        <button onClick={() => handleEdit(p)} className="flex-1 py-2 text-xs font-bold text-blue-700 bg-blue-50 rounded-lg flex items-center justify-center gap-1.5 border border-blue-100 hover:bg-blue-100 transition-colors">
+                                            <Pencil size={14} /> Edit
+                                        </button>
+                                        <button onClick={() => setDeleteDialog({ open: true, id: p._id, name: p.course_name })} className="flex-1 py-2 text-xs font-bold text-red-700 bg-red-50 rounded-lg flex items-center justify-center gap-1.5 border border-red-100 hover:bg-red-100 transition-colors">
+                                            <Trash2 size={14} /> Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Desktop View */}
+                        <div className="hidden md:block overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="bg-gray-50/50 border-b border-gray-100 text-gray-600">
+                                    <tr>
+                                        <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Program Detail</th>
+                                        <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">University</th>
+                                        <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Category</th>
+                                        <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Intake / Deadlines</th>
+                                        <th className="px-6 py-5 text-left font-bold uppercase tracking-wider text-[11px]">Fees</th>
+                                        <th className="px-6 py-5 text-center font-bold uppercase tracking-wider text-[11px]">Actions</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {filteredItems.map(p => (
+                                        <tr key={p._id} className="hover:bg-blue-50/30 transition-colors group">
+                                            <td className="px-6 py-5">
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    {p.status === 'active' ? (
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-sm shadow-green-200"></span>
+                                                    ) : (
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
+                                                    )}
+                                                    <div className="font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{p.course_name}</div>
+                                                </div>
+                                                <div className="flex items-center gap-2 text-[11px]">
+                                                    <span className="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">{p.level}</span>
+                                                    <span className="text-gray-400 font-medium">• {p.duration}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-5">
+                                                <div className="text-gray-800 font-bold">{p.university_id?.university_name || '—'}</div>
+                                                <div className="text-xs text-gray-400 mt-0.5 font-bold uppercase tracking-wide">{p.university_id?.country}</div>
+                                            </td>
+                                            <td className="px-6 py-5">
+                                                <div className="text-gray-700 font-bold leading-tight">{p.specialization_id?.specialization_name || p.course_category_id?.category_name || '—'}</div>
+                                                {p.specialization_id && <div className="text-[10.5px] font-semibold text-gray-400 mt-0.5">{p.course_category_id?.category_name}</div>}
+                                            </td>
+                                            <td className="px-6 py-5">
+                                                <div className="text-gray-700 font-bold">{p.intake || '—'}</div>
+                                                {p.application_deadline && <div className="text-[10px] text-red-500 font-bold mt-1 uppercase tracking-wide">Deadline: {p.application_deadline}</div>}
+                                            </td>
+                                            <td className="px-6 py-5">
+                                                <div className="text-gray-900 font-bold">{p.tuition_fee || '—'}</div>
+                                            </td>
+                                            <td className="px-6 py-5">
+                                                <div className="flex justify-center gap-3">
+                                                    <button
+                                                        onClick={() => handleEdit(p)}
+                                                        className="p-2 text-blue-600 hover:bg-blue-100 rounded-xl transition-colors shadow-sm bg-white border border-blue-50"
+                                                    >
+                                                        <Pencil size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setDeleteDialog({ open: true, id: p._id, name: p.course_name })}
+                                                        className="p-2 text-red-600 hover:bg-red-100 rounded-xl transition-colors shadow-sm bg-white border border-red-50"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </div>
 

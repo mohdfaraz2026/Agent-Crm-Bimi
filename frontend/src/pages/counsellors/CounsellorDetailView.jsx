@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import {
     Edit2, Save, X, Lock, Eye, EyeOff, User, Mail, Phone, UserCircle2, Shield, CheckCircle2, XCircle, CheckCircle, Loader2
 } from 'lucide-react';
-import { validateFullAgent as validateFullCounsellor } from '../../utils/validation/agent/agentEditValidation';
+import { validateCounsellorProfile } from '../../utils/validation/counsellor/counsellorValidation';
 import PageHeader from '../../components/layout/PageHeader';
 import counsellorService from '../../services/counsellorService';
 import apiClient from '../../services/apiClient';
@@ -64,7 +64,7 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
             />
         )
     ) : (
-        <div className={`bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center ${mono ? 'font-mono' : ''} ${type === 'textarea' ? 'min-h-[80px] items-start whitespace-pre-wrap' : ''}`}>
+        <div className={`bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center ${mono ? 'font-mono' : ''} ${type === 'textarea' ? 'min-h-20 items-start whitespace-pre-wrap' : ''}`}>
             {value || <span className="text-gray-400 italic">Not Provided</span>}
         </div>
     );
@@ -80,9 +80,9 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
 };
 
 const SectionHeader = ({ title, icon: Icon }) => (
-    <div className="bg-gray-100/50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <Icon className="text-violet-600 w-5 h-5" />
+    <div className="bg-gray-100/50 px-4 sm:px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+            <Icon className="text-violet-600 w-5 h-5 shrink-0" />
             {title}
         </h3>
     </div>
@@ -162,7 +162,7 @@ const CounsellorDetailView = () => {
 
     const handleSave = async () => {
         // Using existing agent validation as it's the same structure
-        const validationErrors = validateFullCounsellor(editData);
+        const validationErrors = validateCounsellorProfile(editData);
         if (Object.keys(validationErrors).length > 0) {
             toast.error(Object.values(validationErrors)[0]);
             return;
@@ -321,7 +321,7 @@ const CounsellorDetailView = () => {
     };
 
     return (
-        <div className="p-6 max-w-[1500px] mx-auto space-y-6 pb-20">
+        <div className="p-4 sm:p-6 max-w-375 mx-auto space-y-6 pb-20">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -416,16 +416,16 @@ const CounsellorDetailView = () => {
 
 
 
-            <main className="max-w-7xl mx-auto px-4 py-8">
+            <main className="max-w-7xl mx-auto px-0 sm:px-4 py-4 sm:py-8">
 
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
                         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                            <div className="h-32 bg-gradient-to-br from-violet-600 to-fuchsia-700 relative overflow-hidden">
+                            <div className="h-32 bg-linear-to-br from-violet-600 to-fuchsia-700 relative overflow-hidden">
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl"></div>
                             </div>
-                            <div className="px-6 pb-8 relative text-center">
+                            <div className="px-4 sm:px-6 pb-6 sm:pb-8 relative text-center">
                                 <div className="flex justify-center -mt-16 mb-4">
                                     <div className="p-1.5 bg-white rounded-full shadow-md">
                                         <div className="w-28 h-28 bg-violet-50 rounded-full flex items-center justify-center border-4 border-white overflow-hidden text-violet-500 relative">
@@ -451,7 +451,7 @@ const CounsellorDetailView = () => {
                                         { icon: Phone, label: 'Phone', value: `${counsellor.countryCode || ''} ${counsellor.phone}`, color: 'text-fuchsia-500', bg: 'bg-fuchsia-50' },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50/50 rounded-xl border border-gray-100">
-                                            <div className={`w-8 h-8 rounded-lg ${item.bg} flex items-center justify-center ${item.color}`}>
+                                            <div className={`w-8 h-8 rounded-lg ${item.bg} flex items-center justify-center ${item.color} shrink-0`}>
                                                 <item.icon className="w-4 h-4" />
                                             </div>
                                             <div className="min-w-0">
@@ -472,14 +472,14 @@ const CounsellorDetailView = () => {
                             <SectionHeader title="Overview" icon={User} />
 
                             {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
-                                <div className="p-6 border-b border-gray-100">
-                                    <div className="bg-gradient-to-br from-violet-50 to-fuchsia-50 border border-violet-100 rounded-2xl p-6">
-                                        <div className="flex items-center justify-between mb-4">
+                                <div className="p-4 sm:p-6 border-b border-gray-100">
+                                    <div className="bg-linear-to-br from-violet-50 to-fuchsia-50 border border-violet-100 rounded-2xl p-4 sm:p-6">
+                                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                                             <h4 className="text-sm font-black text-gray-800 flex items-center gap-2">
                                                 <Shield className="w-4 h-4 text-violet-600" />
                                                 Administrative Controls
                                             </h4>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex items-center gap-2 flex-wrap">
                                                 <button
                                                     onClick={() => setIsPasswordModalOpen(true)}
                                                     className="flex items-center gap-2 px-3 py-1.5 text-[11px] font-bold text-violet-600 bg-violet-50 hover:bg-violet-100 rounded-lg transition-colors border border-violet-100 uppercase tracking-wider"
@@ -494,7 +494,7 @@ const CounsellorDetailView = () => {
                                         </div>
 
                                         {counsellor.approvalStatus === 'pending' && (
-                                            <div className="flex gap-3">
+                                            <div className="flex flex-col sm:flex-row gap-3">
                                                 <button
                                                     onClick={() => setConfirmAction({ type: 'approve', isOpen: true })}
                                                     className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 shadow-sm flex items-center justify-center gap-2 transition-all"
@@ -527,7 +527,7 @@ const CounsellorDetailView = () => {
                                 </div>
                             )}
 
-                            <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                 {counsellor.uniqueId && (
                                     <div className="md:col-span-2">
                                         <DataField label="Counsellor Unique ID" value={counsellor.uniqueId} name="uniqueId" isEditing={false} onChange={() => { }} mono />
@@ -562,15 +562,15 @@ const CounsellorDetailView = () => {
             </main>
 
             <AlertDialog open={confirmAction.isOpen} onOpenChange={(open) => !open && setConfirmAction({ ...confirmAction, isOpen: false })}>
-                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-3xl p-0 overflow-hidden max-w-md">
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-md bg-white border-none shadow-2xl rounded-3xl p-0 overflow-hidden">
                     <div className={`h-2 w-full ${confirmAction.type === 'approve' ? 'bg-green-500' : 'bg-red-500'}`} />
-                    <div className="p-8">
+                    <div className="p-5 sm:p-8">
                         <AlertDialogHeader>
-                            <div className="flex items-center gap-4 mb-4">
-                                <div className={`p-3 rounded-2xl ${confirmAction.type === 'approve' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
-                                    {confirmAction.type === 'approve' ? <CheckCircle2 className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className={`p-3 rounded-2xl shrink-0 ${confirmAction.type === 'approve' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
+                                    {confirmAction.type === 'approve' ? <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" /> : <XCircle className="w-5 h-5 sm:w-6 sm:h-6" />}
                                 </div>
-                                <AlertDialogTitle className="text-2xl font-black text-gray-900">
+                                <AlertDialogTitle className="text-xl sm:text-2xl font-black text-gray-900">
                                     {confirmAction.type === 'approve' ? 'Confirm Approval' : 'Confirm Decline'}
                                 </AlertDialogTitle>
                             </div>
@@ -580,7 +580,7 @@ const CounsellorDetailView = () => {
                                     : `Are you sure you want to decline ${counsellor.fullName || counsellor.firstName}'s application? They will be notified of this decision.`}
                             </AlertDialogDescription>
                         </AlertDialogHeader>
-                        <AlertDialogFooter className="mt-8 gap-3">
+                        <AlertDialogFooter className="mt-6 sm:mt-8 flex flex-col-reverse sm:flex-row gap-3">
                             <AlertDialogCancel className="flex-1 rounded-xl border-gray-200 text-gray-600 font-bold hover:bg-gray-50 m-0">
                                 Cancel
                             </AlertDialogCancel>
@@ -597,7 +597,7 @@ const CounsellorDetailView = () => {
 
             {/* Admin Password Reset Modal */}
             <Dialog open={isPasswordModalOpen} onOpenChange={setIsPasswordModalOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <Lock className="text-violet-600" size={20} />
@@ -633,16 +633,16 @@ const CounsellorDetailView = () => {
                             <PasswordStrengthIndicator password={newPassword} />
                         </div>
                     </div>
-                    <DialogFooter className="sm:justify-end gap-2">
+                    <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                         <DialogClose asChild>
-                            <button className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">
+                            <button className="w-full sm:w-auto px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">
                                 Cancel
                             </button>
                         </DialogClose>
                         <button
                             onClick={handlePasswordReset}
                             disabled={resetLoading || newPassword.length < 8}
-                            className="flex items-center gap-2 px-6 py-2 bg-violet-600 hover:bg-violet-700 disabled:bg-violet-300 text-white text-sm font-black rounded-xl transition-all shadow-lg shadow-violet-200"
+                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2 bg-violet-600 hover:bg-violet-700 disabled:bg-violet-300 text-white text-sm font-black rounded-xl transition-all shadow-lg shadow-violet-200"
                         >
                             {resetLoading ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
                             Update Password

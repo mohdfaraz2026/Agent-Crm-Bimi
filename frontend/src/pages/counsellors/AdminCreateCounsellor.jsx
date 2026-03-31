@@ -54,7 +54,7 @@ const AdminCreateCounsellor = () => {
     };
 
     return (
-        <div className="p-6 w-full space-y-6 pb-20">
+        <div className="p-4 sm:p-6 w-full space-y-6 pb-20">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -65,23 +65,23 @@ const AdminCreateCounsellor = () => {
 
             <div className="flex justify-between items-center mb-6">
                 <div className="flex items-center gap-4">
-                    <button onClick={() => navigate('/counsellors')} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
-                        <ChevronLeft className="w-6 h-6 text-gray-600" />
+                    <button onClick={() => navigate('/counsellors')} className="p-2 hover:bg-gray-100 rounded-full transition-colors shrink-0">
+                        <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 text-gray-600" />
                     </button>
-                    <h1 className="text-2xl font-bold text-gray-800">Add New Counsellor</h1>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">Add New Counsellor</h1>
                 </div>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-8">
                 {/* Personal Information */}
                 <div className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                            <User className="text-violet-600 w-5 h-5" />
+                    <div className="px-4 sm:px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                        <h3 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+                            <User className="text-violet-600 w-5 h-5 shrink-0" />
                             Personal Information
                         </h3>
                     </div>
-                    <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                         <div className="space-y-1">
                             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest ml-1">Full Name *</label>
                             <input type="text" name="fullName" value={formData.fullName} onChange={handleChange} required className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" placeholder="e.g. John Doe" />
@@ -97,7 +97,7 @@ const AdminCreateCounsellor = () => {
                                     name="countryCode" 
                                     value={formData.countryCode} 
                                     onChange={handleChange}
-                                    className="w-28 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 cursors-pointer"
+                                    className="w-28 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 cursor-pointer"
                                 >
                                     {countries.length > 0 ? (
                                         countries.map((c, i) => (
@@ -151,9 +151,9 @@ const AdminCreateCounsellor = () => {
                     </div>
                 </div>
 
-                <div className="flex gap-4">
-                    <button type="button" onClick={() => navigate('/counsellors')} className="flex-1 py-4 bg-white border-2 border-gray-100 text-gray-600 rounded-2xl font-bold hover:bg-gray-50 transition-all">Cancel</button>
-                    <button type="submit" disabled={loading} className="flex-[2] py-4 bg-violet-600 text-white rounded-2xl font-bold hover:bg-violet-700 shadow-lg shadow-violet-100 transition-all flex items-center justify-center gap-2 text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500">
+                <div className="flex flex-col-reverse sm:flex-row gap-3">
+                    <button type="button" onClick={() => navigate('/counsellors')} className="w-full sm:flex-1 py-3 sm:py-4 bg-white border-2 border-gray-100 text-gray-600 rounded-2xl font-bold hover:bg-gray-50 transition-all">Cancel</button>
+                    <button type="submit" disabled={loading} className="w-full sm:flex-2 py-3 sm:py-4 bg-violet-600 text-white rounded-2xl font-bold hover:bg-violet-700 shadow-lg shadow-violet-100 transition-all flex items-center justify-center gap-2 disabled:opacity-60">
                         {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
                         Create Counsellor Account
                     </button>

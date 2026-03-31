@@ -23,7 +23,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import './StudentApplicationsList.css'; // Reusing styles where applicable
+import { tw } from './salClassMap';
 
 const PAYMENT_STATUSES = ['unpaid', 'paid', 'cancelled'];
 
@@ -44,20 +44,20 @@ const StatusModal = ({ isOpen, onClose, currentStatus, onSave, loading }) => {
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header">
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")}>
                     <DollarSign size={20} />
                     <h3>Update Payment Status</h3>
-                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body">
-                    <div className="sal-status-options">
+                <div className={tw("sal-modal-body")}>
+                    <div className={tw("sal-status-options")}>
                         {PAYMENT_STATUSES.map(s => {
                             const c = colors[s];
                             return (
                                 <button key={s}
-                                    className={`sal-status-option ${c.bg} ${c.border} ${c.text} ${selected === s ? `ring-2 ${c.ring} shadow-md` : 'opacity-75'}`}
+                                    className={tw(`sal-status-option ${c.bg} ${c.border} ${c.text} ${selected === s ? `ring-2 ${c.ring} shadow-md` : 'opacity-75'}`)}
                                     onClick={() => setSelected(s)}>
                                     {selected === s && <CheckCircle2 size={16} />}
                                     {s.charAt(0).toUpperCase() + s.slice(1)}
@@ -66,9 +66,9 @@ const StatusModal = ({ isOpen, onClose, currentStatus, onSave, loading }) => {
                         })}
                     </div>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={() => onSave(selected)} className="sal-btn-primary" disabled={loading || selected === currentStatus}>
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={() => onSave(selected)} className={tw("sal-btn-primary")} disabled={loading || selected === currentStatus}>
                         {loading ? 'Saving...' : 'Save'}
                     </button>
                 </div>
@@ -155,15 +155,15 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}
                 style={{ maxWidth: '520px' }}>
-                <div className="sal-modal-header">
+                <div className={tw("sal-modal-header")}>
                     <Clock size={20} />
                     <h3>Update Application Stage</h3>
-                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body">
+                <div className={tw("sal-modal-body")}>
                     {loadingStages ? (
                         <div style={{ textAlign: 'center', padding: '2rem', color: '#6b7280' }}>
                             <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.5rem' }} />
@@ -183,27 +183,27 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
                                 <p style={{ fontSize: '0.74rem', color: '#6b7280', marginBottom: '0.45rem' }}>
                                     Note: You can jump forward to any stage/sub-stage, but cannot move backward.
                                 </p>
-                                <div className="sal-stage-grid">
+                                <div className={tw("sal-stage-grid")}>
                                     {stages.map((s, i) => {
                                         const disabled = isStageDisabled(i);
                                         const isSelected = selectedStageId === s._id;
                                         return (
                                             <button key={s._id}
-                                                className={`sal-stage-option ${isSelected ? 'sal-stage-active' : ''}`}
+                                                className={tw(`sal-stage-option ${isSelected ? 'sal-stage-active' : ''}`)}
                                                 onClick={() => {
                                                     if (disabled) { handleLockedStageClick(); return; }
                                                     setSelectedStageId(s._id);
                                                     setSelectedSubStageId('');
                                                 }}
                                                 type="button">
-                                                <span className="sal-stage-num">#{i + 1}</span>
-                                                <span className="sal-stage-label">{s.name}</span>
+                                                <span className={tw("sal-stage-num")}>#{i + 1}</span>
+                                                <span className={tw("sal-stage-label")}>{s.name}</span>
                                                 {s.subStages && s.subStages.length > 0 && (
                                                     <span style={{ fontSize: '0.65rem', color: isSelected ? 'rgba(255,255,255,0.8)' : '#9ca3af', marginLeft: 'auto' }}>
                                                         {s.subStages.length} sub
                                                     </span>
                                                 )}
-                                                {isSelected && <CheckCircle2 size={14} className="sal-stage-check" />}
+                                                {isSelected && <CheckCircle2 size={14} className={tw("sal-stage-check")} />}
                                             </button>
                                         );
                                     })}
@@ -270,11 +270,11 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
                         </div>
                     )}
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
                     <button
                         onClick={() => onSave(selectedStageId, selectedSubStageId || null)}
-                        className="sal-btn-primary"
+                        className={tw("sal-btn-primary")}
                         disabled={loading || !canSave}>
                         {loading ? 'Saving...' : 'Save Stage'}
                     </button>
@@ -487,36 +487,36 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-large" onClick={e => e.stopPropagation()}
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-large")} onClick={e => e.stopPropagation()}
                 style={{ maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-                <div className="sal-modal-header sal-mail-header">
+                <div className={tw("sal-modal-header sal-mail-header")}>
                     <Mail size={20} />
                     <h3 style={{color:'white'}}>Send Application Email</h3>
-                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body sal-mail-body" style={{ overflowY: 'auto', flex: 1 }}>
-                    <div className="sal-mail-grid">
-                        <div className="sal-mail-field">
+                <div className={tw("sal-modal-body sal-mail-body")} style={{ overflowY: 'auto', flex: 1 }}>
+                    <div className={tw("sal-mail-grid")}>
+                        <div className={tw("sal-mail-field")}>
                             <label>Send To *</label>
                             <input type="email" value={form.sentTo}
                                 onChange={e => setForm({ ...form, sentTo: e.target.value })}
                                 placeholder="recipient@email.com" />
                         </div>
-                        <div className="sal-mail-field">
+                        <div className={tw("sal-mail-field")}>
                             <label>CC</label>
                             <input type="text" value={form.cc}
                                 onChange={e => setForm({ ...form, cc: e.target.value })}
                                 placeholder="cc@email.com" />
                         </div>
                     </div>
-                    <div className="sal-mail-field">
+                    <div className={tw("sal-mail-field")}>
                         <label>Greeting</label>
                         <input type="text" value={form.greeting}
                             onChange={e => setForm({ ...form, greeting: e.target.value })}
                             placeholder="Dear Sir/Madam" />
                     </div>
-                    <div className="sal-mail-field sal-mail-full">
+                    <div className={tw("sal-mail-field sal-mail-full")}>
                         <label>Message Body *</label>
                         <textarea rows={4} value={form.messageBody}
                             onChange={e => setForm({ ...form, messageBody: e.target.value })}
@@ -532,7 +532,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                     </div>
 
                     {/* Signature Selection */}
-                    <div className="sal-mail-field sal-mail-full">
+                    <div className={tw("sal-mail-field sal-mail-full")}>
                         <label>Select Template Signature</label>
                         <select
                             value={selectedSignatureId}
@@ -556,7 +556,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                     </div>
 
                     {/* Document Attachments */}
-                    <div className="sal-mail-docs" style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem' }}>
+                    <div className={tw("sal-mail-docs")} style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                             <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.85rem' }}>
                                 <FileText size={16} /> Attach Documents
@@ -576,9 +576,9 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                         </div>
                         {docEntries.length > 0 ? (
                             <>
-                                <div className="sal-doc-list">
+                                <div className={tw("sal-doc-list")}>
                                     {docEntries.map(([key, val]) => (
-                                        <label key={key} className={`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`}>
+                                        <label key={key} className={tw(`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`)}>
                                             <input type="checkbox" checked={selectedDocs.includes(key)}
                                                 onChange={() => toggleDoc(key)} />
                                             <span>{getDocumentDisplayName(key, val)}</span>
@@ -598,9 +598,9 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                         )}
                     </div>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={handleSubmit} className="sal-btn-send"
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-send")}
                         disabled={loading || !form.sentTo || !form.messageBody}>
                         {loading ? 'Sending...' : <><Send size={16} /> Send Email</>}
                     </button>
@@ -656,16 +656,16 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header" style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")} style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
                     <FileText size={20} />
                     <h3 style={{color:'white'}}>Upload Invoice</h3>
-                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")} style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className={tw("sal-modal-body")} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {/* Payment Date */}
-                    <div className="sal-mail-field">
+                    <div className={tw("sal-mail-field")}>
                         <label>Invoice Date *</label>
                         <input type="date" value={paymentDate}
                             onChange={e => setPaymentDate(e.target.value)}
@@ -673,7 +673,7 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                     </div>
 
                     {/* Notes */}
-                    <div className="sal-mail-field">
+                    <div className={tw("sal-mail-field")}>
                         <label>Notes</label>
                         <input type="text" value={notes}
                             onChange={e => setNotes(e.target.value)}
@@ -682,7 +682,7 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                     </div>
 
                     {/* File Upload */}
-                    <div className="sal-mail-docs">
+                    <div className={tw("sal-mail-docs")}>
                         <h4><Upload size={16} /> Invoice Proof (Photo / PDF)</h4>
                         <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
                         <label style={{
@@ -718,9 +718,9 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                         )}
                     </div>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={handleSubmit} className="sal-btn-primary"
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-primary")}
                         style={{ background: 'var(--color-primary-600)' }}
                         disabled={loading || !paymentDate}>
                         {loading ? 'Saving...' : 'Upload Validation'}
@@ -769,15 +769,15 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header" style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")} style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
                     <FileText size={20} />
                     <h3 style={{color:'white'}}>Upload Visa Letter</h3>
-                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")} style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <div className="sal-mail-docs">
+                <div className={tw("sal-modal-body")} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div className={tw("sal-mail-docs")}>
                         <h4><Upload size={16} /> Visa Letter (Photo / PDF)</h4>
                         <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
                         <label style={{
@@ -826,9 +826,9 @@ const VisaLetterModal = ({ isOpen, onClose, onSave, loading }) => {
                         Send to student
                     </label>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={handleSubmit} className="sal-btn-primary"
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-primary")}
                         style={{ background: 'var(--color-primary-600)' }}
                         disabled={loading || files.length === 0}>
                         {loading ? 'Uploading...' : 'Upload Visa Letter'}
@@ -877,15 +877,15 @@ const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header" style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")} style={{ background: 'var(--color-primary-600)', color: 'white', border: 'none' }}>
                     <FileText size={20} />
                     <h3 style={{color:'white'}}>Upload Offer Letter</h3>
-                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")} style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <div className="sal-mail-docs">
+                <div className={tw("sal-modal-body")} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div className={tw("sal-mail-docs")}>
                         <h4><Upload size={16} /> Offer Letter (Photo / PDF)</h4>
                         <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
                         <label style={{
@@ -934,9 +934,9 @@ const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
                         Send to student
                     </label>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={handleSubmit} className="sal-btn-primary"
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-primary")}
                         style={{ background: 'var(--color-primary-600)' }}
                         disabled={loading || files.length === 0}>
                         {loading ? 'Uploading...' : 'Upload Offer Letter'}
@@ -1427,7 +1427,7 @@ const AllApplicationsList = () => {
         const canEdit = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR;
         return (
             <button
-                className={`sal-badge ${canEdit ? 'sal-badge-clickable' : ''} ${styles[status] || 'sal-badge-gray'}`}
+                className={tw(`sal-badge ${canEdit ? 'sal-badge-clickable' : ''} ${styles[status] || 'sal-badge-gray'}`)}
                 onClick={canEdit ? onClick : undefined}
                 disabled={!canEdit}
             >
@@ -1468,7 +1468,7 @@ const AllApplicationsList = () => {
     };
 
     const SentBadge = ({ isSent }) => (
-        <span className={`sal-badge ${isSent ? 'sal-badge-emerald' : 'sal-badge-gray'}`}>
+        <span className={tw(`sal-badge ${isSent ? 'sal-badge-emerald' : 'sal-badge-gray'}`)}>
             {isSent ? '✓ Sent' : 'Not Sent'}
         </span>
     );
@@ -1861,9 +1861,9 @@ const AllApplicationsList = () => {
                                             <td className="py-3 px-4 text-center">
                                                 <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', justifyContent: 'center' }}>
                                                     {app.paymentStatus === 'paid' && (
-                                                        <span className="sal-badge sal-badge-emerald" style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
+                                                        <span className={tw("sal-badge sal-badge-emerald")} style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
                                                     )}
-                                                    <button className="sal-mail-btn" style={{
+                                                    <button className={tw("sal-mail-btn")} style={{
                                                         background: app.paymentStatus === 'cancelled' ? '#f3f4f6' : 'var(--color-primary-50)',
                                                         color: app.paymentStatus === 'cancelled' ? '#9ca3af' : 'var(--color-primary-600)',
                                                         borderColor: app.paymentStatus === 'cancelled' ? '#e5e7eb' : 'var(--color-primary-200)',
@@ -1880,7 +1880,7 @@ const AllApplicationsList = () => {
                                             {/* Visa Letter */}
                                             <td className="py-3 px-4 text-center">
                                                 {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
-                                                    <button className="sal-mail-btn" style={{
+                                                    <button className={tw("sal-mail-btn")} style={{
                                                         background: '#faf5ff', color: '#7c3aed',
                                                         borderColor: '#c4b5fd', cursor: 'pointer'
                                                     }}
@@ -1912,7 +1912,7 @@ const AllApplicationsList = () => {
                                             {/* Offer Letter */}
                                             <td className="py-3 px-4 text-center">
                                                 {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
-                                                    <button className="sal-mail-btn" style={{
+                                                    <button className={tw("sal-mail-btn")} style={{
                                                         background: '#f0f9ff', color: '#0369a1',
                                                         borderColor: '#7dd3fc', cursor: 'pointer'
                                                     }}
@@ -1944,7 +1944,7 @@ const AllApplicationsList = () => {
                                             {showMailColumns && (
                                                 <>
                                                     <td className="py-3 px-4 text-center">
-                                                        <button className="sal-mail-btn"
+                                                        <button className={tw("sal-mail-btn")}
                                                             style={{
                                                                 cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
                                                                 opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1

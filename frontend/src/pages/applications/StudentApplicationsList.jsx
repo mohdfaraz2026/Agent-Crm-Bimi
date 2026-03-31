@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import {
     Search, X, RefreshCw, Trash2,
     Mail, CheckCircle2, Clock, Send, ArrowLeft, FileText,
-    DollarSign, AlertTriangle, CreditCard, Upload, Eye
+    DollarSign, AlertTriangle, CreditCard, Upload, Eye, Download, ChevronDown
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import applicationService from '../../services/applicationService';
@@ -16,7 +16,7 @@ import {
     AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
     AlertDialogHeader, AlertDialogTitle
 } from '../../components/ui/alert-dialog';
-import './StudentApplicationsList.css';
+import { tw } from './salClassMap';
 
 const PAYMENT_STATUSES = ['unpaid', 'paid', 'cancelled'];
 
@@ -37,20 +37,20 @@ const StatusModal = ({ isOpen, onClose, currentStatus, onSave, loading }) => {
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header">
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")}>
                     <DollarSign size={20} />
                     <h3>Update Payment Status</h3>
-                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body">
-                    <div className="sal-status-options">
+                <div className={tw("sal-modal-body")}>
+                    <div className={tw("sal-status-options")}>
                         {PAYMENT_STATUSES.map(s => {
                             const c = colors[s];
                             return (
                                 <button key={s}
-                                    className={`sal-status-option ${c.bg} ${c.border} ${c.text} ${selected === s ? `ring-2 ${c.ring} shadow-md` : 'opacity-75'}`}
+                                    className={tw(`sal-status-option ${c.bg} ${c.border} ${c.text} ${selected === s ? `ring-2 ${c.ring} shadow-md` : 'opacity-75'}`)}
                                     onClick={() => setSelected(s)}>
                                     {selected === s && <CheckCircle2 size={16} />}
                                     {s.charAt(0).toUpperCase() + s.slice(1)}
@@ -59,9 +59,9 @@ const StatusModal = ({ isOpen, onClose, currentStatus, onSave, loading }) => {
                         })}
                     </div>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={() => onSave(selected)} className="sal-btn-primary" disabled={loading || selected === currentStatus}>
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={() => onSave(selected)} className={tw("sal-btn-primary")} disabled={loading || selected === currentStatus}>
                         {loading ? 'Saving...' : 'Save'}
                     </button>
                 </div>
@@ -100,14 +100,14 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
     const canSave = !!selectedStageId;
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px' }}>
-                <div className="sal-modal-header">
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+                <div className={tw("sal-modal-header")}>
                     <Clock size={20} />
                     <h3>Update Application Stage</h3>
-                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body">
+                <div className={tw("sal-modal-body")}>
                     {loadingStages ? (
                         <div style={{ textAlign: 'center', padding: '2rem', color: '#6b7280' }}>
                             <RefreshCw size={22} className="animate-spin" style={{ margin: '0 auto 0.5rem' }} />
@@ -121,18 +121,18 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
                                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
                                     Select Stage
                                 </label>
-                                <div className="sal-stage-grid">
+                                <div className={tw("sal-stage-grid")}>
                                     {stages.map((s, i) => (
                                         <button key={s._id}
-                                            className={`sal-stage-option ${selectedStageId === s._id ? 'sal-stage-active' : ''}`}
+                                            className={tw(`sal-stage-option ${selectedStageId === s._id ? 'sal-stage-active' : ''}`)}
                                             onClick={() => { setSelectedStageId(s._id); setSelectedSubStageId(''); }}
                                             type="button">
-                                            <span className="sal-stage-num">#{i + 1}</span>
-                                            <span className="sal-stage-label">{s.name}</span>
+                                            <span className={tw("sal-stage-num")}>#{i + 1}</span>
+                                            <span className={tw("sal-stage-label")}>{s.name}</span>
                                             {s.subStages?.length > 0 && (
                                                 <span style={{ fontSize: '0.6rem', opacity: 0.75, marginLeft: 'auto' }}>{s.subStages.length} sub</span>
                                             )}
-                                            {selectedStageId === s._id && <CheckCircle2 size={14} className="sal-stage-check" />}
+                                            {selectedStageId === s._id && <CheckCircle2 size={14} className={tw("sal-stage-check")} />}
                                         </button>
                                     ))}
                                 </div>
@@ -173,10 +173,10 @@ const StageModal = ({ isOpen, onClose, currentStageRef, currentSubStageRef, onSa
                         </div>
                     )}
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
                     <button onClick={() => onSave(selectedStageId, selectedSubStageId || null)}
-                        className="sal-btn-primary" disabled={loading || !canSave}>
+                        className={tw("sal-btn-primary")} disabled={loading || !canSave}>
                         {loading ? 'Saving...' : 'Save Stage'}
                     </button>
                 </div>
@@ -315,36 +315,36 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-large" onClick={e => e.stopPropagation()}
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-large")} onClick={e => e.stopPropagation()}
                 style={{ maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-                <div className="sal-modal-header sal-mail-header">
+                <div className={tw("sal-modal-header sal-mail-header")}>
                     <Mail size={20} />
                     <h3>Send Application Email</h3>
-                    <button onClick={onClose} className="sal-modal-close"><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body sal-mail-body" style={{ overflowY: 'auto', flex: 1 }}>
-                    <div className="sal-mail-grid">
-                        <div className="sal-mail-field">
+                <div className={tw("sal-modal-body sal-mail-body")} style={{ overflowY: 'auto', flex: 1 }}>
+                    <div className={tw("sal-mail-grid")}>
+                        <div className={tw("sal-mail-field")}>
                             <label>Send To *</label>
                             <input type="email" value={form.sentTo}
                                 onChange={e => setForm({ ...form, sentTo: e.target.value })}
                                 placeholder="recipient@email.com" />
                         </div>
-                        <div className="sal-mail-field">
+                        <div className={tw("sal-mail-field")}>
                             <label>CC</label>
                             <input type="text" value={form.cc}
                                 onChange={e => setForm({ ...form, cc: e.target.value })}
                                 placeholder="cc@email.com" />
                         </div>
                     </div>
-                    <div className="sal-mail-field">
+                    <div className={tw("sal-mail-field")}>
                         <label>Greeting</label>
                         <input type="text" value={form.greeting}
                             onChange={e => setForm({ ...form, greeting: e.target.value })}
                             placeholder="Dear Sir/Madam" />
                     </div>
-                    <div className="sal-mail-field sal-mail-full">
+                    <div className={tw("sal-mail-field sal-mail-full")}>
                         <label>Message Body *</label>
                         <textarea rows={4} value={form.messageBody}
                             onChange={e => setForm({ ...form, messageBody: e.target.value })}
@@ -360,7 +360,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                     </div>
 
                     {/* Signature Selection */}
-                    <div className="sal-mail-field sal-mail-full">
+                    <div className={tw("sal-mail-field sal-mail-full")}>
                         <label>Select Template Signature</label>
                         <select
                             value={selectedSignatureId}
@@ -384,7 +384,7 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                     </div>
 
                     {/* Document Attachments */}
-                    <div className="sal-mail-docs" style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem' }}>
+                    <div className={tw("sal-mail-docs")} style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                             <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.85rem' }}>
                                 <FileText size={16} /> Attach Documents
@@ -404,9 +404,9 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                         </div>
                         {docEntries.length > 0 ? (
                             <>
-                                <div className="sal-doc-list">
+                                <div className={tw("sal-doc-list")}>
                                     {docEntries.map(([key, val]) => (
-                                        <label key={key} className={`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`}>
+                                        <label key={key} className={tw(`sal-doc-item ${selectedDocs.includes(key) ? 'sal-doc-selected' : ''}`)}>
                                             <input type="checkbox" checked={selectedDocs.includes(key)}
                                                 onChange={() => toggleDoc(key)} />
                                             <span>{getDocName(key, val)}</span>
@@ -424,9 +424,9 @@ const SendMailModal = ({ isOpen, onClose, application, student, onSend, loading 
                         )}
                     </div>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={handleSubmit} className="sal-btn-send"
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-send")}
                         disabled={loading || !form.sentTo || !form.messageBody}>
                         {loading ? 'Sending...' : <><Send size={16} /> Send Email</>}
                     </button>
@@ -482,16 +482,16 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
     };
 
     return (
-        <div className="sal-modal-overlay" onClick={onClose}>
-            <div className="sal-modal sal-modal-wide" onClick={e => e.stopPropagation()}>
-                <div className="sal-modal-header" style={{ background: 'linear-gradient(135deg, #059669, #10b981)', color: 'white', border: 'none' }}>
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")} style={{ background: 'linear-gradient(135deg, #059669, #10b981)', color: 'white', border: 'none' }}>
                     <FileText size={20} />
                     <h3>Upload Invoice</h3>
-                    <button onClick={onClose} className="sal-modal-close" style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                    <button onClick={onClose} className={tw("sal-modal-close")} style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
                 </div>
-                <div className="sal-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className={tw("sal-modal-body")} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {/* Payment Date */}
-                    <div className="sal-mail-field">
+                    <div className={tw("sal-mail-field")}>
                         <label>Invoice Date *</label>
                         <input type="date" value={paymentDate}
                             onChange={e => setPaymentDate(e.target.value)}
@@ -499,7 +499,7 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                     </div>
 
                     {/* Notes */}
-                    <div className="sal-mail-field">
+                    <div className={tw("sal-mail-field")}>
                         <label>Notes</label>
                         <input type="text" value={notes}
                             onChange={e => setNotes(e.target.value)}
@@ -508,7 +508,7 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                     </div>
 
                     {/* File Upload */}
-                    <div className="sal-mail-docs">
+                    <div className={tw("sal-mail-docs")}>
                         <h4><Upload size={16} /> Invoice Proof (Photo / PDF)</h4>
                         <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
                         <label style={{
@@ -544,12 +544,266 @@ const PaymentModal = ({ isOpen, onClose, onSave, loading }) => {
                         )}
                     </div>
                 </div>
-                <div className="sal-modal-footer">
-                    <button onClick={onClose} className="sal-btn-secondary" disabled={loading}>Cancel</button>
-                    <button onClick={handleSubmit} className="sal-btn-primary"
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-primary")}
                         style={{ background: 'linear-gradient(135deg, #059669, #10b981)' }}
                         disabled={loading || !paymentDate}>
                         {loading ? 'Saving...' : 'Upload Validation'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Visa Letter Upload Modal                      */
+/* ────────────────────────────────────────────── */
+const VisaLetterModal = ({ isOpen, onClose, onSave, loading, app }) => {
+    const [files, setFiles] = useState([]);
+    const [sendToStudent, setSendToStudent] = useState(false);
+
+    useEffect(() => {
+        if (isOpen) {
+            setFiles([]);
+            setSendToStudent(false);
+        }
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const handleFileChange = (e) => {
+        const selected = Array.from(e.target.files);
+        if (files.length + selected.length > 5) { alert('Maximum 5 files allowed'); return; }
+        setFiles(prev => [...prev, ...selected]);
+    };
+
+    const removeFile = (index) => setFiles(prev => prev.filter((_, i) => i !== index));
+
+    const handleSubmit = () => {
+        const formData = new FormData();
+        files.forEach(f => formData.append('visaLetter', f));
+        formData.append('sendToStudent', String(sendToStudent));
+        onSave(formData);
+    };
+
+    const formatSize = (bytes) => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    return (
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")} style={{ background: '#7c3aed', color: 'white', border: 'none' }}>
+                    <FileText size={20} />
+                    <h3 style={{color:'white'}}>Upload Visa Letter</h3>
+                    <button onClick={onClose} className={tw("sal-modal-close")} style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                </div>
+                <div className={tw("sal-modal-body")} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    
+                    {/* Render previously uploaded documents if they exist */}
+                    {app?.visaLetter?.length > 0 && (
+                        <div style={{ padding: '0.75rem', background: '#f5f3ff', borderRadius: '0.5rem', border: '1px solid #ddd6fe' }}>
+                            <h4 style={{ fontSize: '0.85rem', color: '#5b21b6', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <CheckCircle2 size={16} /> Currently Uploaded Documents
+                            </h4>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                {app.visaLetter.map((f, i) => (
+                                    <a key={i} href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${f.path}`} 
+                                        target="_blank" rel="noopener noreferrer"
+                                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#6d28d9', textDecoration: 'none' }}
+                                        className="hover:underline"
+                                    >
+                                        <Download size={14} /> Download File {i + 1}
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    <div className={tw("sal-mail-docs")}>
+                        <h4><Upload size={16} /> Visa Letter (Photo / PDF)</h4>
+                        <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
+                        <label style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                            padding: '1rem', border: '2px dashed #d1d5db', borderRadius: '0.5rem',
+                            cursor: 'pointer', color: '#6b7280', fontSize: '0.85rem',
+                            transition: 'all 0.15s', background: 'white'
+                        }}>
+                            <Upload size={18} /><span>Click to upload visa letter</span>
+                            <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf" onChange={handleFileChange} style={{ display: 'none' }} />
+                        </label>
+                        {files.length > 0 && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                                {files.map((f, i) => (
+                                    <div key={i} style={{
+                                        display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                        padding: '0.4rem 0.6rem', background: '#faf5ff', border: '1px solid #e9d5ff',
+                                        borderRadius: '0.375rem', fontSize: '0.8rem'
+                                    }}>
+                                        <FileText size={14} style={{ color: '#7c3aed', flexShrink: 0 }} />
+                                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                                        <span style={{ color: '#6b7280', fontSize: '0.72rem', flexShrink: 0 }}>{formatSize(f.size)}</span>
+                                        <button onClick={() => removeFile(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: '0.15rem' }}><X size={14} /></button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <label style={{
+                        marginTop: '0.5rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.7rem',
+                        fontSize: '0.95rem',
+                        color: '#1f2937',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                    }}>
+                        <input
+                            type="checkbox"
+                            checked={sendToStudent}
+                            onChange={(e) => setSendToStudent(e.target.checked)}
+                            style={{ width: '20px', height: '20px', cursor: 'pointer' }}
+                        />
+                        Send to student
+                    </label>
+                </div>
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-primary")}
+                        style={{ background: '#7c3aed' }}
+                        disabled={loading || files.length === 0}>
+                        {loading ? 'Uploading...' : 'Upload Validation'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────────────────────────────── */
+/*  Offer Letter Upload Modal                     */
+/* ────────────────────────────────────────────── */
+const OfferLetterModal = ({ isOpen, onClose, onSave, loading, app }) => {
+    const [files, setFiles] = useState([]);
+    const [sendToStudent, setSendToStudent] = useState(false);
+
+    useEffect(() => {
+        if (isOpen) {
+            setFiles([]);
+            setSendToStudent(false);
+        }
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const handleFileChange = (e) => {
+        const selected = Array.from(e.target.files);
+        if (files.length + selected.length > 5) { alert('Maximum 5 files allowed'); return; }
+        setFiles(prev => [...prev, ...selected]);
+    };
+
+    const removeFile = (index) => setFiles(prev => prev.filter((_, i) => i !== index));
+
+    const handleSubmit = () => {
+        const formData = new FormData();
+        files.forEach(f => formData.append('offerLetter', f));
+        formData.append('sendToStudent', String(sendToStudent));
+        onSave(formData);
+    };
+
+    const formatSize = (bytes) => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    return (
+        <div className={tw("sal-modal-overlay")} onClick={onClose}>
+            <div className={tw("sal-modal sal-modal-wide")} onClick={e => e.stopPropagation()}>
+                <div className={tw("sal-modal-header")} style={{ background: '#0369a1', color: 'white', border: 'none' }}>
+                    <FileText size={20} />
+                    <h3 style={{color:'white'}}>Upload Offer Letter</h3>
+                    <button onClick={onClose} className={tw("sal-modal-close")} style={{ color: 'rgba(255,255,255,0.7)' }}><X size={18} /></button>
+                </div>
+                <div className={tw("sal-modal-body")} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+                    {/* Render previously uploaded documents if they exist */}
+                    {app?.offerLetter?.length > 0 && (
+                        <div style={{ padding: '0.75rem', background: '#f0f9ff', borderRadius: '0.5rem', border: '1px solid #bae6fd' }}>
+                            <h4 style={{ fontSize: '0.85rem', color: '#0369a1', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <CheckCircle2 size={16} /> Currently Uploaded Documents
+                            </h4>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                {app.offerLetter.map((f, i) => (
+                                    <a key={i} href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${f.path}`} 
+                                        target="_blank" rel="noopener noreferrer"
+                                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#0284c7', textDecoration: 'none' }}
+                                        className="hover:underline"
+                                    >
+                                        <Download size={14} /> Download File {i + 1}
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    <div className={tw("sal-mail-docs")}>
+                        <h4><Upload size={16} /> Offer Letter (Photo / PDF)</h4>
+                        <p style={{ fontSize: '0.72rem', color: '#9ca3af', marginBottom: '0.5rem' }}>Max 5 files • JPG, PNG, PDF • 10MB each</p>
+                        <label style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                            padding: '1rem', border: '2px dashed #d1d5db', borderRadius: '0.5rem',
+                            cursor: 'pointer', color: '#6b7280', fontSize: '0.85rem',
+                            transition: 'all 0.15s', background: 'white'
+                        }}>
+                            <Upload size={18} /><span>Click to upload offer letter</span>
+                            <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf" onChange={handleFileChange} style={{ display: 'none' }} />
+                        </label>
+                        {files.length > 0 && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                                {files.map((f, i) => (
+                                    <div key={i} style={{
+                                        display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                        padding: '0.4rem 0.6rem', background: '#f0f9ff', border: '1px solid #bae6fd',
+                                        borderRadius: '0.375rem', fontSize: '0.8rem'
+                                    }}>
+                                        <FileText size={14} style={{ color: '#0369a1', flexShrink: 0 }} />
+                                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                                        <span style={{ color: '#6b7280', fontSize: '0.72rem', flexShrink: 0 }}>{formatSize(f.size)}</span>
+                                        <button onClick={() => removeFile(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: '0.15rem' }}><X size={14} /></button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <label style={{
+                        marginTop: '0.5rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.7rem',
+                        fontSize: '0.95rem',
+                        color: '#1f2937',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                    }}>
+                        <input
+                            type="checkbox"
+                            checked={sendToStudent}
+                            onChange={(e) => setSendToStudent(e.target.checked)}
+                            style={{ width: '20px', height: '20px', cursor: 'pointer' }}
+                        />
+                        Send to student
+                    </label>
+                </div>
+                <div className={tw("sal-modal-footer")}>
+                    <button onClick={onClose} className={tw("sal-btn-secondary")} disabled={loading}>Cancel</button>
+                    <button onClick={handleSubmit} className={tw("sal-btn-primary")}
+                        style={{ background: '#0369a1' }}
+                        disabled={loading || files.length === 0}>
+                        {loading ? 'Uploading...' : 'Upload Validation'}
                     </button>
                 </div>
             </div>
@@ -565,6 +819,11 @@ const StudentApplicationsList = () => {
     const navigate = useNavigate();
     const toast = useToast();
     const { user } = useSelector((state) => state.auth);
+    const isMultipleUniversityEnabled =
+        String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
+            .trim()
+            .toLowerCase() === "true";
+    const showMailColumns = isMultipleUniversityEnabled && user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF;
 
     const [student, setStudent] = useState(null);
     const [applications, setApplications] = useState([]);
@@ -579,6 +838,8 @@ const StudentApplicationsList = () => {
     const [mailModal, setMailModal] = useState({ open: false, appId: null, app: null });
     const [deleteConfirm, setDeleteConfirm] = useState({ open: false, appId: null, appNo: '' });
     const [payModal, setPayModal] = useState({ open: false, appId: null });
+    const [visaModal, setVisaModal] = useState({ open: false, appId: null });
+    const [offerModal, setOfferModal] = useState({ open: false, appId: null });
 
     const fetchData = useCallback(async () => {
         try {
@@ -661,6 +922,32 @@ const StudentApplicationsList = () => {
         } finally { setActionLoading(false); }
     };
 
+    // ── Visa Letter ──
+    const handleVisaLetter = async (formData) => {
+        try {
+            setActionLoading(true);
+            await applicationService.uploadVisaLetter(visaModal.appId, formData);
+            toast.success('Visa letter uploaded successfully');
+            setVisaModal({ open: false, appId: null });
+            fetchData();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to upload visa letter');
+        } finally { setActionLoading(false); }
+    };
+
+    // ── Offer Letter ──
+    const handleOfferLetter = async (formData) => {
+        try {
+            setActionLoading(true);
+            await applicationService.uploadOfferLetter(offerModal.appId, formData);
+            toast.success('Offer letter uploaded successfully');
+            setOfferModal({ open: false, appId: null });
+            fetchData();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to upload offer letter');
+        } finally { setActionLoading(false); }
+    };
+
     const toggleRow = (id) => {
         setExpandedRows(prev => ({ ...prev, [id]: !prev[id] }));
     };
@@ -685,7 +972,7 @@ const StudentApplicationsList = () => {
         const canEdit = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR;
         return (
             <button
-                className={`sal-badge ${canEdit ? 'sal-badge-clickable' : ''} ${styles[status] || 'sal-badge-gray'}`}
+                className={tw(`sal-badge ${canEdit ? 'sal-badge-clickable' : ''} ${styles[status] || 'sal-badge-gray'}`)}
                 onClick={canEdit ? onClick : undefined}
                 disabled={!canEdit}
             >
@@ -702,7 +989,7 @@ const StudentApplicationsList = () => {
 
         return (
             <button
-                className={`sal-badge ${!isDisabled ? 'sal-badge-clickable' : ''} sal-badge-indigo`}
+                className={tw(`sal-badge ${!isDisabled ? 'sal-badge-clickable' : ''} sal-badge-indigo`)}
                 onClick={!isDisabled ? onClick : undefined}
                 disabled={isDisabled}
                 style={{ opacity: disabled ? 0.6 : 1, cursor: disabled ? 'not-allowed' : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', lineHeight: 1.3 }}
@@ -714,7 +1001,7 @@ const StudentApplicationsList = () => {
     };
 
     const SentBadge = ({ isSent }) => (
-        <span className={`sal-badge ${isSent ? 'sal-badge-emerald' : 'sal-badge-gray'}`}>
+        <span className={tw(`sal-badge ${isSent ? 'sal-badge-emerald' : 'sal-badge-gray'}`)}>
             {isSent ? '✓ Sent' : 'Not Sent'}
         </span>
     );
@@ -722,7 +1009,7 @@ const StudentApplicationsList = () => {
     const studentName = student ? `${student.firstName || ''} ${student.lastName || ''}`.trim() : '';
 
     return (
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
             <PageHeader breadcrumbs={[
                 { label: 'Dashboard', link: '/dashboard' },
                 { label: 'Applied Students', link: '/applied-students' },
@@ -730,33 +1017,33 @@ const StudentApplicationsList = () => {
             ]} />
 
             {/* Header */}
-            <div className="sal-header">
-                <div className="sal-header-left">
-                    <button onClick={() => navigate('/applied-students')} className="sal-back-btn">
+            <div className={tw("sal-header")}>
+                <div className={tw("sal-header-left")}>
+                    <button onClick={() => navigate('/applied-students')} className={tw("sal-back-btn")}>
                         <ArrowLeft size={20} />
                     </button>
                     <div>
-                        <h1 className="sal-title">
+                        <h1 className={tw("sal-title")}>
                             {studentName ? `${studentName}'s Applications` : 'Student Applications'}
                         </h1>
-                        {student?.email && <p className="sal-subtitle">{student.email}</p>}
+                        {student?.email && <p className={tw("sal-subtitle")}>{student.email}</p>}
                     </div>
-                    <span className="sal-count">{applications.length}</span>
+                    <span className={tw("sal-count")}>{applications.length}</span>
                 </div>
-                <div className="sal-header-right">
-                    <div className="sal-search-wrap">
-                        <Search size={16} className="sal-search-icon" />
+                <div className={tw("sal-header-right")}>
+                    <div className={tw("sal-search-wrap")}>
+                        <Search size={16} className={tw("sal-search-icon")} />
                         <input type="text" placeholder="Search by App #, Program, Stage..."
                             value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-                            className="sal-search-input" />
+                            className={tw("sal-search-input")} />
                         {searchTerm && (
-                            <button onClick={() => setSearchTerm('')} className="sal-search-clear">
+                            <button onClick={() => setSearchTerm('')} className={tw("sal-search-clear")}>
                                 <X size={14} />
                             </button>
                         )}
                     </div>
                     <button onClick={fetchData} disabled={loading}
-                        className="sal-refresh-btn">
+                        className={tw("sal-refresh-btn")}>
                         <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                     </button>
                 </div>
@@ -764,24 +1051,174 @@ const StudentApplicationsList = () => {
 
             {/* Loading */}
             {loading && (
-                <div className="sal-loading">
-                    <div className="sal-spinner" />
+                <div className={tw("sal-loading")}>
+                    <div className={tw("sal-spinner")} />
                 </div>
             )}
 
             {/* Empty */}
             {!loading && filtered.length === 0 && (
-                <div className="sal-empty">
-                    <FileText size={48} className="sal-empty-icon" />
+                <div className={tw("sal-empty")}>
+                    <FileText size={48} className={tw("sal-empty-icon")} />
                     <h3>No Applications Found</h3>
                     <p>{searchTerm ? 'Try adjusting your search terms' : 'No program applications yet for this student'}</p>
                 </div>
             )}
 
-            {/* Table */}
+            {/* Mobile Card List */}
             {!loading && filtered.length > 0 && (
-                <div className="sal-table-wrap">
-                    <table className="sal-table">
+                <div className={tw("sal-card-list")}>
+                    {filtered.map((app, index) => (
+                        <div key={`mob-${app._id}`} className={tw("sal-card")}>
+                            <div className={tw("sal-card-header")}>
+                                <div className={tw("sal-card-header-left")}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        <span className={tw("sal-card-sn")}>#{index + 1}</span>
+                                        <span className={tw("sal-card-app-no")}>{app.applicationNo}</span>
+                                    </div>
+                                    <span className={tw("sal-card-value-sm")} style={{ fontWeight: 600 }}>{app.programSnapshot?.programName || 'N/A'}</span>
+                                    <span className={tw("sal-card-value-sm")} style={{ fontSize: '0.75rem' }}>{app.programSnapshot?.universityName || ''}</span>
+                                </div>
+                            </div>
+                            <div className={tw("sal-card-body")}>
+                                <div className={tw("sal-card-grid-1")}>
+                                    <div className={tw("sal-card-item")}>
+                                        <span className={tw("sal-card-label")}>Status</span>
+                                        <button 
+                                            className="flex justify-between items-center w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 cursor-pointer hover:bg-gray-100 transition" 
+                                            onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })}
+                                        >
+                                            <StatusBadge status={app.paymentStatus} />
+                                            <ChevronDown size={16} className="text-gray-400" />
+                                        </button>
+                                    </div>
+                                    <div className={tw("sal-card-item")}>
+                                        <span className={tw("sal-card-label")}>Stage</span>
+                                        <button 
+                                            className={`flex justify-between items-center w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 transition ${app.paymentStatus !== 'cancelled' ? 'cursor-pointer hover:bg-gray-100' : 'opacity-60 cursor-not-allowed'}`}
+                                            onClick={app.paymentStatus !== 'cancelled' ? () => setStageModal({ open: true, appId: app._id, stageRef: app.stageRef?._id || app.stageRef, subStageRef: app.subStageRef?._id || app.subStageRef }) : undefined}
+                                            disabled={app.paymentStatus === 'cancelled'}
+                                        >
+                                            <StageBadge
+                                                stage={app.stage}
+                                                stageRef={app.stageRef}
+                                                subStageRef={app.subStageRef}
+                                            />
+                                            <ChevronDown size={16} className="text-gray-400" />
+                                        </button>
+                                    </div>
+                                    <div className={tw("sal-card-item")}>
+                                        <span className={tw("sal-card-label")}>Payment Date</span>
+                                        <span className={tw("sal-card-value")}>
+                                            {app.paymentDate ? new Date(app.paymentDate).toLocaleDateString('en-IN', {
+                                                day: '2-digit', month: 'short', year: 'numeric'
+                                            }) : '—'}
+                                        </span>
+                                    </div>
+                                    {showMailColumns && (
+                                        <div className={tw("sal-card-item")}>
+                                            <span className={tw("sal-card-label")}>Mail Sent</span>
+                                            <div><SentBadge isSent={app.isSent} /></div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className={tw("sal-card-footer")} style={{ flexDirection: 'column', gap: '0.75rem', alignItems: 'stretch' }}>
+                                <div className={tw("sal-card-action-group")} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+                                    
+                                    <button className={tw("sal-card-btn")} style={{
+                                        opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1,
+                                        cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
+                                        width: '100%', justifyContent: 'center'
+                                    }}
+                                        onClick={() => setPayModal({ open: true, appId: app._id })}
+                                        disabled={app.paymentStatus === 'cancelled'}
+                                    >
+                                        {app.paymentProof?.length > 0 ? <CheckCircle2 size={15} className="text-emerald-600" /> : <Upload size={15} className="text-gray-500" />}
+                                        <span className={app.paymentProof?.length > 0 ? "text-emerald-700 font-semibold" : ""}>
+                                            {app.paymentProof?.length > 0 ? 'Invoice Uploaded' : 'Upload Invoice'}
+                                        </span>
+                                    </button>
+
+                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                        <button className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}
+                                            onClick={() => setVisaModal({ open: true, appId: app._id, app })}
+                                        >
+                                            {app.visaLetter?.length > 0 ? <CheckCircle2 size={15} className="text-[#7c3aed]" /> : <Upload size={15} className="text-gray-500" />}
+                                            <span className={app.visaLetter?.length > 0 ? "text-[#7c3aed] font-semibold" : ""}>
+                                                {app.visaLetter?.length > 0 ? 'Visa Uploaded' : 'Upload Visa'}
+                                            </span>
+                                        </button>
+                                    ) : (
+                                        app.visaLetter?.length > 0 && (
+                                            <a href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.visaLetter[0].path}`}
+                                                target="_blank" rel="noopener noreferrer" className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}>
+                                                <Download size={15} className="text-[#7c3aed]" />
+                                                <span className="text-[#7c3aed] font-semibold">Visa</span>
+                                            </a>
+                                        )
+                                    )}
+
+                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                        <button className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}
+                                            onClick={() => setOfferModal({ open: true, appId: app._id, app })}
+                                        >
+                                            {app.offerLetter?.length > 0 ? <CheckCircle2 size={15} className="text-[#0369a1]" /> : <Upload size={15} className="text-gray-500" />}
+                                            <span className={app.offerLetter?.length > 0 ? "text-[#0369a1] font-semibold" : ""}>
+                                                {app.offerLetter?.length > 0 ? 'Offer Uploaded' : 'Upload Offer'}
+                                            </span>
+                                        </button>
+                                    ) : (
+                                        app.offerLetter?.length > 0 && (
+                                            <a href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.offerLetter[0].path}`}
+                                                target="_blank" rel="noopener noreferrer" className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}>
+                                                <Download size={15} className="text-[#0369a1]" />
+                                                <span className="text-[#0369a1] font-semibold">Offer</span>
+                                            </a>
+                                        )
+                                    )}
+
+                                    {showMailColumns && (
+                                        <button className={tw("sal-card-btn")}
+                                            style={{
+                                                cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
+                                                opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1,
+                                                width: '100%', justifyContent: 'center'
+                                            }}
+                                            onClick={() => setMailModal({ open: true, appId: app._id, app })}
+                                            disabled={app.paymentStatus === 'cancelled'}
+                                        >
+                                            <Mail size={15} /> Mail
+                                        </button>
+                                    )}
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
+                                    <button className={tw("sal-card-btn")}
+                                        onClick={() => navigate(`/applications/${app._id}`)}>
+                                        <Eye size={15} /> View
+                                    </button>
+                                    
+                                    {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                        (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' ? (
+                                            <button className={tw("sal-card-btn-danger")}
+                                                onClick={() => setDeleteConfirm({ open: true, appId: app._id, appNo: app.applicationNo })}>
+                                                <Trash2 size={15} /> Delete
+                                            </button>
+                                        ) : (
+                                            <div style={{ width: '31px' }} />
+                                        )
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* Desktop Table */}
+            {!loading && filtered.length > 0 && (
+                <div className={tw("sal-table-wrap")}>
+                    <table className={tw("sal-table")}>
                         <thead>
                             <tr>
                                 <th>S.N.</th>
@@ -790,9 +1227,11 @@ const StudentApplicationsList = () => {
                                 <th>Status</th>
                                 <th>Stage</th>
                                 <th>Payment Date</th>
-                                <th>Invoice</th>
-                                {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th>Send Mail</th>}
-                                {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th>Sent</th>}
+                                <th style={{textAlign: 'center'}}>Invoice</th>
+                                <th style={{ color: '#7c3aed', textAlign: 'center' }}>Visa Letter</th>
+                                <th style={{ color: '#0369a1', textAlign: 'center' }}>Offer Letter</th>
+                                {showMailColumns && <th>Send Mail</th>}
+                                {showMailColumns && <th>Sent</th>}
                                 <th>View</th>
                                 {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && <th>Action</th>}
                             </tr>
@@ -800,17 +1239,17 @@ const StudentApplicationsList = () => {
                         <tbody>
                             {filtered.map((app, index) => (
                                 <React.Fragment key={app._id}>
-                                    <tr className="sal-row">
-                                        <td className="sal-sn">{index + 1}</td>
+                                    <tr className={tw("sal-row")}>
+                                        <td className={tw("sal-sn")}>{index + 1}</td>
                                         <td>
-                                            <button className="sal-app-link"
+                                            <button className={tw("sal-app-link")}
                                                 onClick={() => navigate(`/applications/${app._id}`)}>
                                                 {app.applicationNo}
                                             </button>
                                         </td>
-                                        <td className="sal-program-cell">
-                                            <div className="sal-program-name">{app.programSnapshot?.programName || 'N/A'}</div>
-                                            <div className="sal-university-name">{app.programSnapshot?.universityName || ''}</div>
+                                        <td className={tw("sal-program-cell")}>
+                                            <div className={tw("sal-program-name")}>{app.programSnapshot?.programName || 'N/A'}</div>
+                                            <div className={tw("sal-university-name")}>{app.programSnapshot?.universityName || ''}</div>
                                         </td>
                                         <td>
                                             <StatusBadge status={app.paymentStatus}
@@ -825,7 +1264,7 @@ const StudentApplicationsList = () => {
                                                 disabled={app.paymentStatus === 'cancelled'}
                                             />
                                         </td>
-                                        <td className="sal-date">
+                                        <td className={tw("sal-date")}>
                                             {app.paymentDate ? new Date(app.paymentDate).toLocaleDateString('en-IN', {
                                                 day: '2-digit', month: 'short', year: 'numeric'
                                             }) : '—'}
@@ -833,9 +1272,9 @@ const StudentApplicationsList = () => {
                                         <td>
                                             <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', justifyContent: 'center' }}>
                                                 {app.paymentStatus === 'paid' && (
-                                                    <span className="sal-badge sal-badge-emerald" style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
+                                                    <span className={tw("sal-badge sal-badge-emerald")} style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
                                                 )}
-                                                <button className="sal-mail-btn" style={{
+                                                <button className={tw("sal-mail-btn")} style={{
                                                     background: app.paymentStatus === 'cancelled' ? '#f3f4f6' : '#ecfdf5',
                                                     color: app.paymentStatus === 'cancelled' ? '#9ca3af' : '#059669',
                                                     borderColor: app.paymentStatus === 'cancelled' ? '#e5e7eb' : '#a7f3d0',
@@ -849,10 +1288,75 @@ const StudentApplicationsList = () => {
                                                 </button>
                                             </div>
                                         </td>
-                                        {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                        <td style={{textAlign: 'center'}}>
+                                            {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                                <button className={tw("sal-mail-btn")} style={{
+                                                    background: '#faf5ff', color: '#7c3aed',
+                                                    borderColor: '#c4b5fd', cursor: 'pointer'
+                                                }}
+                                                    onClick={() => setVisaModal({ open: true, appId: app._id, app })}
+                                                >
+                                                    {app.visaLetter?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
+                                                    {app.visaLetter?.length > 0 ? 'Uploaded' : 'Upload'}
+                                                </button>
+                                            ) : (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'center' }}>
+                                                    {app.visaLetter?.length > 0 ? (
+                                                        <>
+                                                            <span className="text-emerald-600 font-bold" style={{fontSize: '10px', textTransform: 'uppercase'}}>Issued</span>
+                                                            <a 
+                                                                href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.visaLetter[0].path}`}
+                                                                target="_blank" 
+                                                                rel="noopener noreferrer"
+                                                                style={{fontSize: '10px', color: '#4f46e5', display: 'flex', alignItems: 'center', gap: '4px'}}
+                                                                className="hover:underline"
+                                                            >
+                                                                <Download size={10} /> Download
+                                                            </a>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-gray-400 font-medium" style={{fontSize: '11px'}}>Not Issued</span>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </td>
+                                        {/* Offer Letter */}
+                                        <td style={{textAlign: 'center'}}>
+                                            {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                                <button className={tw("sal-mail-btn")} style={{
+                                                    background: '#f0f9ff', color: '#0369a1',
+                                                    borderColor: '#7dd3fc', cursor: 'pointer'
+                                                }}
+                                                    onClick={() => setOfferModal({ open: true, appId: app._id, app })}
+                                                >
+                                                    {app.offerLetter?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
+                                                    {app.offerLetter?.length > 0 ? 'Uploaded' : 'Upload'}
+                                                </button>
+                                            ) : (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'center' }}>
+                                                    {app.offerLetter?.length > 0 ? (
+                                                        <>
+                                                            <span className="text-emerald-600 font-bold" style={{fontSize: '10px', textTransform: 'uppercase'}}>Issued</span>
+                                                            <a 
+                                                                href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.offerLetter[0].path}`}
+                                                                target="_blank" 
+                                                                rel="noopener noreferrer"
+                                                                style={{fontSize: '10px', color: '#4f46e5', display: 'flex', alignItems: 'center', gap: '4px'}}
+                                                                className="hover:underline"
+                                                            >
+                                                                <Download size={10} /> Download
+                                                            </a>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-gray-400 font-medium" style={{fontSize: '11px'}}>Not Issued</span>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </td>
+                                        {showMailColumns && (
                                             <>
                                                 <td>
-                                                    <button className="sal-mail-btn"
+                                                    <button className={tw("sal-mail-btn")}
                                                         style={{
                                                             cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
                                                             opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1
@@ -867,7 +1371,7 @@ const StudentApplicationsList = () => {
                                             </>
                                         )}
                                         <td>
-                                            <button className="sal-mail-btn" style={{ background: '#eff6ff', color: '#1e40af', borderColor: '#bfdbfe' }}
+                                            <button className={tw("sal-mail-btn")} style={{ background: '#eff6ff', color: '#1e40af', borderColor: '#bfdbfe' }}
                                                 onClick={() => navigate(`/applications/${app._id}`)}>
                                                 <Eye size={15} /> View
                                             </button>
@@ -875,7 +1379,7 @@ const StudentApplicationsList = () => {
                                         {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
                                             <td>
                                                 {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' ? (
-                                                    <button className="sal-delete-btn"
+                                                    <button className={tw("sal-delete-btn")}
                                                         onClick={() => setDeleteConfirm({ open: true, appId: app._id, appNo: app.applicationNo })}>
                                                         <Trash2 size={15} />
                                                     </button>
@@ -908,6 +1412,14 @@ const StudentApplicationsList = () => {
                 onClose={() => setPayModal({ open: false, appId: null })}
                 onSave={handlePayment} loading={actionLoading} />
 
+            <VisaLetterModal isOpen={visaModal.open}
+                onClose={() => setVisaModal({ open: false, appId: null })}
+                onSave={handleVisaLetter} loading={actionLoading} app={visaModal.app} />
+
+            <OfferLetterModal isOpen={offerModal.open}
+                onClose={() => setOfferModal({ open: false, appId: null })}
+                onSave={handleOfferLetter} loading={actionLoading} app={offerModal.app} />
+
             <SendMailModal isOpen={mailModal.open}
                 onClose={() => setMailModal({ open: false, appId: null, app: null })}
                 application={mailModal.app} student={student}
@@ -916,7 +1428,7 @@ const StudentApplicationsList = () => {
             {/* Delete Confirmation */}
             <AlertDialog open={deleteConfirm.open}
                 onOpenChange={(open) => setDeleteConfirm(prev => ({ ...prev, open }))}>
-                <AlertDialogContent>
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
                             <AlertTriangle className="text-red-500" size={20} />
@@ -926,7 +1438,7 @@ const StudentApplicationsList = () => {
                             Are you sure you want to delete application <strong>{deleteConfirm.appNo}</strong>? This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter>
+                    <AlertDialogFooter className="flex-col-reverse sm:flex-row">
                         <AlertDialogCancel disabled={actionLoading}>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700" disabled={actionLoading}>
                             {actionLoading ? 'Deleting...' : 'Yes, Delete'}
