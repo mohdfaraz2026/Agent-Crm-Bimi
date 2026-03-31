@@ -224,30 +224,30 @@ const AdminDetailView = () => {
                 <div className="lg:w-2/3 space-y-6">
                     {/* Account Information */}
                     <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                        <div className="bg-gray-50 px-8 py-4 border-b border-gray-100 flex justify-between items-center">
-                            <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+                            <h3 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <User className="text-purple-600 w-5 h-5" /> Account Information
                             </h3>
                             {!isEditing ? (
                                 <button
                                     onClick={handleEditToggle}
-                                    className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 hover:text-blue-600 transition-all shadow-sm"
+                                    className="w-full sm:w-auto justify-center sm:justify-start flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 hover:text-blue-600 transition-all shadow-sm"
                                 >
                                     <Edit2 className="w-4 h-4" /> Edit Profile
                                 </button>
                             ) : (
-                                <div className="flex gap-2">
+                                <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-2">
                                     <button
                                         onClick={handleEditToggle}
                                         disabled={saveLoading}
-                                        className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 transition-all shadow-sm disabled:opacity-50"
+                                        className="w-full sm:w-auto justify-center sm:justify-start flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 transition-all shadow-sm disabled:opacity-50"
                                     >
                                         <X className="w-4 h-4" /> Cancel
                                     </button>
                                     <button
                                         onClick={handleSave}
                                         disabled={saveLoading}
-                                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-md disabled:opacity-50"
+                                        className="w-full sm:w-auto justify-center sm:justify-start flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-md disabled:opacity-50"
                                     >
                                         {saveLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                                         Save Changes
@@ -255,7 +255,7 @@ const AdminDetailView = () => {
                                 </div>
                             )}
                         </div>
-                        <div className="p-8">
+                        <div className="p-4 sm:p-8">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <DataField
                                     label="Full Name"

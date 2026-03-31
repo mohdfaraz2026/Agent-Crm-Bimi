@@ -143,14 +143,14 @@ const AdminList = () => {
 
     if (loading && admins.length === 0) {
         return (
-            <div className="p-6 flex justify-center items-center">
+            <div className="p-4 sm:p-6 flex justify-center items-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
             </div>
         );
     }
 
     return (
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -159,9 +159,9 @@ const AdminList = () => {
             />
 
             {/* Title & Action Row */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
-                <div>
-                    <h1 className="text-3xl font-black text-gray-900 tracking-tight uppercase">Admin Management</h1>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 sm:mb-8">
+                <div className="w-full sm:w-auto">
+                    <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight uppercase">Admin Management</h1>
                     <p className="text-gray-500 text-sm font-medium mt-1">Manage and monitor administrative access.</p>
                 </div>
                 <button
@@ -181,25 +181,25 @@ const AdminList = () => {
 
             <div className="bg-white rounded-lg shadow overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200">
+                    <table className="min-w-190 w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                             <tr>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th className="hidden sm:table-cell px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     ID
                                 </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Name
                                 </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Contact
                                 </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Status
                                 </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th className="hidden md:table-cell px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Last Login
                                 </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Actions
                                 </th>
                             </tr>
@@ -208,10 +208,10 @@ const AdminList = () => {
                             {admins.length > 0 ? (
                                 admins.map((admin, index) => (
                                     <tr key={admin._id} className="hover:bg-gray-50">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td className="hidden sm:table-cell px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             #{(pagination.page - 1) * pagination.limit + index + 1}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                             <div className="text-sm font-medium text-gray-900">
                                                 {admin.name}
                                             </div>
@@ -225,7 +225,7 @@ const AdminList = () => {
                                                 )}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                             <div className="text-sm font-medium text-gray-900">
                                                 {admin.phone || 'N/A'}
                                             </div>
@@ -233,7 +233,7 @@ const AdminList = () => {
                                                 {admin.email}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                             <span
                                                 className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
                                             ${admin.status === 'active'
@@ -244,12 +244,12 @@ const AdminList = () => {
                                                 {admin.status}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td className="hidden md:table-cell px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {admin.lastLogin
                                                 ? new Date(admin.lastLogin).toLocaleString()
                                                 : 'Never'}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-medium">
                                             <div className="flex space-x-3 items-center">
                                                 <Link
                                                     to={`/admins/view/${admin._id}`}
@@ -289,7 +289,7 @@ const AdminList = () => {
                 </div>
 
                 <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="text-sm text-gray-700">
                             Showing{' '}
                             <span className="font-medium">
@@ -304,7 +304,7 @@ const AdminList = () => {
                             </span>{' '}
                             of <span className="font-medium">{pagination.total}</span> results
                         </div>
-                        <div className="flex space-x-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             {/* Previous Button */}
                             <button
                                 onClick={() => handlePageChange(pagination.page - 1)}
@@ -318,6 +318,7 @@ const AdminList = () => {
                             </button>
 
                             {/* Page Numbers */}
+                            <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
                             {(() => {
                                 const pages = [];
                                 const totalPages = pagination.totalPages;
@@ -391,6 +392,7 @@ const AdminList = () => {
 
                                 return pages;
                             })()}
+                            </div>
 
                             {/* Next Button */}
                             <button
@@ -410,7 +412,7 @@ const AdminList = () => {
 
             {/* Admin Form Dialog */}
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                <DialogContent className="max-w-md">
+                <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
                     <DialogHeader>
                         <DialogTitle>Add New Admin</DialogTitle>
                     </DialogHeader>
@@ -517,18 +519,18 @@ const AdminList = () => {
                             </div>
                         </div>
 
-                        <DialogFooter>
+                        <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                             <button
                                 type="button"
                                 onClick={closeModal}
-                                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 text-sm font-medium hover:bg-gray-50 transition"
+                                className="w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-lg text-gray-700 text-sm font-medium hover:bg-gray-50 transition"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 disabled={formLoading}
-                                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                                className="w-full sm:w-auto px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
                             >
                                 {formLoading ? 'Saving...' : 'Create Admin'}
                             </button>
