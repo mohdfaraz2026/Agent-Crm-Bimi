@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Check, Layers, RefreshCw } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Check, Layers, RefreshCw, Search } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import apiClient from '../../services/apiClient';
 import { useToast } from '../../components/ui/toast';
@@ -17,6 +17,7 @@ const CustomCategories = () => {
     const [form, setForm] = useState({ category_name: '' });
     const [editId, setEditId] = useState(null);
     const [showForm, setShowForm] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
 
     const loadItems = useCallback(async () => {
         setLoading(true);
@@ -31,6 +32,10 @@ const CustomCategories = () => {
     }, [showError]);
 
     useEffect(() => { loadItems(); }, [loadItems]);
+
+    const filteredItems = items.filter(c => 
+        c.category_name?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
     const handleSave = async () => {
         if (!form.category_name?.trim()) return showError('Category name is required');
@@ -92,17 +97,44 @@ const CustomCategories = () => {
                 </button>
             </div>
 
+            {/* Filter Bar */}
+            <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm flex flex-col md:flex-row md:items-center gap-3">
+                <div className="flex items-center gap-2 px-1 text-gray-400 font-bold text-sm md:border-r md:pr-4 border-gray-100 shrink-0 uppercase tracking-widest text-[11px]">
+                    <Search size={16} /> Filters
+                </div>
+                <div className="flex-1 max-w-sm">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                        <input
+                            className="w-full bg-gray-50 border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                            placeholder="Search categories..."
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                </div>
+            </div>
+
             {showForm && (
-                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-6 animate-in fade-in slide-in-from-top-4 duration-300">
-                    <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
-                        <Layers className="text-blue-600" size={20} />
-                        <h2 className="text-lg font-bold text-gray-800">{editId ? 'Edit Category' : 'New Course Category'}</h2>
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
+                    <div className="flex items-center gap-4 pb-5 border-b border-gray-100">
+                        <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 shadow-sm border border-blue-100/50">
+                            <Layers size={22} strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h2 className="text-[17px] font-black text-gray-900 tracking-tight">
+                                {editId ? 'Edit Category' : 'Create New Category'}
+                            </h2>
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mt-0.5">
+                                {editId ? 'Update existing category details' : 'Define a new course classification'}
+                            </p>
+                        </div>
                     </div>
 
                     <div>
                         <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Category Name *</label>
                         <input
-                            className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
+                            className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all focus:bg-white"
                             value={form.category_name}
                             onChange={e => setForm({ category_name: e.target.value })}
                             placeholder="e.g. Engineering, Business, Arts"
@@ -119,7 +151,7 @@ const CustomCategories = () => {
                         <button
                             onClick={handleSave}
                             disabled={saving}
-                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-md shadow-blue-200"
+                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-100"
                         >
                             {saving ? <RefreshCw size={18} className="animate-spin" /> : <Check size={18} />}
                             {saving ? 'Saving...' : (editId ? 'Update Category' : 'Create Category')}
@@ -134,19 +166,19 @@ const CustomCategories = () => {
                         <RefreshCw size={32} className="animate-spin text-blue-500" />
                         <p className="text-sm font-medium text-gray-500">Loading categories...</p>
                     </div>
-                ) : items.length === 0 ? (
+                ) : filteredItems.length === 0 ? (
                     <div className="py-20 text-center px-4">
                         <div className="bg-gray-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Layers size={32} className="text-gray-300" />
                         </div>
                         <h3 className="text-lg font-bold text-gray-800">No Categories Found</h3>
-                        <p className="text-sm text-gray-500 mt-1 max-w-xs mx-auto">Start by adding a category to organize your custom programs.</p>
+                        <p className="text-sm text-gray-500 mt-1 max-w-xs mx-auto">Try adjusting your filters or search query.</p>
                     </div>
                 ) : (
                     <>
                         {/* Mobile view */}
                         <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-gray-50/30">
-                            {items.map(c => (
+                            {filteredItems.map(c => (
                                 <div key={c._id} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow relative">
                                     <div className="mb-4">
                                         <div className="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-1">Category Name</div>

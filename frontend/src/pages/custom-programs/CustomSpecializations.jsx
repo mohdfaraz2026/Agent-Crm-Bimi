@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Check, Tag, RefreshCw } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Check, Tag, RefreshCw, Search } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import apiClient from '../../services/apiClient';
 import { useToast } from '../../components/ui/toast';
@@ -19,6 +19,7 @@ const CustomSpecializations = () => {
     const [editId, setEditId] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [filterCategory, setFilterCategory] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
 
     const loadItems = useCallback(async () => {
         setLoading(true);
@@ -43,6 +44,11 @@ const CustomSpecializations = () => {
 
     useEffect(() => { loadItems(); }, [loadItems]);
     useEffect(() => { loadCategories(); }, [loadCategories]);
+
+    const filteredItems = items.filter(s => {
+        const matchesSearch = s.specialization_name?.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesSearch;
+    });
 
     const handleSave = async () => {
         if (!form.specialization_name?.trim() || !form.category_id) {
@@ -97,52 +103,85 @@ const CustomSpecializations = () => {
                     <h1 className="text-2xl font-bold text-gray-900">Course Specializations</h1>
                     <p className="text-sm text-gray-500 mt-1">Manage course-specific specializations linked to categories.</p>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                    <select
-                        className="w-full sm:w-48 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-medium bg-gray-50"
-                        value={filterCategory}
-                        onChange={e => setFilterCategory(e.target.value)}
-                    >
-                        <option value="">All Categories</option>
-                        {categories.map(c => <option key={c._id} value={c._id}>{c.category_name}</option>)}
-                    </select>
-                    <button
-                        onClick={() => { if (showForm) setShowForm(false); else setShowForm(true); }}
-                        className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
-                    >
-                        {showForm ? <X size={18} /> : <Plus size={18} />}
-                        {showForm ? 'Cancel' : 'Add Specialization'}
-                    </button>
+                <button
+                    onClick={() => { if (showForm) setShowForm(false); else setShowForm(true); }}
+                    className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                >
+                    {showForm ? <X size={18} /> : <Plus size={18} />}
+                    {showForm ? 'Cancel' : 'Add Specialization'}
+                </button>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm flex flex-col md:flex-row md:items-center gap-3">
+                <div className="flex items-center gap-2 px-1 text-gray-400 font-bold text-sm md:border-r md:pr-4 border-gray-100 shrink-0 uppercase tracking-widest text-[11px]">
+                    <Tag size={16} /> Filters
+                </div>
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="relative">
+                        <Tag className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                        <select
+                            className="w-full bg-gray-50 border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                            value={filterCategory}
+                            onChange={e => setFilterCategory(e.target.value)}
+                        >
+                            <option value="">All Categories</option>
+                            {categories.map(c => <option key={c._id} value={c._id}>{c.category_name}</option>)}
+                        </select>
+                    </div>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                        <input
+                            className="w-full bg-gray-50 border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                            placeholder="Search by name..."
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                        />
+                    </div>
                 </div>
             </div>
 
             {showForm && (
-                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-6 animate-in fade-in slide-in-from-top-4 duration-300">
-                    <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
-                        <Tag className="text-blue-600" size={20} />
-                        <h2 className="text-lg font-bold text-gray-800">{editId ? 'Edit Specialization' : 'New Course Specialization'}</h2>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div>
-                            <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Parent Category *</label>
-                            <select
-                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium bg-gray-50 focus:bg-white"
-                                value={form.category_id}
-                                onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
-                            >
-                                <option value="">Select a Category</option>
-                                {categories.map(c => <option key={c._id} value={c._id}>{c.category_name}</option>)}
-                            </select>
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
+                    <div className="flex items-center gap-4 pb-5 border-b border-gray-100">
+                        <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 shadow-sm border border-blue-100/50">
+                            <Tag size={22} strokeWidth={2.5} />
                         </div>
                         <div>
-                            <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Specialization Name *</label>
-                            <input
-                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
-                                value={form.specialization_name}
-                                onChange={e => setForm(f => ({ ...f, specialization_name: e.target.value }))}
-                                placeholder="e.g. Computer Science, Finance, Mechanical"
-                            />
+                            <h2 className="text-[17px] font-black text-gray-900 tracking-tight">
+                                {editId ? 'Edit Specialization' : 'Create New Specialization'}
+                            </h2>
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mt-0.5">
+                                {editId ? 'Update existing specialization details' : 'Add a new course category module'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-4 md:col-span-2 pb-4 border-b border-gray-50">
+                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Basic Information</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Parent Category *</label>
+                                    <select
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-gray-50 transition-all focus:bg-white"
+                                        value={form.category_id}
+                                        onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
+                                    >
+                                        <option value="">Select a Category</option>
+                                        {categories.map(c => <option key={c._id} value={c._id}>{c.category_name}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">Specialization Name *</label>
+                                    <input
+                                        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all focus:bg-white"
+                                        value={form.specialization_name}
+                                        onChange={e => setForm(f => ({ ...f, specialization_name: e.target.value }))}
+                                        placeholder="e.g. Computer Science, Finance, Mechanical"
+                                    />
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -156,7 +195,7 @@ const CustomSpecializations = () => {
                         <button
                             onClick={handleSave}
                             disabled={saving}
-                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-md shadow-blue-200"
+                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-100"
                         >
                             {saving ? <RefreshCw size={18} className="animate-spin" /> : <Check size={18} />}
                             {saving ? 'Saving...' : (editId ? 'Update Specialization' : 'Create Specialization')}
@@ -171,19 +210,19 @@ const CustomSpecializations = () => {
                         <RefreshCw size={32} className="animate-spin text-blue-500" />
                         <p className="text-sm font-medium text-gray-500">Loading specializations...</p>
                     </div>
-                ) : items.length === 0 ? (
+                ) : filteredItems.length === 0 ? (
                     <div className="py-20 text-center px-4">
                         <div className="bg-gray-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Tag size={32} className="text-gray-300" />
                         </div>
                         <h3 className="text-lg font-bold text-gray-800">No Specializations Found</h3>
-                        <p className="text-sm text-gray-500 mt-1 max-w-xs mx-auto">Try adjusting your category filter or add a new specialization.</p>
+                        <p className="text-sm text-gray-500 mt-1 max-w-xs mx-auto">Try adjusting your filters or search query.</p>
                     </div>
                 ) : (
                     <>
                         {/* Mobile View */}
                         <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-gray-50/30">
-                            {items.map(s => (
+                            {filteredItems.map(s => (
                                 <div key={s._id} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow relative">
                                     <div className="grid grid-cols-1 gap-3 mb-4">
                                         <div>
@@ -234,7 +273,7 @@ const CustomSpecializations = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {items.map(s => (
+                                    {filteredItems.map(s => (
                                         <tr key={s._id} className="hover:bg-blue-50/30 transition-colors group">
                                             <td className="px-6 py-5">
                                                 <div className="font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{s.specialization_name}</div>

@@ -352,9 +352,18 @@ const CustomPrograms = () => {
 
             {showForm && (
                 <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
-                    <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
-                        <BookOpen className="text-blue-600" size={20} />
-                        <h2 className="text-lg font-bold text-gray-800">{editId ? 'Edit Program' : 'New Program Entry'}</h2>
+                    <div className="flex items-center gap-4 pb-5 border-b border-gray-100">
+                        <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 shadow-sm border border-blue-100/50">
+                            <BookOpen size={22} strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h2 className="text-[17px] font-black text-gray-900 tracking-tight">
+                                {editId ? 'Edit Program' : 'Create New Program'}
+                            </h2>
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mt-0.5">
+                                {editId ? 'Modify existing course details' : 'Configure a new educational offering'}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

@@ -24,6 +24,8 @@ const CustomUniversities = () => {
     const [showCountrySuggestions, setShowCountrySuggestions] = useState(false);
     const [countrySearch, setCountrySearch] = useState('');
     const countryRef = useRef(null);
+    
+    const [searchQuery, setSearchQuery] = useState('');
 
     const loadItems = useCallback(async () => {
         setLoading(true);
@@ -36,6 +38,12 @@ const CustomUniversities = () => {
             setLoading(false);
         }
     }, [showError]);
+
+    const filteredItems = items.filter(u => 
+        u.university_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.country?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.city?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
     const loadCountries = useCallback(async () => {
         try {
@@ -143,7 +151,7 @@ const CustomUniversities = () => {
     };
 
     // countries is now a flat string[] (merged external + custom)
-    const filteredCountries = countries.filter(name =>
+    const filteredCountriesList = countries.filter(name =>
         name.toLowerCase().includes(countrySearch.toLowerCase())
     );
 
@@ -164,25 +172,52 @@ const CustomUniversities = () => {
                 </div>
                 <button
                     onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}
-                    className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                    className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
                 >
                     {showForm ? <X size={18} /> : <Plus size={18} />}
                     {showForm ? 'Cancel' : 'Add University'}
                 </button>
             </div>
 
+            {/* Filter Bar */}
+            <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm flex flex-col md:flex-row md:items-center gap-3">
+                <div className="flex items-center gap-2 px-1 text-gray-400 font-bold text-sm md:border-r md:pr-4 border-gray-100 shrink-0 uppercase tracking-widest text-[11px]">
+                    <Search size={16} /> Filters
+                </div>
+                <div className="flex-1 max-w-sm">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                        <input
+                            className="w-full bg-gray-50 border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all font-medium text-gray-700"
+                            placeholder="Search universities, country, city..."
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                </div>
+            </div>
+
             {showForm && (
-                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-6 animate-in fade-in slide-in-from-top-4 duration-300">
-                    <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
-                        <Building2 className="text-blue-600" size={20} />
-                        <h2 className="text-lg font-bold text-gray-800">{editId ? 'Edit University' : 'New University Details'}</h2>
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
+                    <div className="flex items-center gap-4 pb-5 border-b border-gray-100">
+                        <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 shadow-sm border border-blue-100/50">
+                            <Building2 size={22} strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h2 className="text-[17px] font-black text-gray-900 tracking-tight">
+                                {editId ? 'Edit University' : 'Register New University'}
+                            </h2>
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mt-0.5">
+                                {editId ? 'Update institutional record' : 'Add a new institution to your database'}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                         <div className="md:col-span-2 lg:col-span-1">
                             <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">University Name *</label>
                             <input
-                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium focus:bg-white"
                                 value={form.university_name}
                                 onChange={e => setForm(f => ({ ...f, university_name: e.target.value }))}
                                 placeholder="Enter full university name"
@@ -194,7 +229,7 @@ const CustomUniversities = () => {
                             <div className="relative">
                                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                                 <input
-                                    className="w-full border border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                    className="w-full border border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium focus:bg-white"
                                     value={countrySearch}
                                     onChange={e => {
                                         setCountrySearch(e.target.value);
@@ -206,9 +241,9 @@ const CustomUniversities = () => {
                                 />
                                 <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                             </div>
-                            {showCountrySuggestions && filteredCountries.length > 0 && (
+                            {showCountrySuggestions && filteredCountriesList.length > 0 && (
                                 <div className="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-2">
-                                    {filteredCountries.map(name => (
+                                    {filteredCountriesList.map(name => (
                                         <button
                                             key={name}
                                             className="w-full px-4 py-2.5 text-left text-sm hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center gap-3"
@@ -237,7 +272,7 @@ const CustomUniversities = () => {
                                 <label className="text-xs font-bold text-gray-700 mb-1.5 block uppercase tracking-wider">{label}</label>
                                 <input
                                     type={type}
-                                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium focus:bg-white"
                                     value={form[key]}
                                     onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
                                     placeholder={placeholder || `Enter ${label.toLowerCase()}`}
@@ -246,11 +281,11 @@ const CustomUniversities = () => {
                         ))}
                     </div>
 
-                    <div className="flex gap-3 pt-4 border-t border-gray-100 italic text-xs text-gray-400">
+                    <div className="flex gap-3 pt-4 border-t border-gray-100 italic text-xs text-gray-400 font-medium">
                         * Required fields
                     </div>
 
-                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-gray-100">
                         <button
                             onClick={resetForm}
                             className="w-full sm:w-auto px-6 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-50 transition-colors text-center"
@@ -260,7 +295,7 @@ const CustomUniversities = () => {
                         <button
                             onClick={handleSave}
                             disabled={saving}
-                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-md shadow-blue-200"
+                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-100"
                         >
                             {saving ? <RefreshCw size={18} className="animate-spin" /> : <Check size={18} />}
                             {saving ? 'Saving...' : (editId ? 'Update University' : 'Create University')}
@@ -275,19 +310,19 @@ const CustomUniversities = () => {
                         <RefreshCw size={32} className="animate-spin text-blue-500" />
                         <p className="text-sm font-medium text-gray-500">Loading universities...</p>
                     </div>
-                ) : items.length === 0 ? (
+                ) : filteredItems.length === 0 ? (
                     <div className="py-20 text-center px-4">
                         <div className="bg-gray-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Building2 size={32} className="text-gray-300" />
                         </div>
-                        <h3 className="text-lg font-bold text-gray-800">No Custom Universities</h3>
-                        <p className="text-sm text-gray-500 mt-1 max-w-xs mx-auto">Start by adding a university that you want to list in Search & Apply.</p>
+                        <h3 className="text-lg font-bold text-gray-800">No Universities Found</h3>
+                        <p className="text-sm text-gray-500 mt-1 max-w-xs mx-auto">Try adjusting your filters or search query.</p>
                     </div>
                 ) : (
                     <>
                         {/* Mobile view */}
                         <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-gray-50/30">
-                            {items.map(u => (
+                            {filteredItems.map(u => (
                                 <div key={u._id} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow relative">
                                     <div className="pr-16 mb-2">
                                         <div className="font-bold text-[15px] leading-tight text-gray-900 border-b border-gray-100 pb-2 mb-2">{u.university_name}</div>
