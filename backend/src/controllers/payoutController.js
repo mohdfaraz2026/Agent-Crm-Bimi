@@ -128,7 +128,14 @@ class PayoutController {
 
       const payout = await Payout.create(payoutData);
 
-      await AuditService.logCreate(req.user, 'Payout', payout._id, payout.toJSON(), req);
+      await AuditService.logCreate(
+        req.user,
+        'Payout',
+        payout._id,
+        payout.toJSON(),
+        req,
+        `Payout request of ${amount} submitted by ${entityName} (${entityType})`
+      );
 
       logger.info('Payout requested', { payoutId: payout._id, entityId });
 
@@ -184,7 +191,14 @@ class PayoutController {
       const recipient = payout.agentId || payout.counsellorId;
       // emailService.sendPayoutApprovedEmail(payout, recipient, recipient.user); // Assuming user is populated or available
 
-      await AuditService.logApprove(req.user, 'Payout', payout._id, { approvedBy: req.userId }, req);
+      await AuditService.logApprove(
+        req.user,
+        'Payout',
+        payout._id,
+        { approvedBy: req.userId },
+        req,
+        `Payout ID ${id} (${payout.payout_number}) approved and completed by ${req.user.name || req.user.email}`
+      );
 
       logger.info('Payout approved and completed', { payoutId: id });
 
@@ -216,7 +230,14 @@ class PayoutController {
         notes,
       });
 
-      await AuditService.logReject(req.user, 'Payout', payout._id, { rejectedBy: req.userId, notes }, req);
+      await AuditService.logReject(
+        req.user,
+        'Payout',
+        payout._id,
+        { rejectedBy: req.userId, notes },
+        req,
+        `Payout ID ${id} (${payout.payout_number}) rejected by ${req.user.name || req.user.email}. Reason: ${notes || 'No notes provided'}`
+      );
 
       logger.info('Payout rejected', { payoutId: id });
 

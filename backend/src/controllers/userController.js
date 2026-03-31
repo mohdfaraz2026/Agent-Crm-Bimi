@@ -109,11 +109,18 @@ class UserController {
             logger.info('User created', { userId: user._id, email: user.email, role: user.role, uniqueId: user.uniqueId });
 
             // Log audit
-            await AuditService.logCreate(req.user, 'User', user._id, {
-                name: user.name,
-                email: user.email,
-                role: user.role
-            }, req);
+            await AuditService.logCreate(
+                req.user,
+                'User',
+                user._id,
+                {
+                    name: user.name,
+                    email: user.email,
+                    role: user.role
+                },
+                req,
+                `New administrative user '${user.name}' (${user.email}) created with role ${user.role} by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.created(res, 'User created successfully', {
                 user: {
@@ -166,7 +173,15 @@ class UserController {
             logger.info('User updated', { userId: user._id, email: user.email });
 
             // Log audit
-            await AuditService.logUpdate(req.user, 'User', user._id, {}, { name, email, phone, status }, req);
+            await AuditService.logUpdate(
+                req.user,
+                'User',
+                user._id,
+                {},
+                { name, email, phone, status },
+                req,
+                `Administrative user '${user.name}' (${user.email}) updated by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'User updated successfully', {
                 user: {
@@ -206,10 +221,17 @@ class UserController {
             await user.deleteOne();
 
             // Log audit
-            await AuditService.logDelete(req.user, 'User', id, {
-                name: user.name,
-                email: user.email
-            }, req);
+            await AuditService.logDelete(
+                req.user,
+                'User',
+                id,
+                {
+                    name: user.name,
+                    email: user.email
+                },
+                req,
+                `Administrative user '${user.name}' (${user.email}) deleted by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'User deleted successfully');
         } catch (error) {

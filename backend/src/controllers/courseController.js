@@ -94,7 +94,14 @@ class CourseController {
         status: 'active',
       });
 
-      await AuditService.logCreate(req.user, 'Course', course.id, course.toJSON(), req);
+      await AuditService.logCreate(
+        req.user,
+        'Course',
+        course.id,
+        course.toJSON(),
+        req,
+        `Course '${course.name}' created by ${req.user.name || req.user.email}`
+      );
 
       logger.info('Course created', { courseId: course.id });
 
@@ -122,7 +129,15 @@ class CourseController {
       const oldValue = course.toJSON();
       await course.update(updateData);
 
-      await AuditService.logUpdate(req.user, 'Course', course.id, oldValue, course.toJSON(), req);
+      await AuditService.logUpdate(
+        req.user,
+        'Course',
+        course.id,
+        oldValue,
+        course.toJSON(),
+        req,
+        `Course '${course.name}' updated by ${req.user.name || req.user.email}`
+      );
 
       logger.info('Course updated', { courseId: id });
 
@@ -146,7 +161,14 @@ class CourseController {
         return ResponseHandler.notFound(res, 'Course not found');
       }
 
-      await AuditService.logDelete(req.user, 'Course', id, course.toJSON(), req);
+      await AuditService.logDelete(
+        req.user,
+        'Course',
+        id,
+        course.toJSON(),
+        req,
+        `Course '${course.name}' deleted by ${req.user.name || req.user.email}`
+      );
       await course.destroy();
 
       logger.info('Course deleted', { courseId: id });

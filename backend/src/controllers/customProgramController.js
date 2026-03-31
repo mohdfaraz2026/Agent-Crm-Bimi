@@ -5,6 +5,7 @@ const {
     CustomProgram,
 } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
+const AuditService = require('../services/auditService');
 const logger = require('../utils/logger');
 
 class CustomProgramController {
@@ -49,6 +50,17 @@ class CustomProgramController {
             });
             if (existing) return ResponseHandler.badRequest(res, 'University already exists in this country');
             const university = await CustomUniversity.create(req.body);
+
+            // Log audit
+            await AuditService.logCreate(
+                req.user,
+                'CustomUniversity',
+                university._id,
+                university.toJSON(),
+                req,
+                `Custom university '${university.university_name}' (${university.country}) created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'University created', university);
         } catch (err) {
             logger.error('CreateUniversity error', { error: err.message });
@@ -58,9 +70,21 @@ class CustomProgramController {
 
     static async updateUniversity(req, res) {
         try {
-            const { id } = req.params;
+            const oldUni = await CustomUniversity.findById(id);
             const university = await CustomUniversity.findByIdAndUpdate(id, req.body, { new: true });
             if (!university) return ResponseHandler.notFound(res, 'University not found');
+
+            // Log audit
+            await AuditService.logUpdate(
+                req.user,
+                'CustomUniversity',
+                id,
+                oldUni.toJSON(),
+                university.toJSON(),
+                req,
+                `Custom university '${university.university_name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'University updated', university);
         } catch (err) {
             logger.error('UpdateUniversity error', { error: err.message });
@@ -70,10 +94,23 @@ class CustomProgramController {
 
     static async deleteUniversity(req, res) {
         try {
-            const { id } = req.params;
+            const university = await CustomUniversity.findById(id);
+            if (!university) return ResponseHandler.notFound(res, 'University not found');
+
             // Cascade delete programs under this university
             await CustomProgram.deleteMany({ university_id: id });
             await CustomUniversity.findByIdAndDelete(id);
+
+            // Log audit
+            await AuditService.logDelete(
+                req.user,
+                'CustomUniversity',
+                id,
+                university.toJSON(),
+                req,
+                `Custom university '${university.university_name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'University deleted');
         } catch (err) {
             logger.error('DeleteUniversity error', { error: err.message });
@@ -98,6 +135,17 @@ class CustomProgramController {
     static async createCategory(req, res) {
         try {
             const category = await CustomCourseCategory.create(req.body);
+
+            // Log audit
+            await AuditService.logCreate(
+                req.user,
+                'CustomCourseCategory',
+                category._id,
+                category.toJSON(),
+                req,
+                `Custom course category '${category.category_name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Category created', category);
         } catch (err) {
             if (err.code === 11000) return ResponseHandler.badRequest(res, 'Category already exists');
@@ -108,9 +156,21 @@ class CustomProgramController {
 
     static async updateCategory(req, res) {
         try {
-            const { id } = req.params;
+            const oldCat = await CustomCourseCategory.findById(id);
             const category = await CustomCourseCategory.findByIdAndUpdate(id, req.body, { new: true });
             if (!category) return ResponseHandler.notFound(res, 'Category not found');
+
+            // Log audit
+            await AuditService.logUpdate(
+                req.user,
+                'CustomCourseCategory',
+                id,
+                oldCat.toJSON(),
+                category.toJSON(),
+                req,
+                `Custom course category '${category.category_name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Category updated', category);
         } catch (err) {
             logger.error('UpdateCategory error', { error: err.message });
@@ -120,10 +180,23 @@ class CustomProgramController {
 
     static async deleteCategory(req, res) {
         try {
-            const { id } = req.params;
+            const category = await CustomCourseCategory.findById(id);
+            if (!category) return ResponseHandler.notFound(res, 'Category not found');
+
             await CustomCourseSpecialization.deleteMany({ category_id: id });
             await CustomProgram.updateMany({ course_category_id: id }, { $unset: { course_category_id: 1, specialization_id: 1 } });
             await CustomCourseCategory.findByIdAndDelete(id);
+
+            // Log audit
+            await AuditService.logDelete(
+                req.user,
+                'CustomCourseCategory',
+                id,
+                category.toJSON(),
+                req,
+                `Custom course category '${category.category_name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Category deleted');
         } catch (err) {
             logger.error('DeleteCategory error', { error: err.message });
@@ -152,6 +225,17 @@ class CustomProgramController {
     static async createSpecialization(req, res) {
         try {
             const specialization = await CustomCourseSpecialization.create(req.body);
+
+            // Log audit
+            await AuditService.logCreate(
+                req.user,
+                'CustomCourseSpecialization',
+                specialization._id,
+                specialization.toJSON(),
+                req,
+                `Custom course specialization '${specialization.specialization_name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Specialization created', specialization);
         } catch (err) {
             if (err.code === 11000) return ResponseHandler.badRequest(res, 'Specialization already exists in this category');
@@ -162,9 +246,21 @@ class CustomProgramController {
 
     static async updateSpecialization(req, res) {
         try {
-            const { id } = req.params;
+            const oldSpec = await CustomCourseSpecialization.findById(id);
             const specialization = await CustomCourseSpecialization.findByIdAndUpdate(id, req.body, { new: true });
             if (!specialization) return ResponseHandler.notFound(res, 'Specialization not found');
+
+            // Log audit
+            await AuditService.logUpdate(
+                req.user,
+                'CustomCourseSpecialization',
+                id,
+                oldSpec.toJSON(),
+                specialization.toJSON(),
+                req,
+                `Custom course specialization '${specialization.specialization_name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Specialization updated', specialization);
         } catch (err) {
             logger.error('UpdateSpecialization error', { error: err.message });
@@ -174,9 +270,22 @@ class CustomProgramController {
 
     static async deleteSpecialization(req, res) {
         try {
-            const { id } = req.params;
+            const specialization = await CustomCourseSpecialization.findById(id);
+            if (!specialization) return ResponseHandler.notFound(res, 'Specialization not found');
+
             await CustomProgram.updateMany({ specialization_id: id }, { $unset: { specialization_id: 1 } });
             await CustomCourseSpecialization.findByIdAndDelete(id);
+
+            // Log audit
+            await AuditService.logDelete(
+                req.user,
+                'CustomCourseSpecialization',
+                id,
+                specialization.toJSON(),
+                req,
+                `Custom course specialization '${specialization.specialization_name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Specialization deleted');
         } catch (err) {
             logger.error('DeleteSpecialization error', { error: err.message });
@@ -240,6 +349,17 @@ class CustomProgramController {
     static async createProgram(req, res) {
         try {
             const program = await CustomProgram.create(req.body);
+
+            // Log audit
+            await AuditService.logCreate(
+                req.user,
+                'CustomProgram',
+                program._id,
+                program.toJSON(),
+                req,
+                `Custom program '${program.course_name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Program created', program);
         } catch (err) {
             logger.error('CreateProgram error', { error: err.message });
@@ -249,9 +369,21 @@ class CustomProgramController {
 
     static async updateProgram(req, res) {
         try {
-            const { id } = req.params;
+            const oldProg = await CustomProgram.findById(id);
             const program = await CustomProgram.findByIdAndUpdate(id, req.body, { new: true });
             if (!program) return ResponseHandler.notFound(res, 'Program not found');
+
+            // Log audit
+            await AuditService.logUpdate(
+                req.user,
+                'CustomProgram',
+                id,
+                oldProg.toJSON(),
+                program.toJSON(),
+                req,
+                `Custom program '${program.course_name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Program updated', program);
         } catch (err) {
             logger.error('UpdateProgram error', { error: err.message });
@@ -261,8 +393,21 @@ class CustomProgramController {
 
     static async deleteProgram(req, res) {
         try {
-            const { id } = req.params;
+            const program = await CustomProgram.findById(id);
+            if (!program) return ResponseHandler.notFound(res, 'Program not found');
+
             await CustomProgram.findByIdAndDelete(id);
+
+            // Log audit
+            await AuditService.logDelete(
+                req.user,
+                'CustomProgram',
+                id,
+                program.toJSON(),
+                req,
+                `Custom program '${program.course_name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Program deleted');
         } catch (err) {
             logger.error('DeleteProgram error', { error: err.message });

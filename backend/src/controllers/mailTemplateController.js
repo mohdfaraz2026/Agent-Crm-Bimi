@@ -1,4 +1,5 @@
 const { MailTemplate, UniversityProgram, EduProgram, CustomUniversity, CustomProgram } = require('../models');
+const AuditService = require('../services/auditService');
 const ResponseHandler = require('../utils/responseHandler');
 const logger = require('../utils/logger');
 
@@ -40,6 +41,17 @@ class MailTemplateController {
             });
 
             logger.info(`Mail template created: ${template._id} by user ${req.userId}`);
+            
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'MailTemplate',
+                template._id,
+                template.toJSON(),
+                req,
+                `Email template '${template.name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Template created successfully', template);
         } catch (error) {
             logger.error('Create mail template error', { error: error.message });
@@ -165,6 +177,18 @@ class MailTemplateController {
             );
 
             logger.info(`Mail template updated: ${updatedTemplate._id} by user ${req.userId}`);
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'MailTemplate',
+                updatedTemplate._id,
+                template.toJSON(), // template is the old version before update
+                updatedTemplate.toJSON(),
+                req,
+                `Email template '${updatedTemplate.name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Template updated successfully', updatedTemplate);
         } catch (error) {
             logger.error('Update mail template error', { error: error.message });
@@ -178,6 +202,17 @@ class MailTemplateController {
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
 
             logger.info(`Mail template deleted: ${req.params.id} by user ${req.userId}`);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'MailTemplate',
+                template._id,
+                template.toJSON(),
+                req,
+                `Email template '${template.name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Template deleted successfully');
         } catch (error) {
             logger.error('Delete mail template error', { error: error.message });

@@ -1,6 +1,7 @@
 const CRequest = require('../models/CRequest');
 const CRequestStage = require('../models/CRequestStage');
 const { Counsellor, Agent } = require('../models');
+const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
 const logger = require('../utils/logger');
 
@@ -66,6 +67,17 @@ const createStage = async (req, res) => {
     });
 
     await stage.save();
+
+    // Log audit event
+    await AuditService.logCreate(
+      req.user,
+      'CRequestStage',
+      stage._id,
+      stage.toJSON(),
+      req,
+      `Counseling request stage '${label}' created by ${req.user.name || req.user.email}`
+    );
+
     return res.status(201).json({ success: true, message: 'Stage created.', data: stage });
   } catch (error) {
     logger.error('createStage error', { error: error.message });
@@ -82,6 +94,7 @@ const updateStage = async (req, res) => {
     const stage = await CRequestStage.findById(req.params.id);
     if (!stage) return res.status(404).json({ success: false, message: 'Stage not found.' });
 
+    const oldStage = stage.toJSON();
     if (label) stage.label = label.trim();
     if (color) stage.color = color;
     if (description !== undefined) stage.description = description;
@@ -90,6 +103,18 @@ const updateStage = async (req, res) => {
     if (isActive !== undefined) stage.isActive = isActive;
 
     await stage.save();
+
+    // Log audit event
+    await AuditService.logUpdate(
+      req.user,
+      'CRequestStage',
+      stage._id,
+      oldStage,
+      stage.toJSON(),
+      req,
+      `Counseling request stage '${stage.label}' updated by ${req.user.name || req.user.email}`
+    );
+
     return res.json({ success: true, message: 'Stage updated.', data: stage });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to update stage.' });
@@ -101,7 +126,21 @@ const updateStage = async (req, res) => {
  */
 const deleteStage = async (req, res) => {
   try {
+    const stage = await CRequestStage.findById(req.params.id);
+    if (!stage) return res.status(404).json({ success: false, message: 'Stage not found.' });
+
     await CRequestStage.findByIdAndDelete(req.params.id);
+
+    // Log audit event
+    await AuditService.logDelete(
+      req.user,
+      'CRequestStage',
+      stage._id,
+      stage.toJSON(),
+      req,
+      `Counseling request stage '${stage.label}' deleted by ${req.user.name || req.user.email}`
+    );
+
     return res.json({ success: true, message: 'Stage deleted.' });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to delete stage.' });
@@ -156,6 +195,16 @@ const createRequest = async (req, res) => {
     });
 
     await crequest.save();
+
+    // Log audit event
+    await AuditService.logCreate(
+      req.user,
+      'CRequest',
+      crequest._id,
+      crequest.toJSON(),
+      req,
+      `Counseling request '${subject}' (Ref: ${crequest.referenceNumber}) created by ${agentName}`
+    );
 
     // Email counsellor
     try {
@@ -291,6 +340,7 @@ const replyToRequest = async (req, res) => {
     if (!crequest) return res.status(404).json({ success: false, message: 'Request not found.' });
 
     const role = req.userRole;
+    const oldRequest = JSON.parse(JSON.stringify(crequest.toObject()));
 
     // Check if terminal stage
     if (role !== 'AGENT') {
@@ -415,6 +465,17 @@ const replyToRequest = async (req, res) => {
 
     await crequest.save();
 
+    // Log audit event
+    await AuditService.logUpdate(
+      req.user,
+      'CRequest',
+      crequest._id,
+      oldRequest,
+      crequest.toJSON(),
+      req,
+      `${senderName} replied to request '${crequest.subject}' (Ref: ${crequest.referenceNumber})`
+    );
+
     // Emit Socket event to both parties
     const io = req.app.get('io');
     if (io) {
@@ -458,6 +519,7 @@ const updateRequestStatus = async (req, res) => {
     }
 
     if (crequest.status !== status) {
+      const oldRequest = crequest.toJSON();
       crequest.status = status;
 
       crequest.messages.push({
@@ -475,6 +537,17 @@ const updateRequestStatus = async (req, res) => {
       if (stageDoc?.isTerminal) crequest.closedAt = new Date();
 
       await crequest.save();
+
+      // Log audit event
+      await AuditService.logStatusChange(
+        req.user,
+        'CRequest',
+        crequest._id,
+        oldRequest.status,
+        status,
+        req,
+        `Request '${crequest.subject}' status changed to '${status}' by ${req.user.name || req.user.email}`
+      );
 
       try {
         await emailService.sendRequestStatusChanged(crequest, req.user);
@@ -552,6 +625,17 @@ const deleteRequest = async (req, res) => {
     }
 
     await CRequest.findByIdAndDelete(req.params.id);
+
+    // Log audit event
+    await AuditService.logDelete(
+      req.user,
+      'CRequest',
+      crequest._id,
+      crequest.toJSON(),
+      req,
+      `Counseling request '${crequest.subject}' (Ref: ${crequest.referenceNumber}) deleted by ${req.user.name || req.user.email}`
+    );
+
     return res.json({ success: true, message: 'Request deleted successfully.' });
   } catch (error) {
     logger.error('deleteRequest error', { error: error.message });

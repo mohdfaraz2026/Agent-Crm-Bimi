@@ -758,17 +758,15 @@ class AuthController {
       await student.save();
 
       // Log audit
-      await AuditService.log({
-        action: 'UPDATE',
-        entityType: 'Student',
-        entityId: student._id,
-        description: 'Password setup completed',
-        ipAddress: req.ip,
-        userAgent: req.get('user-agent'),
-        studentId: student._id,
-        userName: `${student.firstName} ${student.lastName}`,
-        userRole: 'STUDENT'
-      });
+      await AuditService.logUpdate(
+        null, // System/Student
+        'Student',
+        student._id,
+        { isPasswordSet: false },
+        { isPasswordSet: true },
+        req,
+        `Student ${student.firstName} ${student.lastName} (${student.email}) completed password setup`
+      );
 
       logger.info('Student password setup complete', { studentId: student._id });
 
@@ -874,17 +872,15 @@ class AuthController {
       await student.save();
 
       // Log audit
-      await AuditService.log({
-        action: 'UPDATE',
-        entityType: 'Student',
-        entityId: student._id,
-        description: 'Password reset successful',
-        ipAddress: req.ip,
-        userAgent: req.get('user-agent'),
-        studentId: student._id,
-        userName: `${student.firstName} ${student.lastName}`,
-        userRole: 'STUDENT'
-      });
+      await AuditService.logUpdate(
+        null, // System/Student
+        'Student',
+        student._id,
+        { password: 'REDACTED' },
+        { password: 'REDACTED' },
+        req,
+        `Student ${student.firstName} ${student.lastName} (${student.email}) successfully reset their password via token`
+      );
 
       await emailService.sendStudentPasswordResetSuccess(student);
 
@@ -1025,17 +1021,15 @@ class AuthController {
       await agent.save();
 
       // Log audit
-      await AuditService.log({
-        action: 'UPDATE',
-        entityType: 'Agent',
-        entityId: agent._id,
-        description: 'Password setup completed',
-        ipAddress: req.ip,
-        userAgent: req.get('user-agent'),
-        agentId: agent._id,
-        agentName: agent.name,
-        userRole: 'AGENT'
-      });
+      await AuditService.logUpdate(
+        null, // System/Agent
+        'Agent',
+        agent._id,
+        { isPasswordSet: false, status: 'inactive' },
+        { isPasswordSet: true, status: 'active' },
+        req,
+        `Agent ${agent.companyName || agent.firstName} completed password setup and account activation`
+      );
 
       logger.info('Password setup completed', { agentId: agent._id, email: agent.email });
 
@@ -1379,12 +1373,18 @@ class AuthController {
         return ResponseHandler.badRequest(res, 'Invalid or expired reset token');
       }
 
-      // Update password (will be hashed by pre-save hook)
-      user.password = password;
-      user.passwordResetToken = undefined;
-      user.passwordResetExpires = undefined;
-
       await user.save();
+
+      // Log audit
+      await AuditService.logUpdate(
+        null, // System/Public
+        tableName,
+        user._id,
+        { password: 'REDACTED' },
+        { password: 'REDACTED' },
+        req,
+        `${tableName} ${user.firstName || user.name} successfully reset their password via ${role || 'token'}`
+      );
 
       // Send success email
       try {
@@ -1457,19 +1457,15 @@ class AuthController {
       await user.save();
 
       // Log audit
-      await AuditService.log({
-        userId: userRole === 'STUDENT' ? null : (userRole === 'AGENT' ? null : user._id),
-        userName: user.name || `${user.firstName} ${user.lastName}`,
-        userRole: userRole,
-        agentId: userRole === 'AGENT' ? user._id : null,
-        agentName: userRole === 'AGENT' ? user.name : null,
-        action: 'CHANGE_PASSWORD',
-        entityType: userRole === 'STUDENT' ? 'Student' : (userRole === 'AGENT' ? 'Agent' : (userRole === 'COUNSELLOR' ? 'Counsellor' : 'User')),
-        entityId: user._id,
-        ipAddress: req.ip,
-        userAgent: req.get('user-agent'),
-        description: 'User changed their password'
-      });
+      await AuditService.logUpdate(
+        user,
+        req.userRole === 'STUDENT' ? 'Student' : (req.userRole === 'AGENT' ? 'Agent' : (req.userRole === 'COUNSELLOR' ? 'Counsellor' : 'User')),
+        user._id,
+        { password: 'REDACTED' },
+        { password: 'REDACTED' },
+        req,
+        `${req.userRole} ${user.firstName || user.name} changed their password while logged in`
+      );
 
       logger.info('Password changed successfully', { userId, role: userRole });
 

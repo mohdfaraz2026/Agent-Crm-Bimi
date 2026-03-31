@@ -107,12 +107,13 @@ class AuditService {
   /**
    * Log create action
    */
-  static async logCreate(user, entityType, entityId, newValues, req) {
+  static async logCreate(user, entityType, entityId, newValues, req, description = null) {
     const data = {
       action: 'CREATE',
       entityType,
       entityId,
       newValues,
+      description,
       ipAddress: req?.ip,
       userAgent: req?.get ? req.get('user-agent') : null,
     };
@@ -124,13 +125,14 @@ class AuditService {
   /**
    * Log update action
    */
-  static async logUpdate(user, entityType, entityId, oldValues, newValues, req) {
+  static async logUpdate(user, entityType, entityId, oldValues, newValues, req, description = null) {
     const data = {
       action: 'UPDATE',
       entityType,
       entityId,
       oldValues,
       newValues,
+      description,
       ipAddress: req?.ip,
       userAgent: req?.get ? req.get('user-agent') : null,
     };
@@ -142,12 +144,13 @@ class AuditService {
   /**
    * Log delete action
    */
-  static async logDelete(user, entityType, entityId, oldValues, req) {
+  static async logDelete(user, entityType, entityId, oldValues, req, description = null) {
     const data = {
       action: 'DELETE',
       entityType,
       entityId,
       oldValues,
+      description,
       ipAddress: req?.ip,
       userAgent: req?.get ? req.get('user-agent') : null,
     };
@@ -159,12 +162,13 @@ class AuditService {
   /**
    * Log approval action
    */
-  static async logApprove(user, entityType, entityId, details, req) {
+  static async logApprove(user, entityType, entityId, details, req, description = null) {
     const data = {
       action: 'APPROVE',
       entityType,
       entityId,
       newValues: details,
+      description,
       ipAddress: req?.ip,
       userAgent: req?.get ? req.get('user-agent') : null,
     };
@@ -176,12 +180,13 @@ class AuditService {
   /**
    * Log rejection action
    */
-  static async logReject(user, entityType, entityId, details, req) {
+  static async logReject(user, entityType, entityId, details, req, description = null) {
     const data = {
       action: 'REJECT',
       entityType,
       entityId,
       newValues: details,
+      description,
       ipAddress: req?.ip,
       userAgent: req?.get ? req.get('user-agent') : null,
     };
@@ -193,13 +198,14 @@ class AuditService {
   /**
    * Log status change
    */
-  static async logStatusChange(user, entityType, entityId, oldStatus, newStatus, req) {
+  static async logStatusChange(user, entityType, entityId, oldStatus, newStatus, req, description = null) {
     const data = {
       action: 'STATUS_CHANGE',
       entityType,
       entityId,
       oldValues: { status: oldStatus },
       newValues: { status: newStatus },
+      description,
       ipAddress: req?.ip,
       userAgent: req?.get ? req.get('user-agent') : null,
     };

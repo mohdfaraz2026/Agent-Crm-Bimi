@@ -1,4 +1,5 @@
 const { DocumentTemplate } = require('../models');
+const AuditService = require('../services/auditService');
 
 class DocumentTemplateController {
     // Get all templates
@@ -54,6 +55,8 @@ class DocumentTemplateController {
                 return res.status(400).json({ success: false, message: 'Template name and body are required' });
             }
 
+            const oldTemplate = await DocumentTemplate.findOne({ templateName });
+
             const template = await DocumentTemplate.findOneAndUpdate(
                 { templateName },
                 {
@@ -71,6 +74,28 @@ class DocumentTemplateController {
                 { new: true, upsert: true, runValidators: true }
             );
 
+            // Log audit event
+            if (oldTemplate) {
+                await AuditService.logUpdate(
+                    req.user,
+                    'DocumentTemplate',
+                    template._id,
+                    oldTemplate.toJSON(),
+                    template.toJSON(),
+                    req,
+                    `Document template '${templateName}' updated by ${req.user.name || req.user.email}`
+                );
+            } else {
+                await AuditService.logCreate(
+                    req.user,
+                    'DocumentTemplate',
+                    template._id,
+                    template.toJSON(),
+                    req,
+                    `Document template '${templateName}' created by ${req.user.name || req.user.email}`
+                );
+            }
+
             res.json({
                 success: true,
                 message: 'Template saved successfully',
@@ -86,10 +111,23 @@ class DocumentTemplateController {
     static async deleteTemplate(req, res) {
         try {
             const { id } = req.params;
-            const result = await DocumentTemplate.findByIdAndDelete(id);
+            const result = await DocumentTemplate.findById(id);
             if (!result) {
                 return res.status(404).json({ success: false, message: 'Template not found' });
             }
+
+            await DocumentTemplate.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'DocumentTemplate',
+                result._id,
+                result.toJSON(),
+                req,
+                `Document template '${result.templateName}' deleted by ${req.user.name || req.user.email}`
+            );
+
             res.json({
                 success: true,
                 message: 'Template deleted successfully'

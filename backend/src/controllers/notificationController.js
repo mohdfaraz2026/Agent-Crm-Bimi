@@ -1,5 +1,6 @@
 const { Notification } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
+const AuditService = require('../services/auditService');
 const logger = require('../utils/logger');
 
 class NotificationController {
@@ -111,6 +112,17 @@ class NotificationController {
             readAt: new Date()
           }
         }
+      );
+
+      // Log audit event (minor)
+      await AuditService.logUpdate(
+        req.user,
+        'Notification',
+        null,
+        { action: 'mark_all_read' },
+        null,
+        req,
+        `All notifications marked as read by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, 'All notifications marked as read', null);

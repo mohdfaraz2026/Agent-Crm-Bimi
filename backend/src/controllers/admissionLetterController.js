@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { AdmissionLetter, Student, DocumentTemplate } = require('../models');
+const AuditService = require('../services/auditService');
 const pdfService = require('../services/pdfService');
 const emailService = require('../services/emailService');
 const path = require('path');
@@ -145,6 +146,16 @@ class AdmissionLetterController {
 
             await admissionLetter.save();
 
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'AdmissionLetter',
+                admissionLetter._id,
+                admissionLetter.toJSON(),
+                req,
+                `Admission letter (${hexNo}) issued to student '${admissionLetter.studentName}' by ${req.user?.name || req.user?.email}`
+            );
+
             res.status(201).json({
                 success: true,
                 message: 'Admission letter issued successfully.',
@@ -229,6 +240,16 @@ class AdmissionLetterController {
             }
 
             await AdmissionLetter.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'AdmissionLetter',
+                letter._id,
+                letter.toJSON(),
+                req,
+                `Admission letter (${letter.hexNo}) for student '${letter.studentName}' deleted by ${req.user?.name || req.user?.email}`
+            );
 
             res.status(200).json({ success: true, message: 'Admission letter deleted successfully' });
         } catch (error) {

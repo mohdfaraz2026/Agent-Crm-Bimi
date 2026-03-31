@@ -777,7 +777,15 @@ class StudentController {
       delete studentData.__v;
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Student', student._id, {}, updateData, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Student',
+        student._id,
+        {},
+        updateData,
+        req,
+        `Student profile updated by student self (${student.firstName} ${student.lastName})`
+      );
 
       return res.status(200).json({
         success: true,
@@ -901,10 +909,18 @@ class StudentController {
       await Student.findByIdAndDelete(id);
 
       // Log audit
-      await AuditService.logDelete(req.user, 'Student', id, {
-        studentName: `${student.firstName} ${student.lastName}`,
-        email: student.email
-      }, req);
+      await AuditService.logDelete(
+        req.user,
+        'Student',
+        id,
+        {
+          studentName: `${student.firstName} ${student.lastName}`,
+          email: student.email,
+          studentId: student.studentId
+        },
+        req,
+        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) deleted by ${req.user.name || req.user.email}`
+      );
 
       return res.status(200).json({
         success: true,
@@ -1055,11 +1071,18 @@ class StudentController {
       await student.save();
 
       // Log audit
-      await AuditService.logCreate(req.user, 'Student', student._id, {
-        studentName: `${student.firstName} ${student.lastName}`,
-        email: student.email,
-        studentId: student.studentId
-      }, req);
+      await AuditService.logCreate(
+        req.user,
+        'Student',
+        student._id,
+        {
+          studentName: `${student.firstName} ${student.lastName}`,
+          email: student.email,
+          studentId: student.studentId
+        },
+        req,
+        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) created manually by ${req.user.name || req.user.email}`
+      );
 
       // Send welcome email with setup link
       const emailService = require('../services/emailService');
@@ -1145,7 +1168,15 @@ class StudentController {
       ).select('-password -__v');
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Student', id, {}, updateData, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Student',
+        id,
+        {},
+        updateData,
+        req,
+        `Student '${updatedStudent.firstName} ${updatedStudent.lastName}' (${updatedStudent.studentId}) updated by ${req.user.name || req.user.email}`
+      );
 
       console.log('Student updated:', id);
 
@@ -1236,7 +1267,15 @@ class StudentController {
       await student.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Student', id, { action: 'upload_document', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Student',
+        id,
+        { action: 'upload_document', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' uploaded for student '${student.firstName} ${student.lastName}' by ${req.user.name || req.user.email}`
+      );
 
       console.log('Document uploaded for student:', id);
 
@@ -1297,7 +1336,15 @@ class StudentController {
       await student.save();
 
       // Log audit
-      await AuditService.logUpdate(student, 'Student', student._id, { action: 'upload_document_by_student', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        student,
+        'Student',
+        student._id,
+        { action: 'upload_document_by_student', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' uploaded by student self (${student.firstName} ${student.lastName})`
+      );
 
       return res.status(201).json({
         success: true,
@@ -1363,7 +1410,15 @@ class StudentController {
       await student.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Student', id, { action: 'delete_document', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Student',
+        id,
+        { action: 'delete_document', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' deleted for student '${student.firstName} ${student.lastName}' by ${req.user.name || req.user.email}`
+      );
 
       return res.status(200).json({ success: true, message: 'Document deleted successfully', data: { documents: student.documents } });
     } catch (error) {
@@ -1403,6 +1458,17 @@ class StudentController {
       student.documents.delete(documentName);
       student.markModified('documents');
       await student.save();
+
+      // Log audit
+      await AuditService.logUpdate(
+        student,
+        'Student',
+        student._id,
+        { action: 'delete_document_by_student', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' deleted by student self (${student.firstName} ${student.lastName})`
+      );
 
       return res.status(200).json({ success: true, message: 'Document deleted successfully', data: { documents: student.documents } });
     } catch (error) {
@@ -1472,7 +1538,15 @@ class StudentController {
       await student.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Student', id, { action: 'bulk_upload_documents', documents: Object.keys(uploadedDocs) }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Student',
+        id,
+        { action: 'bulk_upload_documents', documents: Object.keys(uploadedDocs) },
+        {},
+        req,
+        `Bulk documents upload (${Object.keys(uploadedDocs).join(', ')}) for student '${student.firstName} ${student.lastName}' by ${req.user.name || req.user.email}`
+      );
 
       return res.status(200).json({
         success: true,

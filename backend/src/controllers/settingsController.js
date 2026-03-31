@@ -1,4 +1,5 @@
 const Setting = require('../models/Setting');
+const AuditService = require('../services/auditService');
 const fs = require('fs');
 const path = require('path');
 
@@ -106,12 +107,36 @@ class SettingsController {
                 }
             }
 
+            const oldSetting = await Setting.findOne({ key });
+
             // Upsert setting
             const setting = await Setting.findOneAndUpdate(
                 { key },
-                { value, group, type, description },
+                { value, group, type, description: description || (oldSetting ? oldSetting.description : null) },
                 { new: true, upsert: true, runValidators: true }
             );
+
+            // Log audit event
+            if (oldSetting) {
+                await AuditService.logUpdate(
+                    req.user,
+                    'Setting',
+                    setting._id,
+                    oldSetting.toJSON(),
+                    setting.toJSON(),
+                    req,
+                    `System setting '${key}' updated by ${req.user.name || req.user.email}`
+                );
+            } else {
+                await AuditService.logCreate(
+                    req.user,
+                    'Setting',
+                    setting._id,
+                    setting.toJSON(),
+                    req,
+                    `System setting '${key}' created by ${req.user.name || req.user.email}`
+                );
+            }
 
             res.json({ success: true, data: setting });
         } catch (error) {
@@ -145,25 +170,42 @@ class SettingsController {
             const updatePromises = settings.map(async ({ key, value, group, type, description }) => {
                 if (!key) return Promise.resolve(null);
 
-                // Handle file deletion for specific keys
-                if (['logo_light', 'logo_dark', 'site_favicon'].includes(key)) {
-                    const existing = await Setting.findOne({ key });
-                    // Delete old file if value is different (including if new value is empty)
-                    if (existing && existing.value && existing.value !== String(value)) {
-                        deleteExistingFile(existing.value);
-                    }
-                }
-
+                const existing = await Setting.findOne({ key });
+                
                 const updateData = { value: String(value) };
                 if (group) updateData.group = group;
                 if (type) updateData.type = type;
                 if (description) updateData.description = description;
 
-                return Setting.findOneAndUpdate(
+                const setting = await Setting.findOneAndUpdate(
                     { key },
                     updateData,
                     { new: true, upsert: true, runValidators: true }
                 );
+
+                // Log audit event
+                if (existing) {
+                    await AuditService.logUpdate(
+                        req.user,
+                        'Setting',
+                        setting._id,
+                        existing.toJSON(),
+                        setting.toJSON(),
+                        req,
+                        `System setting '${key}' updated via bulk update by ${req.user.name || req.user.email}`
+                    );
+                } else {
+                    await AuditService.logCreate(
+                        req.user,
+                        'Setting',
+                        setting._id,
+                        setting.toJSON(),
+                        req,
+                        `System setting '${key}' created via bulk update by ${req.user.name || req.user.email}`
+                    );
+                }
+
+                return setting;
             });
 
             const updatedSettings = await Promise.all(updatePromises);
@@ -190,6 +232,16 @@ class SettingsController {
             if (!result) {
                 return res.status(404).json({ success: false, message: 'Setting not found' });
             }
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'Setting',
+                result._id,
+                result.toJSON(),
+                req,
+                `System setting '${key}' deleted by ${req.user.name || req.user.email}`
+            );
 
             res.json({ success: true, message: 'Setting deleted successfully' });
         } catch (error) {

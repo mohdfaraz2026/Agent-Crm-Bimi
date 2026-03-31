@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { Event, Agent, Student } = require('../models');
 const User = require('../models/User');
 const ResponseHandler = require('../utils/responseHandler');
+const AuditService = require('../services/auditService');
 const logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
@@ -254,6 +255,16 @@ class EventController {
       const populatedEvent = await Event.findById(event._id)
         .populate('createdBy', 'name email role')
         .lean();
+
+      // Log audit event
+      await AuditService.logCreate(
+        req.user,
+        'Event',
+        event._id,
+        event.toJSON(),
+        req,
+        `Event '${title}' scheduled for ${new Date(scheduleDate).toLocaleDateString()} created by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.created(
         res,
@@ -727,6 +738,7 @@ class EventController {
         imageUrl = `/uploads/events/${req.file.filename}`;
       }
 
+      const oldEvent = existingEvent.toJSON();
       existingEvent.title = title;
       existingEvent.description = description;
       existingEvent.scheduleDate = parsedDate;
@@ -742,6 +754,17 @@ class EventController {
       const updatedEvent = await Event.findById(existingEvent._id)
         .populate('createdBy', 'name email role')
         .lean();
+
+      // Log audit event
+      await AuditService.logUpdate(
+        req.user,
+        'Event',
+        existingEvent._id,
+        oldEvent,
+        existingEvent.toJSON(),
+        req,
+        `Event '${title}' updated by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(
         res,
@@ -774,6 +797,17 @@ class EventController {
       }
 
       await Event.findByIdAndDelete(id);
+
+      // Log audit event
+      await AuditService.logDelete(
+        req.user,
+        'Event',
+        event._id,
+        event.toJSON(),
+        req,
+        `Event '${event.title}' deleted by ${req.user.name || req.user.email}`
+      );
+
       return ResponseHandler.success(res, 'Event deleted successfully');
     } catch (error) {
       logger.error('Delete event error', { error: error.message });

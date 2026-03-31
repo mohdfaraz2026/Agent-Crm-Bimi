@@ -1,4 +1,5 @@
 const { ApplicationDepartment, Counsellor } = require('../models');
+const AuditService = require('../services/auditService');
 
 /**
  * @desc Get all application departments
@@ -72,6 +73,16 @@ exports.createDepartment = async (req, res) => {
 
         const department = await ApplicationDepartment.create({ name, order });
 
+        // Log audit
+        await AuditService.logCreate(
+            req.user,
+            'ApplicationDepartment',
+            department._id,
+            department.toJSON(),
+            req,
+            `Application department '${name}' created by ${req.user.name || req.user.email}`
+        );
+
         res.status(201).json({
             success: true,
             data: department
@@ -116,7 +127,19 @@ exports.updateDepartment = async (req, res) => {
             department.name = name;
         }
 
+        const oldDept = department.toJSON();
         await department.save();
+
+        // Log audit
+        await AuditService.logUpdate(
+            req.user,
+            'ApplicationDepartment',
+            id,
+            oldDept,
+            department.toJSON(),
+            req,
+            `Application department '${department.name}' updated by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,
@@ -149,6 +172,16 @@ exports.deleteDepartment = async (req, res) => {
 
         await ApplicationDepartment.findByIdAndDelete(id);
 
+        // Log audit
+        await AuditService.logDelete(
+            req.user,
+            'ApplicationDepartment',
+            id,
+            department.toJSON(),
+            req,
+            `Application department '${department.name}' deleted by ${req.user.name || req.user.email}`
+        );
+
         res.status(200).json({
             success: true,
             message: 'Department deleted successfully'
@@ -178,6 +211,17 @@ exports.reorderDepartments = async (req, res) => {
         }));
 
         await ApplicationDepartment.bulkWrite(bulkOps);
+
+        // Log audit
+        await AuditService.logUpdate(
+            req.user,
+            'ApplicationDepartment',
+            null,
+            { action: 'reorder', departments },
+            {},
+            req,
+            `Application departments reordered by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,

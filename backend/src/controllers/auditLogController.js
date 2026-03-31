@@ -11,7 +11,7 @@ class AuditLogController {
     try {
       const {
         page = 1,
-        limit = 50,
+        limit = 20,
         userRole,
         action,
         entityType,
@@ -20,7 +20,9 @@ class AuditLogController {
         searchTerm,
       } = req.query;
 
-      const skip = (page - 1) * limit;
+      const pageNum = parseInt(page) || 1;
+      const limitNum = parseInt(limit) || 20;
+      const skip = (pageNum - 1) * limitNum;
       const query = {};
 
       // Filter by role
@@ -58,7 +60,7 @@ class AuditLogController {
       const logs = await AuditLog.find(query)
         .populate('userId', 'name email role')
         .populate('agentId', 'firstName lastName email')
-        .limit(parseInt(limit))
+        .limit(limitNum)
         .skip(skip)
         .sort({ createdAt: -1 });
 
@@ -80,10 +82,10 @@ class AuditLogController {
       });
 
       return ResponseHandler.paginated(res, 'Audit logs retrieved successfully', logs, {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
         totalItems: count,
-        totalPages: Math.ceil(count / limit),
+        totalPages: Math.ceil(count / limitNum),
       });
     } catch (error) {
       logger.error('Get audit logs error', { error: error.message });

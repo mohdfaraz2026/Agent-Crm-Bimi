@@ -112,10 +112,14 @@ class CounsellorController {
       }
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id,
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
         { canLogin: !canLogin },
         { canLogin },
-        req
+        req,
+        `Login permission ${canLogin ? 'enabled' : 'disabled'} for counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, `Login permission ${canLogin ? 'enabled' : 'disabled'} for ${counsellor.firstName}`, counsellor);
@@ -220,11 +224,19 @@ class CounsellorController {
       }
 
       // 7. Log audit
-      await AuditService.logCreate(req.user, 'Counsellor', counsellor._id, {
-        counsellorName: counsellor.fullName,
-        email: counsellor.email,
-        companyName: counsellor.companyName
-      }, req);
+      await AuditService.logCreate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        {
+          counsellorName: counsellor.fullName,
+          email: counsellor.email,
+          companyName: counsellor.companyName,
+          uniqueId: counsellor.uniqueId
+        },
+        req,
+        `Counsellor ${counsellor.fullName} (${counsellor.uniqueId}) registered and approved by ${req.user.name || req.user.email}`
+      );
 
       const message = setupToken
         ? 'Counsellor created successfully. Password setup link sent via email.'
@@ -304,7 +316,15 @@ class CounsellorController {
       await counsellor.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, {}, updates, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        {},
+        updates,
+        req,
+        `Counsellor ${counsellor.fullName} (${counsellor.uniqueId}) profile updated by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Counsellor updated successfully', { counsellor });
     } catch (error) {
@@ -354,10 +374,18 @@ class CounsellorController {
       await counsellor.deleteOne();
 
       // Log audit
-      await AuditService.logDelete(req.user, 'Counsellor', id, {
-        counsellorName: counsellor.name || `${counsellor.firstName} ${counsellor.lastName}`,
-        email: counsellor.email
-      }, req);
+      await AuditService.logDelete(
+        req.user,
+        'Counsellor',
+        id,
+        {
+          counsellorName: counsellor.name || `${counsellor.firstName} ${counsellor.lastName}`,
+          email: counsellor.email,
+          uniqueId: counsellor.uniqueId
+        },
+        req,
+        `Counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) deleted by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Counsellor deleted successfully');
     } catch (error) {
@@ -407,10 +435,17 @@ class CounsellorController {
       await counsellor.save();
 
       // 3. Log audit
-      await AuditService.logApprove(req.user, 'Counsellor', counsellor._id, {
-        counsellorName: `${counsellor.firstName} ${counsellor.lastName}`,
-        approvalReason: notes,
-      }, req);
+      await AuditService.logApprove(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        {
+          counsellorName: `${counsellor.firstName} ${counsellor.lastName}`,
+          approvalReason: notes,
+        },
+        req,
+        `Counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) approved by ${req.user.name || req.user.email}. Reason: ${notes || 'N/A'}`
+      );
 
       // 4. Send password setup email in BACKGROUND with RETRY (non-blocking)
       // Using setImmediate to run after response is sent
@@ -488,10 +523,17 @@ class CounsellorController {
         logger.error('Email notification failed', { error: emailError.message });
       }
 
-      await AuditService.logReject(req.user, 'Counsellor', counsellor._id, {
-        counsellorName: `${counsellor.firstName} ${counsellor.lastName}`,
-        approvalReason: notes,
-      }, req);
+      await AuditService.logReject(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        {
+          counsellorName: `${counsellor.firstName} ${counsellor.lastName}`,
+          approvalReason: notes,
+        },
+        req,
+        `Counsellor ${counsellor.email} application declined by ${req.user.name || req.user.email}. Reason: ${notes || 'N/A'}`
+      );
 
       return ResponseHandler.success(res, 'Counsellor application declined', { counsellor });
     } catch (error) {
@@ -516,10 +558,14 @@ class CounsellorController {
       counsellor.status = counsellor.status === 'active' ? 'inactive' : 'active';
       await counsellor.save();
 
-      await AuditService.logStatusChange(req.user, 'Counsellor', counsellor._id,
+      await AuditService.logStatusChange(
+        req.user,
+        'Counsellor',
+        counsellor._id,
         counsellor.status === 'active' ? 'inactive' : 'active',
         counsellor.status,
-        req
+        req,
+        `Counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) status toggled to ${counsellor.status} by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, 'Counsellor status updated successfully', { counsellor });
@@ -657,6 +703,17 @@ class CounsellorController {
 
       await counsellor.save();
 
+      // Log audit
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        {},
+        { bankDetails: counsellor.documents.bank_details },
+        req,
+        `Bank details updated for counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
+
       return ResponseHandler.success(res, 'Bank details updated successfully', { counsellor });
     } catch (error) {
       logger.error('Update bank details error', { error: error.message });
@@ -708,7 +765,15 @@ class CounsellorController {
       await counsellor.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'upload_document', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        { action: 'upload_document', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' uploaded for counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Document uploaded successfully', {
         counsellor,
@@ -773,7 +838,15 @@ class CounsellorController {
       await counsellor.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'delete_document', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        { action: 'delete_document', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' deleted for counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Document deleted successfully', {
         counsellor,
@@ -835,7 +908,15 @@ class CounsellorController {
       await counsellor.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'bulk_upload_documents', count: Object.keys(uploadedDocs).length }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        { action: 'bulk_upload_documents', count: Object.keys(uploadedDocs).length },
+        {},
+        req,
+        `Bulk documents upload (${Object.keys(uploadedDocs).length} files) for counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Documents uploaded successfully', {
         counsellor,
@@ -876,7 +957,15 @@ class CounsellorController {
         return ResponseHandler.notFound(res, 'Counsellor not found');
       }
 
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_departments' }, { departmentIds }, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        { action: 'assign_departments' },
+        { departmentIds },
+        req,
+        `Departments [${counsellor.assignedDepartments.map(d => d.name).join(', ')}] assigned to counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Departments assigned successfully', { counsellor });
     } catch (error) {
@@ -912,7 +1001,15 @@ class CounsellorController {
         return ResponseHandler.notFound(res, 'Counsellor not found');
       }
 
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_agents' }, { agentIds }, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        { action: 'assign_agents' },
+        { agentIds },
+        req,
+        `Agents [${counsellor.assignedAgents.map(a => `${a.firstName} ${a.lastName} (${a.uniqueId})`).join(', ')}] assigned to counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Agents assigned successfully', { counsellor });
     } catch (error) {
@@ -945,7 +1042,15 @@ class CounsellorController {
         return ResponseHandler.notFound(res, 'Counsellor not found');
       }
 
-      await AuditService.logUpdate(req.user, 'Counsellor', counsellor._id, { action: 'assign_cities' }, { cities }, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Counsellor',
+        counsellor._id,
+        { action: 'assign_cities' },
+        { cities },
+        req,
+        `Cities [${cities.join(', ')}] assigned to counsellor ${counsellor.firstName} ${counsellor.lastName} (${counsellor.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Cities assigned successfully', { counsellor });
     } catch (error) {

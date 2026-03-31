@@ -2,6 +2,7 @@ const Student = require('../models/Student');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const AuditService = require('../services/auditService');
 
 /**
  * Configure Multer Storage for Student Documents
@@ -122,7 +123,17 @@ exports.uploadDocument = (req, res) => {
 
             student.markModified('documents');
             await student.save();
-            console.log('Student saved successfully');
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user || { role: 'STUDENT', email: student.email },
+                'Student',
+                student._id,
+                { action: 'Upload Document', documentType },
+                student.toJSON(),
+                req,
+                `Document '${documentType}' uploaded for student ${student.firstName} ${student.lastName}`
+            );
 
             res.status(200).json({
                 success: true,
@@ -257,6 +268,19 @@ exports.uploadBatchDocuments = (req, res) => {
 
             student.markModified('documents'); // Important for Map changes
             await student.save();
+
+            // Log audit event
+            if (uploadedDocuments.length > 0) {
+                await AuditService.logUpdate(
+                    req.user || { role: 'STUDENT', email: student.email },
+                    'Student',
+                    student._id,
+                    { action: 'Batch Upload', count: uploadedDocuments.length },
+                    student.toJSON(),
+                    req,
+                    `${uploadedDocuments.length} document(s) uploaded for student ${student.firstName} ${student.lastName}`
+                );
+            }
 
             res.status(200).json({
                 success: true,

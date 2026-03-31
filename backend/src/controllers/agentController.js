@@ -235,10 +235,14 @@ class AgentController {
       }
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Agent', agent._id,
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
         { canLogin: !canLogin },
         { canLogin },
-        req
+        req,
+        `Login permission ${canLogin ? 'enabled' : 'disabled'} for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, `Login permission ${canLogin ? 'enabled' : 'disabled'} for ${agent.firstName}`, agent);
@@ -409,11 +413,19 @@ class AgentController {
       }
 
       // 7. Log audit
-      await AuditService.logCreate(req.user, 'Agent', agent._id, {
-        agentName: [firstName, lastName].filter(Boolean).join(' ') || email,
-        email: agent.email,
-        companyName: agent.companyName
-      }, req);
+      await AuditService.logCreate(
+        req.user,
+        'Agent',
+        agent._id,
+        {
+          agentName: [firstName, lastName].filter(Boolean).join(' ') || email,
+          email: agent.email,
+          companyName: agent.companyName,
+          uniqueId: agent.uniqueId
+        },
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) registered and approved by ${req.user.name || req.user.email}`
+      );
 
       const message = req.body.sendEmail !== false
         ? 'Agent created successfully. Password setup link sent via email.'
@@ -548,7 +560,15 @@ class AgentController {
       await agent.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Agent', agent._id, {}, updates, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        {},
+        updates,
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) profile updated by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Agent updated successfully', { agent });
     } catch (error) {
@@ -598,10 +618,18 @@ class AgentController {
       await agent.deleteOne();
 
       // Log audit
-      await AuditService.logDelete(req.user, 'Agent', id, {
-        agentName: agent.name || `${agent.firstName} ${agent.lastName}`,
-        email: agent.email
-      }, req);
+      await AuditService.logDelete(
+        req.user,
+        'Agent',
+        id,
+        {
+          agentName: agent.name || `${agent.firstName} ${agent.lastName}`,
+          email: agent.email,
+          uniqueId: agent.uniqueId
+        },
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) deleted by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Agent deleted successfully');
     } catch (error) {
@@ -651,10 +679,17 @@ class AgentController {
       await agent.save();
 
       // 3. Log audit
-      await AuditService.logApprove(req.user, 'Agent', agent._id, {
-        agentName: `${agent.firstName} ${agent.lastName}`,
-        approvalReason: notes,
-      }, req);
+      await AuditService.logApprove(
+        req.user,
+        'Agent',
+        agent._id,
+        {
+          agentName: `${agent.firstName} ${agent.lastName}`,
+          approvalReason: notes,
+        },
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) approved by ${req.user.name || req.user.email}. Reason: ${notes || 'N/A'}`
+      );
 
       // 4. Send password setup email in BACKGROUND with RETRY (non-blocking)
       // Using setImmediate to run after response is sent
@@ -732,10 +767,17 @@ class AgentController {
         logger.error('Email notification failed', { error: emailError.message });
       }
 
-      await AuditService.logReject(req.user, 'Agent', agent._id, {
-        agentName: `${agent.firstName} ${agent.lastName}`,
-        approvalReason: notes,
-      }, req);
+      await AuditService.logReject(
+        req.user,
+        'Agent',
+        agent._id,
+        {
+          agentName: `${agent.firstName} ${agent.lastName}`,
+          approvalReason: notes,
+        },
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.email}) registration declined by ${req.user.name || req.user.email}. Reason: ${notes || 'N/A'}`
+      );
 
       return ResponseHandler.success(res, 'Agent application declined', { agent });
     } catch (error) {
@@ -760,10 +802,14 @@ class AgentController {
       agent.status = agent.status === 'active' ? 'inactive' : 'active';
       await agent.save();
 
-      await AuditService.logStatusChange(req.user, 'Agent', agent._id,
+      await AuditService.logStatusChange(
+        req.user,
+        'Agent',
+        agent._id,
         agent.status === 'active' ? 'inactive' : 'active',
         agent.status,
-        req
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) status toggled to ${agent.status} by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, 'Agent status updated successfully', { agent });
@@ -901,6 +947,17 @@ class AgentController {
 
       await agent.save();
 
+      // Log audit
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        {},
+        { bankDetails: agent.documents.bank_details },
+        req,
+        `Bank details updated for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
+      );
+
       return ResponseHandler.success(res, 'Bank details updated successfully', { agent });
     } catch (error) {
       logger.error('Update bank details error', { error: error.message });
@@ -953,7 +1010,15 @@ class AgentController {
       await agent.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Agent', agent._id, { action: 'upload_document', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        { action: 'upload_document', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' uploaded for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       const responseDocuments = agent.documents instanceof Map 
         ? Object.fromEntries(agent.documents) 
@@ -1022,7 +1087,15 @@ class AgentController {
       await agent.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Agent', agent._id, { action: 'delete_document', document: documentName }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        { action: 'delete_document', document: documentName },
+        {},
+        req,
+        `Document '${documentName}' deleted for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Document deleted successfully', {
         agent,
@@ -1084,7 +1157,15 @@ class AgentController {
       await agent.save();
 
       // Log audit
-      await AuditService.logUpdate(req.user, 'Agent', agent._id, { action: 'bulk_upload_documents', count: Object.keys(uploadedDocs).length }, {}, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        { action: 'bulk_upload_documents', count: Object.keys(uploadedDocs).length },
+        {},
+        req,
+        `Bulk documents upload (${Object.keys(uploadedDocs).length} files) for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Documents uploaded successfully', {
         agent,
@@ -1558,11 +1639,18 @@ class AgentController {
       // Mark job as processing
       await BulkAgentEmailJob.findByIdAndUpdate(emailJob._id, { status: 'processing' });
 
-      await AuditService.logCreate(req.user, 'Agent(Bulk)', null, {
-        validCount: validRows.length,
-        skippedCount: invalidRows.length,
-        intervalSeconds,
-      }, req);
+      await AuditService.logCreate(
+        req.user,
+        'Agent(Bulk)',
+        null,
+        {
+          validCount: validRows.length,
+          skippedCount: invalidRows.length,
+          intervalSeconds,
+        },
+        req,
+        `Bulk agent upload project started (${validRows.length} valid rows, ${invalidRows.length} skipped) by ${req.user.name || req.user.email}`
+      );
 
       // ── 6. Return immediately — processing happens in background ─────────
       return ResponseHandler.success(

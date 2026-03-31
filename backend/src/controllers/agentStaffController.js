@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { AgentStaff, Agent, User, Student } = require('../models');
+const AuditService = require('../services/auditService');
 const { sendAgentStaffInvitationEmail, sendAgentStaffWelcomeEmail } = require('../utils/emailService');
 const { generateStaffCode } = require('../utils/staffCodeGenerator');
 
@@ -63,6 +64,16 @@ exports.inviteAgentStaff = async (req, res) => {
         const inviteLink = `${frontEndUrl}/staff/accept-invitation/${rawToken}`;
 
         await sendAgentStaffInvitationEmail(staff.email, agent.companyName || agent.fullName, inviteLink);
+
+        // Log audit event
+        await AuditService.logCreate(
+            req.user,
+            'AgentStaff',
+            staff._id,
+            staff.toJSON(),
+            req,
+            `Agent staff invitation sent to ${firstName} ${lastName} (${emailLower}) by ${req.user.name || req.user.email}`
+        );
 
         res.status(201).json({
             success: true,
@@ -138,8 +149,21 @@ exports.toggleAgentStaffStatus = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Cannot modify status until staff accepts the invitation.' });
         }
 
+        const oldStatus = staff.status === 'active' ? 'inactive' : 'active'; // This is actually the new status after toggle logic
+        const currentStatus = staff.status;
         staff.status = staff.status === 'active' ? 'inactive' : 'active';
         await staff.save();
+
+        // Log audit event
+        await AuditService.logStatusChange(
+            req.user,
+            'AgentStaff',
+            staff._id,
+            currentStatus,
+            staff.status,
+            req,
+            `Agent staff member ${staff.firstName} ${staff.lastName}'s status changed to ${staff.status} by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,
@@ -169,6 +193,16 @@ exports.deleteAgentStaff = async (req, res) => {
 
         await AgentStaff.deleteOne({ _id: staff._id });
 
+        // Log audit event
+        await AuditService.logDelete(
+            req.user,
+            'AgentStaff',
+            staff._id,
+            staff.toJSON(),
+            req,
+            `Agent staff member ${staff.firstName} ${staff.lastName} deleted by ${req.user.name || req.user.email}`
+        );
+
         res.status(200).json({
             success: true,
             message: 'AgentStaff member deleted successfully. Exsting students remain preserved.'
@@ -197,6 +231,7 @@ exports.updateAgentStaff = async (req, res) => {
             return res.status(404).json({ success: false, message: 'AgentStaff member not found.' });
         }
 
+        const oldStaffValues = staff.toJSON();
         if (firstName) staff.firstName = firstName;
         if (lastName) staff.lastName = lastName;
 
@@ -208,6 +243,17 @@ exports.updateAgentStaff = async (req, res) => {
         }
 
         await staff.save();
+
+        // Log audit event
+        await AuditService.logUpdate(
+            req.user,
+            'AgentStaff',
+            staff._id,
+            oldStaffValues,
+            staff.toJSON(),
+            req,
+            `Agent staff member ${staff.firstName} ${staff.lastName} updated by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,
@@ -297,6 +343,7 @@ exports.acceptInvitation = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid or expired invitation token.' });
         }
 
+        const oldStaffValues = staff.toJSON();
         // Set password and activate
         staff.password = password;
         staff.status = 'active';
@@ -305,6 +352,17 @@ exports.acceptInvitation = async (req, res) => {
         staff.invitationTokenExpires = undefined;
 
         await staff.save();
+
+        // Log audit event
+        await AuditService.logUpdate(
+            null, // System/Guest
+            'AgentStaff',
+            staff._id,
+            oldStaffValues,
+            staff.toJSON(),
+            req,
+            `Agent staff invitation accepted by ${staff.firstName} ${staff.lastName}`
+        );
 
         // Send welcome email
         const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -422,6 +480,16 @@ exports.registerTeamFromReferral = async (req, res) => {
         const loginLink = `${frontEndUrl}/login?role=AGENT`;
         await sendAgentStaffWelcomeEmail(staff.email, loginLink);
 
+        // Log audit event
+        await AuditService.logCreate(
+            null, // System/Guest
+            'AgentStaff',
+            staff._id,
+            staff.toJSON(),
+            req,
+            `New team member ${firstName} ${lastName} registered via referral code ${referralCode}`
+        );
+
         res.status(201).json({
             success: true,
             message: 'Team account created successfully. You can now log in.',
@@ -491,6 +559,7 @@ exports.updateAgentStaffProfile = async (req, res) => {
             return res.status(404).json({ success: false, message: 'AgentStaff profile not found.' });
         }
 
+        const oldStaffValues = staff.toJSON();
         if (firstName) staff.firstName = firstName;
         if (lastName) staff.lastName = lastName;
 
@@ -501,6 +570,17 @@ exports.updateAgentStaffProfile = async (req, res) => {
         // explicitly protecting email and agent_id from being updated via this route
 
         await staff.save();
+
+        // Log audit event
+        await AuditService.logUpdate(
+            req.user,
+            'AgentStaff',
+            staff._id,
+            oldStaffValues,
+            staff.toJSON(),
+            req,
+            `Staff member ${staff.firstName} ${staff.lastName} updated their own profile`
+        );
 
         res.status(200).json({
             success: true,

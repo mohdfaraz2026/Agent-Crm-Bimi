@@ -13,6 +13,9 @@ import {
   Download,
   Trash2,
   X,
+  Check,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
 import {
@@ -50,10 +53,14 @@ const AuditLogList = () => {
   const [selectedLog, setSelectedLog] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [showDeveloperData, setShowDeveloperData] = useState(false);
 
   const actionTypes = ['LOGIN', 'LOGOUT', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'REJECT', 'STATUS_CHANGE'];
-  const roleTypes = ['ADMIN', 'SUPER_ADMIN', 'AGENT'];
-  const entityTypes = ['User', 'Agent', 'Application', 'Payout', 'Commission'];
+  const roleTypes = ['ADMIN', 'SUPER_ADMIN', 'AGENT', 'STUDENT'];
+  const entityTypes = [
+    'User', 'Agent', 'Student', 'Application', 'Payout', 'Commission',
+    'Event', 'EmailSchedule', 'EmailHistory', 'Term', 'OTP', 'Notification'
+  ];
 
   const fetchLogs = async () => {
     try {
@@ -89,7 +96,7 @@ const AuditLogList = () => {
 
   useEffect(() => {
     fetchLogs();
-  }, [filters.page]);
+  }, [filters.page, filters.userRole, filters.action, filters.entityType, filters.startDate, filters.endDate]);
 
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value, page: 1 }));
@@ -463,6 +470,7 @@ const AuditLogList = () => {
                         onClick={() => {
                           setSelectedLog(log);
                           setShowDetails(true);
+                          setShowDeveloperData(false); // Reset on open
                         }}
                         className="px-4 py-1.5 bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg text-xs font-black uppercase tracking-widest transition-all shadow-sm active:scale-95"
                       >
@@ -595,31 +603,53 @@ const AuditLogList = () => {
               <div className="space-y-6">
                 {(selectedLog.oldValues && Object.keys(selectedLog.oldValues).length > 0) || 
                  (selectedLog.newValues && Object.keys(selectedLog.newValues).length > 0) ? (
-                  <>
-                    {selectedLog.oldValues && Object.keys(selectedLog.oldValues).length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-2 px-1 text-red-500">
-                          <Trash2 size={12} />
-                          <span className="text-[10px] font-black uppercase tracking-widest">Previous State (Deletion/Update Source)</span>
+                  <div className="space-y-4">
+                    <button
+                      onClick={() => setShowDeveloperData(!showDeveloperData)}
+                      className="flex items-center justify-between w-full p-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-2xl transition-all group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                          {showDeveloperData ? <EyeOff size={20} /> : <Eye size={20} />}
                         </div>
-                        <pre className="bg-slate-50 text-slate-800 p-5 rounded-2xl text-[11px] overflow-x-auto font-mono leading-relaxed border border-red-50 shadow-inner">
-                          {JSON.stringify(selectedLog.oldValues, null, 2)}
-                        </pre>
+                        <div className="text-left">
+                          <span className="text-sm font-black text-slate-800 block">Technical Data</span>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Raw object differences & states</span>
+                        </div>
                       </div>
-                    )}
+                      <div className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${showDeveloperData ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white border border-slate-200 text-slate-500'}`}>
+                        {showDeveloperData ? 'Hide Details' : 'Show Details'}
+                      </div>
+                    </button>
 
-                    {selectedLog.newValues && Object.keys(selectedLog.newValues).length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-2 px-1 text-emerald-500">
-                          <Check size={12} />
-                          <span className="text-[10px] font-black uppercase tracking-widest">Modified State (Final Result)</span>
-                        </div>
-                        <pre className="bg-slate-900 text-emerald-200 p-5 rounded-2xl text-[11px] overflow-x-auto font-mono leading-relaxed shadow-2xl">
-                          {JSON.stringify(selectedLog.newValues, null, 2)}
-                        </pre>
+                    {showDeveloperData && (
+                      <div className="space-y-6 pt-2 animate-in slide-in-from-top-4 duration-300">
+                        {selectedLog.oldValues && Object.keys(selectedLog.oldValues).length > 0 && (
+                          <div>
+                            <div className="flex items-center gap-2 mb-2 px-1 text-red-500">
+                              <Trash2 size={12} />
+                              <span className="text-[10px] font-black uppercase tracking-widest">Previous State (Deletion/Update Source)</span>
+                            </div>
+                            <pre className="bg-slate-50 text-slate-800 p-5 rounded-2xl text-[11px] overflow-x-auto font-mono leading-relaxed border border-red-50 shadow-inner">
+                              {JSON.stringify(selectedLog.oldValues, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+
+                        {selectedLog.newValues && Object.keys(selectedLog.newValues).length > 0 && (
+                          <div>
+                            <div className="flex items-center gap-2 mb-2 px-1 text-emerald-500">
+                              <Check size={12} />
+                              <span className="text-[10px] font-black uppercase tracking-widest">Modified State (Final Result)</span>
+                            </div>
+                            <pre className="bg-slate-900 text-emerald-200 p-5 rounded-2xl text-[11px] overflow-x-auto font-mono leading-relaxed shadow-2xl">
+                              {JSON.stringify(selectedLog.newValues, null, 2)}
+                            </pre>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </>
+                  </div>
                 ) : (
                   <div className="text-center py-12 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
                     <Activity className="w-12 h-12 text-slate-200 mx-auto mb-3" />

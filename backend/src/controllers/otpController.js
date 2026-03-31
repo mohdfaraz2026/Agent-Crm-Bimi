@@ -1,6 +1,7 @@
  const bcrypt = require('bcryptjs');
 const EmailVerification = require('../models/EmailVerification');
 const emailService = require('../services/emailService');
+const AuditService = require('../services/auditService');
 
 /**
  * Generate 6-digit OTP
@@ -64,6 +65,16 @@ exports.sendOTP = async (req, res) => {
             message: 'OTP sent to your email',
             expiresIn: expiryMinutes * 60 // seconds
         });
+
+        // Log audit event
+        await AuditService.logCreate(
+            null, // Actor is unknown at this point (public form)
+            'OTP',
+            null,
+            { email: emailLower },
+            req,
+            `OTP sent to ${emailLower} for email verification`
+        );
     } catch (error) {
         console.error('Error sending OTP:', error);
         res.status(500).json({
@@ -150,6 +161,17 @@ exports.verifyOTP = async (req, res) => {
             message: 'Email verified successfully',
             verified: true
         });
+
+        // Log audit event
+        await AuditService.logUpdate(
+            null,
+            'OTP',
+            verification._id,
+            { verified: false },
+            { verified: true },
+            req,
+            `Email address ${emailLower} successfully verified via OTP`
+        );
     } catch (error) {
         console.error('Error verifying OTP:', error);
         res.status(500).json({
