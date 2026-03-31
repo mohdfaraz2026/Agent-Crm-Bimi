@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone, ChevronDown, ChevronUp, Globe, Loader2
+    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone, ChevronDown, ChevronUp, Globe, Loader2, Download
 } from 'lucide-react';
 import SearchableSelect from '../../components/ui/SearchableSelect';
 import PageHeader from '../../components/layout/PageHeader';
