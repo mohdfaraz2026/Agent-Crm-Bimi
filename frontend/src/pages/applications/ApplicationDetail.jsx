@@ -454,7 +454,9 @@ const ApplicationDetail = () => {
         return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     };
 
-    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '');
+    const backendUrl = import.meta.env.VITE_API_URL?.startsWith('http') 
+        ? import.meta.env.VITE_API_URL.replace('/api', '') 
+        : window.location.origin;
 
     const timeline = [...statusHistory]
         .filter((entry) => isMultipleUniversityEnabled || entry?.actionType !== 'mail')
@@ -482,7 +484,7 @@ const ApplicationDetail = () => {
                     {formatSize(doc.size)}{doc.uploadedAt && ` • ${formatDateTime(doc.uploadedAt)}`}
                 </div>
             </div>
-            <a href={`${backendUrl}/${doc.path}`} target="_blank" rel="noopener noreferrer"
+            <a href={`${backendUrl}${doc.path.startsWith('/') ? '' : '/'}${doc.path}`} target="_blank" rel="noopener noreferrer"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '0.25rem 0.6rem', background: accentColor, color: 'white', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>
                 <Download size={11} /> View
             </a>
@@ -731,7 +733,7 @@ const ApplicationDetail = () => {
                                                         <div style={{ fontWeight: 600, fontSize: '0.82rem', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{docName}</div>
                                                         <div style={{ fontSize: '0.67rem', color: '#9ca3af', marginTop: '1px' }}>{key.replace(/_/g, ' ')}</div>
                                                     </div>
-                                                    <a href={`${backendUrl}/${docPath}`} target="_blank" rel="noopener noreferrer"
+                                                    <a href={`${backendUrl}${docPath.startsWith('/') ? '' : '/'}${docPath}`} target="_blank" rel="noopener noreferrer"
                                                         style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '0.2rem 0.55rem', background: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>
                                                         <Download size={11} /> View
                                                     </a>
@@ -786,7 +788,7 @@ const ApplicationDetail = () => {
                                             <div style={{ fontWeight: 600, fontSize: '0.82rem', color: '#065f46' }}>Admission Letter</div>
                                             <div style={{ fontSize: '0.67rem', color: '#059669', fontWeight: 600, marginTop: '1px' }}>Issued Document</div>
                                         </div>
-                                        <a href={`${backendUrl}/${admissionPath}`} target="_blank" rel="noopener noreferrer"
+                                        <a href={`${backendUrl}${admissionPath.startsWith('/') ? '' : '/'}${admissionPath}`} target="_blank" rel="noopener noreferrer"
                                             style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '0.25rem 0.65rem', background: '#10b981', color: 'white', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>
                                             <Download size={11} /> View
                                         </a>

@@ -140,7 +140,7 @@ const CommissionList = () => {
   const getFullUrl = (url) => {
     if (!url) return '';
     if (url.startsWith('http')) return url;
-    return `${BACKEND_URL}${url}`;
+    return `${window.location.origin}${url}`;
   };
 
   const handleCopyUrl = (url, id) => {
@@ -164,7 +164,7 @@ const CommissionList = () => {
   const uniOptions = cpUniversities && Array.isArray(cpUniversities) ? cpUniversities.map(u => ({ value: u._id, label: u.university_name })) : [];
 
   return (
-    <div className="p-4 md:p-6 bg-slate-50 min-h-screen">
+    <div className="p-4 md:p-6 bg-slate-50 min-h-screen pb-24">
       <PageHeader
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
@@ -172,18 +172,18 @@ const CommissionList = () => {
         ]}
       />
 
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Commission Management</h1>
-          <p className="text-slate-500 text-sm mt-1">Manage commission structures for universities</p>
+          <p className="text-slate-500 text-sm mt-1 text-pretty">Manage commission structures for universities</p>
         </div>
         <button
           onClick={fetchDocuments}
           disabled={loading}
-          className="p-2.5 bg-white border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-all shadow-sm flex items-center gap-2 text-sm font-semibold"
+          className="w-full sm:w-auto p-2.5 bg-white border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-all shadow-sm flex items-center justify-center gap-2 text-sm font-semibold"
         >
           <FiRefreshCw className={`${loading ? 'animate-spin' : ''}`} />
-          {loading ? 'Refreshing...' : 'Refresh'}
+          {loading ? 'Refreshing...' : 'Refresh Data'}
         </button>
       </div>
 
@@ -191,15 +191,15 @@ const CommissionList = () => {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
         <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <FiPlus className="text-indigo-600" />
+            <FiPlus size={20} className="text-indigo-600" />
             Create Commission Document
           </h2>
-          <div className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider">
+          <div className="text-[10px] sm:text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider">
             Quick Upload
           </div>
         </div>
-        <form onSubmit={handleUpload} className="p-6 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <form onSubmit={handleUpload} className="p-4 sm:p-6 space-y-4 sm:space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 text-sm">
             <div className="space-y-2">
               <label className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5 ml-1">
                 <FiGlobe size={12} className="text-indigo-400" /> Country
@@ -249,7 +249,7 @@ const CommissionList = () => {
 
           {/* File Row: Visible when university is selected */}
           {uploadCascade.universityId && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-top-2 pt-4 border-t border-slate-100">
+            <div className="space-y-4 animate-in fade-in slide-in-from-top-2 pt-6 border-t border-slate-100">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-widest ml-1">
                   Physical File Asset <span className="text-slate-400 font-normal lowercase">(PDF, Excel, Word, CSV)</span>
@@ -258,7 +258,7 @@ const CommissionList = () => {
                   type="file"
                   accept=".pdf,.xls,.xlsx,.doc,.docx,.csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   onChange={e => setUploadFields(p => ({ ...p, file: e.target.files[0] }))}
-                  className="w-full px-4 py-1.5 bg-slate-50 border border-slate-100 rounded-lg cursor-pointer file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition-all text-sm"
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-100 rounded-lg cursor-pointer file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-[10px] file:font-bold file:uppercase file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition-all text-xs mb-1"
                 />
                 {uploadFields.file && (
                   <div className="flex items-center gap-2 text-[10px] text-emerald-600 font-bold mt-1.5 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-100 inline-flex animate-in fade-in zoom-in duration-300">
@@ -266,23 +266,23 @@ const CommissionList = () => {
                   </div>
                 )}
               </div>
-              <div className="flex justify-end">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
                 <button
                   type="submit"
                   disabled={isUploading || !uploadFields.file}
-                  className="px-8 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-md shadow-indigo-600/10 transition-all flex items-center justify-center gap-2 disabled:opacity-50 min-w-[200px]"
+                  className="w-full sm:w-auto px-10 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {isUploading ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
                     <>
-                      <FiUpload size={16} /> {isUploading ? "Uploading..." : "Upload Document"}
+                      <FiUpload size={16} /> Upload Document
                     </>
                   )}
                 </button>
               </div>
               {!uploadFields.file && (
-                <p className="text-xs text-amber-500 text-right mt-1">⚠ Please attach a physical file.</p>
+                <p className="text-[10px] text-amber-500 text-right font-medium">⚠ Please attach a physical file to proceed.</p>
               )}
             </div>
           )}
@@ -292,38 +292,40 @@ const CommissionList = () => {
       {/* BOTTOM SECTION: LIST WITH SEARCH */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2 whitespace-nowrap">
               <FiList className="text-indigo-600" />
-              Commission Documents
+              Commission List
             </h3>
-            <span className="text-xs font-bold text-slate-400 bg-white px-2.5 py-1 rounded-lg border border-slate-200 uppercase tracking-widest hidden sm:inline-block">
-              {filteredDocuments.length} Result{filteredDocuments.length !== 1 ? 's' : ''}
+            <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded-full border border-slate-200 uppercase tracking-widest hidden sm:inline-block">
+              {filteredDocuments.length}
             </span>
           </div>
 
-          <div className="relative w-full md:w-72">
+          <div className="relative w-full md:w-80">
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
-              placeholder="Search country or university..."
+              placeholder="Search university or country..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none font-medium"
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none font-medium text-slate-700 placeholder:text-slate-300"
             />
           </div>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center">
+          <div className="p-16 text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-            <p className="text-slate-500 font-medium">Loading documents...</p>
+            <p className="text-slate-500 text-sm font-medium">Fetching commission records...</p>
           </div>
         ) : filteredDocuments.length === 0 ? (
-          <div className="p-12 text-center">
-            <FiInfo className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-400 font-medium italic">
-              {searchTerm ? `No results found for "${searchTerm}"` : "No commission documents uploaded yet."}
+          <div className="p-16 text-center">
+            <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+              <FiInfo className="h-8 w-8 text-slate-300" />
+            </div>
+            <p className="text-slate-500 font-medium">
+              {searchTerm ? `No matches for "${searchTerm}"` : "No records mapped yet."}
             </p>
           </div>
         ) : (
@@ -418,7 +420,7 @@ const CommissionList = () => {
                             <FiExternalLink size={16} />
                           </a>
                         )}
-                        <button
+                        {/* <button
                           onClick={() => {
                             const id = doc.university_program_id?._id || doc.university_program_id;
                             if (id) {
@@ -430,7 +432,7 @@ const CommissionList = () => {
                           title="Assign Agent"
                         >
                           <FiUsers size={16} />
-                        </button>
+                        </button> */}
                         <button
                           onClick={() => setDeleteItem(doc._id)}
                           className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
@@ -458,12 +460,12 @@ const CommissionList = () => {
                 <span className="text-sm font-bold tracking-tight">Universities Selected</span>
               </div>
               <div className="flex items-center gap-3">
-                <button
+                {/* <button
                   onClick={() => setAssignmentModalOpen(true)}
                   className="flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-indigo-600/20"
                 >
                   <FiUsers size={14} /> Assign to Agents
-                </button>
+                </button> */}
                 <button
                   onClick={() => setSelectedUnis([])}
                   className="flex items-center gap-2 px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-black uppercase tracking-widest transition-all border border-slate-700"
@@ -477,7 +479,7 @@ const CommissionList = () => {
       </div>
 
       {/* Agent Assignment Modal */}
-      <AgentAssignmentModal
+      {/* <AgentAssignmentModal
         open={isAssignmentModalOpen}
         onOpenChange={setAssignmentModalOpen}
         selectedUniversityIds={selectedUnis}
@@ -485,7 +487,7 @@ const CommissionList = () => {
           setSelectedUnis([]);
           fetchDocuments();
         }}
-      />
+      /> */}
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteItem} onOpenChange={o => { if (!o) setDeleteItem(null); }}>
