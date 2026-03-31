@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   BarChart3, RefreshCw, ChevronDown, ChevronUp, CheckCircle2,
   Clock, XCircle, AlertTriangle, ArrowLeft, FileText, Mail,
-  Users, Loader2, User, RotateCcw, Info
+  Loader2, User, RotateCcw, Info
 } from 'lucide-react';
 import agentService from '../../services/agentService';
 import PageHeader from '../../components/layout/PageHeader';
@@ -25,17 +25,17 @@ const STATUS_META = {
 
 // ─── Agent row (sent/pending) ─────────────────────────────────────────────────
 const AgentRow = ({ rec, color }) => (
-  <div className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border ${color} mb-1.5`}>
-    <div className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center flex-shrink-0">
+  <div className={`flex items-start gap-3 px-3 py-2.5 rounded-lg border ${color} mb-1.5`}>
+    <div className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center shrink-0">
       <User size={14} className="text-gray-400" />
     </div>
     <div className="min-w-0 flex-1">
       <p className="text-sm font-semibold text-gray-800 truncate">{rec.name || rec.email}</p>
       <p className="text-xs text-gray-500 truncate">{rec.email}</p>
+      {rec.processedAt && (
+        <p className="text-[11px] text-gray-400 mt-1">{fmtDate(rec.processedAt)}</p>
+      )}
     </div>
-    {rec.processedAt && (
-      <p className="text-[11px] text-gray-400 flex-shrink-0">{fmtDate(rec.processedAt)}</p>
-    )}
   </div>
 );
 
@@ -47,27 +47,27 @@ const FailedAgentRow = ({ rec, onResend, resending }) => {
 
   return (
     <div className="border border-red-100 rounded-lg overflow-hidden mb-2">
-      <div className="w-full flex items-center justify-between px-3 py-2.5 bg-red-50 transition-colors text-left">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-full bg-white border border-red-200 flex items-center justify-center flex-shrink-0">
+      <div className="w-full flex flex-col gap-2 px-3 py-2.5 bg-red-50 transition-colors text-left">
+        <div className="flex items-start gap-2 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-white border border-red-200 flex items-center justify-center shrink-0">
             <User size={14} className="text-red-400" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-red-800 truncate">{rec.name || rec.email}</p>
             <p className="text-xs text-red-600 truncate">{rec.email}</p>
+            {isTimeout && (
+              <span className="inline-flex mt-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-bold rounded uppercase items-center gap-1">
+                <Clock size={10} /> Timeout
+              </span>
+            )}
           </div>
-          {isTimeout && (
-            <span className="ml-2 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-bold rounded uppercase flex items-center gap-1 flex-shrink-0">
-              <Clock size={10} /> Timeout
-            </span>
-          )}
         </div>
         
-        <div className="flex items-center gap-2 ml-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowLogs((o) => !o)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border transition-all ${
+            className={`col-span-1 sm:col-auto justify-center flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg border transition-all ${
               showLogs 
                 ? 'bg-red-100 text-red-800 border-red-200 shadow-inner' 
                 : 'bg-white text-red-600 border-red-200 hover:bg-red-50 shadow-sm'
@@ -82,7 +82,7 @@ const FailedAgentRow = ({ rec, onResend, resending }) => {
             onClick={() => onResend(rec.email)}
             disabled={resending}
             title="Resend email to this agent"
-            className="p-1.5 bg-white border border-red-200 rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 transition-colors shadow-sm"
+            className="col-span-1 sm:col-auto h-full sm:h-auto flex items-center justify-center p-1.5 bg-white border border-red-200 rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 transition-colors shadow-sm"
           >
             {resending ? <Loader2 size={16} className="animate-spin" /> : <RotateCcw size={16} />}
           </button>
@@ -91,7 +91,7 @@ const FailedAgentRow = ({ rec, onResend, resending }) => {
       
       {showLogs && (
         <div className="px-4 py-3 bg-white border-t border-red-100">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 mb-2">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
               <Info size={12} className="text-red-400" />
               Failure Reason / Logs
@@ -103,7 +103,7 @@ const FailedAgentRow = ({ rec, onResend, resending }) => {
           <pre className="text-xs text-red-700 bg-gray-50 border border-gray-100 rounded p-3 whitespace-pre-wrap break-all font-mono leading-relaxed">
             {errorMsg}
           </pre>
-          <div className="flex items-center justify-between mt-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 mt-2">
             <p className="text-[11px] text-gray-400 italic">Logged at: {fmtDate(rec.processedAt)}</p>
             <p className="text-[10px] text-gray-500 font-medium">Verify credentials or check connection then resend.</p>
           </div>
@@ -142,13 +142,13 @@ const JobDetailTabs = ({ job, onResend, resendingEmails }) => {
   return (
     <div className="mt-4">
       {/* Tab headers */}
-      <div className="flex gap-1 border-b border-gray-200 mb-3">
+      <div className="flex gap-1 border-b border-gray-200 mb-3 overflow-x-auto pb-1">
         {TAB_LABELS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-semibold border-b-2 transition-colors -mb-px ${
+            className={`shrink-0 flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors -mb-px ${
               tab === id
                 ? id === 'sent'    ? 'border-emerald-500 text-emerald-700'
                 : id === 'pending' ? 'border-amber-500 text-amber-700'
@@ -206,7 +206,7 @@ const JobDetailTabs = ({ job, onResend, resendingEmails }) => {
           ) : pendingList.length > 0 ? (
             <div>
               <div className="flex items-center gap-2 mb-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">
-                <Clock size={15} className="text-amber-500 animate-pulse flex-shrink-0" />
+                <Clock size={15} className="text-amber-500 animate-pulse shrink-0" />
                 <p className="text-sm text-amber-700 font-medium">
                   {pendingList.length} email{pendingList.length !== 1 ? 's' : ''} being scheduled
                 </p>
@@ -238,7 +238,7 @@ const JobDetailTabs = ({ job, onResend, resendingEmails }) => {
             </div>
           ) : (
             <div>
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                 <p className="text-xs text-gray-500 font-medium flex items-center gap-1.5">
                   <AlertTriangle size={12} className="text-red-500" />
                   View logs to analyze errors or resend emails.
@@ -248,7 +248,7 @@ const JobDetailTabs = ({ job, onResend, resendingEmails }) => {
                     type="button"
                     onClick={() => onResend()}
                     disabled={resendingEmails}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 disabled:opacity-50 transition-colors shadow-sm"
+                    className="w-full sm:w-auto justify-center sm:justify-start flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 disabled:opacity-50 transition-colors shadow-sm"
                   >
                     {resendingEmails ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
                     Resend All Failed
@@ -299,35 +299,49 @@ const JobCard = ({ job, onResend, resendingEmails }) => {
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 bg-blue-50 rounded-lg flex-shrink-0">
+      <div className="px-4 sm:px-5 py-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="p-2 bg-blue-50 rounded-lg shrink-0">
               <BarChart3 size={18} className="text-blue-600" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 w-full">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-gray-800">Latest Bulk Upload</span>
+                <span className="text-sm sm:text-base font-bold text-gray-900">Latest Bulk Upload</span>
                 <StatusPill status={job.status} />
                 {isProcessing && <Loader2 size={12} className="animate-spin text-blue-500" />}
               </div>
-              <p className="text-xs text-gray-400 mt-0.5">Started: {fmtDate(job.startedAt || job.createdAt)}</p>
-              {job.completedAt && (
-                <p className="text-xs text-gray-400">Completed: {fmtDate(job.completedAt)}</p>
-              )}
+              <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="flex items-start gap-2 px-2.5 py-2 rounded-md border border-blue-100 bg-blue-50 text-[11px] sm:text-xs font-medium text-blue-800">
+                  <Clock size={13} className="text-blue-600 mt-0.5 shrink-0" />
+                  <div className="leading-tight">
+                    <p className="uppercase tracking-wide text-[10px] text-blue-700/80 font-semibold">Started</p>
+                    <p className="text-blue-900 wrap-break-word">{fmtDate(job.startedAt || job.createdAt)}</p>
+                  </div>
+                </div>
+                {job.completedAt && (
+                  <div className="flex items-start gap-2 px-2.5 py-2 rounded-md border border-emerald-100 bg-emerald-50 text-[11px] sm:text-xs font-medium text-emerald-800">
+                    <CheckCircle2 size={13} className="text-emerald-600 mt-0.5 shrink-0" />
+                    <div className="leading-tight">
+                      <p className="uppercase tracking-wide text-[10px] text-emerald-700/80 font-semibold">Completed</p>
+                      <p className="text-emerald-900 wrap-break-word">{fmtDate(job.completedAt)}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
-            className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors font-medium"
+            className="w-full sm:w-auto justify-center sm:justify-start shrink-0 flex items-center gap-1 px-2.5 sm:px-3 py-1.5 border border-gray-200 rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-50 transition-colors font-medium"
           >
             {expanded ? <><ChevronUp size={14} />Hide</> : <><ChevronDown size={14} />Details</>}
           </button>
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2 mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4">
           <StatBadge icon={CheckCircle2} label="Sent"    value={job.sentCount || 0}    color="text-emerald-700 bg-emerald-50 border-emerald-200" />
           <StatBadge icon={Clock}        label="Pending"  value={job.pendingCount || 0}  color="text-amber-700 bg-amber-50 border-amber-200" />
           <StatBadge icon={XCircle}      label="Failed"   value={job.failedCount || 0}   color="text-red-700 bg-red-50 border-red-200" />
@@ -335,8 +349,15 @@ const JobCard = ({ job, onResend, resendingEmails }) => {
 
         {/* Progress bar */}
         <div className="mt-3">
-          <div className="flex justify-between text-xs text-gray-500 mb-1">
-            <span>Total: {job.totalEmails || 0} agents &nbsp;·&nbsp; Interval: {job.intervalMinutes || 2} min</span>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-gray-500 mb-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-600 font-medium">
+                Total: {job.totalEmails || 0} agents
+              </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-600 font-medium">
+                Interval: {job.intervalMinutes || 2} min
+              </span>
+            </div>
             <span className="font-bold">{progress}%</span>
           </div>
           <div className="w-full bg-gray-100 rounded-full h-1.5">
@@ -354,7 +375,7 @@ const JobCard = ({ job, onResend, resendingEmails }) => {
 
       {/* Expanded: agent lists with tabs */}
       {expanded && (
-        <div className="border-t border-gray-100 px-5 py-4 bg-gray-50/60">
+        <div className="border-t border-gray-100 px-4 sm:px-5 py-4 bg-gray-50/60">
           <JobDetailTabs 
             job={job} 
             onResend={onResend} 
@@ -423,7 +444,7 @@ const AgentEmailStatus = () => {
   }, [jobs, pagination.page, fetchJobs]);
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
@@ -432,18 +453,18 @@ const AgentEmailStatus = () => {
         ]}
       />
 
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate('/agents')}
-            className="flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors"
+            className="w-fit flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors"
           >
             <ArrowLeft size={16} />
             Back to Agents
           </button>
-          <div className="h-4 w-px bg-gray-300" />
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+          <div className="hidden sm:block h-4 w-px bg-gray-300" />
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-800 flex items-center gap-2">
             <Mail size={22} className="text-blue-600" />
             Bulk Email History
           </h1>
@@ -452,7 +473,7 @@ const AgentEmailStatus = () => {
           type="button"
           onClick={() => fetchJobs(pagination.page, true)}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+          className="w-full sm:w-auto justify-center sm:justify-start flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
         >
           <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
           Refresh
@@ -471,14 +492,14 @@ const AgentEmailStatus = () => {
       )}
 
       {!loading && !error && jobs.length === 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl p-12 text-center shadow-sm">
+        <div className="bg-white border border-gray-200 rounded-xl p-6 sm:p-12 text-center shadow-sm">
           <FileText size={48} className="mx-auto text-gray-300 mb-3" />
           <h3 className="text-lg font-semibold text-gray-700 mb-1">No History Found</h3>
           <p className="text-sm text-gray-500">No bulk email history. Previous history is cleared when you start a new bulk upload.</p>
           <button
             type="button"
             onClick={() => navigate('/agents')}
-            className="mt-5 px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
+            className="mt-5 w-full sm:w-auto px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
           >
             Go to Agents
           </button>

@@ -196,14 +196,14 @@ const CounsellorList = () => {
 
     if (loading && counsellors.length === 0) {
         return (
-            <div className="p-6 flex justify-center items-center">
+            <div className="p-4 sm:p-6 flex justify-center items-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600"></div>
             </div>
         );
     }
 
     return (
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -211,11 +211,11 @@ const CounsellorList = () => {
                 ]}
             />
 
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-2xl font-bold text-gray-800">Counsellors</h1>
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
+                <h1 className="text-xl sm:text-2xl font-bold text-gray-800">Counsellors</h1>
                 <button
                     onClick={() => navigate('/counsellors/create')}
-                    className="flex items-center justify-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-violet-100"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-violet-100"
                 >
                     <Plus size={18} />
                     <span>Add New Counsellor</span>
@@ -229,7 +229,7 @@ const CounsellorList = () => {
             )}
 
             {/* Filter Bar */}
-            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col md:flex-row gap-4 items-center">
+            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col sm:flex-row gap-3 sm:items-center">
                 <div className="relative flex-1 w-full">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                     <input
@@ -240,12 +240,12 @@ const CounsellorList = () => {
                         className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition-all text-sm"
                     />
                 </div>
-                <div className="flex items-center gap-3 w-full md:w-auto">
+                <div className="flex items-center gap-3 w-full sm:w-auto">
                     <span className="text-sm font-bold text-gray-500 whitespace-nowrap">Status:</span>
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all text-sm font-semibold text-gray-700 min-w-[150px]"
+                        className="flex-1 sm:flex-none px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all text-sm font-semibold text-gray-700 sm:min-w-37.5"
                     >
                         <option value="all">All Status</option>
                         <option value="approved">Approved</option>
@@ -258,21 +258,21 @@ const CounsellorList = () => {
             <div className="bg-white rounded-lg shadow overflow-hidden">
                 {counsellors.length > 0 ? (
                     <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
+                        <table className="min-w-180 w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Counsellor ID</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Counsellor Profile</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Assign</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Counsellor ID</th>
+                                    <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Profile</th>
+                                    <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                                    <th className="px-4 sm:px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Permission</th>
+                                    <th className="px-4 sm:px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider text-center">Assign</th>
+                                    <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-gray-200">
                                 {counsellors.map((counsellor, index) => (
                                     <tr key={counsellor._id} className="hover:bg-gray-50">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-violet-600">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-bold text-violet-600">
                                             <span className="text-gray-400 text-xs font-medium">#{(pagination.page - 1) * pagination.limit + index + 1}</span>
                                             <div className="font-bold">
                                                 {counsellor.uniqueId ? (
@@ -284,29 +284,29 @@ const CounsellorList = () => {
                                                 )}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                             <div className="flex flex-col gap-1">
-                                                <div className="text-sm font-bold text-gray-900">
+                                                <div className="text-sm font-bold text-gray-900 max-w-35 truncate">
                                                     {counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`}
                                                 </div>
-                                                <div className="text-xs font-semibold text-violet-600 bg-violet-50 px-2 py-0.5 rounded w-fit capitalize">
+                                                <div className="text-xs font-semibold text-violet-600 bg-violet-50 px-2 py-0.5 rounded w-fit capitalize max-w-35 truncate">
                                                     {counsellor.companyName}
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td className="px-4 sm:px-6 py-4">
                                             <div className="flex flex-col gap-1">
-                                                <div className="flex items-center gap-1.5 text-sm text-gray-700">
-                                                    <Mail size={14} className="text-gray-400" />
-                                                    <span>{counsellor.email}</span>
+                                                <div className="flex items-center gap-1.5 text-sm text-gray-700 max-w-45 truncate">
+                                                    <Mail size={14} className="text-gray-400 shrink-0" />
+                                                    <span className="truncate">{counsellor.email}</span>
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-sm text-gray-700">
-                                                    <Phone size={14} className="text-gray-400" />
+                                                    <Phone size={14} className="text-gray-400 shrink-0" />
                                                     {counsellor.countryCode || ''} {counsellor.phone}
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-center">
                                             <button
                                                 onClick={() => setPermissionConfirm({
                                                     id: counsellor._id,
@@ -323,7 +323,7 @@ const CounsellorList = () => {
                                                 {counsellor.canLogin === false ? <Lock size={16} /> : <Unlock size={16} />}
                                             </button>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-center">
                                             <button
                                                 onClick={() => navigate(`/counsellors/assign/${counsellor._id}`)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 text-violet-600 hover:bg-violet-100 rounded-lg transition-all border border-violet-100 cursor-pointer shadow-sm group"
@@ -334,7 +334,7 @@ const CounsellorList = () => {
                                             </button>
                                         </td>
 
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-medium">
                                             <div className="flex space-x-3">
                                                 <button
                                                     onClick={() => navigate(`/counsellors/view/${counsellor._id}`)}
@@ -382,14 +382,13 @@ const CounsellorList = () => {
 
                 {/* Pagination */}
                 <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="text-sm text-gray-700">
                             Showing <span className="font-medium">{pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}</span> to <span className="font-medium">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of <span className="font-medium">{pagination.total}</span> results
                         </div>
-                        <div className="flex space-x-2">
-                            <button onClick={() => handlePageChange(pagination.page - 1)} disabled={pagination.page === 1} className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === 1 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}>Previous</button>
-                            {/* Pagination numbers logic */}
-                            <button onClick={() => handlePageChange(pagination.page + 1)} disabled={pagination.page === pagination.totalPages} className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === pagination.totalPages ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}>Next</button>
+                        <div className="flex gap-2">
+                            <button onClick={() => handlePageChange(pagination.page - 1)} disabled={pagination.page === 1} className={`flex-1 sm:flex-none px-3 py-1.5 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === 1 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}>Previous</button>
+                            <button onClick={() => handlePageChange(pagination.page + 1)} disabled={pagination.page === pagination.totalPages} className={`flex-1 sm:flex-none px-3 py-1.5 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === pagination.totalPages ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}>Next</button>
                         </div>
                     </div>
                 </div>
@@ -397,7 +396,7 @@ const CounsellorList = () => {
 
             {/* Permission Dialog */}
             <AlertDialog open={!!permissionConfirm} onOpenChange={() => setPermissionConfirm(null)}>
-                <AlertDialogContent className="bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden max-w-md">
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-md bg-white border-none shadow-2xl rounded-2xl p-0 overflow-hidden">
                     <div className={`h-2 w-full ${permissionConfirm?.canLogin ? 'bg-emerald-500' : 'bg-red-500'}`} />
                     <div className="p-6">
                         <AlertDialogHeader>
@@ -414,7 +413,7 @@ const CounsellorList = () => {
                                 <span className="text-gray-900 font-bold">{permissionConfirm?.fullName || `${permissionConfirm?.firstName || ''} ${permissionConfirm?.lastName || ''}`}</span>?
                             </AlertDialogDescription>
                         </AlertDialogHeader>
-                        <AlertDialogFooter className="mt-6 flex gap-3">
+                        <AlertDialogFooter className="mt-6 flex flex-col-reverse sm:flex-row gap-3">
                             <AlertDialogCancel className="flex-1 rounded-xl border-gray-200 text-gray-600 font-bold hover:bg-gray-50 m-0">Cancel</AlertDialogCancel>
                             <AlertDialogAction onClick={handleTogglePermission} className={`flex-1 rounded-xl text-white font-bold m-0 ${permissionConfirm?.canLogin ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'}`}>
                                 {permissionConfirm?.canLogin ? 'Enable Access' : 'Disable Access'}
@@ -426,14 +425,14 @@ const CounsellorList = () => {
 
             {/* Delete Confirmation */}
             <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
-                <AlertDialogContent>
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-md">
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                         <AlertDialogDescription>
                             This will permanently delete the counsellor <strong>{deleteConfirm?.companyName}</strong> and their associated account.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter>
+                    <AlertDialogFooter className="flex-col-reverse sm:flex-row">
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700 focus:ring-red-500">Delete</AlertDialogAction>
                     </AlertDialogFooter>

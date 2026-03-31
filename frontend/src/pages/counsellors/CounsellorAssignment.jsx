@@ -257,7 +257,7 @@ const CounsellorAssignment = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+            <div className="min-h-screen p-4 sm:p-6 bg-slate-50 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-4">
                     <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
                     <p className="text-blue-700 font-semibold">Loading assignment panel...</p>
@@ -276,9 +276,9 @@ const CounsellorAssignment = () => {
                 ]}
             />
 
-            <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
+            <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 sm:gap-6 mb-6 sm:mb-8">
                 <div>
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Assign Access</h1>
+                    <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Assign Access</h1>
                     <p className="text-slate-500 font-medium mt-1">
                         Configure departments, agents and city rules for this counsellor.
                     </p>
@@ -313,7 +313,7 @@ const CounsellorAssignment = () => {
                         setActiveTab('departments');
                         setIsAdding(false);
                     }}
-                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                    className={`shrink-0 flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
                         activeTab === 'departments' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
@@ -324,7 +324,7 @@ const CounsellorAssignment = () => {
                         setActiveTab('agents');
                         setIsAdding(false);
                     }}
-                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                    className={`shrink-0 flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
                         activeTab === 'agents' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
@@ -333,7 +333,7 @@ const CounsellorAssignment = () => {
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/30 flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/30 flex items-center justify-between gap-2">
                     <span className="text-xs md:text-sm font-black text-slate-500 uppercase tracking-widest">
                         {activeTab === 'departments' ? 'Department Access' : 'Agent Access'}
                     </span>
@@ -344,7 +344,7 @@ const CounsellorAssignment = () => {
 
                 {activeTab === 'departments' ? (
                     isAdding ? (
-                        <div className="p-6 bg-slate-50">
+                        <div className="p-4 sm:p-6 bg-slate-50">
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                                 {allDepartments.map((dept) => (
                                     <button
@@ -365,19 +365,19 @@ const CounsellorAssignment = () => {
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-slate-100">
+                            <table className="min-w-175 w-full divide-y divide-slate-100">
                                 <thead className="bg-slate-50/50">
                                     <tr>
-                                        <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Dept Name</th>
-                                        <th className="px-6 py-4 text-center text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
+                                        <th className="px-4 sm:px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Dept Name</th>
+                                        <th className="px-4 sm:px-6 py-4 text-center text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-slate-100">
                                     {assignedDepts.length > 0 ? (
                                         assignedDepts.map((dept) => (
                                             <tr key={dept._id} className="hover:bg-slate-50/60 transition-colors">
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">{dept.name}</td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-center">
+                                                <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">{dept.name}</td>
+                                                <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-center">
                                                     <button
                                                         type="button"
                                                         onClick={() => setConfirmDelete({ open: true, type: 'dept', id: dept._id, label: dept.name })}
@@ -408,7 +408,7 @@ const CounsellorAssignment = () => {
                                 <h2 className="text-base font-semibold text-gray-900">Agent Filters</h2>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50 mb-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50 mb-4">
                                 <div>
                                     <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
                                     <select
@@ -493,7 +493,7 @@ const CounsellorAssignment = () => {
                             </div>
 
                             {filters.city && (
-                                <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col md:flex-row md:items-center gap-3 md:gap-6 text-blue-700 text-xs font-bold uppercase tracking-wide">
+                                <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 text-blue-700 text-xs font-bold uppercase tracking-wide">
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input type="checkbox" checked={isAllAgentsSelected} onChange={handleSelectAllAgents} className="accent-blue-600" />
                                         Select All Visible Agents
@@ -506,15 +506,15 @@ const CounsellorAssignment = () => {
                             )}
                         </div>
 
-                        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden max-h-[480px] overflow-y-auto shadow-sm">
-                            <table className="min-w-full divide-y divide-slate-100">
+                        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-120 shadow-sm">
+                            <table className="min-w-250 w-full divide-y divide-slate-100">
                                 <thead className="bg-slate-50/50 sticky top-0 z-10 border-b border-slate-100">
                                     <tr>
-                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Select</th>
-                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">ID</th>
-                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Name</th>
-                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
-                                        <th className="px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Source</th>
+                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Select</th>
+                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">ID</th>
+                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Name</th>
+                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
+                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Source</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -558,7 +558,7 @@ const CounsellorAssignment = () => {
                                                         selectedAgentIds.includes(agent._id) ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                                                     }`}
                                                 >
-                                                    <td className="px-6 py-3">
+                                                    <td className="px-4 sm:px-6 py-3">
                                                         <div
                                                             className={`w-4 h-4 border-2 rounded ${
                                                                 selectedAgentIds.includes(agent._id)
@@ -567,20 +567,20 @@ const CounsellorAssignment = () => {
                                                             }`}
                                                         ></div>
                                                     </td>
-                                                    <td className="px-6 py-3 align-top">
+                                                    <td className="px-4 sm:px-6 py-3 align-top">
                                                         <div className="text-sm font-bold text-slate-800">#{index + 1}</div>
                                                         <div className="text-xs font-semibold text-blue-700">{uniqueId}</div>
                                                     </td>
-                                                    <td className="px-6 py-3 align-top">
+                                                    <td className="px-4 sm:px-6 py-3 align-top">
                                                         <div className="text-sm font-bold text-slate-800">{fullName}</div>
                                                         <div className="text-sm font-medium text-slate-600 mt-0.5">{companyName}</div>
                                                         <div className="text-sm font-medium text-slate-500 mt-0.5">{location}</div>
                                                     </td>
-                                                    <td className="px-6 py-3 align-top">
+                                                    <td className="px-4 sm:px-6 py-3 align-top">
                                                         <div className="text-sm font-semibold text-slate-700">{contactNumber}</div>
                                                         <div className="text-sm font-medium text-slate-500 mt-0.5">{agent.email || '-'}</div>
                                                     </td>
-                                                    <td className="px-6 py-3 align-top text-sm font-semibold text-slate-700">
+                                                    <td className="px-4 sm:px-6 py-3 align-top text-sm font-semibold text-slate-700">
                                                         {source}
                                                     </td>
                                                 </tr>
@@ -593,14 +593,14 @@ const CounsellorAssignment = () => {
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-slate-100">
+                        <table className="min-w-250 w-full divide-y divide-slate-100">
                             <thead className="bg-slate-50/50">
                                 <tr>
-                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Agent ID</th>
-                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Agent Profile</th>
-                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
-                                    <th className="px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Source</th>
-                                    <th className="px-6 py-4 text-center text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
+                                    <th className="px-4 sm:px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Agent ID</th>
+                                    <th className="px-4 sm:px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Agent Profile</th>
+                                    <th className="px-4 sm:px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
+                                    <th className="px-4 sm:px-6 py-4 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Source</th>
+                                    <th className="px-4 sm:px-6 py-4 text-center text-xs font-black text-slate-500 uppercase tracking-widest">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-100">
@@ -609,8 +609,8 @@ const CounsellorAssignment = () => {
                                         const [country, state, city] = cityKey.split('|');
                                         return (
                                             <tr key={cityKey} className="bg-blue-50/40">
-                                                <td className="px-6 py-4 font-black text-blue-600 text-xs uppercase tracking-widest">City Rule</td>
-                                                <td className="px-6 py-4">
+                                                <td className="px-4 sm:px-6 py-4 font-black text-blue-600 text-xs uppercase tracking-widest">City Rule</td>
+                                                <td className="px-4 sm:px-6 py-4">
                                                     <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
                                                         <MapPin size={14} className="text-blue-500" />
                                                         All agents in {city}
@@ -619,11 +619,11 @@ const CounsellorAssignment = () => {
                                                         Auto-Assign Enabled
                                                     </div>
                                                 </td>
-                                                <td className="px-6 py-4 text-xs font-medium text-slate-500">
+                                                <td className="px-4 sm:px-6 py-4 text-xs font-medium text-slate-500">
                                                     {state}, {country}
                                                 </td>
-                                                <td className="px-6 py-4 text-xs font-medium text-slate-500">-</td>
-                                                <td className="px-6 py-4 text-center">
+                                                <td className="px-4 sm:px-6 py-4 text-xs font-medium text-slate-500">-</td>
+                                                <td className="px-4 sm:px-6 py-4 text-center">
                                                     <button
                                                         type="button"
                                                         onClick={() => setConfirmDelete({ open: true, type: 'city', id: cityKey, label: `City Rule: ${city}` })}
@@ -640,7 +640,7 @@ const CounsellorAssignment = () => {
                                 {assignedAgents.length > 0 ? (
                                     assignedAgents.map((agent, index) => (
                                         <tr key={agent._id} className="hover:bg-slate-50/70 transition-colors group">
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
                                                 <span className="text-slate-400 text-xs font-medium">#{index + 1}</span>
                                                 <div className="font-bold">
                                                     {agent.uniqueId ? (
@@ -652,7 +652,7 @@ const CounsellorAssignment = () => {
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                                 <div className="flex flex-col gap-1">
                                                     <div className="text-sm font-bold text-slate-900">
                                                         {agent.firstName} {agent.lastName}
@@ -663,7 +663,7 @@ const CounsellorAssignment = () => {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                                 <div className="flex flex-col gap-1 text-sm text-slate-700">
                                                     <div className="flex items-center gap-1.5 font-bold">
                                                         <Mail size={14} className="text-slate-400" />
@@ -678,10 +678,10 @@ const CounsellorAssignment = () => {
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-700">
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-700">
                                                 {agent.source?.name || agent.sourceName || agent.source || '-'}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-center">
                                                 <button
                                                     type="button"
                                                     onClick={() => setConfirmDelete({ 
@@ -713,10 +713,10 @@ const CounsellorAssignment = () => {
                 )}
             </div>
 
-            <div className="mt-6 p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs font-medium text-blue-700 flex items-start gap-2">
+            <div className="mt-6 p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs font-medium text-blue-700 flex flex-col sm:flex-row sm:items-start gap-2">
                 <Info size={14} className="mt-0.5 shrink-0" />
                 <span>Changes take effect immediately in the counsellor panel. Verify assignments before saving.</span>
-                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-blue-600">
+                <span className="sm:ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-blue-600">
                     <Users size={12} /> Live access update
                 </span>
             </div>
@@ -726,21 +726,21 @@ const CounsellorAssignment = () => {
                     type="button"
                     onClick={handleSave}
                     disabled={saving}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-50"
                 >
                     {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
                     Save Changes
                 </button>
             </div>
             <AlertDialog open={confirmDelete.open} onOpenChange={(val) => !val && setConfirmDelete({ ...confirmDelete, open: false })}>
-                <AlertDialogContent>
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="text-xl font-bold text-slate-900">Confirm Unassignment</AlertDialogTitle>
                         <AlertDialogDescription className="text-slate-500 font-medium">
                             Are you sure you want to remove <span className="text-red-600 font-bold">"{confirmDelete.label}"</span> from this counsellor? This action will take effect locally, and you must click "Save Changes" to persist it.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter className="mt-6">
+                    <AlertDialogFooter className="mt-6 flex-col-reverse sm:flex-row">
                         <AlertDialogCancel className="rounded-xl font-bold border-slate-200 text-slate-600">Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={confirmRemoval} className="rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white border-none transition-all">
                             Confirm Removal

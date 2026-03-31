@@ -92,11 +92,11 @@ const PhoneField = ({ label, countryCodeName, phoneName, data, isEditing, onChan
             <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
                 {label}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
                 <select
                     value={countryCodeValue}
                     onChange={(e) => onChange(countryCodeName, e.target.value)}
-                    className="w-28 bg-white border border-blue-400 rounded-xl px-2 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full sm:w-28 bg-white border border-blue-400 rounded-xl px-2 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
                     {countries.map((country, i) => (
                         <option key={`${country.code}-${i}`} value={`+${country.phone[0]}`}>
@@ -109,7 +109,7 @@ const PhoneField = ({ label, countryCodeName, phoneName, data, isEditing, onChan
                     type="tel"
                     value={phoneValue}
                     onChange={(e) => onChange(phoneName, e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    className="flex-1 bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full sm:flex-1 bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
                     placeholder="00000 00000"
                 />
             </div>
@@ -118,8 +118,8 @@ const PhoneField = ({ label, countryCodeName, phoneName, data, isEditing, onChan
 };
 
 const SectionHeader = ({ title, icon: Icon }) => (
-    <div className="bg-gray-100/50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+    <div className="bg-gray-100/50 px-4 sm:px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
             <Icon className="text-blue-600 w-5 h-5" />
             {title}
         </h3>
@@ -408,7 +408,7 @@ const AgentDetailView = () => {
 
 
     return (
-        <div className="p-6 max-w-[1500px] mx-auto space-y-6 pb-20">
+        <div className="p-4 sm:p-6 max-w-[1500px] mx-auto space-y-6 pb-20">
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
@@ -427,11 +427,11 @@ const AgentDetailView = () => {
 
                     {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
                         isEditing ? (
-                            <div className="flex gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <button
                                     onClick={handleSave}
                                     disabled={saveLoading}
-                                    className="w-1/2 flex justify-center items-center gap-2 px-6 py-2.5 bg-green-600 text-white rounded-xl shadow-lg shadow-green-100 hover:bg-green-700 transition-all font-bold text-sm"
+                                    className="w-full flex justify-center items-center gap-2 px-6 py-2.5 bg-green-600 text-white rounded-xl shadow-lg shadow-green-100 hover:bg-green-700 transition-all font-bold text-sm"
                                 >
                                     {saveLoading ? (
                                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -443,7 +443,7 @@ const AgentDetailView = () => {
 
                                 <button
                                     onClick={handleCancel}
-                                    className="w-1/2 flex justify-center items-center gap-2 px-6 py-2.5 bg-white text-gray-700 rounded-xl shadow-sm border border-gray-100 hover:bg-gray-50 transition-all font-bold text-sm"
+                                    className="w-full flex justify-center items-center gap-2 px-6 py-2.5 bg-white text-gray-700 rounded-xl shadow-sm border border-gray-100 hover:bg-gray-50 transition-all font-bold text-sm"
                                 >
                                     <X className="w-4 h-4" />
                                     Cancel
@@ -517,7 +517,7 @@ const AgentDetailView = () => {
             </div> */}
 
             {/* Sticky Navigation */}
-            <div className="px-4 sm:px-6">
+            <div className="px-0 sm:px-6">
                 <div className="bg-white/90 p-1.5 rounded-2xl border border-gray-200 shadow-xl shadow-gray-200/50 max-w-4xl mx-auto flex overflow-x-auto no-scrollbar gap-1 custom-scrollbar">
                     {[
                         { id: 'overview', label: 'Overview' },
@@ -529,8 +529,8 @@ const AgentDetailView = () => {
                         <button
                             key={item.id}
                             onClick={() => scrollToSection(item.id)}
-                            className={`whitespace-nowrap flex-1 px-6 py-3 rounded-xl text-sm font-black transition-all ${activeSection === item.id
-                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-100 scale-105'
+                            className={`whitespace-nowrap min-w-max sm:flex-1 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-black transition-all ${activeSection === item.id
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-100 sm:scale-105'
                                 : 'text-gray-500 hover:bg-blue-50 hover:text-blue-600'
                                 }`}
                         >
@@ -540,9 +540,9 @@ const AgentDetailView = () => {
                 </div>
             </div>
 
-            <main className="max-w-7xl mx-auto px-4 py-8">
+            <main className="max-w-7xl mx-auto px-0 sm:px-4 py-6 sm:py-8">
                 {missingDocs.length > 0 && (
-                    <div className="mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+                    <div className="mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
                         <div className="p-2 bg-amber-100 rounded-full text-amber-600 shrink-0">
                             <AlertCircle className="w-6 h-6" />
                         </div>
@@ -573,7 +573,7 @@ const AgentDetailView = () => {
                             <div className="h-32 bg-gradient-to-br from-blue-600 to-indigo-700 relative overflow-hidden">
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl"></div>
                             </div>
-                            <div className="px-6 pb-8 relative text-center">
+                            <div className="px-4 sm:px-6 pb-6 sm:pb-8 relative text-center">
                                 <div className="flex justify-center -mt-16 mb-4">
                                     <div className="p-1.5 bg-white rounded-full shadow-md">
                                         <div className="w-28 h-28 bg-blue-50 rounded-full flex items-center justify-center border-4 border-white overflow-hidden text-blue-500 relative">
@@ -648,7 +648,7 @@ const AgentDetailView = () => {
                         </div>
 
                         {/* Tech/Security Insight */}
-                        <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-200">
+                        <div className="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-200">
                             <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                                 <Shield className="w-4 h-4 text-blue-600" /> Security Info
                             </h4>
@@ -673,9 +673,9 @@ const AgentDetailView = () => {
 
                             {/* Admin Controls Card */}
                             {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
-                                <div className="p-6 border-b border-gray-100">
-                                    <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-6">
-                                        <div className="flex items-center justify-between mb-4">
+                                <div className="p-4 sm:p-6 border-b border-gray-100">
+                                    <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4 sm:p-6">
+                                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                                             <h4 className="text-sm font-black text-gray-800 flex items-center gap-2">
                                                 <Shield className="w-4 h-4 text-blue-600" />
                                                 Administrative Controls
@@ -686,7 +686,7 @@ const AgentDetailView = () => {
                                         </div>
 
                                         {agent.approvalStatus === 'pending' && (
-                                            <div className="flex gap-3">
+                                            <div className="flex flex-col sm:flex-row gap-3">
                                                 <button
                                                     onClick={() => setConfirmAction({ type: 'approve', isOpen: true })}
                                                     className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 shadow-sm flex items-center justify-center gap-2 transition-all"
@@ -719,7 +719,7 @@ const AgentDetailView = () => {
                                 </div>
                             )}
 
-                            <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                 {agent.uniqueId && (
                                     <div className="md:col-span-2">
                                         <DataField label="Agent Unique ID" value={agent.uniqueId} name="uniqueId" isEditing={false} onChange={() => { }} mono />
@@ -729,7 +729,7 @@ const AgentDetailView = () => {
                                     <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
                                         Authorization Letter
                                     </label>
-                                    <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3">
+                                    <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                         <span className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${hasAuthorizationLetter
                                             ? 'bg-blue-50 text-blue-700 border-blue-100'
                                             : 'bg-gray-50 text-gray-600 border-gray-100'
@@ -772,7 +772,7 @@ const AgentDetailView = () => {
                         {/* Section: Company */}
                         <div ref={sectionRefs.company} className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
                             <SectionHeader title="Corporation Profile" icon={Building} />
-                            <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                 <div className="md:col-span-2">
                                     <DataField label="Company Name" value={editData.companyName} name="companyName" isEditing={isEditing} onChange={handleEditChange} />
                                 </div>
@@ -811,8 +811,8 @@ const AgentDetailView = () => {
                         {/* Section: Business Logic */}
                         <div ref={sectionRefs.business} className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
                             <SectionHeader title="Commercial Logic" icon={TrendingUp} />
-                            <div className="p-8">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div className="p-4 sm:p-8">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
                                     <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100">
                                         <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-1">Company Size</p>
                                         {isEditing ? (
@@ -898,7 +898,7 @@ const AgentDetailView = () => {
                         {/* Section: Expertise */}
                         <div ref={sectionRefs.expertise} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                             <SectionHeader title="Expertise Areas" icon={Award} />
-                            <div className="p-8 space-y-8">
+                            <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
                                 <div>
                                     <label className="text-[10px] uppercase font-black text-gray-400 tracking-widest mb-3 block">Specializations</label>
                                     <div className="flex flex-wrap gap-2">
@@ -957,7 +957,7 @@ const AgentDetailView = () => {
                         {/* Section: Documents */}
                         <div ref={sectionRefs.documents} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                             <SectionHeader title="Documents" icon={FileText} />
-                            <div className="p-8">
+                            <div className="p-4 sm:p-8">
                                 <AgentDocumentUpload
                                     agent={agent}
                                     onUploadSuccess={() => fetchAgentDetails()}
@@ -967,7 +967,7 @@ const AgentDetailView = () => {
                         </div>
 
                         {/* Footer Tracking */}
-                        <div className="flex flex-col md:flex-row items-center justify-between p-6 bg-white rounded-3xl border border-gray-100 text-gray-400 text-[10px] font-black tracking-widest uppercase">
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-4 sm:p-6 bg-white rounded-3xl border border-gray-100 text-gray-400 text-[10px] font-black tracking-widest uppercase">
                             <div className="flex flex-wrap gap-6">
                                 <span className="flex items-center gap-2"><Clock className="w-3.5 h-3.5 opacity-50" /> Joined {new Date(agent.createdAt).toLocaleDateString()}</span>
                                 {agent.lastLogin && <span className="flex items-center gap-2"><CheckCircle className="w-3.5 h-3.5 opacity-50" /> Last Active {new Date(agent.lastLogin).toLocaleDateString()}</span>}
@@ -984,7 +984,7 @@ const AgentDetailView = () => {
 
             {/* Alert Dialog */}
             <AlertDialog open={confirmAction.isOpen} onOpenChange={(isOpen) => setConfirmAction(prev => ({ ...prev, isOpen }))}>
-                <AlertDialogContent className="rounded-3xl p-8 border-none shadow-2xl">
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg rounded-3xl p-5 sm:p-8 border-none shadow-2xl">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="text-2xl font-black text-gray-900 mb-2">
                             {confirmAction.type === 'approve' || confirmAction.type === 'reject' ? 'Final Confirmation' : 'Confirm Action'}
@@ -997,8 +997,8 @@ const AgentDetailView = () => {
                                     : "Are you sure you want to proceed?"}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter className="mt-8 gap-4">
-                        <AlertDialogCancel className="rounded-xl border-2 border-gray-100 font-bold px-6 h-12">Cancel</AlertDialogCancel>
+                    <AlertDialogFooter className="mt-8 gap-3 sm:gap-4 flex-col-reverse sm:flex-row">
+                        <AlertDialogCancel className="w-full sm:w-auto rounded-xl border-2 border-gray-100 font-bold px-6 h-12">Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleAction}
                             className={`rounded-xl font-black text-white px-8 h-12 shadow-lg ${confirmAction.type === 'approve'
