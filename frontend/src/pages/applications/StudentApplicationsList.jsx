@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import {
     Search, X, RefreshCw, Trash2,
     Mail, CheckCircle2, Clock, Send, ArrowLeft, FileText,
-    DollarSign, AlertTriangle, CreditCard, Upload, Eye, Download
+    DollarSign, AlertTriangle, CreditCard, Upload, Eye, Download, ChevronDown
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import applicationService from '../../services/applicationService';
@@ -1081,25 +1081,31 @@ const StudentApplicationsList = () => {
                                 </div>
                             </div>
                             <div className={tw("sal-card-body")}>
-                                <div className={tw("sal-card-grid-2")}>
+                                <div className={tw("sal-card-grid-1")}>
                                     <div className={tw("sal-card-item")}>
                                         <span className={tw("sal-card-label")}>Status</span>
-                                        <div>
-                                            <StatusBadge status={app.paymentStatus}
-                                                onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })} />
-                                        </div>
+                                        <button 
+                                            className="flex justify-between items-center w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 cursor-pointer hover:bg-gray-100 transition" 
+                                            onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })}
+                                        >
+                                            <StatusBadge status={app.paymentStatus} />
+                                            <ChevronDown size={16} className="text-gray-400" />
+                                        </button>
                                     </div>
                                     <div className={tw("sal-card-item")}>
                                         <span className={tw("sal-card-label")}>Stage</span>
-                                        <div>
+                                        <button 
+                                            className={`flex justify-between items-center w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 transition ${app.paymentStatus !== 'cancelled' ? 'cursor-pointer hover:bg-gray-100' : 'opacity-60 cursor-not-allowed'}`}
+                                            onClick={app.paymentStatus !== 'cancelled' ? () => setStageModal({ open: true, appId: app._id, stageRef: app.stageRef?._id || app.stageRef, subStageRef: app.subStageRef?._id || app.subStageRef }) : undefined}
+                                            disabled={app.paymentStatus === 'cancelled'}
+                                        >
                                             <StageBadge
                                                 stage={app.stage}
                                                 stageRef={app.stageRef}
                                                 subStageRef={app.subStageRef}
-                                                onClick={app.paymentStatus !== 'cancelled' ? () => setStageModal({ open: true, appId: app._id, stageRef: app.stageRef?._id || app.stageRef, subStageRef: app.subStageRef?._id || app.subStageRef }) : undefined}
-                                                disabled={app.paymentStatus === 'cancelled'}
                                             />
-                                        </div>
+                                            <ChevronDown size={16} className="text-gray-400" />
+                                        </button>
                                     </div>
                                     <div className={tw("sal-card-item")}>
                                         <span className={tw("sal-card-label")}>Payment Date</span>
@@ -1117,15 +1123,13 @@ const StudentApplicationsList = () => {
                                     )}
                                 </div>
                             </div>
-                            <div className={tw("sal-card-footer")}>
-                                <div className={tw("sal-card-action-group")}>
-                                    <button className={tw("sal-card-btn")}
-                                        onClick={() => navigate(`/applications/${app._id}`)}>
-                                        <Eye size={15} /> View
-                                    </button>
+                            <div className={tw("sal-card-footer")} style={{ flexDirection: 'column', gap: '0.75rem', alignItems: 'stretch' }}>
+                                <div className={tw("sal-card-action-group")} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+                                    
                                     <button className={tw("sal-card-btn")} style={{
                                         opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1,
                                         cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
+                                        width: '100%', justifyContent: 'center'
                                     }}
                                         onClick={() => setPayModal({ open: true, appId: app._id })}
                                         disabled={app.paymentStatus === 'cancelled'}
@@ -1137,8 +1141,8 @@ const StudentApplicationsList = () => {
                                     </button>
 
                                     {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
-                                        <button className={tw("sal-card-btn")}
-                                            onClick={() => setVisaModal({ open: true, appId: app._id })}
+                                        <button className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}
+                                            onClick={() => setVisaModal({ open: true, appId: app._id, app })}
                                         >
                                             {app.visaLetter?.length > 0 ? <CheckCircle2 size={15} className="text-[#7c3aed]" /> : <Upload size={15} className="text-gray-500" />}
                                             <span className={app.visaLetter?.length > 0 ? "text-[#7c3aed] font-semibold" : ""}>
@@ -1148,7 +1152,7 @@ const StudentApplicationsList = () => {
                                     ) : (
                                         app.visaLetter?.length > 0 && (
                                             <a href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.visaLetter[0].path}`}
-                                                target="_blank" rel="noopener noreferrer" className={tw("sal-card-btn")}>
+                                                target="_blank" rel="noopener noreferrer" className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}>
                                                 <Download size={15} className="text-[#7c3aed]" />
                                                 <span className="text-[#7c3aed] font-semibold">Visa</span>
                                             </a>
@@ -1156,8 +1160,8 @@ const StudentApplicationsList = () => {
                                     )}
 
                                     {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
-                                        <button className={tw("sal-card-btn")}
-                                            onClick={() => setOfferModal({ open: true, appId: app._id })}
+                                        <button className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}
+                                            onClick={() => setOfferModal({ open: true, appId: app._id, app })}
                                         >
                                             {app.offerLetter?.length > 0 ? <CheckCircle2 size={15} className="text-[#0369a1]" /> : <Upload size={15} className="text-gray-500" />}
                                             <span className={app.offerLetter?.length > 0 ? "text-[#0369a1] font-semibold" : ""}>
@@ -1167,7 +1171,7 @@ const StudentApplicationsList = () => {
                                     ) : (
                                         app.offerLetter?.length > 0 && (
                                             <a href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}/${app.offerLetter[0].path}`}
-                                                target="_blank" rel="noopener noreferrer" className={tw("sal-card-btn")}>
+                                                target="_blank" rel="noopener noreferrer" className={tw("sal-card-btn")} style={{ width: '100%', justifyContent: 'center' }}>
                                                 <Download size={15} className="text-[#0369a1]" />
                                                 <span className="text-[#0369a1] font-semibold">Offer</span>
                                             </a>
@@ -1178,7 +1182,8 @@ const StudentApplicationsList = () => {
                                         <button className={tw("sal-card-btn")}
                                             style={{
                                                 cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer',
-                                                opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1
+                                                opacity: app.paymentStatus === 'cancelled' ? 0.6 : 1,
+                                                width: '100%', justifyContent: 'center'
                                             }}
                                             onClick={() => setMailModal({ open: true, appId: app._id, app })}
                                             disabled={app.paymentStatus === 'cancelled'}
@@ -1187,16 +1192,23 @@ const StudentApplicationsList = () => {
                                         </button>
                                     )}
                                 </div>
-                                {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
-                                    (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' ? (
-                                        <button className={tw("sal-card-btn-danger")}
-                                            onClick={() => setDeleteConfirm({ open: true, appId: app._id, appNo: app.applicationNo })}>
-                                            <Trash2 size={15} />
-                                        </button>
-                                    ) : (
-                                        <div style={{ width: '31px' }} />
-                                    )
-                                )}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
+                                    <button className={tw("sal-card-btn")}
+                                        onClick={() => navigate(`/applications/${app._id}`)}>
+                                        <Eye size={15} /> View
+                                    </button>
+                                    
+                                    {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                        (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' ? (
+                                            <button className={tw("sal-card-btn-danger")}
+                                                onClick={() => setDeleteConfirm({ open: true, appId: app._id, appNo: app.applicationNo })}>
+                                                <Trash2 size={15} /> Delete
+                                            </button>
+                                        ) : (
+                                            <div style={{ width: '31px' }} />
+                                        )
+                                    )}
+                                </div>
                             </div>
                         </div>
                     ))}
