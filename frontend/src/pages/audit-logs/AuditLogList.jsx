@@ -223,7 +223,7 @@ const AuditLogList = () => {
   }
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-6 bg-slate-50 min-h-screen pb-20">
       {/* Page Header */}
       <PageHeader
         breadcrumbs={[
@@ -231,80 +231,85 @@ const AuditLogList = () => {
           { label: 'Audit Logs' }
         ]}
       />
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
+
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
           <div className="flex items-center">
-            <Shield className="w-8 h-8 text-indigo-600 mr-3" />
-            <h1 className="text-3xl font-bold text-gray-900">Audit Logs</h1>
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200 mr-4 shrink-0">
+              <Shield size={24} />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Audit Logs</h1>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">Monitor all system activities and administrative actions</p>
+            </div>
           </div>
           <button
             onClick={() => setShowClearConfirm(true)}
             disabled={loading || logs.length === 0}
-            className="flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium shadow-sm"
+            className="flex items-center justify-center px-5 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm font-bold shadow-md shadow-red-200 active:scale-95"
           >
             <Trash2 className="w-4 h-4 mr-2" />
-            Clear All Logs
+            Clear System Logs
           </button>
         </div>
-        <p className="text-gray-600 ml-11">Monitor all system activities and administrative actions</p>
       </div>
 
       <AlertDialog open={showClearConfirm} onOpenChange={setShowClearConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle className="text-xl font-bold text-slate-900">Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500 font-medium pt-2">
               This action cannot be undone. This will permanently delete all audit log records
-              from the system.
+              from the system database.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogFooter className="gap-2 mt-4">
+            <AlertDialogCancel className="rounded-xl border-slate-200 font-bold text-slate-600">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleClearLogs}
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-red-600 hover:bg-red-700 rounded-xl font-bold text-white shadow-lg shadow-red-100"
             >
-              Clear All Logs
+              Confirm Clear
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-        <div className="flex items-center mb-4">
-          <Filter className="w-5 h-5 text-gray-600 mr-2" />
-          <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
+      {/* Filters Card */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-8">
+        <div className="flex items-center gap-2 mb-6 pb-4 border-b border-slate-50">
+          <Filter className="w-5 h-5 text-indigo-600" />
+          <h2 className="text-sm font-black text-slate-800 uppercase tracking-widest">Activity Filters</h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6">
           {/* Search Term */}
-          <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Search User (Name/Email)
+          <div className="sm:col-span-2">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+              Search Actor
             </label>
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search actor..."
+                placeholder="Name or email..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm font-medium text-slate-700"
               />
-              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           {/* Role Filter */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Role
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+              User Role
             </label>
             <select
               value={filters.userRole}
               onChange={(e) => handleFilterChange('userRole', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm font-medium text-slate-700"
             >
               <option value="">All Roles</option>
               {roleTypes.map(role => (
@@ -315,13 +320,13 @@ const AuditLogList = () => {
 
           {/* Action Filter */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Action
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+              Action Type
             </label>
             <select
               value={filters.action}
               onChange={(e) => handleFilterChange('action', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm font-medium text-slate-700"
             >
               <option value="">All Actions</option>
               {actionTypes.map(action => (
@@ -332,15 +337,15 @@ const AuditLogList = () => {
 
           {/* Entity Type Filter */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Entity Type
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+              Module
             </label>
             <select
               value={filters.entityType}
               onChange={(e) => handleFilterChange('entityType', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm font-medium text-slate-700"
             >
-              <option value="">All Types</option>
+              <option value="">All Modules</option>
               {entityTypes.map(type => (
                 <option key={type} value={type}>{type}</option>
               ))}
@@ -349,44 +354,44 @@ const AuditLogList = () => {
 
           {/* Start Date */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
               From Date
             </label>
             <input
               type="date"
               value={filters.startDate}
               onChange={(e) => handleFilterChange('startDate', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm font-medium text-slate-700"
             />
           </div>
 
           {/* End Date */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
               To Date
             </label>
             <input
               type="date"
               value={filters.endDate}
               onChange={(e) => handleFilterChange('endDate', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm font-medium text-slate-700"
             />
           </div>
         </div>
 
-        <div className="flex justify-between items-center mt-4">
+        <div className="flex flex-col-reverse sm:flex-row justify-between items-center mt-8 gap-4 border-t border-slate-50 pt-6">
           <button
             onClick={handleExportCSV}
             disabled={logs.length === 0}
-            className="flex items-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium disabled:opacity-50"
+            className="w-full sm:w-auto flex items-center justify-center px-6 py-2.5 border border-slate-300 text-slate-600 rounded-xl hover:bg-slate-50 transition-all text-sm font-bold disabled:opacity-50"
           >
             <Download className="w-4 h-4 mr-2" />
-            Export CSV
+            Export Audit Data
           </button>
 
           <button
             onClick={handleApplyFilters}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition duration-200 flex items-center"
+            className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-indigo-100 flex items-center justify-center active:scale-95"
           >
             <Search className="w-4 h-4 mr-2" />
             Apply Filters
@@ -394,97 +399,86 @@ const AuditLogList = () => {
         </div>
       </div>
 
-      {/* Logs Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Timestamp
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  User
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Role
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Action
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Entity
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Description
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  IP Address
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Details
-                </th>
+      {/* Logs Card */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="overflow-x-auto h-[600px] relative">
+          <table className="w-full text-left border-collapse min-w-[1000px]">
+            <thead className="bg-slate-50/50 sticky top-0 z-10 backdrop-blur-md">
+              <tr className="border-b border-slate-100">
+                <th className="px-6 py-5 text-xs font-black text-slate-400 uppercase tracking-widest">Timestamp</th>
+                <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">User / Actor</th>
+                <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Role</th>
+                <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Action</th>
+                <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Module</th>
+                <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">Summary</th>
+                <th className="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest">IP Address</th>
+                <th className="px-6 py-4 text-right text-xs font-black text-slate-400 uppercase tracking-widest">Details</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="divide-y divide-slate-50">
               {logs.length > 0 ? (
                 logs.map((log) => (
-                  <tr key={log._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      <div className="flex items-center">
-                        <Calendar className="w-4 h-4 mr-2 text-gray-400" />
+                  <tr key={log._id} className="hover:bg-indigo-50/20 transition-colors group">
+                    <td className="px-6 py-5 whitespace-nowrap text-[13px] font-bold text-slate-500">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-3.5 h-3.5 text-slate-300" />
                         {formatDate(log.createdAt)}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <User className="w-4 h-4 mr-2 text-gray-400" />
-                        <span className="text-sm font-medium text-gray-900">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 font-black text-[10px]">
+                          {getActorName(log).substring(0, 2).toUpperCase()}
+                        </div>
+                        <span className="text-sm font-bold text-slate-700">
                           {getActorName(log)}
                         </span>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getRoleBadgeColor(log.userRole)}`}>
-                        {log.userRole || 'N/A'}
+                      <span className={`px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-lg ${getRoleBadgeColor(log.userRole)} shadow-sm`}>
+                        {log.userRole || 'SYSTEM'}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getActionBadgeColor(log.action)}`}>
+                      <span className={`px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-lg ${getActionBadgeColor(log.action)} shadow-sm`}>
                         {log.action}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {log.entityType || 'N/A'}
+                    <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-slate-500 italic">
+                      {log.entityType || 'CORE'}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">
+                    <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate font-medium">
                       {log.description || (
-                        <span className="text-gray-400 italic text-xs">
-                          {log.action === 'LOGIN' ? 'User logged in' : log.action === 'LOGOUT' ? 'User logged out' : 'No description'}
+                        <span className="text-slate-300 italic text-[11px] font-normal">
+                          {log.action === 'LOGIN' ? 'Session started' : log.action === 'LOGOUT' ? 'Session ended' : 'Automated action'}
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {log.ipAddress || 'N/A'}
+                    <td className="px-6 py-4 whitespace-nowrap text-[11px] font-mono font-bold text-slate-400">
+                      {log.ipAddress || '—'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
                       <button
                         onClick={() => {
                           setSelectedLog(log);
                           setShowDetails(true);
                         }}
-                        className="text-indigo-600 hover:text-indigo-900 font-medium"
+                        className="px-4 py-1.5 bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg text-xs font-black uppercase tracking-widest transition-all shadow-sm active:scale-95"
                       >
-                        Details
+                        Inspect
                       </button>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="6" className="px-6 py-8 text-center text-sm text-gray-500">
-                    <FileText className="w-12 h-12 mx-auto mb-2 text-gray-400" />
-                    No audit logs found
+                  <td colSpan="8" className="px-6 py-24 text-center">
+                    <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100 shadow-inner">
+                      <FileText className="w-10 h-10 text-slate-200" />
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-800">No History Found</h3>
+                    <p className="text-sm text-slate-400 font-medium">There are no audit records matching your current filter set.</p>
                   </td>
                 </tr>
               )}
@@ -494,38 +488,38 @@ const AuditLogList = () => {
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (
-          <div className="bg-gray-50 px-4 py-3 border-t border-gray-200">
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-700">
-                Showing <span className="font-medium">{(pagination.page - 1) * pagination.limit + 1}</span> to{' '}
-                <span className="font-medium">
+          <div className="bg-slate-50/50 px-6 py-4 border-t border-slate-100">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                Showing <span className="text-slate-900">{(pagination.page - 1) * pagination.limit + 1}</span> to{' '}
+                <span className="text-slate-900">
                   {Math.min(pagination.page * pagination.limit, pagination.totalItems)}
                 </span>{' '}
-                of <span className="font-medium">{pagination.totalItems}</span> results
+                / <span className="text-slate-900">{pagination.totalItems}</span> Records
               </div>
-              <div className="flex space-x-2">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => handlePageChange(pagination.page - 1)}
                   disabled={pagination.page === 1}
-                  className={`px-3 py-1 border border-gray-300 rounded text-sm ${pagination.page === 1
-                    ? 'opacity-50 cursor-not-allowed bg-gray-100'
-                    : 'hover:bg-gray-50 cursor-pointer bg-white'
+                  className={`p-2 rounded-xl border transition-all ${pagination.page === 1
+                    ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400'
+                    : 'hover:bg-white cursor-pointer bg-slate-50 border-slate-200 text-slate-700 hover:shadow-md'
                     }`}
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
-                <span className="px-4 py-1 bg-indigo-600 text-white rounded text-sm font-medium">
+                <div className="px-6 py-2 bg-indigo-600 text-white rounded-xl text-sm font-black shadow-lg shadow-indigo-100 min-w-[50px] text-center">
                   {pagination.page}
-                </span>
+                </div>
                 <button
                   onClick={() => handlePageChange(pagination.page + 1)}
                   disabled={pagination.page === pagination.totalPages}
-                  className={`px-3 py-1 border border-gray-300 rounded text-sm ${pagination.page === pagination.totalPages
-                    ? 'opacity-50 cursor-not-allowed bg-gray-100'
-                    : 'hover:bg-gray-50 cursor-pointer bg-white'
+                  className={`p-2 rounded-xl border transition-all ${pagination.page === pagination.totalPages
+                    ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400'
+                    : 'hover:bg-white cursor-pointer bg-slate-50 border-slate-200 text-slate-700 hover:shadow-md'
                     }`}
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
             </div>
@@ -535,87 +529,114 @@ const AuditLogList = () => {
 
       {/* Details Modal */}
       {showDetails && selectedLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-300 border border-slate-200">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <div className="flex items-center">
-                <div className={`p-2 rounded-lg mr-3 ${getActionBadgeColor(selectedLog.action)}`}>
-                  <Activity className="w-5 h-5" />
+            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white">
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg shadow-inner ${getActionBadgeColor(selectedLog.action)}`}>
+                  <Activity className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-gray-900">Activity Details</h3>
-                  <p className="text-xs text-gray-500">{selectedLog.action} on {selectedLog.entityType}</p>
+                  <h3 className="text-xl font-bold text-slate-900">Activity Inspection</h3>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{selectedLog.action} Record ID: {selectedLog._id.slice(-8)}</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowDetails(false)}
-                className="text-gray-400 hover:text-gray-600 transition-all p-1 hover:bg-gray-100 rounded-full"
+                className="text-slate-400 hover:text-slate-600 transition-all p-2 hover:bg-slate-50 rounded-full"
               >
-                <X className="w-5 h-5" />
+                <X size={24} />
               </button>
             </div>
 
             {/* Modal Content */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto p-6 space-y-8">
               {/* Basic Info */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Performed By</span>
-                  <span className="text-sm font-bold text-gray-700">{getActorName(selectedLog)}</span>
-                  <span className="text-xs text-gray-500 block">({selectedLog.userRole})</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Performed By</span>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-black text-xs">
+                      {getActorName(selectedLog).substring(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <span className="text-[15px] font-black text-slate-800 block leading-tight">{getActorName(selectedLog)}</span>
+                      <span className="text-[11px] font-bold text-indigo-500 uppercase tracking-wider">{selectedLog.userRole || 'SYSTEM ROLE'}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">Timestamp</span>
-                  <span className="text-sm font-bold text-gray-700">{formatDate(selectedLog.createdAt)}</span>
-                  <span className="text-xs text-gray-500 block">IP: {selectedLog.ipAddress}</span>
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Security Context</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+                      <span>Address:</span>
+                      <span className="font-mono text-slate-900">{selectedLog.ipAddress || 'UNAVAILABLE'}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+                      <span>Occurred:</span>
+                      <span className="text-slate-900">{formatDate(selectedLog.createdAt)}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* Description */}
               {selectedLog.description && (
-                <div className="bg-indigo-50/50 p-4 rounded-lg border border-indigo-100">
-                  <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider block mb-2">Description</span>
-                  <p className="text-sm text-indigo-900">{selectedLog.description}</p>
+                <div>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 px-1">Summary Description</span>
+                  <div className="bg-slate-900 p-5 rounded-2xl border-l-[6px] border-indigo-500 shadow-xl">
+                    <p className="text-[15px] text-indigo-200 font-medium leading-relaxed italic">"{selectedLog.description}"</p>
+                  </div>
                 </div>
               )}
 
               {/* Data Comparison */}
-              <div className="space-y-4">
-                {selectedLog.oldValues && Object.keys(selectedLog.oldValues).length > 0 && (
-                  <div>
-                    <span className="text-xs font-semibold text-red-400 uppercase tracking-wider block mb-2">Previous State</span>
-                    <pre className="bg-gray-900 text-gray-100 p-4 rounded-lg text-xs overflow-x-auto font-mono leading-relaxed">
-                      {JSON.stringify(selectedLog.oldValues, null, 2)}
-                    </pre>
-                  </div>
-                )}
+              <div className="space-y-6">
+                {(selectedLog.oldValues && Object.keys(selectedLog.oldValues).length > 0) || 
+                 (selectedLog.newValues && Object.keys(selectedLog.newValues).length > 0) ? (
+                  <>
+                    {selectedLog.oldValues && Object.keys(selectedLog.oldValues).length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2 px-1 text-red-500">
+                          <Trash2 size={12} />
+                          <span className="text-[10px] font-black uppercase tracking-widest">Previous State (Deletion/Update Source)</span>
+                        </div>
+                        <pre className="bg-slate-50 text-slate-800 p-5 rounded-2xl text-[11px] overflow-x-auto font-mono leading-relaxed border border-red-50 shadow-inner">
+                          {JSON.stringify(selectedLog.oldValues, null, 2)}
+                        </pre>
+                      </div>
+                    )}
 
-                {selectedLog.newValues && Object.keys(selectedLog.newValues).length > 0 && (
-                  <div>
-                    <span className="text-xs font-semibold text-emerald-500 uppercase tracking-wider block mb-2">New State / Changes</span>
-                    <pre className="bg-gray-900 text-gray-100 p-4 rounded-lg text-xs overflow-x-auto font-mono leading-relaxed">
-                      {JSON.stringify(selectedLog.newValues, null, 2)}
-                    </pre>
-                  </div>
-                )}
-
-                {(!selectedLog.oldValues && !selectedLog.newValues) && (
-                  <div className="text-center py-10 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                    <Activity className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-                    <p className="text-sm text-gray-500 italic">No specific data changes recorded for this action</p>
+                    {selectedLog.newValues && Object.keys(selectedLog.newValues).length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2 px-1 text-emerald-500">
+                          <Check size={12} />
+                          <span className="text-[10px] font-black uppercase tracking-widest">Modified State (Final Result)</span>
+                        </div>
+                        <pre className="bg-slate-900 text-emerald-200 p-5 rounded-2xl text-[11px] overflow-x-auto font-mono leading-relaxed shadow-2xl">
+                          {JSON.stringify(selectedLog.newValues, null, 2)}
+                        </pre>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-center py-12 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
+                    <Activity className="w-12 h-12 text-slate-200 mx-auto mb-3" />
+                    <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">Flat Intelligence Record</h4>
+                    <p className="text-xs text-slate-400 font-medium mt-1">No low-level object diffs were recorded for this transaction.</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end">
+            <div className="px-6 py-5 border-t border-slate-100 bg-white flex justify-end">
               <button
                 onClick={() => setShowDetails(false)}
-                className="px-6 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors shadow-sm"
+                className="w-full sm:w-auto px-10 py-3 bg-slate-900 text-white rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 active:scale-95"
               >
-                Close Details
+                Close Inspector
               </button>
             </div>
           </div>
