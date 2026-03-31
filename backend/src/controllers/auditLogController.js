@@ -140,16 +140,41 @@ class AuditLogController {
   }
 
   /**
-   * Clear all audit logs
+   * Clear audit logs (Selective or Full)
    * DELETE /api/audit-logs/clear
    */
   static async clearAllLogs(req, res) {
     try {
-      await AuditLog.deleteMany({});
+      // Security check
+      if (req.userRole !== 'SUPER_ADMIN') {
+        return ResponseHandler.forbidden(res, 'Only SuperAdmins can perform log maintenance');
+      }
 
-      logger.info('Audit logs cleared', { clearedBy: req.user.id });
+      const { olderThan } = req.query; // in days
+      let query = {};
+      let message = 'All audit logs cleared successfully';
 
-      return ResponseHandler.success(res, 'All audit logs cleared successfully');
+      if (olderThan) {
+        const days = parseInt(olderThan);
+        if (isNaN(days) || days < 0) {
+          return ResponseHandler.badRequest(res, 'Invalid olderThan parameter');
+        }
+        
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - days);
+        query = { createdAt: { $lt: cutoffDate } };
+        message = `Audit logs older than ${days} days cleared successfully`;
+      }
+
+      const result = await AuditLog.deleteMany(query);
+
+      logger.info('Audit logs cleared', { 
+        clearedBy: req.userId, 
+        olderThan: olderThan || 'ALL',
+        count: result.deletedCount 
+      });
+
+      return ResponseHandler.success(res, message, { count: result.deletedCount });
     } catch (error) {
       logger.error('Clear audit logs error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to clear audit logs', error);
