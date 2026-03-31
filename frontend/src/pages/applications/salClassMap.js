@@ -15,7 +15,7 @@ const SAL_CLASS_MAP = {
   'sal-spinner': 'h-12 w-12 animate-spin rounded-full border-[3px] border-gray-200 border-t-indigo-600',
   'sal-empty': 'rounded-2xl border border-gray-200 bg-white px-8 py-16 text-center [&>h3]:mb-2 [&>h3]:text-xl [&>h3]:font-bold [&>h3]:text-gray-900 [&>p]:text-gray-500',
   'sal-empty-icon': 'mx-auto mb-4 text-gray-300',
-  'sal-table-wrap': 'overflow-x-auto overflow-y-visible rounded-xl border border-gray-200 bg-white shadow-sm',
+  'sal-table-wrap': 'hidden md:block overflow-x-auto overflow-y-visible rounded-xl border border-gray-200 bg-white shadow-sm',
   'sal-table': "w-full min-w-[980px] border-collapse text-[0.8rem] md:min-w-0 md:text-sm [&_thead]:bg-slate-50 [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-slate-200 [&_th]:px-3 [&_th]:py-2.5 md:[&_th]:px-4 md:[&_th]:py-3 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-[0.05em] [&_th]:text-slate-500 [&_td]:border-b [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2.5 md:[&_td]:px-4 md:[&_td]:py-3 [&_td]:align-middle [&_td]:text-sm [&_td]:text-gray-700",
   'sal-row': 'transition hover:bg-slate-50',
   'sal-sn': 'text-[0.8rem] font-medium text-gray-400',
@@ -61,7 +61,25 @@ const SAL_CLASS_MAP = {
   'sal-doc-selected': 'border-indigo-600 bg-indigo-50',
   'sal-btn-primary': 'rounded-md bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50',
   'sal-btn-secondary': 'rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50',
-  'sal-btn-send': 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-br from-indigo-700 to-indigo-500 px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'sal-btn-send': 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-br from-indigo-700 to-indigo-500 px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
+  'sal-card-list': 'flex flex-col gap-4 md:hidden',
+  'sal-card': 'flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-all hover:shadow-md',
+  'sal-card-header': 'flex items-start justify-between border-b border-gray-100 bg-slate-50 p-4',
+  'sal-card-header-left': 'flex flex-col gap-2',
+  'sal-card-app-no': 'text-sm font-bold text-indigo-700',
+  'sal-card-sn': 'flex items-center gap-1 text-xs font-medium text-gray-500',
+  'sal-card-body': 'flex flex-col gap-4 p-4',
+  'sal-card-grid-2': 'grid grid-cols-2 gap-4',
+  'sal-card-grid-1': 'grid grid-cols-1 gap-4',
+  'sal-card-item': 'flex flex-col gap-1.5',
+  'sal-card-label': 'text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase',
+  'sal-card-value': 'text-sm font-medium text-gray-800',
+  'sal-card-value-sm': 'text-[0.85rem] text-gray-600',
+  'sal-card-footer': 'flex flex-wrap items-center gap-2 border-t border-gray-100 bg-slate-50/50 p-3 flex-wrap justify-between',
+  'sal-card-action-group': 'flex flex-wrap items-center gap-2 flex-1',
+  'sal-card-btn': 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[0.8rem] font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-100',
+  'sal-card-btn-primary': 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-2 text-[0.8rem] font-semibold text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-200',
+  'sal-card-btn-danger': 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-100 bg-red-50 p-2 text-[0.8rem] font-medium text-red-600 transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-100'
 };
 
 export const tw = (...classValues) =>
