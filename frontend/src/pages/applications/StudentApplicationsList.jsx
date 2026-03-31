@@ -722,7 +722,7 @@ const StudentApplicationsList = () => {
     const studentName = student ? `${student.firstName || ''} ${student.lastName || ''}`.trim() : '';
 
     return (
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
             <PageHeader breadcrumbs={[
                 { label: 'Dashboard', link: '/dashboard' },
                 { label: 'Applied Students', link: '/applied-students' },
@@ -916,7 +916,7 @@ const StudentApplicationsList = () => {
             {/* Delete Confirmation */}
             <AlertDialog open={deleteConfirm.open}
                 onOpenChange={(open) => setDeleteConfirm(prev => ({ ...prev, open }))}>
-                <AlertDialogContent>
+                <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
                             <AlertTriangle className="text-red-500" size={20} />
@@ -926,7 +926,7 @@ const StudentApplicationsList = () => {
                             Are you sure you want to delete application <strong>{deleteConfirm.appNo}</strong>? This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter>
+                    <AlertDialogFooter className="flex-col-reverse sm:flex-row">
                         <AlertDialogCancel disabled={actionLoading}>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700" disabled={actionLoading}>
                             {actionLoading ? 'Deleting...' : 'Yes, Delete'}

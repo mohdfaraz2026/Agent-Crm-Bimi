@@ -696,14 +696,14 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
 
         </div>
       </div>
-      <div className="w-full px-6 space-y-6 mt-6">
+      <div className="w-full px-4 sm:px-6 space-y-6 mt-6">
         {/* Missing Documents Alert - Same as Agent Profile */}
         {missingDocs.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
             <div className="p-2 bg-amber-100 rounded-full text-amber-600 shrink-0">
-              <AlertCircle className="w-6 h-6" />
+              <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
+            <div className="w-full bg-white/60 border border-amber-100 rounded-xl p-3 sm:p-4">
               <h4 className="text-lg font-bold text-amber-900 mb-1">Action Required: Complete Student Profile</h4>
               <p className="text-sm text-amber-700 mb-2">This student profile is missing required documents. Please upload them to ensure full verification and application readiness.</p>
               <div className="flex flex-wrap gap-2">
@@ -715,7 +715,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
               </div>
               <button
                 onClick={() => handleTabClick('uploadDocs', uploadRef)}
-                className="mt-3 text-sm font-bold text-amber-800 hover:text-amber-900 underline decoration-2 underline-offset-2"
+                className="mt-3 w-full sm:w-auto text-sm font-bold text-amber-800 hover:text-amber-900 underline decoration-2 underline-offset-2 text-left"
               >
                 Jump to Documents Section &rarr;
               </button>
