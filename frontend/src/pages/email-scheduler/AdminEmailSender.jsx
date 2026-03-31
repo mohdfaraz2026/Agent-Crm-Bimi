@@ -323,162 +323,238 @@ const AdminEmailSender = () => {
     const generatePDFReport = (item) => {
         const doc = new jsPDF();
         const recipients = getScheduleRecipients(item);
+        const results = item.results || [];
         
-        // Header
-        doc.setFontSize(20);
-        doc.setTextColor(79, 70, 229); // Indigo 600
-        doc.text("Campaign Execution Report", 14, 22);
+        // --- Calculate Stats ---
+        const total = recipients.length;
+        const success = results.filter(r => r.status === 'pass').length || (item.status === 'sent' ? total : 0);
+        const failed = results.filter(r => r.status === 'fail').length;
+        const opened = results.filter(r => r.isOpened).length;
+        const successRate = total > 0 ? Math.round((success / total) * 100) : 0;
+        const openRate = total > 0 ? Math.round((opened / total) * 100) : 0;
+
+        // --- Helper: Draw Rounded Rect ---
+        const roundedRect = (x, y, w, h, r, style) => {
+            doc.roundedRect(x, y, w, h, r, r, style);
+        };
+
+        // --- Header Section ---
+        doc.setFillColor(30, 58, 138); // Dark Blue
+        doc.rect(0, 0, 210, 40, 'F');
+        
+        doc.setFontSize(24);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.text("CAMPAIGN ANALYTICS REPORT", 14, 25);
         
         doc.setFontSize(10);
-        doc.setTextColor(100);
-        doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 30);
-        
-        // Campaign Info
-        doc.setDrawColor(229, 231, 235);
-        doc.line(14, 35, 196, 35);
-        
-        doc.setFontSize(12);
-        doc.setTextColor(0);
-        doc.text("Campaign Details", 14, 45);
-        
-        const subjectLines = doc.splitTextToSize(`Subject: ${item.emailSubject}`, 180);
-        doc.text(subjectLines, 14, 52);
-        
-        let infoY = 52 + (subjectLines.length * 5) + 3;
-        doc.text(`Status: ${item.status.toUpperCase()}`, 14, infoY);
-        doc.text(`Scheduled Time: ${new Date(item.scheduledTime).toLocaleString()}`, 14, infoY + 5);
-        doc.text(`Processed At: ${item.processedAt ? new Date(item.processedAt).toLocaleString() : 'N/A'}`, 14, infoY + 10);
-        
-        const summaryLines = doc.splitTextToSize(`Summary: ${item.errorLog || "No detailed logs"}`, 180);
-        doc.text(summaryLines, 14, infoY + 18);
-        
-        let currentY = infoY + 18 + (summaryLines.length * 5) + 8;
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(200, 200, 200);
+        doc.text(`ID: ${item._id.toString().toUpperCase()}`, 14, 33);
+        doc.text(`Generated: ${new Date().toLocaleString('en-IN')}`, 140, 33);
 
-        // Shared Documents Section in PDF
+        // --- Summary Cards ---
+        let cardY = 50;
+        const cardW = 60;
+        const cardH = 25;
+        const gutter = 5;
+
+        // Total Recipients Card
+        doc.setFillColor(243, 244, 246);
+        roundedRect(14, cardY, cardW, cardH, 3, 'F');
+        doc.setTextColor(55, 65, 81);
+        doc.setFontSize(9);
+        doc.text("TOTAL RECIPIENTS", 19, cardY + 8);
+        doc.setFontSize(16);
+        doc.setTextColor(30, 58, 138);
+        doc.text(total.toString(), 19, cardY + 18);
+
+        // Success Rate Card
+        doc.setFillColor(236, 253, 245);
+        roundedRect(14 + cardW + gutter, cardY, cardW, cardH, 3, 'F');
+        doc.setTextColor(5, 150, 105);
+        doc.setFontSize(9);
+        doc.text("DELIVERY SUCCESS", 14 + cardW + gutter + 5, cardY + 8);
+        doc.setFontSize(16);
+        doc.text(`${successRate}%`, 14 + cardW + gutter + 5, cardY + 18);
+
+        // Open Rate Card
+        doc.setFillColor(245, 243, 255);
+        roundedRect(14 + (cardW + gutter) * 2, cardY, cardW, cardH, 3, 'F');
+        doc.setTextColor(124, 58, 237);
+        doc.setFontSize(9);
+        doc.text("TOTAL OPENED", 14 + (cardW + gutter) * 2 + 5, cardY + 8);
+        doc.setFontSize(16);
+        doc.text(opened.toString(), 14 + (cardW + gutter) * 2 + 5, cardY + 18);
+
+        // --- Campaign Configuration ---
+        let configY = cardY + cardH + 15;
+        doc.setDrawColor(229, 231, 235);
+        doc.line(14, configY - 5, 196, configY - 5);
+
+        doc.setFontSize(12);
+        doc.setTextColor(31, 41, 55);
+        doc.setFont("helvetica", "bold");
+        doc.text("Campaign Configuration", 14, configY);
+        
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(107, 114, 128);
+        doc.text("Subject:", 14, configY + 8);
+        doc.setTextColor(31, 41, 55);
+        const wrappedSubject = doc.splitTextToSize(item.emailSubject, 150);
+        doc.text(wrappedSubject, 30, configY + 8);
+
+        let nextY = configY + 8 + (wrappedSubject.length * 4);
+        doc.setTextColor(107, 114, 128);
+        doc.text("Status:", 14, nextY + 4);
+        doc.setTextColor(30, 58, 138);
+        doc.setFont("helvetica", "bold");
+        doc.text(item.status.toUpperCase(), 30, nextY + 4);
+        
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(107, 114, 128);
+        doc.text("Sent Date:", 14, nextY + 9);
+        doc.setTextColor(31, 41, 55);
+        doc.text(item.processedAt ? new Date(item.processedAt).toLocaleString() : 'Pending', 30, nextY + 9);
+
+        // Resources Section
         if (item.brochures?.length > 0 || item.commissions?.length > 0 || item.leaflets?.length > 0) {
-            doc.setFontSize(12);
-            doc.setTextColor(79, 70, 229);
-            doc.text("Shared Resources & Documents", 14, currentY);
-            currentY += 8;
+            nextY += 18;
+            doc.setFontSize(11);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(30, 58, 138);
+            doc.text("Attached Resources", 14, nextY);
             
-            doc.setFontSize(9);
-            doc.setTextColor(80);
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(100);
             
-            const docsList = [];
-            if (item.brochures?.length > 0) docsList.push(`Brochures (${item.brochures.length}): ${item.brochures.map(b => b.title).join(', ')}`);
-            if (item.commissions?.length > 0) docsList.push(`Commissions (${item.commissions.length}): ${item.commissions.map(c => c.name).join(', ')}`);
-            if (item.leaflets?.length > 0) docsList.push(`Leaflets (${item.leaflets.length}): ${item.leaflets.map(l => l.title || l.name).join(', ')}`);
+            let resourcesStr = [];
+            if (item.brochures?.length > 0) resourcesStr.push(`Brochures: ${item.brochures.length}`);
+            if (item.commissions?.length > 0) resourcesStr.push(`Commissions: ${item.commissions.length}`);
+            if (item.leaflets?.length > 0) resourcesStr.push(`Leaflets: ${item.leaflets.length}`);
             
-            docsList.forEach(text => {
-                const lines = doc.splitTextToSize(text, 180);
-                doc.text(lines, 14, currentY);
-                currentY += (lines.length * 4) + 2;
-            });
-            currentY += 4;
+            doc.text(resourcesStr.join(" | "), 14, nextY + 5);
+            nextY += 10;
+        } else {
+            nextY += 15;
         }
 
-        // Recipients Table
+        // --- Recipients Table ---
+        doc.setDrawColor(229, 231, 235);
+        doc.line(14, nextY, 196, nextY);
+        nextY += 10;
+
         doc.setFontSize(12);
-        doc.setTextColor(0);
-        doc.text("Recipients List", 14, currentY);
-        let tableHeaderY = currentY;
+        doc.setTextColor(31, 41, 55);
+        doc.setFont("helvetica", "bold");
+        doc.text("Delivery & Interaction Breakdown", 14, nextY);
         
-        // Recipients Header
-        let y = tableHeaderY + 10;
-        doc.setFontSize(10);
-        doc.setTextColor(80);
-        doc.text("S.N.", 10, y);
-        doc.text("Recipient Details (UID & Name)", 25, y);
-        doc.text("Contact (Email & Phone)", 85, y);
-        doc.text("Location (Country & State)", 135, y);
-        doc.text("Status", 180, y);
+        let y = nextY + 10;
+        // Table Header
+        doc.setFillColor(249, 250, 251);
+        doc.rect(14, y - 5, 186, 8, 'F');
+        doc.setFontSize(8);
+        doc.setTextColor(107, 114, 128);
+        doc.text("S.N.", 16, y);
+        doc.text("RECIPIENT (UID / NAME)", 28, y);
+        doc.text("EMAIL", 80, y);
+        doc.text("DELIVERY", 140, y);
+        doc.text("OPEN STATUS", 170, y);
         
-        y += 5;
-        doc.setDrawColor(200);
-        doc.line(10, y, 200, y);
-        y += 7;
+        y += 8;
         
-        doc.setTextColor(0);
         recipients.forEach((agent, index) => {
-            if (y > 270) {
+            if (y > 275) {
                 doc.addPage();
-                y = 20;
+                y = 25;
+                // Redraw table header on new page
+                doc.setFillColor(249, 250, 251);
+                doc.rect(14, y - 5, 186, 8, 'F');
+                doc.setFontSize(8);
+                doc.setTextColor(107, 114, 128);
+                doc.text("S.N.", 16, y);
+                doc.text("RECIPIENT (UID / NAME)", 28, y);
+                doc.text("EMAIL", 80, y);
+                doc.text("DELIVERY", 140, y);
+                doc.text("OPEN STATUS", 170, y);
+                y += 8;
             }
             
             const isObj = agent && typeof agent === 'object';
-            const name = isObj ? (agent.fullName || `${agent.firstName} ${agent.lastName}`) : "Unknown/Deleted";
-            const company = isObj ? (agent.companyName || "") : "";
+            const name = isObj ? (agent.fullName || `${agent.firstName} ${agent.lastName}`) : "N/A";
             const email = isObj ? agent.email : (typeof agent === 'string' ? agent : "N/A");
-            const phone = isObj ? (agent.phone || "") : "";
-            const country = isObj ? (agent.country || "") : "";
-            const state = isObj ? (agent.state || "") : "";
-            const uid = isObj ? (agent.uniqueId || "N/A") : "N/A";
+            const uid = isObj ? (agent.uniqueId || "CUSTOM") : "CUSTOM";
             
-            // Get status from results array if exists
-            let status = "N/A";
-            if (item.results && item.results.length > 0) {
-                const res = item.results.find(r => (
-                    (agent?._id && (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent)) ||
-                    (agent?.isCustomRecipient && r.email === agent.email)
-                ));
-                if (res) status = res.status === 'pass' ? 'PASS' : (res.status === 'fail' ? 'FAILED' : 'SKIP');
-            } else if (item.status === 'sent') {
-                status = 'PASS'; // Fallback for old records
-            }
+            // Find specific result
+            const res = results.find(r => (
+                (agent?._id && (r.agentId === agent._id || r.agentId?._id === agent._id || r.agentId === agent)) ||
+                (agent?.isCustomRecipient && r.email === agent.email)
+            ));
 
-            doc.setFontSize(9);
-            doc.text((index + 1).toString(), 10, y);
-            
-            // Agent Column - Stacked layout
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(9);
-            doc.text(`${uid}`, 25, y); // UID on top
-            
+            const status = res ? res.status.toUpperCase() : (item.status === 'sent' ? 'PASS' : 'PENDING');
+            const isOpened = res?.isOpened || false;
+
             doc.setFont("helvetica", "normal");
             doc.setFontSize(8);
-            doc.text(name, 25, y + 4); // Name below UID
+            doc.setTextColor(107, 114, 128);
+            doc.text((index + 1).toString(), 16, y);
             
-            doc.setTextColor(100);
-            doc.setFontSize(7);
-            doc.text(company, 25, y + 8); // Company below name
-            
-            // Contact Column
-            doc.setTextColor(0);
-            doc.setFontSize(8);
-            doc.text(email, 85, y);
-            doc.setTextColor(100);
-            doc.setFontSize(7);
-            doc.text(phone, 85, y + 4);
-            
-            // Location Column
-            doc.setTextColor(0);
-            doc.setFontSize(8);
-            doc.text(`${country}`, 135, y);
-            doc.setTextColor(100);
-            doc.setFontSize(7);
-            doc.text(`${state}`, 135, y + 4);
-            
-            // Status Column
-            if (status === 'PASS') doc.setTextColor(0, 128, 0);
-            else if (status === 'FAILED') doc.setTextColor(255, 0, 0);
-            else doc.setTextColor(0, 0, 255);
-            doc.setFontSize(8);
+            doc.setTextColor(31, 41, 55);
             doc.setFont("helvetica", "bold");
-            doc.text(status, 180, y);
+            doc.text(`${uid}`, 28, y);
             doc.setFont("helvetica", "normal");
-            doc.setTextColor(0);
+            doc.setFontSize(7);
+            doc.setTextColor(100);
+            doc.text(name.length > 30 ? name.substring(0, 27) + "..." : name, 28, y + 3.5);
             
-            y += 14;
+            doc.setFontSize(8);
+            doc.setTextColor(31, 41, 55);
+            doc.text(email.length > 35 ? email.substring(0, 32) + "..." : email, 80, y);
+            
+            // Delivery Status
+            if (status === 'PASS') doc.setTextColor(5, 150, 105);
+            else if (status === 'FAIL') doc.setTextColor(220, 38, 38);
+            else doc.setTextColor(100);
+            doc.setFont("helvetica", "bold");
+            doc.text(status, 140, y);
+            
+            // Open Status
+            if (isOpened) {
+                doc.setTextColor(124, 58, 237); // Purple
+                doc.text("OPENED", 170, y);
+                if (res.openedAt) {
+                    doc.setFontSize(6);
+                    doc.setFont("helvetica", "normal");
+                    doc.text(new Date(res.openedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), 170, y + 3);
+                }
+            } else {
+                doc.setTextColor(200);
+                doc.setFont("helvetica", "normal");
+                doc.text("-", 170, y);
+            }
+            
+            doc.setDrawColor(243, 244, 246);
+            doc.line(14, y + 6, 196, y + 6);
+            y += 12;
         });
+
+        // --- Footer ---
+        const pageCount = doc.internal.getNumberOfPages();
+        for(let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(`Page ${i} of ${pageCount}`, 100, 290, { align: "center" });
+            doc.text("Confidential Analytics Report - Generated for Internal Admin Use Only", 14, 290);
+        }
         
         try {
             const blobUrl = doc.output("bloburl");
             window.open(blobUrl, "_blank");
-            toast.success("Report preview opened in new tab.");
         } catch (pdfError) {
-            console.error("PDF Preview error:", pdfError);
-            doc.save(`Campaign_Report_${item._id.substring(0,8)}.pdf`);
-            toast.success("Preview blocked, report downloaded instead.");
+            doc.save(`Campaign_Analytics_${item._id.substring(0,8)}.pdf`);
         }
     };
 
