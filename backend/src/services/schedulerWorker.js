@@ -8,6 +8,7 @@ const {
     Setting,
     BulkAgentEmailJob
 } = require('../models');
+const crypto = require('crypto');
 const { sendCustomEmail } = require('../utils/emailService');
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1']);
@@ -261,7 +262,8 @@ const buildPartnerEmailHtml = ({
     bodyText = '',
     resourceCenterHtml = '',
     signatureHtml = '',
-    frontendUrl = resolveFrontendUrl()
+    frontendUrl = resolveFrontendUrl(),
+    trackingId = null
 }) => {
     const platformNameUpper = platformName.toUpperCase();
     const isBimiBrand = /bimi/i.test(platformName || '');
@@ -270,6 +272,11 @@ const buildPartnerEmailHtml = ({
         : platformName;
     const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : '';
     const bodyHtml = renderEmailBodyContent(bodyText);
+
+    const backendUrl = trimTrailingSlashes(process.env.BACKEND_PUBLIC_URL || process.env.BACKEND_URL || '');
+    const trackingPixelHtml = trackingId && backendUrl
+        ? `<img src="${backendUrl}/api/track/open/${trackingId}" width="1" height="1" style="display:none !important;" alt="" />`
+        : '';
 
     return `
         <!DOCTYPE html>
@@ -340,6 +347,7 @@ const buildPartnerEmailHtml = ({
                         <div class="body-text">${bodyHtml}</div>
                         ${resourceCenterHtml}
                         ${signatureHtml}
+                        ${trackingPixelHtml}
                     </td>
                 </tr>
                 <tr>
@@ -389,6 +397,7 @@ const processSchedule = async (schedule) => {
                 let agentId = null;
                 let recipientEmail = '';
                 let fullName = 'Partner';
+                const trackingId = crypto.randomUUID();
 
                 if (isCustomRecipient) {
                     recipientEmail = recipient.email;
@@ -475,7 +484,8 @@ const processSchedule = async (schedule) => {
                     bodyText,
                     resourceCenterHtml,
                     signatureHtml,
-                    frontendUrl
+                    frontendUrl,
+                    trackingId
                 });
 
                 // 5. Send custom email with attachments & 3min TIMEOUT
@@ -499,6 +509,7 @@ const processSchedule = async (schedule) => {
                             email: recipientEmail,
                             status: 'pass',
                             messageId: emailResult.messageId,
+                            trackingId,
                             timestamp: new Date().toISOString()
                         });
                         console.log(`[SchedulerWorker] SUCCESS: ${recipientEmail} | MessageId: ${emailResult.messageId}`);
@@ -511,7 +522,8 @@ const processSchedule = async (schedule) => {
                                 agentId,
                                 scheduleId: schedule._id,
                                 sentAt: now,
-                                nextEligibleAt
+                                nextEligibleAt,
+                                trackingId
                             });
                         }
                     } else {

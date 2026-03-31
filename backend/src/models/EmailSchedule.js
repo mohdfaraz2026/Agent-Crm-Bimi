@@ -69,16 +69,26 @@ const emailScheduleSchema = new mongoose.Schema({
         enum: ['pending', 'processing', 'sent', 'failed', 'paused'],
         default: 'pending'
     },
-    results: [{
+        results: [{
         agentId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Agent'
         },
+        email: String, // Store email for custom recipients tracking
         status: {
             type: String,
             enum: ['pass', 'fail', 'skip'],
             default: 'pass'
         },
+        trackingId: {
+            type: String,
+            index: true
+        },
+        isOpened: {
+            type: Boolean,
+            default: false
+        },
+        openedAt: Date,
         error: String
     }],
     errorLog: String,
