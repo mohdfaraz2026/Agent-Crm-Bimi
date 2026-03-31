@@ -52,6 +52,7 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
                 value={value || ''}
                 onChange={(e) => onChange(name, e.target.value)}
                 className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                placeholder={`Enter ${label}...`}
             />
         )
     ) : (
@@ -794,15 +795,15 @@ const AgentDetailView = () => {
                                     <DataField label="Full Address" value={editData.address} name="address" isEditing={isEditing} onChange={handleEditChange} type="textarea" />
                                 </div>
                                 <DataField label="Postal Code" value={editData.pincode} name="pincode" isEditing={isEditing} onChange={handleEditChange} mono />
-                                <DataField
-                                    label="Country"
-                                    value={editData.country}
-                                    name="country"
-                                    isEditing={isEditing}
-                                    onChange={handleEditChange}
-                                    type="select"
-                                    options={['India', 'USA', 'UK', 'Canada', 'Australia']}
-                                />
+                                    <DataField
+                                        label="Country"
+                                        value={editData.country}
+                                        name="country"
+                                        isEditing={isEditing}
+                                        onChange={handleEditChange}
+                                        type="select"
+                                        options={countries.map(c => c.name)}
+                                    />
                                 <DataField label="Latitude" value={editData.latitude} name="latitude" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Longitude" value={editData.longitude} name="longitude" isEditing={isEditing} onChange={handleEditChange} />
                             </div>

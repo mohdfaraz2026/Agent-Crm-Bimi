@@ -16,6 +16,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import studentService from '../../services/studentService';
 import agentService from '../../services/agentService';
+import apiClient from '../../services/apiClient';
 import { REQUIRED_STUDENT_DOCUMENTS, ROLES } from '../../utils/constants';
 import StudentDocumentUpload from '../../components/students/StudentDocumentUpload';
 import ProgramDetailsModal from '../../components/students/ProgramDetailsModal';
@@ -25,7 +26,7 @@ import { useToast } from '../../components/ui/toast';
 import { validateStudentEdit } from '../../utils/validation/student/studentValidation';
 
 
-const EditableField = ({ label, value, isEditing, onChange, type = "text", options = [], icon: Icon, forceReadOnly = false, validationType = "none" }) => {
+const EditableField = ({ label, value, isEditing, onChange, type = "text", options = [], icon: Icon, forceReadOnly = false, validationType = "none", max }) => {
   const getInputValue = () => {
     if (type === 'date' && value) {
       if (typeof value === 'string') {
@@ -56,6 +57,10 @@ const EditableField = ({ label, value, isEditing, onChange, type = "text", optio
       newVal = newVal.replace(/[^a-zA-Z\s]/g, "");
     } else if (validationType === "number") {
       newVal = newVal.replace(/[^0-9]/g, "");
+    } else if (validationType === "decimal") {
+      newVal = newVal.replace(/[^0-9.]/g, "");
+      const parts = newVal.split('.');
+      if (parts.length > 2) newVal = parts[0] + '.' + parts.slice(1).join('');
     }
     
     onChange(newVal);
@@ -85,6 +90,8 @@ const EditableField = ({ label, value, isEditing, onChange, type = "text", optio
             className="w-full bg-white border border-blue-300 rounded-xl px-4 py-3 text-gray-900 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all h-[46px]"
             value={getInputValue()}
             onChange={handleInputChange}
+            max={max}
+            placeholder={`Enter ${label}...`}
           />
         )
       ) : (
@@ -92,6 +99,53 @@ const EditableField = ({ label, value, isEditing, onChange, type = "text", optio
           {type === 'date' && value ? new Date(value).toLocaleDateString() : (value || "-")}
         </div>
       )}
+    </div>
+  );
+};
+
+const PhoneField = ({ label, countryCodeName, phoneName, data, isEditing, onChange, countries = [], icon: Icon }) => {
+  const countryCodeValue = data?.[countryCodeName] || '91';
+  const phoneValue = data?.[phoneName] || '';
+
+  if (!isEditing) {
+    return (
+      <EditableField
+        label={label}
+        value={phoneValue ? `+${countryCodeValue} ${phoneValue}` : ''}
+        isEditing={false}
+        onChange={() => { }}
+        icon={Icon}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2 whitespace-nowrap">
+        {Icon ? <Icon className="inline w-3 h-3 mr-1" /> : null}
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <select
+          value={countryCodeValue}
+          onChange={(e) => onChange(countryCodeName, e.target.value)}
+          className="w-24 bg-white border border-blue-300 rounded-xl px-2 py-3 text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 h-[46px]"
+        >
+          {countries.map((country, i) => (
+            <option key={`${country.code}-${i}`} value={country.phone[0]}>
+              {country.code} (+{country.phone[0]})
+            </option>
+          ))}
+          {countries.length === 0 && <option value="91">IN (+91)</option>}
+        </select>
+        <input
+          type="tel"
+          value={phoneValue}
+          onChange={(e) => onChange(phoneName, e.target.value.replace(/\D/g, '').slice(0, 15))}
+          className="flex-1 bg-white border border-blue-300 rounded-xl px-4 py-3 text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 h-[46px]"
+          placeholder="Number"
+        />
+      </div>
     </div>
   );
 };
@@ -122,6 +176,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
+  const [countries, setCountries] = useState([]);
   const isManualScroll = useRef(false);
   const scrollTimeout = useRef(null);
 
@@ -180,11 +235,24 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
 
   const handleEditSave = async () => {
     // — Centralized validation (studentValidation.js) —
-    const errors = validateStudentEdit(editData);
-    if (Object.keys(errors).length > 0) {
-      // Show the first validation error as a toast
-      toast.error(Object.values(errors)[0]);
+    // — Strict Logical Validation (Even for Admins) —
+    const today = new Date().toISOString().split('T')[0];
+    if (editData.dob && editData.dob > today) {
+      toast.error("Date of Birth cannot be in the future!");
       return;
+    }
+    if (editData.examDate && editData.examDate > today) {
+      toast.error("Exam Date cannot be in the future!");
+      return;
+    }
+
+    // — Required Fields Validation (Bypassed for Admins) —
+    if (!isAdmin) {
+      const errors = validateStudentEdit(editData);
+      if (Object.keys(errors).length > 0) {
+        toast.error(Object.values(errors)[0]);
+        return;
+      }
     }
 
     setSavingEdit(true);
@@ -317,6 +385,21 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     if (dashboardScrollRoot) {
       dashboardScrollRoot.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
+  }, []);
+
+  // Fetch countries for dropdowns
+  useEffect(() => {
+    const fetchCountries = async () => {
+      try {
+        const response = await apiClient.get('/countries');
+        if (response.data?.success) {
+          setCountries(response.data.data || []);
+        }
+      } catch (err) {
+        console.error('Failed to fetch countries:', err);
+      }
+    };
+    fetchCountries();
   }, []);
 
   // Fetch student data on component mount
@@ -893,14 +976,15 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       type="email"
                       icon={Mail}
                     />
-                    <EditableField
+                    <PhoneField
                       label="Contact Number"
-                      value={isEditing ? editData.mobile : (studentData.mobile ? `+${studentData.c_code} ${studentData.mobile}` : '')}
-                      onChange={(val) => setEditData({ ...editData, mobile: val })}
+                      countryCodeName="c_code"
+                      phoneName="mobile"
+                      data={isEditing ? editData : studentData}
                       isEditing={isEditing}
-                      forceReadOnly={isStudent}
+                      onChange={(key, val) => setEditData({ ...editData, [key]: val })}
+                      countries={countries}
                       icon={Phone}
-                      validationType="number"
                     />
                     <EditableField
                       label="Father Name"
@@ -930,8 +1014,9 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       onChange={(val) => setEditData({ ...editData, nationality: val })}
                       isEditing={isEditing}
                       forceReadOnly={isStudent}
+                      type="select"
+                      options={countries.map(c => c.name)}
                       icon={Globe}
-                      validationType="alpha"
                     />
                     <EditableField
                       label="First Language"
@@ -946,6 +1031,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       onChange={(val) => setEditData({ ...editData, dob: val })}
                       isEditing={isEditing}
                       type="date"
+                      max={new Date().toISOString().split("T")[0]}
                     />
                   </div>
 
@@ -1011,6 +1097,15 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         isEditing={isEditing}
                         validationType="number"
                       />
+                      <EditableField
+                        label="Country"
+                        value={isEditing ? editData.country : studentData.country}
+                        onChange={(val) => setEditData({ ...editData, country: val })}
+                        isEditing={isEditing}
+                        type="select"
+                        options={countries.map(c => c.name)}
+                        icon={Globe}
+                      />
                     </div>
                   </div>
 
@@ -1057,6 +1152,8 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         value={isEditing ? editData.educationCountry : studentData.educationCountry}
                         onChange={(val) => setEditData({ ...editData, educationCountry: val })}
                         isEditing={isEditing}
+                        type="select"
+                        options={countries.map(c => c.name)}
                       />
                       <EditableField
                         label="Highest Education"
@@ -1077,6 +1174,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         value={isEditing ? editData.gradeAverage : studentData.gradeAverage}
                         onChange={(val) => setEditData({ ...editData, gradeAverage: val })}
                         isEditing={isEditing}
+                        validationType="decimal"
                       />
                     </div>
                   ) : (
@@ -1120,6 +1218,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                                 onChange={(val) => setEditData({ ...editData, examDate: val })}
                                 isEditing={true}
                                 type="date"
+                                max={new Date().toISOString().split("T")[0]}
                               />
                             </div>
                           </>
