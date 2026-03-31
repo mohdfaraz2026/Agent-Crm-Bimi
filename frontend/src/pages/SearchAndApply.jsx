@@ -1097,6 +1097,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
     });
 
     const isStudentLayout = isStudentRole;
+    const isSingleUniversity = import.meta.env.VITE_MULTIPLE_UNIVERSITY === 'false';
 
     if (isStudentLayout) {
         return (
@@ -1221,114 +1222,116 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
 
     return (
         <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-            <DialogContent className="w-[calc(100vw-1rem)] sm:w-[95vw] md:w-full max-w-[1000px] h-[95vh] md:h-[560px] md:max-h-[90vh] rounded-2xl p-0 border-0 shadow-2xl flex flex-col overflow-hidden">
+            <DialogContent className={`w-[calc(100vw-1rem)] ${isSingleUniversity ? 'sm:w-[450px] md:w-[500px] max-w-[500px] h-[85vh] md:h-[650px]' : 'sm:w-[95vw] md:w-full max-w-[1000px] h-[95vh] md:h-[560px]'} md:max-h-[90vh] rounded-2xl p-0 border-0 shadow-2xl flex flex-col overflow-hidden`}>
                 <DialogTitle className="sr-only">Apply for Program</DialogTitle>
                 <DialogDescription className="sr-only">Select a student to apply for the chosen program.</DialogDescription>
                 <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
 
                     {/* ── LEFT — Program Details (blue gradient, ~42%) */}
-                    <div className="relative shrink-0 md:w-[40%] lg:w-[42%] bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex flex-col px-4 sm:px-6 py-5 md:py-8 overflow-y-auto max-h-[40vh] md:max-h-none border-b md:border-b-0 md:border-r border-indigo-900/40">
-                        {/* Decorative blobs */}
-                        <div className="absolute -bottom-12 -right-12 w-48 h-48 rounded-full bg-white/5 pointer-events-none" />
-                        <div className="absolute -top-8 -left-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
-                        <div className="absolute top-1/2 right-0 w-16 h-16 rounded-full bg-indigo-400/20 pointer-events-none" />
+                    {!isSingleUniversity && (
+                        <div className="relative shrink-0 md:w-[40%] lg:w-[42%] bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex flex-col px-4 sm:px-6 py-5 md:py-8 overflow-y-auto max-h-[40vh] md:max-h-none border-b md:border-b-0 md:border-r border-indigo-900/40">
+                            {/* Decorative blobs */}
+                            <div className="absolute -bottom-12 -right-12 w-48 h-48 rounded-full bg-white/5 pointer-events-none" />
+                            <div className="absolute -top-8 -left-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
+                            <div className="absolute top-1/2 right-0 w-16 h-16 rounded-full bg-indigo-400/20 pointer-events-none" />
 
-                        {/* Close button (Mobile only; top right of screen) */}
-                        <button onClick={handleClose}
-                            className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-all z-10 md:hidden">
-                            <X className="w-3.5 h-3.5" />
-                        </button>
+                            {/* Close button (Mobile only; top right of screen) */}
+                            <button onClick={handleClose}
+                                className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-all z-10 md:hidden">
+                                <X className="w-3.5 h-3.5" />
+                            </button>
 
-                        {/* Tag */}
-                        <p className="text-[11px] font-black uppercase tracking-widest text-blue-200 mb-2 mt-1 md:mt-0">Apply for Program</p>
+                            {/* Tag */}
+                            <p className="text-[11px] font-black uppercase tracking-widest text-blue-200 mb-2 mt-1 md:mt-0">Apply for Program</p>
 
-                        {/* Course name — forced white via inline style */}
-                        <h2 className="text-[17px] md:text-[19px] font-black leading-snug pr-8 md:pr-0 mb-4 line-clamp-3" style={{ color: '#ffffff' }}>{course}</h2>
+                            {/* Course name — forced white via inline style */}
+                            <h2 className="text-[17px] md:text-[19px] font-black leading-snug pr-8 md:pr-0 mb-4 line-clamp-3" style={{ color: '#ffffff' }}>{course}</h2>
 
-                        {/* Detail cards — all full-width rows, no grid overflow */}
-                        <div className="flex flex-col gap-2 overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
-                            {/* University */}
-                            {uni && (
-                                <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                                    <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
-                                        <Building2 className="w-3.5 h-3.5 text-white" />
+                            {/* Detail cards — all full-width rows, no grid overflow */}
+                            <div className="flex flex-col gap-2 overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
+                                {/* University */}
+                                {uni && (
+                                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+                                        <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                                            <Building2 className="w-3.5 h-3.5 text-white" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">University</p>
+                                            <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{uni}</p>
+                                        </div>
                                     </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">University</p>
-                                        <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{uni}</p>
-                                    </div>
-                                </div>
-                            )}
-                            {/* Level */}
-                            {level && (
-                                <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                                    <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
-                                        <GraduationCap className="w-3.5 h-3.5 text-white" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Degree</p>
-                                        <p className="text-[13px] md:text-sm font-bold truncate" style={{ color: '#fff' }}>{level}</p>
-                                    </div>
-                                </div>
-                            )}
-                            {/* Category */}
-                            {category && (
-                                <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                                    <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
-                                        <Layers className="w-3.5 h-3.5 text-white" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Category</p>
-                                        <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{category}</p>
-                                    </div>
-                                </div>
-                            )}
-                            {/* Specialization */}
-                            {specialization && (
-                                <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
-                                    <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
-                                        <Tag className="w-3.5 h-3.5 text-white" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Specialization</p>
-                                        <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{specialization}</p>
-                                    </div>
-                                </div>
-                            )}
-                            {/* Duration + Intake in a row */}
-                            <div className="grid grid-cols-2 gap-2">
-                                {duration && (
-                                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-3 py-2.5 border border-white/10">
-                                        <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0 hidden sm:flex">
-                                            <Clock className="w-3 h-3 text-white" />
+                                )}
+                                {/* Level */}
+                                {level && (
+                                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+                                        <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                                            <GraduationCap className="w-3.5 h-3.5 text-white" />
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Duration</p>
-                                            <p className="text-[12px] md:text-sm font-bold truncate" style={{ color: '#fff' }}>{duration}</p>
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Degree</p>
+                                            <p className="text-[13px] md:text-sm font-bold truncate" style={{ color: '#fff' }}>{level}</p>
                                         </div>
                                     </div>
                                 )}
-                                {intake && (
-                                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-3 py-2.5 border border-white/10">
-                                        <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0 hidden sm:flex">
-                                            <Calendar className="w-3 h-3 text-white" />
+                                {/* Category */}
+                                {category && (
+                                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+                                        <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                                            <Layers className="w-3.5 h-3.5 text-white" />
                                         </div>
-                                        <div className="min-w-0 overflow-hidden">
-                                            <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Intake</p>
-                                            <p className="text-[12px] md:text-[13px] font-bold leading-tight line-clamp-1 truncate" style={{ color: '#fff' }}>{intake}</p>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Category</p>
+                                            <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{category}</p>
                                         </div>
                                     </div>
                                 )}
+                                {/* Specialization */}
+                                {specialization && (
+                                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 border border-white/10">
+                                        <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                                            <Tag className="w-3.5 h-3.5 text-white" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Specialization</p>
+                                            <p className="text-[13px] md:text-sm font-bold leading-snug line-clamp-1" style={{ color: '#fff' }}>{specialization}</p>
+                                        </div>
+                                    </div>
+                                )}
+                                {/* Duration + Intake in a row */}
+                                <div className="grid grid-cols-2 gap-2">
+                                    {duration && (
+                                        <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-3 py-2.5 border border-white/10">
+                                            <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0 hidden sm:flex">
+                                                <Clock className="w-3 h-3 text-white" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Duration</p>
+                                                <p className="text-[12px] md:text-sm font-bold truncate" style={{ color: '#fff' }}>{duration}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {intake && (
+                                        <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-xl px-3 py-2.5 border border-white/10">
+                                            <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center shrink-0 hidden sm:flex">
+                                                <Calendar className="w-3 h-3 text-white" />
+                                            </div>
+                                            <div className="min-w-0 overflow-hidden">
+                                                <p className="text-[10px] font-black uppercase tracking-widest text-blue-200 mb-0.5">Intake</p>
+                                                <p className="text-[12px] md:text-[13px] font-bold leading-tight line-clamp-1 truncate" style={{ color: '#fff' }}>{intake}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    )}
 
                     {/* ── RIGHT — Student Selection (~58%) — NO outer scroll */}
                     <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-white relative">
 
                         {/* Close button (Desktop only; top right of modal) */}
                         <button onClick={handleClose}
-                            className="absolute top-4 right-4 w-7 h-7 hidden md:flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 transition-all z-10">
+                            className={`absolute top-4 right-4 w-7 h-7 ${isSingleUniversity ? 'flex' : 'hidden md:flex'} items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 transition-all z-10`}>
                             <X className="w-3.5 h-3.5" />
                         </button>
 
@@ -1338,7 +1341,11 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                     <User className="w-8 h-8 opacity-80" />
                                 </div>
                                 <h3 className="text-lg font-black text-gray-800 text-center mb-1">Applying for Student</h3>
-                                <p className="text-sm text-gray-500 text-center px-4 leading-relaxed">Please review the program details across before submitting the application.</p>
+                                <p className="text-sm text-gray-500 text-center px-4 leading-relaxed">
+                                    {isSingleUniversity 
+                                        ? "Please review the details before submitting the application." 
+                                        : "Please review the program details across before submitting the application."}
+                                </p>
                             </div>
                         ) : (
                             <>
