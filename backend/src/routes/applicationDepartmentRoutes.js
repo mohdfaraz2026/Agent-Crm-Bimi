@@ -7,7 +7,7 @@ const { roleMiddleware, roles } = require('../middlewares/roleMiddleware');
 router.use(authMiddleware);
 
 // Department Routes
-router.get('/', roleMiddleware([...roles.ALL_ADMINS, 'COUNSELLOR']), departmentController.getAllDepartments);
+router.get('/', roleMiddleware([...roles.ALL_ADMINS, 'COUNSELLOR', 'AGENT', 'AGENT_STAFF']), departmentController.getAllDepartments);
 
 // Management routes require admin roles only
 router.use(roleMiddleware(roles.ALL_ADMINS));
