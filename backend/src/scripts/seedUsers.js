@@ -13,8 +13,8 @@ const seedUsers = async () => {
                 model: User,
                 data: {
                     role: 'SUPER_ADMIN',
-                    email: 'superadmin@gmail.com',
-                    password: '215488084@Temp',
+                    email: 'amanahlawat1918@gmail.com',
+                    password: 'Ahlawat@2026',
                     name: 'Super Admin',
                     status: 'active'
                 },
@@ -24,8 +24,8 @@ const seedUsers = async () => {
                 model: User,
                 data: {
                     role: 'ADMIN',
-                    email: 'ritiksainiritiksaini6@gmail.com',
-                    password: '12345678',
+                    email: 'farazahmad280@gmail.com',
+                    password: 'Faraz@2026',
                     name: 'Admin',
                     status: 'active'
                 },
@@ -34,12 +34,12 @@ const seedUsers = async () => {
             {
                 model: Agent,
                 data: {
-                    email: 'contact.ritiksaini@gmail.com',
-                    password: '215488084@Temp',
-                    firstName: 'Agent',
-                    lastName: 'Partner',
+                    email: 'sachin.britannica@gmail.com',
+                    password: 'Sachin@2026',
+                    firstName: 'Sachin',
+                    lastName: 'Sharma',
                     phone: '9876543210',
-                    companyName: 'Britannica Agent Network',
+                    companyName: 'Britannica',
                     companyType: 'Educational Agency',
                     establishedYear: 2024,
                     status: 'active',
@@ -50,30 +50,12 @@ const seedUsers = async () => {
                 label: 'Agent'
             },
             {
-                model: Counsellor,
-                data: {
-                    email: 'counsellor@gmail.com',
-                    password: '12345678',
-                    firstName: 'Academic',
-                    lastName: 'Counsellor',
-                    phone: '9876543211',
-                    companyName: 'Academic Experts',
-                    companyType: 'Counselling Firm',
-                    establishedYear: 2024,
-                    status: 'active',
-                    approvalStatus: 'approved',
-                    termsAccepted: true,
-                    dataConsent: true
-                },
-                label: 'Counsellor'
-            },
-            {
                 model: Student,
                 data: {
-                    email: 'saini001ritik6@gmail.com',
-                    password: '215488084@Temp',
-                    firstName: 'Test',
-                    lastName: 'Student',
+                    email: '4hm3bf4r42@gmail.com',
+                    password: 'Faraz@2026',
+                    firstName: 'Faraz',
+                    lastName: 'Ahmad',
                     isCompleted: true,
                     status: 'active',
                     isDraft: false,
@@ -85,22 +67,49 @@ const seedUsers = async () => {
             }
         ];
 
+        let seededAdminId = null;
+        let seededAdminUniqueId = null;
+
         for (const user of usersToSeed) {
-            const existing = await user.model.findOne({ email: user.data.email });
+            let existing = await user.model.findOne({ email: user.data.email });
+            
+            // If email didn't match, check if we should update record by role for singleton users
+            if (!existing && user.model === User && (user.data.role === 'SUPER_ADMIN' || user.data.role === 'ADMIN')) {
+                // For super admins/admins, if the record email has changed, find by role
+                existing = await user.model.findOne({ role: user.data.role });
+            }
+
             if (existing) {
-                if (user.data.role === 'SUPER_ADMIN') {
+                if (user.data.role === 'SUPER_ADMIN' || user.data.role === 'ADMIN') {
                     existing.set({
+                        email: user.data.email, // Explicitly update email if it changed
                         role: user.data.role,
                         password: user.data.password,
                         name: user.data.name,
                         status: user.data.status
                     });
                     await existing.save();
-                    console.log(`♻️ Updated ${user.label}: ${user.data.email}`);
+                    if (user.data.role === 'ADMIN') {
+                        seededAdminId = existing._id;
+                        seededAdminUniqueId = existing.uniqueId;
+                    }
+                    console.log(`♻️ Updated ${user.label} (Email/Data): ${user.data.email}`);
                 } else {
+                    if (user.model === User && user.data.role === 'ADMIN') {
+                        seededAdminId = existing._id;
+                        seededAdminUniqueId = existing.uniqueId;
+                    }
                     console.log(`⏩ Skipping ${user.label}: Record with email ${user.data.email} already exists.`);
                 }
             } else {
+                // If this is a student, associate with seeded admin if available
+                if (user.model === Student && seededAdminId) {
+                    user.data.addedBy = seededAdminId;
+                    user.data.addedByRole = 'ADMIN';
+                    user.data.addedByModel = 'User';
+                    user.data.referredBy = seededAdminUniqueId; // Associate readable uniqueId
+                }
+
                 // Generate uniqueId if not provided
                 if (!user.data.uniqueId) {
                     if (user.model === User) {
@@ -122,7 +131,11 @@ const seedUsers = async () => {
                         user.data.uniqueId = await generateStaffCode();
                     }
                 }
-                await user.model.create(user.data);
+                const created = await user.model.create(user.data);
+                if (user.model === User && user.data.role === 'ADMIN') {
+                    seededAdminId = created._id;
+                    seededAdminUniqueId = created.uniqueId;
+                }
                 console.log(`✅ Successfully seeded ${user.label}: ${user.data.email} (${user.data.uniqueId})`);
             }
         }
