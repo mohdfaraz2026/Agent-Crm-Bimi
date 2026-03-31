@@ -34,17 +34,14 @@ const agentSchema = new mongoose.Schema({
   // Personal Information
   firstName: {
     type: String,
-    required: true,
     trim: true
   },
   lastName: {
     type: String,
-    required: true,
     trim: true
   },
   phone: {
-    type: String,
-    required: true
+    type: String
   },
   countryCode: {
     type: String,
@@ -66,8 +63,7 @@ const agentSchema = new mongoose.Schema({
 
   // Company Information
   companyName: {
-    type: String,
-    required: true
+    type: String
   },
   companyType: {
     type: String

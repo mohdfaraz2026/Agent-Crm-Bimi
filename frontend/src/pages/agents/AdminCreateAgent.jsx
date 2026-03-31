@@ -416,13 +416,13 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">First Name *</label>
+                                        <label className="text-sm font-semibold text-gray-700">First Name</label>
                                         <input type="text" value={formData.firstName} onChange={(e) => handleInputChange('firstName', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="John" />
                                         {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Last Name *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Last Name</label>
                                         <input type="text" value={formData.lastName} onChange={(e) => handleInputChange('lastName', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Doe" />
                                         {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
@@ -457,7 +457,7 @@ const AdminCreateAgent = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 md:col-span-6">
-                                        <label className="text-sm font-semibold text-gray-700">Phone Number 1 *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Phone Number 1</label>
                                         <div className="flex gap-2">
                                             <select
                                                 value={formData.countryCode}
@@ -532,13 +532,13 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Designation *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Designation</label>
                                         <input type="text" value={formData.designation} onChange={(e) => handleInputChange('designation', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.designation ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="CEO / Manager" />
                                         {errors.designation && <p className="text-red-500 text-xs mt-1">{errors.designation}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Years of Experience *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Years of Experience</label>
                                         <select value={formData.experience} onChange={(e) => handleInputChange('experience', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.experience ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none cursor-pointer`}>
                                             <option value="">Select experience</option>
@@ -563,7 +563,7 @@ const AdminCreateAgent = () => {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">Legal Company Name *</label>
+                                    <label className="text-sm font-semibold text-gray-700">Legal Company Name</label>
                                     <input type="text" value={formData.companyName} onChange={(e) => handleInputChange('companyName', e.target.value)}
                                         className={`w-full px-4 py-3 bg-white border ${errors.companyName ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Enter company name" />
                                     {errors.companyName && <p className="text-red-500 text-xs mt-1">{errors.companyName}</p>}
@@ -571,7 +571,7 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Company Type *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Company Type</label>
                                         <select value={formData.companyType} onChange={(e) => handleInputChange('companyType', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.companyType ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}>
                                             <option value="">Select type</option>
@@ -585,7 +585,7 @@ const AdminCreateAgent = () => {
                                         {errors.companyType && <p className="text-red-500 text-xs mt-1">{errors.companyType}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Registration Number *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Registration Number</label>
                                         <input type="text" value={formData.registrationNumber} onChange={(e) => handleInputChange('registrationNumber', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.registrationNumber ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all`} placeholder="Regn. Id" />
                                         {errors.registrationNumber && <p className="text-red-500 text-xs mt-1">{errors.registrationNumber}</p>}
@@ -594,7 +594,7 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Year Established *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Year Established</label>
                                         <input type="number" value={formData.establishedYear} onChange={(e) => handleInputChange('establishedYear', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.establishedYear || (formData.establishedYear && (parseInt(formData.establishedYear) > new Date().getFullYear() || parseInt(formData.establishedYear) < 1900)) ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 text-gray-900 outline-none transition-all`} placeholder="e.g. 2018" />
                                         {errors.establishedYear && <p className="text-red-500 text-xs mt-1">{errors.establishedYear}</p>}
@@ -608,7 +608,7 @@ const AdminCreateAgent = () => {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">Office Address *</label>
+                                    <label className="text-sm font-semibold text-gray-700">Office Address</label>
                                     <textarea rows={2} value={formData.address} onChange={(e) => handleInputChange('address', e.target.value)}
                                         className={`w-full px-4 py-3 bg-white border ${errors.address ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none transition-all resize-none`} placeholder="Full business address" />
                                     {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
@@ -616,13 +616,13 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">City *</label>
+                                        <label className="text-sm font-semibold text-gray-700">City</label>
                                         <input type="text" value={formData.city} onChange={(e) => handleInputChange('city', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.city ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`} placeholder="City" />
                                         {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">State *</label>
+                                        <label className="text-sm font-semibold text-gray-700">State</label>
                                         <select value={formData.state} onChange={(e) => handleInputChange('state', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.state ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}>
                                             <option value="">Select State</option>
@@ -631,7 +631,7 @@ const AdminCreateAgent = () => {
                                         {errors.state && <p className="text-red-500 text-xs mt-1">{errors.state}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">PIN Code *</label>
+                                        <label className="text-sm font-semibold text-gray-700">PIN Code</label>
                                         <input type="text" value={formData.pincode} onChange={(e) => handleInputChange('pincode', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.pincode ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`} placeholder="6-digit PIN" />
                                         {errors.pincode && <p className="text-red-500 text-xs mt-1">{errors.pincode}</p>}
@@ -672,7 +672,7 @@ const AdminCreateAgent = () => {
                                 </div>
 
                                 <div className="space-y-3">
-                                    <label className="text-sm font-semibold text-gray-700">Areas of Specialization *</label>
+                                    <label className="text-sm font-semibold text-gray-700">Areas of Specialization</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                         {specializationOptions.map(opt => (
                                             <label key={opt} className={`flex items-center p-2.5 rounded-lg border transition-all cursor-pointer ${formData.specialization.includes(opt) ? 'bg-indigo-50 border-indigo-400' : 'bg-gray-50 border-gray-200 hover:border-gray-300'} ${errors.specialization ? 'border-red-200' : ''}`}>
@@ -688,7 +688,7 @@ const AdminCreateAgent = () => {
                                 </div>
 
                                 <div className="space-y-3">
-                                    <label className="text-sm font-semibold text-gray-700">Services Offered *</label>
+                                    <label className="text-sm font-semibold text-gray-700">Services Offered</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                         {servicesOptions.map(opt => (
                                             <label key={opt} className={`flex items-center p-2.5 rounded-lg border transition-all cursor-pointer ${formData.servicesOffered.includes(opt) ? 'bg-indigo-50 border-indigo-400' : 'bg-gray-50 border-gray-200 hover:border-gray-300'} ${errors.servicesOffered ? 'border-red-200' : ''}`}>
@@ -705,7 +705,7 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Student Base *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Student Base</label>
                                         <select value={formData.currentStudents} onChange={(e) => handleInputChange('currentStudents', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.currentStudents ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 text-sm`}>
                                             <option value="">Select range</option>
@@ -718,7 +718,7 @@ const AdminCreateAgent = () => {
                                         {errors.currentStudents && <p className="text-red-500 text-xs mt-1">{errors.currentStudents}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Team Size *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Team Size</label>
                                         <select value={formData.teamSize} onChange={(e) => handleInputChange('teamSize', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.teamSize ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 text-sm`}>
                                             <option value="">Select size</option>
@@ -757,7 +757,7 @@ const AdminCreateAgent = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Partnership Type *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Partnership Type</label>
                                         <select value={formData.partnershipType} onChange={(e) => handleInputChange('partnershipType', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.partnershipType ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900`}>
                                             <option value="">Select type</option>
@@ -769,7 +769,7 @@ const AdminCreateAgent = () => {
                                         {errors.partnershipType && <p className="text-red-500 text-xs mt-1">{errors.partnershipType}</p>}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Students Target/Year *</label>
+                                        <label className="text-sm font-semibold text-gray-700">Students Target/Year</label>
                                         <select value={formData.expectedStudents} onChange={(e) => handleInputChange('expectedStudents', e.target.value)}
                                             className={`w-full px-4 py-3 bg-white border ${errors.expectedStudents ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900`}>
                                             <option value="">Select range</option>
@@ -802,7 +802,7 @@ const AdminCreateAgent = () => {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-sm font-semibold text-gray-700">Why partner with us? *</label>
+                                    <label className="text-sm font-semibold text-gray-700">Why partner with us?</label>
                                     <textarea rows={3} value={formData.whyPartner} onChange={(e) => handleInputChange('whyPartner', e.target.value)}
                                         className={`w-full px-4 py-3 bg-white border ${errors.whyPartner ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none resize-none`} placeholder="Briefly describe the motivation" />
                                     {errors.whyPartner && <p className="text-red-500 text-xs mt-1">{errors.whyPartner}</p>}

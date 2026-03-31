@@ -17,64 +17,75 @@ export const validateAgentStep = (step, formData, options = {}) => {
     const newErrors = {};
 
     if (step === 1) {
-        if (!formData.firstName) newErrors.firstName = "First Name is required";
-        if (!formData.lastName) newErrors.lastName = "Last Name is required";
-
         const emailError = validateEmail(formData.email);
         if (emailError) newErrors.email = emailError;
 
-        const phoneError = validateMobile(formData.phone);
-        if (phoneError) newErrors.phone = phoneError;
-
         if (!formData.source) newErrors.source = "Agent Source is required";
-        if (!isAdmin && !formData.qualification) newErrors.qualification = "Qualification is required";
-        if (!formData.designation) newErrors.designation = "Designation is required";
-        if (!formData.experience) newErrors.experience = "Experience is required";
 
-        if (!isAdmin && !isEmailVerified) newErrors.emailVerified = "Please verify your email";
+        if (!isAdmin) {
+            if (!formData.firstName) newErrors.firstName = "First Name is required";
+            if (!formData.lastName) newErrors.lastName = "Last Name is required";
+
+            const phoneError = validateMobile(formData.phone);
+            if (phoneError) newErrors.phone = phoneError;
+
+            if (!formData.qualification) newErrors.qualification = "Qualification is required";
+            if (!formData.designation) newErrors.designation = "Designation is required";
+            if (!formData.experience) newErrors.experience = "Experience is required";
+
+            if (!isEmailVerified) newErrors.emailVerified = "Please verify your email";
+        }
     }
 
     if (step === 2) {
-        if (!formData.companyName) newErrors.companyName = "Company Name is required";
-        if (!formData.companyType) newErrors.companyType = "Company Type is required";
-        if (!formData.registrationNumber) newErrors.registrationNumber = "Registration Number is required";
-        if (!isAdmin && !formData.website) newErrors.website = "Website is required";
+        if (!isAdmin) {
+            if (!formData.companyName) newErrors.companyName = "Company Name is required";
+            if (!formData.companyType) newErrors.companyType = "Company Type is required";
+            if (!formData.registrationNumber) newErrors.registrationNumber = "Registration Number is required";
+            if (!formData.website) newErrors.website = "Website is required";
 
-        const currentYear = new Date().getFullYear();
-        const yearStr = formData.establishedYear?.toString() || '';
-        const year = parseInt(yearStr);
-        if (!yearStr) {
-            newErrors.establishedYear = "Year Established is required";
-        } else if (!/^\d{4}$/.test(yearStr) || year > currentYear || year < 1900) {
-            newErrors.establishedYear = "Enter a valid 4-digit year between 1900 and " + currentYear;
-        }
+            const currentYear = new Date().getFullYear();
+            const yearStr = formData.establishedYear?.toString() || '';
+            const year = parseInt(yearStr);
+            if (!yearStr) {
+                newErrors.establishedYear = "Year Established is required";
+            } else if (!/^\d{4}$/.test(yearStr) || year > currentYear || year < 1900) {
+                newErrors.establishedYear = "Enter a valid 4-digit year between 1900 and " + currentYear;
+            }
 
-        if (!formData.address) newErrors.address = "Address is required";
-        if (!formData.city) newErrors.city = "City is required";
-        if (!formData.state) newErrors.state = "State is required";
+            if (!formData.address) newErrors.address = "Address is required";
+            if (!formData.city) newErrors.city = "City is required";
+            if (!formData.state) newErrors.state = "State is required";
 
-        if (!formData.pincode) {
-            newErrors.pincode = "PIN Code is required";
-        } else if (!/^\d{6}$/.test(formData.pincode)) {
+            if (!formData.pincode) {
+                newErrors.pincode = "PIN Code is required";
+            } else if (!/^\d{6}$/.test(formData.pincode)) {
+                newErrors.pincode = "PIN Code must be exactly 6 digits";
+            }
+        } else if (formData.pincode && !/^\d{6}$/.test(formData.pincode)) {
             newErrors.pincode = "PIN Code must be exactly 6 digits";
         }
     }
 
     if (step === 3) {
-        if (!formData.specialization || formData.specialization.length === 0) {
-            newErrors.specialization = "Select at least one specialization";
+        if (!isAdmin) {
+            if (!formData.specialization || formData.specialization.length === 0) {
+                newErrors.specialization = "Select at least one specialization";
+            }
+            if (!formData.servicesOffered || formData.servicesOffered.length === 0) {
+                newErrors.servicesOffered = "Select at least one service";
+            }
+            if (!formData.currentStudents) newErrors.currentStudents = "Student Base is required";
+            if (!formData.teamSize) newErrors.teamSize = "Team Size is required";
         }
-        if (!formData.servicesOffered || formData.servicesOffered.length === 0) {
-            newErrors.servicesOffered = "Select at least one service";
-        }
-        if (!formData.currentStudents) newErrors.currentStudents = "Student Base is required";
-        if (!formData.teamSize) newErrors.teamSize = "Team Size is required";
     }
 
     if (step === 4) {
-        if (!formData.partnershipType) newErrors.partnershipType = "Partnership Type is required";
-        if (!formData.expectedStudents) newErrors.expectedStudents = "Students Target is required";
-        if (!formData.whyPartner) newErrors.whyPartner = "This field is required";
+        if (!isAdmin) {
+            if (!formData.partnershipType) newErrors.partnershipType = "Partnership Type is required";
+            if (!formData.expectedStudents) newErrors.expectedStudents = "Students Target is required";
+            if (!formData.whyPartner) newErrors.whyPartner = "This field is required";
+        }
     }
 
     if (step === 5) {
