@@ -1,5 +1,6 @@
 const { BrochureCountry, BrochureType, BrochureCategory, UniversityProgram, Brochure, AgentUniversityAssignment, EduProgram, CustomUniversity } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
+const AuditService = require('../services/auditService');
 const logger = require('../utils/logger');
 const ExternalApiService = require('../services/externalApiService');
 const fs = require('fs');
@@ -105,6 +106,17 @@ class BrochureController {
         try {
             const { name } = req.body;
             const type = await BrochureType.create({ name });
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'BrochureType',
+                type._id,
+                type.toJSON(),
+                req,
+                `Brochure type '${name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Brochure type created successfully', type);
         } catch (error) {
             logger.error('Create brochure type error', { error: error.message });
@@ -135,7 +147,20 @@ class BrochureController {
                 );
             }
 
+            const oldType = existingType.toJSON();
             const type = await BrochureType.findByIdAndUpdate(id, req.body, { new: true });
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'BrochureType',
+                type._id,
+                oldType,
+                type.toJSON(),
+                req,
+                `Brochure type '${type.name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Brochure type updated successfully', type);
         } catch (error) {
             logger.error('Update brochure type error', { error: error.message });
@@ -193,6 +218,16 @@ class BrochureController {
                 BrochureType.findByIdAndDelete(id),
             ]);
 
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'BrochureType',
+                brochureType._id,
+                brochureType.toJSON(),
+                req,
+                `Brochure type '${brochureType.name}' and its associated ${brochures.length} documents deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Brochure type and all associated data deleted successfully', {
                 deletedBrochureCount: brochures.length,
                 deletedUniversityCount: programIds.length,
@@ -221,6 +256,17 @@ class BrochureController {
         try {
             if (req.body.brochure_type_id === "") delete req.body.brochure_type_id;
             const category = await BrochureCategory.create(req.body);
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'BrochureCategory',
+                category._id,
+                category.toJSON(),
+                req,
+                `Brochure category '${category.name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Category created successfully', category);
         } catch (error) {
             logger.error('Create category error', { error: error.message });
@@ -243,7 +289,20 @@ class BrochureController {
                 if (existing) return ResponseHandler.badRequest(res, 'Category with this name already exists');
             }
 
+            const oldCategory = await BrochureCategory.findById(id);
             const category = await BrochureCategory.findByIdAndUpdate(id, req.body, { new: true });
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'BrochureCategory',
+                category._id,
+                oldCategory.toJSON(),
+                category.toJSON(),
+                req,
+                `Brochure category '${category.name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Category updated successfully', category);
         } catch (error) {
             logger.error('Update category error', { error: error.message });
@@ -254,7 +313,21 @@ class BrochureController {
     static async deleteCategory(req, res) {
         try {
             const { id } = req.params;
+            const category = await BrochureCategory.findById(id);
+            if (!category) return ResponseHandler.notFound(res, 'Category not found');
+
             await BrochureCategory.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'BrochureCategory',
+                category._id,
+                category.toJSON(),
+                req,
+                `Brochure category '${category.name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Category deleted successfully');
         } catch (error) {
             logger.error('Delete category error', { error: error.message });
@@ -330,6 +403,17 @@ class BrochureController {
     static async createBrochureCountry(req, res) {
         try {
             const country = await BrochureCountry.create(req.body);
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'BrochureCountry',
+                country._id,
+                country.toJSON(),
+                req,
+                `Brochure country '${country.name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Brochure country created successfully', country);
         } catch (error) {
             if (error.code === 11000) {
@@ -359,6 +443,17 @@ class BrochureController {
             }
 
             const country = await BrochureCountry.findByIdAndUpdate(id, req.body, { new: true });
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'BrochureCountry',
+                country._id,
+                oldCountry.toJSON(),
+                country.toJSON(),
+                req,
+                `Brochure country '${country.name}' updated by ${req.user.name || req.user.email}`
+            );
 
             // Cascade update for Universities linked by name
             if (name && name !== oldName) {
@@ -414,6 +509,17 @@ class BrochureController {
             }
 
             await BrochureCountry.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'BrochureCountry',
+                country._id,
+                country.toJSON(),
+                req,
+                `Brochure country '${country.name}' and its associated data deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Brochure country and all associated data deleted successfully');
         } catch (error) {
             logger.error('Delete brochure country error', { error: error.message });
@@ -578,6 +684,17 @@ class BrochureController {
             }
 
             const up = await UniversityProgram.create(req.body);
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'UniversityProgram',
+                up._id,
+                up.toJSON(),
+                req,
+                `University '${up.name}' (${up.country}) created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'University created successfully', up);
         } catch (error) {
             logger.error('Create up error', { error: error.message });
@@ -609,7 +726,20 @@ class BrochureController {
                 if (duplicate) return ResponseHandler.badRequest(res, `University "${finalName}" already exists in ${finalCountry}.`);
             }
 
+            const oldUP = existingUP.toJSON();
             const up = await UniversityProgram.findByIdAndUpdate(id, req.body, { new: true });
+
+            // Log audit event
+            await AuditService.logUpdate(
+                    req.user,
+                    'UniversityProgram',
+                    up._id,
+                    oldUP,
+                    up.toJSON(),
+                    req,
+                    `University '${up.name}' (${up.country}) updated by ${req.user.name || req.user.email}`
+                );
+
             return ResponseHandler.success(res, 'University program updated successfully', up);
         } catch (error) {
             logger.error('Update up error', { error: error.message });
@@ -651,6 +781,16 @@ class BrochureController {
             await EduProgram.deleteMany({ university_program_id: id });
             await UniversityProgram.findByIdAndDelete(id);
 
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'UniversityProgram',
+                up._id,
+                up.toJSON(),
+                req,
+                `University '${up.name}' (${up.country}) and its associated data deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'University program and all associated data deleted successfully');
         } catch (error) {
             logger.error('Delete up error', { error: error.message });
@@ -678,6 +818,17 @@ class BrochureController {
     static async createProgram(req, res) {
         try {
             const program = await EduProgram.create(req.body);
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'EduProgram',
+                program._id,
+                program.toJSON(),
+                req,
+                `Custom program '${program.name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Program created successfully', program);
         } catch (error) {
             logger.error('Create program error', { error: error.message });
@@ -688,8 +839,21 @@ class BrochureController {
     static async updateProgram(req, res) {
         try {
             const { id } = req.params;
+            const oldProg = await EduProgram.findById(id);
             const program = await EduProgram.findByIdAndUpdate(id, req.body, { new: true });
             if (!program) return ResponseHandler.notFound(res, 'Program not found');
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'EduProgram',
+                program._id,
+                oldProg.toJSON(),
+                program.toJSON(),
+                req,
+                `Custom program '${program.name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Program updated successfully', program);
         } catch (error) {
             logger.error('Update program error', { error: error.message });
@@ -700,7 +864,21 @@ class BrochureController {
     static async deleteProgram(req, res) {
         try {
             const { id } = req.params;
+            const program = await EduProgram.findById(id);
+            if (!program) return ResponseHandler.notFound(res, 'Program not found');
+
             await EduProgram.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'EduProgram',
+                program._id,
+                program.toJSON(),
+                req,
+                `Custom program '${program.name}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Program deleted successfully');
         } catch (error) {
             logger.error('Delete program error', { error: error.message });
@@ -946,6 +1124,18 @@ class BrochureController {
                     createdIds.push(created._id);
                 }
 
+                if (createdIds.length > 0) {
+                    // Log consolidated audit for multi-file upload
+                    await AuditService.logCreate(
+                        req.user,
+                        'Brochure',
+                        null,
+                        { createdIds },
+                        req,
+                        `${createdIds.length} brochures/documents uploaded for University ID ${upId} by ${req.user.name || req.user.email}`
+                    );
+                }
+
                 const createdBrochures = await Brochure.find({ _id: { $in: createdIds } })
                     .populate('brochure_category_id')
                     .sort({ createdAt: -1 });
@@ -976,6 +1166,16 @@ class BrochureController {
 
             const brochure = await Brochure.create(brochureData);
             const populatedBrochure = await Brochure.findById(brochure._id).populate('brochure_category_id');
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'Brochure',
+                populatedBrochure._id,
+                populatedBrochure.toJSON(),
+                req,
+                `Brochure '${populatedBrochure.title}' uploaded for University ID ${upId} by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'Document uploaded successfully', populatedBrochure);
         } catch (error) {
@@ -1032,8 +1232,20 @@ class BrochureController {
                 }
             }
 
+            const oldBrochure = existingBrochure.toJSON();
             const brochure = await Brochure.findByIdAndUpdate(id, updateData, { new: true }).populate('brochure_category_id');
             if (!brochure) return ResponseHandler.notFound(res, 'Document not found');
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'Brochure',
+                brochure._id,
+                oldBrochure,
+                brochure.toJSON(),
+                req,
+                `Brochure '${brochure.title}' updated by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'Document updated successfully', brochure);
         } catch (error) {
@@ -1064,6 +1276,17 @@ class BrochureController {
             }
 
             await Brochure.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'Brochure',
+                brochure._id,
+                brochure.toJSON(),
+                req,
+                `Brochure '${brochure.title}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Document deleted successfully');
         } catch (error) {
             logger.error('Delete brochure error', { error: error.message });

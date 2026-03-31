@@ -3,6 +3,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const { sendCustomEmail } = require('../../utils/emailService');
 const { buildResourceCardHtml, buildPartnerEmailHtml } = require('../../services/schedulerWorker');
+const AuditService = require('../../services/auditService');
 
 const trimTrailingSlashes = (value = '') => String(value || '').trim().replace(/\/+$/, '');
 
@@ -249,6 +250,16 @@ exports.scheduleEmails = async (req, res) => {
             message: `${schedules.length} schedules created`,
             schedules: populatedSchedules
         });
+
+        // Log audit event
+        await AuditService.logCreate(
+            req.user,
+            'EmailSchedule',
+            schedules.map(s => s._id),
+            { count: schedules.length, subject: emailSubject },
+            req,
+            `${schedules.length} email schedules created by ${req.user.name || req.user.email} (Subject: ${emailSubject})`
+        );
     } catch (error) {
         console.error('Schedule emails error:', error);
         res.status(500).json({ success: false, message: error.message });
@@ -302,6 +313,16 @@ exports.scheduleSingleEmail = async (req, res) => {
             message: 'Single email scheduled',
             schedule
         });
+
+        // Log audit event
+        await AuditService.logCreate(
+            req.user,
+            'EmailSchedule',
+            schedule._id,
+            schedule.toJSON(),
+            req,
+            `Single email schedule created for Agent (Subject: ${emailSubject}) by ${req.user.name || req.user.email}`
+        );
     } catch (error) {
         console.error('Schedule single email error:', error);
         res.status(500).json({ success: false, message: error.message });
@@ -356,11 +377,23 @@ exports.sendManualSignupEmail = async (req, res) => {
             });
         }
 
-        return res.status(200).json({
+        const response = {
             success: true,
             message: 'Signup invite email sent successfully',
             messageId: sendResult.messageId
-        });
+        };
+
+        // Log audit event
+        await AuditService.logCreate(
+            req.user,
+            'EmailHistory',
+            null,
+            { recipient: recipient, subject },
+            req,
+            `Manual signup invite email sent to ${recipient} by ${req.user.name || req.user.email}`
+        );
+
+        return res.status(200).json(response);
     } catch (error) {
         console.error('Send manual signup email error:', error);
         return res.status(500).json({ success: false, message: error.message });
@@ -495,6 +528,17 @@ exports.deleteSchedule = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Schedule not found' });
         }
         await EmailSchedule.findByIdAndDelete(id);
+
+        // Log audit event
+        await AuditService.logDelete(
+            req.user,
+            'EmailSchedule',
+            schedule._id,
+            schedule.toJSON(),
+            req,
+            `Email schedule (ID: ${id}) deleted by ${req.user.name || req.user.email}`
+        );
+
         res.status(200).json({ success: true, message: 'Schedule deleted successfully' });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Error deleting schedule', error: error.message });
@@ -767,6 +811,18 @@ exports.togglePause = async (req, res) => {
         }
 
         await schedule.save();
+
+        // Log audit event
+        await AuditService.logUpdate(
+            req.user,
+            'EmailSchedule',
+            schedule._id,
+            { status: schedule.status === 'paused' ? 'pending' : 'paused' },
+            { status: schedule.status },
+            req,
+            `Email schedule (ID: ${id}) ${schedule.status === 'paused' ? 'paused' : 'resumed'} by ${req.user.name || req.user.email}`
+        );
+
         res.json({ message: `Schedule ${schedule.status === 'paused' ? 'paused' : 'resumed'} successfully`, schedule });
     } catch (error) {
         console.error('Toggle pause error:', error);

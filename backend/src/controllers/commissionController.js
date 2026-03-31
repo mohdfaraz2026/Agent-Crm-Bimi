@@ -103,7 +103,14 @@ class CommissionController {
 
       const rule = await CommissionService.createRule(ruleData);
 
-      await AuditService.logCreate(req.user, 'CommissionRule', rule._id, rule.toJSON(), req);
+      await AuditService.logCreate(
+        req.user,
+        'CommissionRule',
+        rule._id,
+        rule.toJSON(),
+        req,
+        `Commission rule created for university ID ${university_id} at ${commission_value}${commission_type === 'percentage' ? '%' : ' fixed'} by ${req.user.name || req.user.email}`
+      );
 
       logger.info('Commission rule created', { ruleId: rule._id });
 
@@ -139,7 +146,16 @@ class CommissionController {
         return ResponseHandler.notFound(res, 'Commission rule not found');
       }
 
-      await AuditService.logUpdate(req.user, 'CommissionRule', rule._id, {}, rule.toJSON(), req);
+      const oldRule = await CommissionRule.findById(id);
+      await AuditService.logUpdate(
+        req.user,
+        'CommissionRule',
+        rule._id,
+        oldRule.toJSON(),
+        rule.toJSON(),
+        req,
+        `Commission rule ID ${id} updated by ${req.user.name || req.user.email}`
+      );
 
       logger.info('Commission rule updated', { ruleId: id });
 
@@ -163,7 +179,14 @@ class CommissionController {
         return ResponseHandler.notFound(res, 'Commission rule not found');
       }
 
-      await AuditService.logDelete(req.user, 'CommissionRule', id, rule.toJSON(), req);
+      await AuditService.logDelete(
+        req.user,
+        'CommissionRule',
+        id,
+        rule.toJSON(),
+        req,
+        `Commission rule ID ${id} deleted by ${req.user.name || req.user.email}`
+      );
       await rule.deleteOne();
 
       logger.info('Commission rule deleted', { ruleId: id });
@@ -194,7 +217,14 @@ class CommissionController {
         approvedAt: new Date(),
       });
 
-      await AuditService.logApprove(req.user, 'Commission', commission._id, { approvedBy: req.userId }, req);
+      await AuditService.logApprove(
+        req.user,
+        'Commission',
+        commission._id,
+        { approvedBy: req.userId },
+        req,
+        `Commission ID ${id} approved by ${req.user.name || req.user.email}`
+      );
 
       logger.info('Commission approved', { commissionId: id });
 

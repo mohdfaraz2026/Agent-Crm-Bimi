@@ -1,4 +1,5 @@
 const { Stage, SubStage } = require('../models');
+const AuditService = require('../services/auditService');
 
 /**
  * @desc Get all stages
@@ -73,6 +74,16 @@ exports.createStage = async (req, res) => {
 
         const stage = await Stage.create({ name, order });
 
+        // Log audit
+        await AuditService.logCreate(
+            req.user,
+            'Stage',
+            stage._id,
+            stage.toJSON(),
+            req,
+            `New application stage '${name}' created by ${req.user.name || req.user.email}`
+        );
+
         res.status(201).json({
             success: true,
             data: stage
@@ -118,7 +129,19 @@ exports.updateStage = async (req, res) => {
         }
 
 
+        const oldStage = await Stage.findById(id);
         await stage.save();
+
+        // Log audit
+        await AuditService.logUpdate(
+            req.user,
+            'Stage',
+            id,
+            oldStage.toJSON(),
+            stage.toJSON(),
+            req,
+            `Application stage '${oldStage.name}' renamed to '${stage.name}' by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,
@@ -160,6 +183,16 @@ exports.deleteStage = async (req, res) => {
 
         await Stage.findByIdAndDelete(id);
 
+        // Log audit
+        await AuditService.logDelete(
+            req.user,
+            'Stage',
+            id,
+            stage.toJSON(),
+            req,
+            `Application stage '${stage.name}' deleted by ${req.user.name || req.user.email}`
+        );
+
         res.status(200).json({
             success: true,
             message: 'Stage deleted successfully'
@@ -189,6 +222,17 @@ exports.reorderStages = async (req, res) => {
         }));
 
         await Stage.bulkWrite(bulkOps);
+
+        // Log audit
+        await AuditService.logUpdate(
+            req.user,
+            'Stage',
+            null,
+            { action: 'reorder_stages' },
+            { stages },
+            req,
+            `Application stages reordered by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,
@@ -260,6 +304,16 @@ exports.createSubStage = async (req, res) => {
 
         const subStage = await SubStage.create({ name, stageId, departmentId, order });
 
+        // Log audit
+        await AuditService.logCreate(
+            req.user,
+            'SubStage',
+            subStage._id,
+            subStage.toJSON(),
+            req,
+            `New sub-stage '${name}' created for parent stage '${stage.name}' by ${req.user.name || req.user.email}`
+        );
+
         // Return populated sub-stage
         const populatedSubStage = await SubStage.findById(subStage._id)
             .populate('stageId', 'name')
@@ -327,7 +381,19 @@ exports.updateSubStage = async (req, res) => {
             subStage.departmentId = departmentId || null;
         }
 
+        const oldSubStage = await SubStage.findById(id);
         await subStage.save();
+
+        // Log audit
+        await AuditService.logUpdate(
+            req.user,
+            'SubStage',
+            id,
+            oldSubStage.toJSON(),
+            subStage.toJSON(),
+            req,
+            `Sub-stage '${oldSubStage.name}' updated by ${req.user.name || req.user.email}`
+        );
 
         const populatedSubStage = await SubStage.findById(id)
             .populate('stageId', 'name')
@@ -364,6 +430,16 @@ exports.deleteSubStage = async (req, res) => {
 
         await SubStage.findByIdAndDelete(id);
 
+        // Log audit
+        await AuditService.logDelete(
+            req.user,
+            'SubStage',
+            id,
+            subStage.toJSON(),
+            req,
+            `Sub-stage '${subStage.name}' deleted by ${req.user.name || req.user.email}`
+        );
+
         res.status(200).json({
             success: true,
             message: 'Sub-stage deleted successfully'
@@ -393,6 +469,17 @@ exports.reorderSubStages = async (req, res) => {
         }));
 
         await SubStage.bulkWrite(bulkOps);
+
+        // Log audit
+        await AuditService.logUpdate(
+            req.user,
+            'SubStage',
+            null,
+            { action: 'reorder_substages' },
+            { subStages },
+            req,
+            `Sub-stages reordered by ${req.user.name || req.user.email}`
+        );
 
         res.status(200).json({
             success: true,

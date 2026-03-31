@@ -555,7 +555,14 @@ class ApplicationController {
       });
 
       // 6. Audit & Logging
-      await AuditService.logCreate(req.user, 'Application', application._id, application.toJSON(), req);
+      await AuditService.logCreate(
+        req.user,
+        'Application',
+        application._id,
+        application.toJSON(),
+        req,
+        `Application ${applicationNo} created for student ${student.firstName} ${student.lastName} for ${programSnapshot.programName} at ${programSnapshot.universityName} by ${req.user.name || req.user.email}`
+      );
       logger.info('Application created', { applicationNo, studentId, agentId: req.userId });
 
       return ResponseHandler.created(res, 'Application submitted successfully', application);
@@ -975,7 +982,14 @@ class ApplicationController {
         }
       }
 
-      await AuditService.logDelete(req.user, 'Application', application._id, application.toJSON(), req);
+      await AuditService.logDelete(
+        req.user,
+        'Application',
+        application._id,
+        application.toJSON(),
+        req,
+        `Application ${application.applicationNo} deleted by ${req.user.name || req.user.email}`
+      );
       await Application.findByIdAndDelete(id);
 
       logger.info('Application deleted', { applicationNo: application.applicationNo, deletedBy: req.userId });
@@ -1042,7 +1056,15 @@ class ApplicationController {
 
       await application.save();
 
-      await AuditService.logStatusChange(req.user, 'Application', application._id, oldStatus, status, req);
+      await AuditService.logStatusChange(
+        req.user,
+        'Application',
+        application._id,
+        oldStatus,
+        status,
+        req,
+        `Application ${application.applicationNo} payment status changed from ${oldStatus} to ${status} by ${req.user.name || req.user.email}`
+      );
       logger.info('Application status updated', { applicationNo: application.applicationNo, oldStatus, newStatus: status });
 
       return ResponseHandler.success(res, 'Payment status updated successfully', application);
@@ -1183,7 +1205,15 @@ class ApplicationController {
         .populate('stageRef', 'name')
         .populate('subStageRef', 'name');
 
-      await AuditService.logStatusChange(req.user, 'Application', application._id, oldStageLabel, newStageLabel, req);
+      await AuditService.logStatusChange(
+        req.user,
+        'Application',
+        application._id,
+        oldStageLabel,
+        newStageLabel,
+        req,
+        `Application ${application.applicationNo} stage updated from '${oldStageLabel}' to '${newStageLabel}' by ${req.user.name || req.user.email}`
+      );
       logger.info('Application stage updated', { applicationNo: application.applicationNo, oldStageLabel, newStageLabel });
 
       return ResponseHandler.success(res, 'Stage updated successfully', populated);
@@ -1537,7 +1567,15 @@ class ApplicationController {
 
       await application.save();
 
-      await AuditService.logStatusChange(req.user, 'Application', application._id, oldStatus, oldStatus, req);
+      await AuditService.logUpdate(
+        req.user,
+        'Application',
+        application._id,
+        { paymentProof: [] },
+        { paymentProof: application.paymentProof },
+        req,
+        `Payment receipt(s) uploaded for application ${application.applicationNo} by ${req.user.name || req.user.email}`
+      );
 
       const uploadedProofCount = req.files?.length || 0;
       const isAgentUploader = req.userRole === 'AGENT';
@@ -1762,6 +1800,17 @@ class ApplicationController {
       });
 
       await application.save();
+
+      // Audit Log
+      await AuditService.logUpdate(
+        req.user,
+        'Application',
+        application._id,
+        {},
+        { [fieldName]: application[fieldName] },
+        req,
+        `${displayName} uploaded for application ${application.applicationNo} by ${req.user.name || req.user.email}`
+      );
 
       // Send notification emails to student and agent
       try {
@@ -2025,6 +2074,20 @@ class ApplicationController {
         { $addToSet: { assignedCounsellorIds: counsellor._id } }
       );
 
+      // Audit Log for Bulk Assignment
+      for (const appId of assignable) {
+        const app = applications.find(a => a._id.toString() === appId.toString());
+        await AuditService.logUpdate(
+          req.user,
+          'Application',
+          appId,
+          {},
+          { assignedCounsellorIds: [counsellorId] },
+          req,
+          `Application ${app?.applicationNo || appId} assigned to counsellor ${counsellor.fullName || counsellor.firstName} by ${req.user.name || req.user.email}`
+        );
+      }
+
       await Application.updateMany(
         {
           _id: { $in: assignable },
@@ -2098,6 +2161,17 @@ class ApplicationController {
       }
 
       await application.save();
+
+      // Audit Log
+      await AuditService.logUpdate(
+        req.user,
+        'Application',
+        application._id,
+        { counsellorId: targetCounsellorId },
+        { counsellorId: null },
+        req,
+        `Counsellor ${targetCounsellorId} unassigned from application ${application.applicationNo} by ${req.user.name || req.user.email}`
+      );
 
       return ResponseHandler.success(res, 'Counsellor unassigned successfully', {
         applicationId: application._id,

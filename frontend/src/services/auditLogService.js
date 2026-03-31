@@ -22,9 +22,10 @@ export const auditLogService = {
   //   return response.data;
   // },
 
-  // Clear all logs
-  clearLogs: async () => {
-    const response = await apiClient.delete('/audit-logs/clear');
+  // Clear audit logs (Selective or Full)
+  clearLogs: async (olderThan = null) => {
+    const params = olderThan ? { olderThan } : {};
+    const response = await apiClient.delete('/audit-logs/clear', { params });
     return response.data;
   },
 };

@@ -1,4 +1,5 @@
 const { AuthorizationLetter, Agent, DocumentTemplate } = require('../models');
+const AuditService = require('../services/auditService');
 const pdfService = require('../services/pdfService');
 const emailService = require('../services/emailService');
 const path = require('path');
@@ -133,6 +134,20 @@ class AuthorizationLetterController {
 
             await authorizationLetter.save();
 
+            // 7. Log audit
+            await AuditService.logCreate(
+                req.user,
+                'AuthorizationLetter',
+                authorizationLetter._id,
+                {
+                    agentName: authorizationLetter.agentName,
+                    templateName: authorizationLetter.templateName,
+                    date: authorizationLetter.date
+                },
+                req,
+                `Authorization letter issued to agent ${authorizationLetter.agentName} (${agent.uniqueId}) using template '${authorizationLetter.templateName}' by ${req.user.name || req.user.email}`
+            );
+
             // 7. Send Response Immediately
             res.status(201).json({
                 success: true,
@@ -205,6 +220,20 @@ class AuthorizationLetterController {
             }
 
             await AuthorizationLetter.findByIdAndDelete(id);
+
+            // Log audit
+            await AuditService.logDelete(
+                req.user,
+                'AuthorizationLetter',
+                id,
+                {
+                    agentName: letter.agentName,
+                    templateName: letter.templateName,
+                    documentUrl: letter.documentUrl
+                },
+                req,
+                `Authorization letter for agent ${letter.agentName} deleted by ${req.user.name || req.user.email}`
+            );
 
             res.status(200).json({ success: true, message: 'Authorization letter deleted successfully' });
         } catch (error) {

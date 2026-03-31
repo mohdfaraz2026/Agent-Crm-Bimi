@@ -1,4 +1,5 @@
-const { AgentUniversityAssignment, Agent, UniversityProgram, Brochure } = require('../models');
+const { AgentUniversityAssignment, Agent, UniversityProgram, Brochure, AuditLog } = require('../models');
+const AuditService = require('../services/auditService');
 const ResponseHandler = require('../utils/responseHandler');
 const logger = require('../utils/logger');
 const emailService = require('../services/emailService');
@@ -62,7 +63,18 @@ class AgentUniversityController {
 
             await AgentUniversityAssignment.bulkWrite(bulkOps);
 
-            // --- Send ONE consolidated email per agent (fire-and-forget) ---
+            // Log audit
+            await AuditService.logUpdate(
+                req.user,
+                'AgentUniversityAssignment',
+                null,
+                { action: 'bulk_assign', universityIds, agentIds },
+                {},
+                req,
+                `Bulk assigned ${universityIds.length} universities to ${agentIds.length} agents by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Bulk assignment completed successfully');
             if (newPairs.length > 0) {
                 logger.info('bulkAssign: triggering email for new pairs', { count: newPairs.length });
                 setImmediate(async () => {
@@ -255,6 +267,17 @@ class AgentUniversityController {
                     }
                 });
             }
+
+            // Log audit
+            await AuditService.logUpdate(
+                req.user,
+                'AgentUniversityAssignment',
+                universityId,
+                { action: 'sync_university_agents' },
+                { added: agentsToAdd.length, removed: agentsToRemove.length },
+                req,
+                `Synced agents for university ID ${universityId}: Added ${agentsToAdd.length}, Removed ${agentsToRemove.length} by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'Agents synced successfully', {
                 added: agentsToAdd.length,

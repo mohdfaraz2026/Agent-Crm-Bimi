@@ -134,7 +134,14 @@ class CommissionDocumentController {
             });
 
             // Log activity
-            await AuditService.logCreate(req.user, 'CommissionDocument', commissionDoc._id, commissionDoc.toJSON(), req);
+            await AuditService.logCreate(
+                req.user,
+                'CommissionDocument',
+                commissionDoc._id,
+                commissionDoc.toJSON(),
+                req,
+                `Commission document '${commissionDoc.name}' uploaded for university program ID ${upId} by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'Commission document saved successfully', commissionDoc);
         } catch (error) {
@@ -228,7 +235,14 @@ class CommissionDocumentController {
             await doc.deleteOne();
 
             // Log activity
-            await AuditService.logDelete(req.user, 'CommissionDocument', id, doc.toJSON(), req);
+            await AuditService.logDelete(
+                req.user,
+                'CommissionDocument',
+                id,
+                doc.toJSON(),
+                req,
+                `Commission document '${doc.name}' deleted for university program ID ${doc.university_program_id} by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'Document deleted successfully');
         } catch (error) {

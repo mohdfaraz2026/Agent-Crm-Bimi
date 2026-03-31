@@ -1,4 +1,5 @@
 const { AgentSource } = require('../models');
+const AuditService = require('../services/auditService');
 
 /**
  * @desc Get all agent sources
@@ -44,6 +45,16 @@ exports.createAgentSource = async (req, res) => {
     const order = maxOrderAgentSource ? maxOrderAgentSource.order + 1 : 0;
 
     const agentSource = await AgentSource.create({ name, order });
+
+    // Log audit
+    await AuditService.logCreate(
+      req.user,
+      'AgentSource',
+      agentSource._id,
+      agentSource.toJSON(),
+      req,
+      `Agent source '${name}' created by ${req.user.name || req.user.email}`
+    );
 
     res.status(201).json({
       success: true,
@@ -92,7 +103,19 @@ exports.updateAgentSource = async (req, res) => {
       agentSource.name = name;
     }
 
+    const oldSource = agentSource.toJSON();
     await agentSource.save();
+
+    // Log audit
+    await AuditService.logUpdate(
+      req.user,
+      'AgentSource',
+      id,
+      oldSource,
+      agentSource.toJSON(),
+      req,
+      `Agent source '${agentSource.name}' updated by ${req.user.name || req.user.email}`
+    );
 
     res.status(200).json({
       success: true,
@@ -126,6 +149,16 @@ exports.deleteAgentSource = async (req, res) => {
 
     await AgentSource.findByIdAndDelete(id);
 
+    // Log audit
+    await AuditService.logDelete(
+      req.user,
+      'AgentSource',
+      id,
+      agentSource.toJSON(),
+      req,
+      `Agent source '${agentSource.name}' deleted by ${req.user.name || req.user.email}`
+    );
+
     res.status(200).json({
       success: true,
       message: 'Agent source deleted successfully',
@@ -155,6 +188,17 @@ exports.reorderAgentSources = async (req, res) => {
     }));
 
     await AgentSource.bulkWrite(bulkOps);
+
+    // Log audit
+    await AuditService.logUpdate(
+      req.user,
+      'AgentSource',
+      null,
+      { action: 'reorder', agentSources },
+      {},
+      req,
+      `Agent sources reordered by ${req.user.name || req.user.email}`
+    );
 
     res.status(200).json({
       success: true,

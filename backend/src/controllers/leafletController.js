@@ -1,5 +1,6 @@
 const { Leaflet, LeafletType, UniversityProgram, BrochureCountry, CustomUniversity, AgentUniversityAssignment } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
+const AuditService = require('../services/auditService');
 const logger = require('../utils/logger');
 const fs = require('fs');
 const path = require('path');
@@ -58,6 +59,17 @@ class LeafletController {
         try {
             const { name } = req.body;
             const type = await LeafletType.create({ name });
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'LeafletType',
+                type._id,
+                type.toJSON(),
+                req,
+                `Leaflet type '${name}' created by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Leaflet type created successfully', type);
         } catch (error) {
             logger.error('Create leaflet type error', { error: error.message });
@@ -78,7 +90,20 @@ class LeafletController {
                 if (existing) return ResponseHandler.badRequest(res, 'Leaflet type already exists');
             }
 
+            const oldType = await LeafletType.findById(id);
             const type = await LeafletType.findByIdAndUpdate(id, req.body, { new: true });
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'LeafletType',
+                type._id,
+                oldType.toJSON(),
+                type.toJSON(),
+                req,
+                `Leaflet type '${type.name}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Leaflet type updated successfully', type);
         } catch (error) {
             logger.error('Update leaflet type error', { error: error.message });
@@ -89,6 +114,8 @@ class LeafletController {
     static async deleteLeafletType(req, res) {
         try {
             const { id } = req.params;
+            const leafletType = await LeafletType.findById(id);
+            if (!leafletType) return ResponseHandler.notFound(res, 'Leaflet type not found');
 
             // Cleanup files associated with this type
             const leaflets = await Leaflet.find({ leaflet_type_id: id });
@@ -108,6 +135,16 @@ class LeafletController {
 
             await Leaflet.deleteMany({ leaflet_type_id: id });
             await LeafletType.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'LeafletType',
+                leafletType._id,
+                leafletType.toJSON(),
+                req,
+                `Leaflet type '${leafletType.name}' and associated data deleted by ${req.user.name || req.user.email}`
+            );
 
             return ResponseHandler.success(res, 'Leaflet type and associated data deleted');
         } catch (error) {
@@ -230,6 +267,17 @@ class LeafletController {
             const populated = await Leaflet.findById(leaflet._id)
                 .populate('university_program_id')
                 .populate('leaflet_type_id');
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user,
+                'Leaflet',
+                populated._id,
+                populated.toJSON(),
+                req,
+                `Leaflet '${populated.title}' uploaded by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Leaflet uploaded successfully', populated);
         } catch (error) {
             logger.error('Create leaflet error', { error: error.message });
@@ -265,9 +313,24 @@ class LeafletController {
                 }
             }
 
+            const oldLeaflet = await Leaflet.findById(id);
+            if (!oldLeaflet) return ResponseHandler.notFound(res, 'Leaflet not found');
+
             const leaflet = await Leaflet.findByIdAndUpdate(id, updateData, { new: true })
                 .populate('university_program_id')
                 .populate('leaflet_type_id');
+            
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user,
+                'Leaflet',
+                leaflet._id,
+                oldLeaflet.toJSON(),
+                leaflet.toJSON(),
+                req,
+                `Leaflet '${leaflet.title}' updated by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Leaflet updated successfully', leaflet);
         } catch (error) {
             logger.error('Update leaflet error', { error: error.message });
@@ -294,6 +357,17 @@ class LeafletController {
             }
 
             await Leaflet.findByIdAndDelete(id);
+
+            // Log audit event
+            await AuditService.logDelete(
+                req.user,
+                'Leaflet',
+                leaflet._id,
+                leaflet.toJSON(),
+                req,
+                `Leaflet '${leaflet.title}' deleted by ${req.user.name || req.user.email}`
+            );
+
             return ResponseHandler.success(res, 'Leaflet deleted successfully');
         } catch (error) {
             logger.error('Delete leaflet error', { error: error.message });

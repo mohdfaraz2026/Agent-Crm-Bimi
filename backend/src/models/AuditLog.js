@@ -48,6 +48,6 @@ auditLogSchema.index({ userId: 1, createdAt: -1 });
 auditLogSchema.index({ agentId: 1, createdAt: -1 });
 auditLogSchema.index({ studentId: 1, createdAt: -1 });
 auditLogSchema.index({ entityType: 1, entityId: 1 });
-auditLogSchema.index({ createdAt: -1 });
+auditLogSchema.index({ createdAt: -1 }, { expires: 15552000 }); // 180 days (6 months)
 
 module.exports = mongoose.model('AuditLog', auditLogSchema);

@@ -1,4 +1,5 @@
 const { Agent, Counsellor, AgentSource, User, Notification } = require('../models');
+const AuditService = require('../services/auditService');
 const ResponseHandler = require('../utils/responseHandler');
 const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
@@ -267,6 +268,16 @@ class InquiryController {
                 console.error('Failed to send under-review email:', emailError);
             }
 
+            // Log audit event (Public Inquiry)
+            await AuditService.logCreate(
+                null, 
+                role === 'COUNSELLOR' ? 'Counsellor' : 'Agent',
+                user._id,
+                { email: user.email, companyName: user.companyName, role },
+                req,
+                `New public ${role.toLowerCase()} application submitted by ${firstName} ${lastName} (${email})`
+            );
+
             return ResponseHandler.success(res, 'Application submitted successfully. Our team will review your application and contact you shortly.', {
                 trackingToken: user.trackingToken
             });
@@ -477,6 +488,19 @@ class InquiryController {
 
                 // Store relative path (pointing to /docs/)
                 documentPaths[fieldName] = `uploads/${subDir}/${folderName}/docs/${newFileName}`;
+            }
+
+            // Log audit
+            if (tempId) {
+                await AuditService.logUpdate(
+                    null,
+                    role === 'COUNSELLOR' ? 'Counsellor' : 'Agent',
+                    tempId,
+                    { action: 'upload_documents_public' },
+                    { documentPaths },
+                    req,
+                    `Documents uploaded for ${role.toLowerCase()} application (ID: ${tempId}) via public inquiry form`
+                );
             }
 
             return ResponseHandler.success(res, 'Documents uploaded successfully', {

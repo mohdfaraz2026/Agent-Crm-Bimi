@@ -11,7 +11,7 @@ class AuditLogController {
     try {
       const {
         page = 1,
-        limit = 50,
+        limit = 20,
         userRole,
         action,
         entityType,
@@ -20,7 +20,9 @@ class AuditLogController {
         searchTerm,
       } = req.query;
 
-      const skip = (page - 1) * limit;
+      const pageNum = parseInt(page) || 1;
+      const limitNum = parseInt(limit) || 20;
+      const skip = (pageNum - 1) * limitNum;
       const query = {};
 
       // Filter by role
@@ -58,7 +60,7 @@ class AuditLogController {
       const logs = await AuditLog.find(query)
         .populate('userId', 'name email role')
         .populate('agentId', 'firstName lastName email')
-        .limit(parseInt(limit))
+        .limit(limitNum)
         .skip(skip)
         .sort({ createdAt: -1 });
 
@@ -80,10 +82,10 @@ class AuditLogController {
       });
 
       return ResponseHandler.paginated(res, 'Audit logs retrieved successfully', logs, {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
         totalItems: count,
-        totalPages: Math.ceil(count / limit),
+        totalPages: Math.ceil(count / limitNum),
       });
     } catch (error) {
       logger.error('Get audit logs error', { error: error.message });
@@ -138,16 +140,41 @@ class AuditLogController {
   }
 
   /**
-   * Clear all audit logs
+   * Clear audit logs (Selective or Full)
    * DELETE /api/audit-logs/clear
    */
   static async clearAllLogs(req, res) {
     try {
-      await AuditLog.deleteMany({});
+      // Security check
+      if (req.userRole !== 'SUPER_ADMIN') {
+        return ResponseHandler.forbidden(res, 'Only SuperAdmins can perform log maintenance');
+      }
 
-      logger.info('Audit logs cleared', { clearedBy: req.user.id });
+      const { olderThan } = req.query; // in days
+      let query = {};
+      let message = 'All audit logs cleared successfully';
 
-      return ResponseHandler.success(res, 'All audit logs cleared successfully');
+      if (olderThan) {
+        const days = parseInt(olderThan);
+        if (isNaN(days) || days < 0) {
+          return ResponseHandler.badRequest(res, 'Invalid olderThan parameter');
+        }
+        
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - days);
+        query = { createdAt: { $lt: cutoffDate } };
+        message = `Audit logs older than ${days} days cleared successfully`;
+      }
+
+      const result = await AuditLog.deleteMany(query);
+
+      logger.info('Audit logs cleared', { 
+        clearedBy: req.userId, 
+        olderThan: olderThan || 'ALL',
+        count: result.deletedCount 
+      });
+
+      return ResponseHandler.success(res, message, { count: result.deletedCount });
     } catch (error) {
       logger.error('Clear audit logs error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to clear audit logs', error);

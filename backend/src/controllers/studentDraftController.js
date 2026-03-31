@@ -3,6 +3,7 @@ const { generateTempStudentId } = require('../utils/generateTempId');
 const { generateStudentCode } = require('../utils/studentCodeGenerator');
 const Agent = require('../models/Agent');
 const AgentStaff = require('../models/AgentStaff');
+const AuditService = require('../services/auditService');
 
 /**
  * Map form fields to database schema fields
@@ -134,7 +135,19 @@ exports.createDraft = async (req, res) => {
             student.isEmailVerified = true;
             student.emailVerifiedAt = new Date();
 
+
             await student.save();
+
+            // Log audit event
+            await AuditService.logUpdate(
+                req.user || { role: 'STUDENT', email: student.email },
+                'Student',
+                student._id,
+                {}, // Optional: compare with truly empty if needed
+                student.toJSON(),
+                req,
+                `Student draft for ${student.firstName} ${student.lastName} updated (Step 1) by ${req.user ? (req.user.name || req.user.email) : student.email}`
+            );
         } else {
             // Create new draft
             const tempStudentId = generateTempStudentId();
@@ -175,6 +188,16 @@ exports.createDraft = async (req, res) => {
             }
 
             await student.save();
+
+            // Log audit event
+            await AuditService.logCreate(
+                req.user || { role: 'STUDENT', email: student.email },
+                'Student',
+                student._id,
+                student.toJSON(),
+                req,
+                `New student registration draft created for ${student.firstName} ${student.lastName} (${student.email})`
+            );
         }
 
         res.status(200).json({
@@ -217,6 +240,7 @@ exports.updateDraftStep = async (req, res) => {
 
         // Map and update step-specific data
         const mappedData = mapFormToSchema(stepData);
+        const oldStudent = student.toJSON();
         Object.keys(mappedData).forEach(key => {
             if (mappedData[key] !== undefined) {
                 student[key] = mappedData[key];
@@ -229,6 +253,17 @@ exports.updateDraftStep = async (req, res) => {
         student.lastSavedStep = Math.max(student.lastSavedStep, step);
 
         await student.save();
+
+        // Log audit event
+        await AuditService.logUpdate(
+            req.user || { role: 'STUDENT', email: student.email },
+            'Student',
+            student._id,
+            oldStudent,
+            student.toJSON(),
+            req,
+            `Student draft for ${student.firstName} ${student.lastName} updated to Step ${step}`
+        );
 
         res.status(200).json({
             success: true,
@@ -394,6 +429,7 @@ exports.completeDraft = async (req, res) => {
         const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
         const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
+        const oldStudent = student.toJSON();
         // Mark as completed
         student.isCompleted = true;
         student.isDraft = false;
@@ -404,6 +440,17 @@ exports.completeDraft = async (req, res) => {
         student.passwordSetupExpires = tokenExpires;
 
         await student.save();
+
+        // Log audit event
+        await AuditService.logUpdate(
+            req.user || { role: 'STUDENT', email: student.email },
+            'Student',
+            student._id,
+            oldStudent,
+            student.toJSON(),
+            req,
+            `Student registration completed for ${student.firstName} ${student.lastName} (${student.email})`
+        );
 
         // Send welcome email with password setup link
         const emailService = require('../services/emailService');

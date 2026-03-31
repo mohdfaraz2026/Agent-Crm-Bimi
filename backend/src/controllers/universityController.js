@@ -85,7 +85,14 @@ class UniversityController {
         status: 'active',
       });
 
-      await AuditService.logCreate(req.user, 'University', university.id, university.toJSON(), req);
+      await AuditService.logCreate(
+        req.user,
+        'University',
+        university.id,
+        university.toJSON(),
+        req,
+        `University '${university.name}' (${university.country}) created by ${req.user.name || req.user.email}`
+      );
 
       logger.info('University created', { universityId: university.id });
 
@@ -113,7 +120,15 @@ class UniversityController {
       const oldValue = university.toJSON();
       await university.update(updateData);
 
-      await AuditService.logUpdate(req.user, 'University', university.id, oldValue, university.toJSON(), req);
+      await AuditService.logUpdate(
+        req.user,
+        'University',
+        university.id,
+        oldValue,
+        university.toJSON(),
+        req,
+        `University '${university.name}' updated by ${req.user.name || req.user.email}`
+      );
 
       logger.info('University updated', { universityId: id });
 
@@ -137,7 +152,14 @@ class UniversityController {
         return ResponseHandler.notFound(res, 'University not found');
       }
 
-      await AuditService.logDelete(req.user, 'University', id, university.toJSON(), req);
+      await AuditService.logDelete(
+        req.user,
+        'University',
+        id,
+        university.toJSON(),
+        req,
+        `University '${university.name}' deleted by ${req.user.name || req.user.email}`
+      );
       await university.destroy();
 
       logger.info('University deleted', { universityId: id });

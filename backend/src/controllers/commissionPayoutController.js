@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const path = require('path');
 const { Application, Agent, Student, CommissionPayout, User } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
+const AuditService = require('../services/auditService');
 const logger = require('../utils/logger');
 const fs = require('fs');
 const { moveFileToEntityFolder } = require('../services/storageService');
@@ -378,6 +379,16 @@ class CommissionPayoutController {
                     studentSnapshot,
                     invoiceProof,
                 });
+
+                // Log audit event
+                await AuditService.logCreate(
+                    req.user,
+                    'CommissionPayout',
+                    payout._id,
+                    payout.toJSON(),
+                    req,
+                    `Commission payout of ${commissionAmount} USD processed for application ${application.applicationNo} (Agent: ${agentSnapshot.name}) by ${req.user?.name || req.user?.email}`
+                );
             } catch (err) {
                 cleanupTemp();
                 if (err.code === 11000) {
