@@ -130,7 +130,7 @@ const gatherAttachments = async (agentId, options) => {
             
             grouped[countryName][uniName][category].push({
                 title: doc.title || doc.name || 'Document',
-                url: getFullUrl(doc.fileUrl),
+                url: getFullUrl(doc.url || doc.fileUrl),
                 date: doc.date ? new Date(doc.date).toLocaleDateString() : (doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : 'N/A')
             });
             
