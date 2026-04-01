@@ -14,8 +14,9 @@ export const brochureService = {
     },
 
     // Brochure Types
-    getBrochureTypes: async () => {
-        const response = await apiClient.get('/brochures/types');
+    getBrochureTypes: async (options = {}) => {
+        const { onlyDeleted = false } = options;
+        const response = await apiClient.get(onlyDeleted ? '/brochures/types/trash' : '/brochures/types');
         return response.data;
     },
 
@@ -36,6 +37,16 @@ export const brochureService = {
 
     deleteBrochureType: async (id) => {
         const response = await apiClient.delete(`/brochures/types/${id}`);
+        return response.data;
+    },
+
+    restoreBrochureType: async (id) => {
+        const response = await apiClient.put(`/brochures/types/${id}/restore`);
+        return response.data;
+    },
+
+    permanentlyDeleteBrochureType: async (id) => {
+        const response = await apiClient.delete(`/brochures/types/${id}/permanent`);
         return response.data;
     },
 
@@ -174,8 +185,19 @@ export const brochureService = {
         return response.data;
     },
 
-    getAllBrochures: async () => {
-        const response = await apiClient.get('/brochures/all-documents');
+    restoreBrochure: async (id) => {
+        const response = await apiClient.put(`/brochures/brochures/${id}/restore`);
+        return response.data;
+    },
+
+    permanentlyDeleteBrochure: async (id) => {
+        const response = await apiClient.delete(`/brochures/brochures/${id}/permanent`);
+        return response.data;
+    },
+
+    getAllBrochures: async (options = {}) => {
+        const { onlyDeleted = false } = options;
+        const response = await apiClient.get(onlyDeleted ? '/brochures/brochures/trash' : '/brochures/all-documents');
         return response.data;
     },
 
@@ -198,4 +220,3 @@ export const brochureService = {
 };
 
 export default brochureService;
-

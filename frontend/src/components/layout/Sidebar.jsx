@@ -93,6 +93,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/applications"],
             subItems: [
               { path: "/applications", label: "All Applications" },
+              { path: "/applications/trash", label: "Trash" },
               {
                 label: "Departments",
                 path: "#",
@@ -113,6 +114,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/agents", "/agent-application"],
             subItems: [
               { path: "/agents", label: "All Agents" },
+              { path: "/agents/trash", label: "Trash" },
               { path: "/agent-application", label: "Agent Applications" },
             ],
           },
@@ -125,7 +127,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/counsellors/create", label: "Add Counsellor" },
             ],
           },
-          { path: "/events", icon: FiCalendar, label: "Event Management" },
+          {
+            label: "Event Management",
+            icon: FiCalendar,
+            activePrefixes: ["/events"],
+            subItems: [
+              { path: "/events", label: "All Events" },
+              { path: "/events/trash", label: "Trash" },
+            ],
+          },
           {
             label: "Mail Management",
             icon: FiMail,
@@ -134,6 +144,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/email-scheduler", label: "Email Scheduler" },
               { path: "/admin/mail-signatures", label: "Mail Signatures" },
               { path: "/admin/mail-template", label: "University Templates" },
+              {
+                label: "Trash",
+                path: "#",
+                activePrefixes: ["/admin/mail-template/trash", "/admin/mail-signatures/trash"],
+                subItems: [
+                  { path: "/admin/mail-template/trash", label: "University Templates" },
+                  { path: "/admin/mail-signatures/trash", label: "Mail Signatures" },
+                ],
+              },
             ],
           },
           {
@@ -142,6 +161,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/students", "/applied-students", "/pending-students"],
             subItems: [
               { path: "/students", label: "Students List" },
+              { path: "/students/trash", label: "Trash" },
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
             ],
@@ -156,6 +176,22 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/custom-programs/programs", label: "All Programs" },
               { path: "/custom-programs/categories", label: "Categories" },
               { path: "/custom-programs/specializations", label: "Specializations" },
+              {
+                label: "Trash",
+                path: "#",
+                activePrefixes: [
+                  "/custom-programs/universities/trash",
+                  "/custom-programs/programs/trash",
+                  "/custom-programs/categories/trash",
+                  "/custom-programs/specializations/trash",
+                ],
+                subItems: [
+                  { path: "/custom-programs/universities/trash", label: "Universities" },
+                  { path: "/custom-programs/programs/trash", label: "Programs" },
+                  { path: "/custom-programs/categories/trash", label: "Categories" },
+                  { path: "/custom-programs/specializations/trash", label: "Specializations" },
+                ],
+              },
             ],
           },
           {
@@ -164,6 +200,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/brochure"],
             subItems: [
               { path: "/brochure/category-type", label: "Brochures List" },
+              { path: "/brochure/category-type/trash", label: "Trash" },
             ],
           },
           {
@@ -172,6 +209,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/leaflets"],
             subItems: [
               { path: "/leaflets", label: "Leaflet Management" },
+              { path: "/leaflets/trash", label: "Trash" },
             ],
           },
           {
@@ -195,7 +233,15 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           },
 
           { isCategory: true, label: "FINANCIAL" },
-          { path: "/commissions", icon: FiDollarSign, label: "Commissions" },
+          {
+            label: "Commissions",
+            icon: FiDollarSign,
+            activePrefixes: ["/commissions"],
+            subItems: [
+              { path: "/commissions", label: "All Commissions" },
+              { path: "/commissions/trash", label: "Trash" },
+            ],
+          },
           {
             label: "Payouts",
             icon: FiTrendingUp,
@@ -573,6 +619,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     const isPrefixActive = (prefixes = []) =>
       prefixes.some(
@@ -604,6 +651,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
       return;
     }
   }, [location.pathname, departments, user?.role]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   const toggleDropdown = (label) => {
     setOpenDropdown(prev => prev === label ? null : label);

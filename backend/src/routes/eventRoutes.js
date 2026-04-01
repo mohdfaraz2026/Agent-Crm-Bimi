@@ -11,7 +11,15 @@ router.get('/eligible-agents', roleMiddleware(roles.ALL_ADMINS), EventController
 router.get('/eligible-students', roleMiddleware(roles.ALL_ADMINS), EventController.getEligibleStudents);
 router.get('/student-locations', roleMiddleware(roles.ALL_ADMINS), EventController.getStudentUniqueLocations);
 
-
+router.get(
+  '/trash',
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  (req, res, next) => {
+    req.query.onlyDeleted = 'true';
+    next();
+  },
+  EventController.getAdminEvents
+);
 
 router.post(
   '/',
@@ -28,6 +36,12 @@ router.put(
 );
 
 router.delete('/:id', roleMiddleware(roles.ALL_ADMINS), EventController.deleteEvent);
+router.put('/:id/restore', roleMiddleware(roles.SUPER_ADMIN_ONLY), EventController.restoreEvent);
+router.delete(
+  '/:id/permanent',
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  EventController.permanentlyDeleteEvent
+);
 
 router.get('/', roleMiddleware(roles.ALL_ADMINS), EventController.getAdminEvents);
 

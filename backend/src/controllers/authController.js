@@ -46,7 +46,7 @@ class AuthController {
 
         if (user) {
           // Staff validation
-          if (user.deletedAt) {
+          if (user.deletedAt || user.isDeleted) {
             return ResponseHandler.forbidden(res, 'Account has been deleted');
           }
           if (user.status !== 'active') {
@@ -55,7 +55,7 @@ class AuthController {
 
           // Also ensure parent Agent is active and has login permission
           const parentAgent = await Agent.findById(user.agent_id);
-          if (!parentAgent || parentAgent.status !== 'active' || parentAgent.deletedAt || parentAgent.canLogin === false) {
+          if (!parentAgent || parentAgent.status !== 'active' || parentAgent.deletedAt || parentAgent.isDeleted || parentAgent.canLogin === false) {
             return ResponseHandler.forbidden(res, 'Associated Agent account is inactive or has login access disabled');
           }
 
@@ -221,7 +221,7 @@ class AuthController {
 
       // If it's a staff member
       if (isStaff) {
-        if (user.deletedAt) {
+        if (user.deletedAt || user.isDeleted) {
           return ResponseHandler.forbidden(res, 'Account has been deleted');
         }
         if (user.status !== 'active') {
@@ -233,7 +233,7 @@ class AuthController {
 
         // Verify parent agent is active and has login permission
         const parentAgent = await Agent.findById(user.agent_id);
-        if (!parentAgent || parentAgent.status !== 'active' || parentAgent.deletedAt || parentAgent.canLogin === false) {
+        if (!parentAgent || parentAgent.status !== 'active' || parentAgent.deletedAt || parentAgent.isDeleted || parentAgent.canLogin === false) {
           return ResponseHandler.forbidden(res, 'Associated Agent account is inactive or has login access disabled');
         }
 
@@ -270,6 +270,10 @@ class AuthController {
 
       // If it's the main Agent
       // Password already checked above
+
+      if (user.deletedAt || user.isDeleted) {
+        return ResponseHandler.forbidden(res, 'Account has been deleted');
+      }
       
       // Check if agent is active
 

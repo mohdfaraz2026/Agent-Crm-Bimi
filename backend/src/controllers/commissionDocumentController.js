@@ -15,6 +15,49 @@ const slugify = (text) => {
         .replace(/--+/g, '-');
 };
 
+const isTrashViewRequested = (value) => String(value).toLowerCase() === 'true';
+
+const ensureTrashAccess = (req, res, isTrashView) => {
+    if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        ResponseHandler.forbidden(res, 'Only super admin can access commission document trash');
+        return false;
+    }
+    return true;
+};
+
+const getActorDisplayName = (user) => {
+    if (!user || typeof user !== 'object') return 'User';
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+    return user.name || user.fullName || fullName || user.email || 'User';
+};
+
+const getDeleteMeta = (req) => ({
+    isDeleted: true,
+    deletedAt: new Date(),
+    deletedById: req.userId,
+    deletedByRole: req.userRole,
+    deletedByName: getActorDisplayName(req.user),
+});
+
+const clearDeleteMeta = () => ({
+    isDeleted: false,
+    deletedAt: null,
+    deletedById: null,
+    deletedByRole: null,
+    deletedByName: null,
+});
+
+const softDeleteDocument = async (doc, req) => {
+    if (doc.isDeleted) return;
+    Object.assign(doc, getDeleteMeta(req));
+    await doc.save();
+};
+
+const restoreDeletedDocument = async (doc) => {
+    Object.assign(doc, clearDeleteMeta());
+    await doc.save();
+};
+
 class CommissionDocumentController {
     /**
      * Create/Upload Commission Document
@@ -28,7 +71,10 @@ class CommissionDocumentController {
             // Resolve Custom University ID if prefixed
             if (String(upId).startsWith('custom_uni_')) {
                 const customUniId = upId.replace('custom_uni_', '');
-                let customUni = await CustomUniversity.findById(customUniId);
+                const customUni = await CustomUniversity.findOne({
+                    _id: customUniId,
+                    isDeleted: { $ne: true },
+                });
 
                 if (!customUni) {
                     return ResponseHandler.notFound(res, 'Custom University not found');
@@ -42,8 +88,8 @@ class CommissionDocumentController {
 
                     let existingUP = await UniversityProgram.findOne({
                         $or: [
-                            { externalId },
-                            { name: { $regex: new RegExp(`^${uniName}$`, 'i') }, country: uniCountry }
+                            { externalId, isDeleted: { $ne: true } },
+                            { name: { $regex: new RegExp(`^${uniName}$`, 'i') }, country: uniCountry, isDeleted: { $ne: true } }
                         ]
                     });
 
@@ -71,8 +117,8 @@ class CommissionDocumentController {
                     if (createError.code === 11000) {
                         let fallbackUP = await UniversityProgram.findOne({
                             $or: [
-                                { externalId: `cu_${customUniId}` },
-                                { name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') }, country: customUni.country }
+                                { externalId: `cu_${customUniId}`, isDeleted: { $ne: true } },
+                                { name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') }, country: customUni.country, isDeleted: { $ne: true } }
                             ]
                         });
                         if (fallbackUP) upId = fallbackUP._id;
@@ -115,7 +161,8 @@ class CommissionDocumentController {
             // Check if document already exists for this university with same name
             const existingDoc = await CommissionDocument.findOne({ 
                 university_program_id: upId,
-                name: name || 'Commission'
+                name: name || 'Commission',
+                isDeleted: { $ne: true },
             });
 
             if (existingDoc) {
@@ -156,8 +203,12 @@ class CommissionDocumentController {
      */
     static async getAllDocuments(req, res) {
         try {
-            const { country, university_program_id } = req.query;
+            const { country, university_program_id, onlyDeleted = 'false' } = req.query;
+            const isTrashView = isTrashViewRequested(onlyDeleted);
+            if (!ensureTrashAccess(req, res, isTrashView)) return;
+
             const filter = {};
+            filter.isDeleted = isTrashView ? true : { $ne: true };
 
             // Normalize role for comparison
             const role = req.userRole?.toUpperCase();
@@ -224,15 +275,10 @@ class CommissionDocumentController {
                 return ResponseHandler.notFound(res, 'Document not found');
             }
 
-            // Delete physical file if exists
-            if (doc.fileUrl) {
-                const filePath = path.join(process.cwd(), doc.fileUrl);
-                if (fs.existsSync(filePath)) {
-                    fs.unlinkSync(filePath);
-                }
+            if (doc.isDeleted) {
+                return ResponseHandler.badRequest(res, 'Document already in trash');
             }
-
-            await doc.deleteOne();
+            await softDeleteDocument(doc, req);
 
             // Log activity
             await AuditService.logDelete(
@@ -241,13 +287,75 @@ class CommissionDocumentController {
                 id,
                 doc.toJSON(),
                 req,
-                `Commission document '${doc.name}' deleted for university program ID ${doc.university_program_id} by ${req.user.name || req.user.email}`
+                `Commission document '${doc.name}' moved to trash for university program ID ${doc.university_program_id} by ${req.user.name || req.user.email}`
             );
 
-            return ResponseHandler.success(res, 'Document deleted successfully');
+            return ResponseHandler.success(res, 'Document moved to trash successfully');
         } catch (error) {
             logger.error('Delete commission document error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete commission document', error);
+        }
+    }
+
+    static async restoreDocument(req, res) {
+        try {
+            const { id } = req.params;
+            const doc = await CommissionDocument.findOne({ _id: id, isDeleted: true });
+            if (!doc) return ResponseHandler.notFound(res, 'Document not found in trash');
+
+            const up = await UniversityProgram.findOne({
+                _id: doc.university_program_id,
+                isDeleted: { $ne: true },
+            });
+            if (!up) return ResponseHandler.badRequest(res, 'Cannot restore document because parent university is deleted');
+
+            const oldData = doc.toJSON();
+            await restoreDeletedDocument(doc);
+
+            await AuditService.logUpdate(
+                req.user,
+                'CommissionDocument',
+                doc._id,
+                oldData,
+                doc.toJSON(),
+                req,
+                `Commission document '${doc.name}' restored from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Document restored', doc);
+        } catch (error) {
+            logger.error('Restore commission document error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to restore commission document', error);
+        }
+    }
+
+    static async permanentlyDeleteDocument(req, res) {
+        try {
+            const { id } = req.params;
+            const doc = await CommissionDocument.findOne({ _id: id, isDeleted: true });
+            if (!doc) return ResponseHandler.notFound(res, 'Document not found in trash');
+
+            if (doc.fileUrl) {
+                const filePath = path.join(process.cwd(), doc.fileUrl);
+                if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+            }
+
+            const oldData = doc.toJSON();
+            await CommissionDocument.deleteOne({ _id: id });
+
+            await AuditService.logDelete(
+                req.user,
+                'CommissionDocument',
+                id,
+                oldData,
+                req,
+                `Commission document '${doc.name}' permanently deleted by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Document permanently deleted');
+        } catch (error) {
+            logger.error('Permanently delete commission document error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to permanently delete commission document', error);
         }
     }
 }

@@ -52,6 +52,28 @@ const mailTemplateSchema = new mongoose.Schema(
             enum: ['active', 'inactive'],
             default: 'active',
         },
+        isDeleted: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
+        deletedAt: {
+            type: Date,
+            default: null,
+            index: true,
+        },
+        deletedById: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null,
+        },
+        deletedByRole: {
+            type: String,
+            default: null,
+        },
+        deletedByName: {
+            type: String,
+            default: null,
+        },
     },
     {
         timestamps: true,
@@ -60,6 +82,7 @@ const mailTemplateSchema = new mongoose.Schema(
 
 mailTemplateSchema.index({ country: 1, universityId: 1, programId: 1 });
 mailTemplateSchema.index({ templateType: 1, createdBy: 1 });
+mailTemplateSchema.index({ isDeleted: 1, createdAt: -1 });
 
 const MailTemplate = mongoose.model('MailTemplate', mailTemplateSchema);
 

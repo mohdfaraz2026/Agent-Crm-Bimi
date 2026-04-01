@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink } from 'lucide-react';
+import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink, RotateCcw } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -16,7 +16,6 @@ import {
 import { setLoading, setStudents, setError } from '../../store/slices/studentSlice';
 import { updateProfile } from '../../store/slices/authSlice';
 import studentService from '../../services/studentService';
-import agentService from '../../services/agentService';
 import authService from '../../services/authService';
 import { useToast } from '../../components/ui/toast';
 import { ROLES } from '../../utils/constants';
@@ -171,6 +170,7 @@ const StudentList = () => {
     const { students, loading, error } = useSelector((state) => state.student);
     const queryParams = new URLSearchParams(location.search);
     const mine = queryParams.get('mine');
+    const isTrashView = location.pathname.includes('/students/trash');
     const isFrontendMultipleUniversityEnabled =
         String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
             .trim()
@@ -182,8 +182,6 @@ const StudentList = () => {
     const [filterStatus, setFilterStatus] = useState('All');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
-    const [showFilters, setShowFilters] = useState(false);
-
     const [showAddModal, setShowAddModal] = useState(false);
     const [showLinkDialog, setShowLinkDialog] = useState(false);
     const [generatedLink, setGeneratedLink] = useState('');
@@ -191,6 +189,8 @@ const StudentList = () => {
     const [contactAction, setContactAction] = useState(null); // { type: 'phone' | 'email', student: Object }
     const [deleteConfirm, setDeleteConfirm] = useState(null);
     const [deleteError, setDeleteError] = useState(null);
+    const [restoreConfirm, setRestoreConfirm] = useState(null);
+    const [permanentDeleteConfirm, setPermanentDeleteConfirm] = useState(null);
     const [pagination, setPagination] = useState({
         page: 1,
         limit: 10,
@@ -201,7 +201,7 @@ const StudentList = () => {
     // Fetch students on component mount or when pagination/location changes
     useEffect(() => {
         fetchStudentsData();
-    }, [pagination.page, pagination.limit, location.search]);
+    }, [pagination.page, pagination.limit, location.search, isTrashView]);
 
     // Auto-close delete error after 3 seconds
     useEffect(() => {
@@ -217,7 +217,7 @@ const StudentList = () => {
         try {
             dispatch(setLoading(true));
 
-            const response = await studentService.getStudents({
+            const response = await (isTrashView ? studentService.getTrashStudents : studentService.getStudents)({
                 page: pagination.page,
                 limit: pagination.limit,
                 search: searchTerm,
@@ -336,7 +336,7 @@ const StudentList = () => {
             let copied = false;
             try {
                 copied = document.execCommand('copy');
-            } catch (copyErr) {
+            } catch {
                 copied = false;
             }
 
@@ -419,32 +419,66 @@ const StudentList = () => {
         }
     };
 
+    const handleRestore = async () => {
+        if (!restoreConfirm) return;
+        try {
+            await studentService.restoreStudent(restoreConfirm._id);
+            toast.success('Student restored successfully');
+            setRestoreConfirm(null);
+            fetchStudentsData();
+        } catch (err) {
+            const errorMessage = err.response?.data?.message || 'Failed to restore student';
+            toast.error(errorMessage);
+        }
+    };
+
+    const handlePermanentDelete = async () => {
+        if (!permanentDeleteConfirm) return;
+        try {
+            await studentService.permanentlyDeleteStudent(permanentDeleteConfirm._id);
+            toast.success('Student permanently deleted successfully');
+            setPermanentDeleteConfirm(null);
+            fetchStudentsData();
+        } catch (err) {
+            const errorMessage = err.response?.data?.message || 'Failed to permanently delete student';
+            toast.error(errorMessage);
+        }
+    };
+
     return (
         <div className="p-6">
             {/* Header */}
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
-                    { label: mine === 'true' ? 'My Students' : 'All Students' }
+                    ...(isTrashView
+                        ? [{ label: 'All Students', link: '/students' }, { label: 'Trash' }]
+                        : [{ label: mine === 'true' ? 'My Students' : 'All Students' }])
                 ]}
             />
 
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
                 <div className="mb-0">
-                    <h1 className="text-2xl font-bold text-gray-900">{mine === 'true' ? 'My Students' : 'All Students'}</h1>
+                    <h1 className="text-2xl font-bold text-gray-900">
+                        {isTrashView ? 'Student Trash' : (mine === 'true' ? 'My Students' : 'All Students')}
+                    </h1>
                     <p className="text-gray-600 mt-1">
-                        {mine === 'true'
+                        {isTrashView
+                            ? 'Restore or permanently delete removed students.'
+                            : mine === 'true'
                             ? 'Manage students you have added or who are referred by you'
                             : 'Manage all students in the system'}
                     </p>
                 </div>
-                <button
-                    className="flex w-full md:w-auto items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100"
-                    onClick={() => setShowAddModal(true)}
-                >
-                    <Plus size={18} />
-                    <span>Add Student</span>
-                </button>
+                {!isTrashView && (
+                    <button
+                        className="flex w-full md:w-auto items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100"
+                        onClick={() => setShowAddModal(true)}
+                    >
+                        <Plus size={18} />
+                        <span>Add Student</span>
+                    </button>
+                )}
             </div>
 
             {/* Filters Section */}
@@ -666,9 +700,11 @@ const StudentList = () => {
                         <div className="text-gray-400 text-6xl mb-4">📚</div>
                         <h3 className="text-xl font-semibold text-gray-700 mb-2">No Students Found</h3>
                         <p className="text-gray-500 mb-6">
-                            {searchTerm ? 'Try adjusting your search' : 'Get started by adding your first student'}
+                            {searchTerm
+                                ? 'Try adjusting your search'
+                                : (isTrashView ? 'No deleted students found.' : 'Get started by adding your first student')}
                         </p>
-                        {!searchTerm && (
+                        {!searchTerm && !isTrashView && (
                             <button
                                 onClick={() => setShowAddModal(true)}
                                 className="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 cursor-pointer"
@@ -926,14 +962,33 @@ const StudentList = () => {
                                                     >
                                                         <Eye size={18} />
                                                     </button>
-                                                    {user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
-                                                        <button
-                                                            onClick={() => setDeleteConfirm(student)}
-                                                            className="text-red-600 hover:text-red-900 transition-colors cursor-pointer"
-                                                            title="Delete"
-                                                        >
-                                                            <Trash2 size={18} />
-                                                        </button>
+                                                    {isTrashView ? (
+                                                        <>
+                                                            <button
+                                                                onClick={() => setRestoreConfirm(student)}
+                                                                className="text-emerald-600 hover:text-emerald-900 transition-colors cursor-pointer"
+                                                                title="Restore"
+                                                            >
+                                                                <RotateCcw size={18} />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => setPermanentDeleteConfirm(student)}
+                                                                className="text-red-600 hover:text-red-900 transition-colors cursor-pointer"
+                                                                title="Delete Permanently"
+                                                            >
+                                                                <Trash2 size={18} />
+                                                            </button>
+                                                        </>
+                                                    ) : (
+                                                        user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                                            <button
+                                                                onClick={() => setDeleteConfirm(student)}
+                                                                className="text-red-600 hover:text-red-900 transition-colors cursor-pointer"
+                                                                title="Delete"
+                                                            >
+                                                                <Trash2 size={18} />
+                                                            </button>
+                                                        )
                                                     )}
                                                 </div>
                                             </td>
@@ -1107,6 +1162,54 @@ const StudentList = () => {
                             className="bg-red-600 hover:bg-red-700 focus:ring-red-500"
                         >
                             Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={!!restoreConfirm} onOpenChange={() => setRestoreConfirm(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Restore Student</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to restore the student{' '}
+                            <strong>
+                                {restoreConfirm?.firstName} {restoreConfirm?.lastName}
+                            </strong>
+                            ?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleRestore}
+                            className="bg-emerald-600 hover:bg-emerald-700"
+                        >
+                            Restore
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={!!permanentDeleteConfirm} onOpenChange={() => setPermanentDeleteConfirm(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Student Permanently</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the student{' '}
+                            <strong>
+                                {permanentDeleteConfirm?.firstName} {permanentDeleteConfirm?.lastName}
+                            </strong>
+                            . This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handlePermanentDelete}
+                            className="bg-red-600 hover:bg-red-700 focus:ring-red-500"
+                        >
+                            Delete Permanently
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

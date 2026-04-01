@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone, ChevronDown, ChevronUp, Globe, Loader2, Download
+    FileText, Send, Mail, Clock, RefreshCw, Eye, Search, X, ChevronRight, ChevronLeft, Trash2, Upload, Filter, DollarSign, CheckCircle2, Phone, ChevronDown, ChevronUp, Globe, Loader2, Download, RotateCcw
 } from 'lucide-react';
 import SearchableSelect from '../../components/ui/SearchableSelect';
 import PageHeader from '../../components/layout/PageHeader';
@@ -950,16 +950,18 @@ const OfferLetterModal = ({ isOpen, onClose, onSave, loading }) => {
 
 const AllApplicationsList = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { departmentId } = useParams();
     const { success, error: showError } = useToast();
     const { user } = useSelector((state) => state.auth);
-    const canManageCounsellorAssignment = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
-    const showAssignedCounsellorColumn = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
+    const isTrashView = location.pathname === '/applications/trash';
+    const canManageCounsellorAssignment = !isTrashView && (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN);
+    const showAssignedCounsellorColumn = !isTrashView && (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN);
     const isMultipleUniversityEnabled =
         String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
             .trim()
             .toLowerCase() === "true";
-    const showMailColumns = isMultipleUniversityEnabled && user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF;
+    const showMailColumns = !isTrashView && isMultipleUniversityEnabled && user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF;
 
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -1081,6 +1083,9 @@ const AllApplicationsList = () => {
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [appToDelete, setAppToDelete] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [restoreModalOpen, setRestoreModalOpen] = useState(false);
+    const [appToRestore, setAppToRestore] = useState(null);
+    const [isRestoring, setIsRestoring] = useState(false);
     const [unassignModalOpen, setUnassignModalOpen] = useState(false);
     const [unassignTarget, setUnassignTarget] = useState(null);
     const [isUnassigning, setIsUnassigning] = useState(false);
@@ -1213,12 +1218,6 @@ const AllApplicationsList = () => {
 
     const [tempFilters, setTempFilters] = useState({ ...filters });
 
-    // Sync tempFilters with localSearch if we still want that, 
-    // but the user wants manual apply. Let's sync localSearch to tempFilters.search
-    useEffect(() => {
-        setTempFilters(prev => ({ ...prev, search: localSearch }));
-    }, [localSearch]);
-
     const fetchFilterOptions = useCallback(async () => {
         try {
             const res = await applicationService.getFilterOptions();
@@ -1258,7 +1257,9 @@ const AllApplicationsList = () => {
                 ...(filters.university && { university: filters.university })
             };
 
-            const response = await applicationService.getApplications(params);
+            const response = isTrashView
+                ? await applicationService.getTrashApplications(params)
+                : await applicationService.getApplications(params);
 
             const nextApplications = response.data || [];
             setApplications(nextApplications);
@@ -1277,7 +1278,7 @@ const AllApplicationsList = () => {
         } finally {
             setLoading(false);
         }
-    }, [filters, pagination.limit, departmentId, showError]);
+    }, [filters, pagination.limit, departmentId, showError, isTrashView]);
 
     useEffect(() => {
         fetchApplications(1);
@@ -1299,8 +1300,13 @@ const AllApplicationsList = () => {
 
         setIsDeleting(true);
         try {
-            await applicationService.deleteApplication(appToDelete._id);
-            success('Application deleted successfully');
+            if (isTrashView) {
+                await applicationService.permanentlyDeleteApplication(appToDelete._id);
+                success('Application permanently deleted successfully');
+            } else {
+                await applicationService.deleteApplication(appToDelete._id);
+                success('Application deleted successfully');
+            }
             setDeleteModalOpen(false);
             setAppToDelete(null);
             // Refresh current page
@@ -1310,6 +1316,27 @@ const AllApplicationsList = () => {
             showError(err.response?.data?.message || 'Failed to delete application');
         } finally {
             setIsDeleting(false);
+        }
+    };
+
+    const handleRestoreClick = (app) => {
+        setAppToRestore(app);
+        setRestoreModalOpen(true);
+    };
+
+    const confirmRestore = async () => {
+        if (!appToRestore?._id) return;
+        try {
+            setIsRestoring(true);
+            await applicationService.restoreApplication(appToRestore._id);
+            success('Application restored successfully');
+            setRestoreModalOpen(false);
+            setAppToRestore(null);
+            fetchApplications(pagination.page);
+        } catch (err) {
+            showError(err.response?.data?.message || 'Failed to restore application');
+        } finally {
+            setIsRestoring(false);
         }
     };
 
@@ -1396,8 +1423,12 @@ const AllApplicationsList = () => {
     };
 
     const handleApplyFilters = () => {
-        setFilters({ ...tempFilters });
-        fetchApplications(1);
+        const nextFilters = {
+            ...tempFilters,
+            search: (localSearch || '').trim()
+        };
+        setTempFilters(nextFilters);
+        setFilters(nextFilters);
     };
 
     const handleResetFilters = () => {
@@ -1417,7 +1448,6 @@ const AllApplicationsList = () => {
         setLocalSearch('');
         setTempFilters(resetObj);
         setFilters(resetObj);
-        fetchApplications(1);
     };
 
     const StatusBadge = ({ status, onClick }) => {
@@ -1510,10 +1540,14 @@ const AllApplicationsList = () => {
 
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-gray-900">
-                    {department ? `${department.name} Applications` : "All Applications"}
+                    {isTrashView
+                        ? 'Applications Trash'
+                        : (department ? `${department.name} Applications` : "All Applications")}
                 </h1>
                 <p className="text-gray-600 mt-1">
-                    {department ? `Manage applications currently in the ${department.name} department` : "Manage all student applications"}
+                    {isTrashView
+                        ? 'Only Super Admin can restore or permanently delete trashed applications.'
+                        : (department ? `Manage applications currently in the ${department.name} department` : "Manage all student applications")}
                 </p>
             </div>
 
@@ -1542,7 +1576,11 @@ const AllApplicationsList = () => {
                                 placeholder="Name, Email, Unique ID..."
                                 className="w-full pl-9 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm transition-all outline-none"
                                 value={localSearch}
-                                onChange={(e) => setLocalSearch(e.target.value)}
+                                onChange={(e) => {
+                                    const nextValue = e.target.value;
+                                    setLocalSearch(nextValue);
+                                    setTempFilters(prev => ({ ...prev, search: nextValue }));
+                                }}
                             />
                             {localSearch && (
                                 <button
@@ -1841,7 +1879,7 @@ const AllApplicationsList = () => {
                                             <td className="py-3 px-4">
                                                 <StatusBadge
                                                     status={app.paymentStatus}
-                                                    onClick={() => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus })}
+                                                    onClick={!isTrashView ? () => setStatusModal({ open: true, appId: app._id, current: app.paymentStatus }) : undefined}
                                                 />
                                             </td>
                                             <td className="py-3 px-4 min-w-52">
@@ -1849,8 +1887,8 @@ const AllApplicationsList = () => {
                                                     stage={app.stage}
                                                     stageRef={app.stageRef}
                                                     subStageRef={app.subStageRef}
-                                                    onClick={app.paymentStatus !== 'cancelled' ? () => setStageModal({ open: true, appId: app._id, stageRef: app.stageRef?._id || app.stageRef || null, subStageRef: app.subStageRef?._id || app.subStageRef || null }) : undefined}
-                                                    disabled={app.paymentStatus === 'cancelled'}
+                                                    onClick={!isTrashView && app.paymentStatus !== 'cancelled' ? () => setStageModal({ open: true, appId: app._id, stageRef: app.stageRef?._id || app.stageRef || null, subStageRef: app.subStageRef?._id || app.subStageRef || null }) : undefined}
+                                                    disabled={isTrashView || app.paymentStatus === 'cancelled'}
                                                 />
                                             </td>
                                             <td className="py-3 px-4 text-gray-500 text-xs">
@@ -1864,13 +1902,13 @@ const AllApplicationsList = () => {
                                                         <span className={tw("sal-badge sal-badge-emerald")} style={{ fontSize: '0.72rem', cursor: 'default' }} title="Paid">✓</span>
                                                     )}
                                                     <button className={tw("sal-mail-btn")} style={{
-                                                        background: app.paymentStatus === 'cancelled' ? '#f3f4f6' : 'var(--color-primary-50)',
-                                                        color: app.paymentStatus === 'cancelled' ? '#9ca3af' : 'var(--color-primary-600)',
-                                                        borderColor: app.paymentStatus === 'cancelled' ? '#e5e7eb' : 'var(--color-primary-200)',
-                                                        cursor: app.paymentStatus === 'cancelled' ? 'not-allowed' : 'pointer'
+                                                        background: (app.paymentStatus === 'cancelled' || isTrashView) ? '#f3f4f6' : 'var(--color-primary-50)',
+                                                        color: (app.paymentStatus === 'cancelled' || isTrashView) ? '#9ca3af' : 'var(--color-primary-600)',
+                                                        borderColor: (app.paymentStatus === 'cancelled' || isTrashView) ? '#e5e7eb' : 'var(--color-primary-200)',
+                                                        cursor: (app.paymentStatus === 'cancelled' || isTrashView) ? 'not-allowed' : 'pointer'
                                                     }}
                                                         onClick={() => setPayModal({ open: true, appId: app._id })}
-                                                        disabled={app.paymentStatus === 'cancelled'}
+                                                        disabled={isTrashView || app.paymentStatus === 'cancelled'}
                                                     >
                                                         {app.paymentProof?.length > 0 ? <CheckCircle2 size={15} /> : <Upload size={15} />}
                                                         {app.paymentProof?.length > 0 ? 'Uploaded' : 'Upload'}
@@ -1879,7 +1917,7 @@ const AllApplicationsList = () => {
                                             </td>
                                             {/* Visa Letter */}
                                             <td className="py-3 px-4 text-center">
-                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && !isTrashView ? (
                                                     <button className={tw("sal-mail-btn")} style={{
                                                         background: '#faf5ff', color: '#7c3aed',
                                                         borderColor: '#c4b5fd', cursor: 'pointer'
@@ -1911,7 +1949,7 @@ const AllApplicationsList = () => {
                                             </td>
                                             {/* Offer Letter */}
                                             <td className="py-3 px-4 text-center">
-                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) ? (
+                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && !isTrashView ? (
                                                     <button className={tw("sal-mail-btn")} style={{
                                                         background: '#f0f9ff', color: '#0369a1',
                                                         borderColor: '#7dd3fc', cursor: 'pointer'
@@ -1969,11 +2007,30 @@ const AllApplicationsList = () => {
                                                     >
                                                         <Eye size={18} />
                                                     </button>
-                                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
+                                                    {isTrashView && user?.role === ROLES.SUPER_ADMIN && (
+                                                        <button
+                                                            onClick={() => handleRestoreClick(app)}
+                                                            disabled={isRestoring}
+                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            title="Restore Application"
+                                                        >
+                                                            <RotateCcw size={18} />
+                                                        </button>
+                                                    )}
+                                                    {!isTrashView && (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && app.paymentStatus !== 'paid' && (
                                                         <button
                                                             onClick={() => handleDeleteClick(app)}
                                                             className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                                             title="Delete Application"
+                                                        >
+                                                            <Trash2 size={18} />
+                                                        </button>
+                                                    )}
+                                                    {isTrashView && user?.role === ROLES.SUPER_ADMIN && (
+                                                        <button
+                                                            onClick={() => handleDeleteClick(app)}
+                                                            className="inline-flex flex-col items-center justify-center p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                            title="Permanently Delete Application"
                                                         >
                                                             <Trash2 size={18} />
                                                         </button>
@@ -2078,9 +2135,11 @@ const AllApplicationsList = () => {
                         </div>
                         <h3 className="text-2xl font-bold text-gray-800 mb-2">No Applications Found</h3>
                         <p className="text-gray-500 font-medium">
-                            {localSearch || filters.search || filters.stage || filters.paymentStatus
+                            {isTrashView
+                                ? 'Trash is empty.'
+                                : (localSearch || filters.search || filters.stage || filters.paymentStatus
                                 ? 'No applications match your current filters.'
-                                : 'There are no applications submitted yet.'}
+                                : 'There are no applications submitted yet.')}
                         </p>
                         {(localSearch || filters.stage || filters.paymentStatus || filters.startDate || filters.endDate || filters.program || filters.university || filters.nationality) && (
                             <button
@@ -2134,11 +2193,19 @@ const AllApplicationsList = () => {
             <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Delete Application</AlertDialogTitle>
+                        <AlertDialogTitle>{isTrashView ? 'Permanently Delete Application' : 'Delete Application'}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Are you sure you want to delete the application <strong>{appToDelete?.applicationNo}</strong>? This action cannot be undone.
-                            <br /><br />
-                            <span className="text-red-500 font-medium text-xs">Note: Paid applications cannot be deleted.</span>
+                            {isTrashView ? (
+                                <>
+                                    Are you sure you want to permanently delete the application <strong>{appToDelete?.applicationNo}</strong> from trash? This action cannot be undone.
+                                </>
+                            ) : (
+                                <>
+                                    Are you sure you want to delete the application <strong>{appToDelete?.applicationNo}</strong>? This action cannot be undone.
+                                    <br /><br />
+                                    <span className="text-red-500 font-medium text-xs">Note: Paid applications cannot be deleted.</span>
+                                </>
+                            )}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -2148,7 +2215,28 @@ const AllApplicationsList = () => {
                             disabled={isDeleting}
                             className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
                         >
-                            {isDeleting ? 'Deleting...' : 'Delete Application'}
+                            {isDeleting ? 'Deleting...' : (isTrashView ? 'Delete Permanently' : 'Delete Application')}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={restoreModalOpen} onOpenChange={setRestoreModalOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Restore Application</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to restore the application <strong>{appToRestore?.applicationNo}</strong> from trash?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isRestoring}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmRestore}
+                            disabled={isRestoring}
+                            className="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-600"
+                        >
+                            {isRestoring ? 'Restoring...' : 'Restore Application'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

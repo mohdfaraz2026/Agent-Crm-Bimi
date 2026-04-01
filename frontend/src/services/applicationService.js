@@ -7,6 +7,12 @@ export const applicationService = {
     return response.data;
   },
 
+  // Get trashed applications (Super Admin only)
+  getTrashApplications: async (params = {}) => {
+    const response = await apiClient.get('/applications/trash', { params });
+    return response.data;
+  },
+
   // Get application by ID
   getApplicationById: async (id) => {
     const response = await apiClient.get(`/applications/${id}`);
@@ -34,6 +40,18 @@ export const applicationService = {
   // Delete application
   deleteApplication: async (id) => {
     const response = await apiClient.delete(`/applications/${id}`);
+    return response.data;
+  },
+
+  // Restore trashed application (Super Admin only)
+  restoreApplication: async (id) => {
+    const response = await apiClient.put(`/applications/${id}/restore`);
+    return response.data;
+  },
+
+  // Permanently delete trashed application (Super Admin only)
+  permanentlyDeleteApplication: async (id) => {
+    const response = await apiClient.delete(`/applications/${id}/permanent`);
     return response.data;
   },
 

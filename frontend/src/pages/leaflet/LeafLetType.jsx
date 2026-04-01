@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { leafletService } from "../../services/leafletService";
 import { brochureService } from "../../services/brochureService";
 import {
@@ -9,7 +9,7 @@ import {
     FiTrash2, FiEdit, FiEye, FiFile, FiUsers,
     FiRefreshCw, FiAlignLeft, FiDownload, FiCopy,
     FiSearch, FiFileText, FiChevronDown, FiDatabase,
-    FiActivity, FiInbox, FiUserPlus, FiExternalLink, FiGrid, FiList, FiTag, FiFolder
+    FiActivity, FiInbox, FiUserPlus, FiExternalLink, FiGrid, FiList, FiTag, FiFolder, FiRotateCcw
 } from "react-icons/fi";
 import PageHeader from "../../components/layout/PageHeader";
 import { useToast } from "../../components/ui/toast";
@@ -60,15 +60,18 @@ const copyText = async (text) => {
 const LeafLetType = () => {
     const toast = useToast();
     const navigate = useNavigate();
+    const location = useLocation();
     const { user } = useSelector((s) => s.auth);
+    const isTrashView = location.pathname.includes("/leaflets/trash");
     const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+    const canManageTrash = user?.role === "SUPER_ADMIN";
 
     // -- Tab & Sidebar state --
     const [activeTab, setActiveTab] = useState("forms"); // forms | viewall
     const [activeSidebar, setActiveSidebar] = useState("type");
 
     // -- Data --
-    const [stats, setStats] = useState({});
+    const [_stats, setStats] = useState({});
     const [types, setTypes] = useState([]);
     const [allDocs, setAllDocs] = useState([]);
     const [loadingInit, setLoadingInit] = useState(true);
@@ -220,7 +223,7 @@ const LeafLetType = () => {
         }
     }, [editItem]);
 
-    useEffect(() => { fetchAll(); }, []);
+    useEffect(() => { fetchAll(); }, [isTrashView]);
 
     // Fetch countries from Brochure service (reusing the same API source)
     useEffect(() => {
@@ -262,8 +265,8 @@ const LeafLetType = () => {
         try {
             const [statsRes, typesRes, docsRes] = await Promise.all([
                 leafletService.getStats(),
-                leafletService.getLeafletTypes(),
-                leafletService.getAllLeaflets(),
+                leafletService.getLeafletTypes({ onlyDeleted: isTrashView }),
+                leafletService.getAllLeaflets({ onlyDeleted: isTrashView }),
             ]);
             setStats(statsRes?.data || {});
             setTypes(typesRes?.data || typesRes || []);
@@ -369,9 +372,25 @@ const LeafLetType = () => {
     const confirmDelete = async () => {
         if (!deleteItem) return;
         try {
-            if (deleteItem.type === "type") await leafletService.deleteLeafletType(deleteItem.id);
-            else if (deleteItem.type === "doc") await leafletService.deleteLeaflet(deleteItem.id);
-            toast.success("Deleted successfully");
+            if (isTrashView) {
+                if (!canManageTrash) {
+                    toast.error("Only super admin can manage trash.");
+                    return;
+                }
+                if (deleteItem.action === "restore") {
+                    if (deleteItem.type === "type") await leafletService.restoreLeafletType(deleteItem.id);
+                    else if (deleteItem.type === "doc") await leafletService.restoreLeaflet(deleteItem.id);
+                    toast.success("Restored successfully");
+                } else {
+                    if (deleteItem.type === "type") await leafletService.permanentlyDeleteLeafletType(deleteItem.id);
+                    else if (deleteItem.type === "doc") await leafletService.permanentlyDeleteLeaflet(deleteItem.id);
+                    toast.success("Permanently deleted");
+                }
+            } else {
+                if (deleteItem.type === "type") await leafletService.deleteLeafletType(deleteItem.id);
+                else if (deleteItem.type === "doc") await leafletService.deleteLeaflet(deleteItem.id);
+                toast.success("Deleted successfully");
+            }
             await fetchAll();
         } catch (err) { toast.error(err?.response?.data?.message || "Delete failed"); }
         finally { setDeleteItem(null); }
@@ -428,12 +447,20 @@ const LeafLetType = () => {
 
     return (
         <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen">
-            <PageHeader breadcrumbs={[{ label: "Dashboard", link: "/dashboard" }, { label: "Leaflet Management" }]} />
+            <PageHeader
+                breadcrumbs={[
+                    { label: "Dashboard", link: "/dashboard" },
+                    { label: "Leaflet Management", link: "/leaflets" },
+                    ...(isTrashView ? [{ label: "Trash" }] : []),
+                ]}
+            />
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
-                    <h1 className="text-2xl font-black text-slate-900">Leaflet Management</h1>
-                    <p className="text-slate-400 text-sm">Organize and Store Marketing Materials</p>
+                    <h1 className="text-2xl font-black text-slate-900">{isTrashView ? "Leaflet Trash" : "Leaflet Management"}</h1>
+                    <p className="text-slate-400 text-sm">
+                        {isTrashView ? "Restore or permanently delete removed leaflet records." : "Organize and Store Marketing Materials"}
+                    </p>
                 </div>
                 <button onClick={fetchAll} className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 text-sm font-semibold shadow-sm">
                     <FiRefreshCw size={13} /> Refresh
@@ -515,8 +542,25 @@ const LeafLetType = () => {
                                     rows={types.map((t, i) => [
                                         i + 1, t.name,
                                         <div key="act" className="flex items-center gap-2">
-                                            <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
-                                            <button onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name })} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"><FiTrash2 size={16} /></button>
+                                            {!isTrashView && (
+                                                <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
+                                            )}
+                                            <button
+                                                onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name, action: isTrashView ? "restore" : "delete" })}
+                                                className={`p-2 rounded-lg transition-all ${isTrashView ? "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" : "text-slate-400 hover:text-red-600 hover:bg-red-50"}`}
+                                                title={isTrashView ? "Restore" : "Delete"}
+                                            >
+                                                {isTrashView ? <FiRotateCcw size={16} /> : <FiTrash2 size={16} />}
+                                            </button>
+                                            {isTrashView && (
+                                                <button
+                                                    onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name, action: "permanent" })}
+                                                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                    title="Delete Permanently"
+                                                >
+                                                    <FiTrash2 size={16} />
+                                                </button>
+                                            )}
                                         </div>
                                     ])}
                                 />
@@ -697,8 +741,25 @@ const LeafLetType = () => {
                                                 <div key="act" className="flex items-center gap-2">
                                                     {isAdmin && (
                                                         <>
-                                                            <button onClick={() => setEditItem({ type: "doc", id: doc._id, name: doc.title, data: doc })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Edit"><FiEdit size={16} /></button>
-                                                            <button onClick={() => setDeleteItem({ type: "doc", id: doc._id, label: doc.title })} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Delete"><FiTrash2 size={16} /></button>
+                                                            {!isTrashView && (
+                                                                <button onClick={() => setEditItem({ type: "doc", id: doc._id, name: doc.title, data: doc })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Edit"><FiEdit size={16} /></button>
+                                                            )}
+                                                            <button
+                                                                onClick={() => setDeleteItem({ type: "doc", id: doc._id, label: doc.title || doc.name, action: isTrashView ? "restore" : "delete" })}
+                                                                className={`p-2 rounded-lg transition-all ${isTrashView ? "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" : "text-slate-400 hover:text-red-600 hover:bg-red-50"}`}
+                                                                title={isTrashView ? "Restore" : "Delete"}
+                                                            >
+                                                                {isTrashView ? <FiRotateCcw size={16} /> : <FiTrash2 size={16} />}
+                                                            </button>
+                                                            {isTrashView && (
+                                                                <button
+                                                                    onClick={() => setDeleteItem({ type: "doc", id: doc._id, label: doc.title || doc.name, action: "permanent" })}
+                                                                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                                    title="Delete Permanently"
+                                                                >
+                                                                    <FiTrash2 size={16} />
+                                                                </button>
+                                                            )}
                                                         </>
                                                     )}
                                                 </div>
@@ -965,13 +1026,23 @@ const LeafLetType = () => {
             <AlertDialog open={!!deleteItem} onOpenChange={(open) => !open && setDeleteItem(null)}>
                 <AlertDialogContent className="rounded-2xl border-none shadow-2xl p-0 overflow-hidden max-w-[400px]">
                     <div className="p-8 text-center bg-white">
-                        <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-rose-100">
-                            <FiTrash2 size={32} />
+                        <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border ${isTrashView && deleteItem?.action === "restore" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : "bg-rose-50 text-rose-600 border-rose-100"}`}>
+                            {isTrashView && deleteItem?.action === "restore" ? <FiRotateCcw size={32} /> : <FiTrash2 size={32} />}
                         </div>
                         <AlertDialogHeader>
-                            <AlertDialogTitle className="text-xl font-black text-slate-800 text-center">Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogTitle className="text-xl font-black text-slate-800 text-center">
+                                {isTrashView
+                                    ? (deleteItem?.action === "restore" ? "Restore Item?" : "Permanently Delete Item?")
+                                    : "Delete?"}
+                            </AlertDialogTitle>
                             <AlertDialogDescription className="text-slate-500 font-medium text-center mt-2 px-4 leading-relaxed">
-                                You are about to delete <span className="text-slate-900 font-bold italic underline decoration-rose-200">"{deleteItem?.label}"</span>. This action cannot be undone.
+                                {isTrashView ? (
+                                    deleteItem?.action === "restore"
+                                        ? <>You are about to restore <span className="text-slate-900 font-bold italic underline decoration-emerald-200">"{deleteItem?.label}"</span>.</>
+                                        : <>You are about to permanently delete <span className="text-slate-900 font-bold italic underline decoration-rose-200">"{deleteItem?.label}"</span>. This action cannot be undone.</>
+                                ) : (
+                                    <>You are about to move <span className="text-slate-900 font-bold italic underline decoration-rose-200">"{deleteItem?.label}"</span> .</>
+                                )}
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <div className="flex flex-col sm:flex-row gap-3 mt-8">
@@ -980,9 +1051,11 @@ const LeafLetType = () => {
                             </AlertDialogCancel>
                             <AlertDialogAction
                                 onClick={confirmDelete}
-                                className="border-none bg-rose-600 text-white rounded-xl font-black text-xs uppercase tracking-widest py-6 hover:bg-rose-700 shadow-lg shadow-rose-100 transition-all flex-1 order-1 sm:order-2 active:scale-95"
+                                className={`border-none text-white rounded-xl font-black text-xs uppercase tracking-widest py-6 transition-all flex-1 order-1 sm:order-2 active:scale-95 ${isTrashView && deleteItem?.action === "restore" ? "bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-100" : "bg-rose-600 hover:bg-rose-700 shadow-lg shadow-rose-100"}`}
                             >
-                                Yes, Delete
+                                {isTrashView
+                                    ? (deleteItem?.action === "restore" ? "Yes, Restore" : "Yes, Delete Permanently")
+                                    : "Yes, Delete"}
                             </AlertDialogAction>
                         </div>
                     </div>

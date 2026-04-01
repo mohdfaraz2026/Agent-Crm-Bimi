@@ -205,6 +205,30 @@ const agentSchema = new mongoose.Schema({
     totalApplications: { type: Number, default: 0 },
     totalCommissions: { type: Number, default: 0 },
     lifetimeEarnings: { type: Number, default: 0 }
+  },
+
+  // Soft-delete / Trash metadata
+  isDeleted: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  deletedAt: {
+    type: Date,
+    default: null,
+    index: true
+  },
+  deletedById: {
+    type: mongoose.Schema.Types.ObjectId,
+    default: null
+  },
+  deletedByRole: {
+    type: String,
+    default: null
+  },
+  deletedByName: {
+    type: String,
+    default: null
   }
 }, {
   timestamps: true,

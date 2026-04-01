@@ -8,9 +8,21 @@ const mailTemplateService = {
      * Get all university templates for the logged-in user
      * @param {string} type - optional: 'program' or 'custom'
      */
-    getTemplates: async (type) => {
-        const params = type ? { type } : {};
+    getTemplates: async (options = {}) => {
+        const params =
+            typeof options === 'string'
+                ? { type: options }
+                : (options || {});
         const response = await apiClient.get('/mail/templates', { params });
+        return response.data?.data || response.data;
+    },
+
+    getTrashTemplates: async (options = {}) => {
+        const params =
+            typeof options === 'string'
+                ? { type: options }
+                : (options || {});
+        const response = await apiClient.get('/mail/templates/trash', { params });
         return response.data?.data || response.data;
     },
 
@@ -44,7 +56,17 @@ const mailTemplateService = {
     deleteTemplate: async (id) => {
         const response = await apiClient.delete(`/mail/templates/${id}`);
         return response.data?.data || response.data;
-    }
+    },
+
+    restoreTemplate: async (id) => {
+        const response = await apiClient.put(`/mail/templates/${id}/restore`);
+        return response.data?.data || response.data;
+    },
+
+    permanentlyDeleteTemplate: async (id) => {
+        const response = await apiClient.delete(`/mail/templates/${id}/permanent`);
+        return response.data?.data || response.data;
+    },
 };
 
 export default mailTemplateService;

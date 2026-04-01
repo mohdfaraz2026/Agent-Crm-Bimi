@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { brochureService } from "../../services/brochureService";
 import {
@@ -8,7 +8,7 @@ import {
   FiTrash2, FiEdit, FiEye, FiFile, FiDatabase,
   FiRefreshCw, FiList, FiAlignLeft, FiCheck, FiDownload, FiCopy,
   FiFileText, FiImage, FiFolder, FiUsers, FiSearch,
-  FiActivity, FiInbox, FiUserPlus, FiExternalLink,
+  FiActivity, FiInbox, FiUserPlus, FiExternalLink, FiRotateCcw,
 } from "react-icons/fi";
 import PageHeader from "../../components/layout/PageHeader";
 import { useToast } from "../../components/ui/toast";
@@ -46,7 +46,7 @@ const copyText = async (text) => {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch (error) {
+  } catch {
     // Fall back to a temporary textarea when Clipboard API is unavailable or blocked.
   }
 
@@ -62,7 +62,7 @@ const copyText = async (text) => {
     const copied = document.execCommand("copy");
     document.body.removeChild(textarea);
     return copied;
-  } catch (error) {
+  } catch {
     return false;
   }
 };
@@ -71,8 +71,11 @@ const copyText = async (text) => {
 const BrochureMasterManagement = () => {
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useSelector((s) => s.auth);
+  const isTrashView = location.pathname.includes("/brochure/category-type/trash");
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+  const canManageTrash = user?.role === "SUPER_ADMIN";
   const isHierarchyVisible = false; // Set to true to show Hierarchy tab
   const isViewAllAgentAssign = true; // Set to true to show agent assignment features in View All tab
 
@@ -94,7 +97,7 @@ const BrochureMasterManagement = () => {
   const [cpUniversities, setCpUniversities] = useState([]);  // CustomUniversity objects for selected country
   const [loadingCpCountries, setLoadingCpCountries] = useState(false);
   const [loadingUnis, setLoadingUnis] = useState(false);
-  const [viewAllUniversityDetail, setViewAllUniversityDetail] = useState(null);
+  const [viewAllUniversityDetail, _setViewAllUniversityDetail] = useState(null);
   const [loadingInit, setLoadingInit] = useState(true);
 
   // ── Form states ──
@@ -117,7 +120,7 @@ const BrochureMasterManagement = () => {
   const [inlineForm, setInlineForm] = useState({ title: "", file: null });
 
   // ── Recent Uploads ──
-  const [loadingRecent, setLoadingRecent] = useState(false);
+  const [loadingRecent, _setLoadingRecent] = useState(false);
 
   // ── Edit / Delete ──
   const [editItem, setEditItem] = useState(null); // { type, id, name, data }
@@ -266,7 +269,9 @@ const BrochureMasterManagement = () => {
     }
   }, [editItem]);
 
-  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => {
+    fetchAll();
+  }, [isTrashView]);
 
   // Fetch distinct countries from Custom Programs on mount
   useEffect(() => {
@@ -306,8 +311,8 @@ const BrochureMasterManagement = () => {
     try {
       const [statsRes, typesRes, docsRes, cntRes, upRes, assignStatsRes] = await Promise.all([
         brochureService.getStats(),
-        brochureService.getBrochureTypes(),
-        brochureService.getAllBrochures(),
+        brochureService.getBrochureTypes({ onlyDeleted: isTrashView }),
+        brochureService.getAllBrochures({ onlyDeleted: isTrashView }),
         // Hierarchy tab data
         brochureService.getBrochureCountries(),
         brochureService.getAllUniversityPrograms(),
@@ -320,7 +325,7 @@ const BrochureMasterManagement = () => {
       setCountries(cntRes?.data || cntRes || []);
       setUniversityPrograms(upRes?.data || upRes || []);
       setAssignmentStats(assignStatsRes?.data || assignStatsRes || []);
-    } catch { toast.error("Failed to load data"); }
+    } catch (err) { toast.error(err?.response?.data?.message || "Failed to load data"); }
     finally { setLoadingInit(false); }
   };
 
@@ -543,7 +548,7 @@ const BrochureMasterManagement = () => {
     );
   };
 
-  const handleSelectAllByCountry = (countryName, isChecked) => {
+  const _handleSelectAllByCountry = (countryName, isChecked) => {
     // unis are now strings; find upIds from allDocs for this country's universities
     const uniNames = (universitiesByCountry[countryName] || [])
       .filter(uniName => uniName.toLowerCase().includes(universityFilter.toLowerCase()));
@@ -575,17 +580,30 @@ const BrochureMasterManagement = () => {
 
   const confirmDelete = async (force = false) => {
     if (!deleteItem) return;
-    if (deleteItem.type === "type" && !force) {
+    if (!isTrashView && deleteItem.type === "type" && !force) {
       setShowStrongWarning(true);
       return;
     }
     try {
-      if (deleteItem.type === "type") await brochureService.deleteBrochureType(deleteItem.id);
-      else if (deleteItem.type === "doc") {
-        await brochureService.deleteBrochure(deleteItem.id);
-        await fetchAll();
+      if (isTrashView) {
+        if (!canManageTrash) {
+          toast.error("Only super admin can manage trash.");
+          return;
+        }
+        if (deleteItem.action === "restore") {
+          if (deleteItem.type === "type") await brochureService.restoreBrochureType(deleteItem.id);
+          else if (deleteItem.type === "doc") await brochureService.restoreBrochure(deleteItem.id);
+          toast.success("Restored successfully");
+        } else {
+          if (deleteItem.type === "type") await brochureService.permanentlyDeleteBrochureType(deleteItem.id);
+          else if (deleteItem.type === "doc") await brochureService.permanentlyDeleteBrochure(deleteItem.id);
+          toast.success("Permanently deleted");
+        }
+      } else {
+        if (deleteItem.type === "type") await brochureService.deleteBrochureType(deleteItem.id);
+        else if (deleteItem.type === "doc") await brochureService.deleteBrochure(deleteItem.id);
+        toast.success("Deleted successfully");
       }
-      toast.success("Deleted successfully");
       await fetchAll();
     } catch (err) { toast.error(err?.response?.data?.message || "Delete failed"); }
     finally {
@@ -602,13 +620,21 @@ const BrochureMasterManagement = () => {
 
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen w-full max-w-full overflow-x-hidden">
-      <PageHeader breadcrumbs={[{ label: "Dashboard", link: "/dashboard" }, { label: "Educational Database" }]} />
+      <PageHeader
+        breadcrumbs={[
+          { label: "Dashboard", link: "/dashboard" },
+          { label: "Educational Database", link: "/brochure/category-type" },
+          ...(isTrashView ? [{ label: "Trash" }] : []),
+        ]}
+      />
 
       {/* ── Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">Educational Database</h1>
-          <p className="text-slate-400 text-sm">Hierarchical Master Data & Document Management</p>
+          <h1 className="text-2xl font-black text-slate-900">{isTrashView ? "Brochure Trash" : "Educational Database"}</h1>
+          <p className="text-slate-400 text-sm">
+            {isTrashView ? "Restore or permanently delete brochure records." : "Hierarchical Master Data & Document Management"}
+          </p>
         </div>
         <button onClick={fetchAll} className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 text-sm font-semibold shadow-sm">
           <FiRefreshCw size={13} /> Refresh
@@ -711,13 +737,31 @@ const BrochureMasterManagement = () => {
                       <CountBadge key="doc-cnt" count={typeDocs.length} />,
                       <StatusBadge key="s" status={t.status || "active"} />,
                       <div key="act" className="flex items-center gap-2">
-                        <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
+                        {!isTrashView && (
+                          <button onClick={() => setEditItem({ type: "type", id: t._id || t.id, name: t.name })} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"><FiEdit size={16} /></button>
+                        )}
                         <button
-                          onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name, docCount: typeDocs.length })}
-                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                          onClick={() => setDeleteItem({
+                            type: "type",
+                            id: t._id || t.id,
+                            label: t.name,
+                            docCount: typeDocs.length,
+                            action: isTrashView ? "restore" : "delete",
+                          })}
+                          className={`p-2 rounded-lg transition-all ${isTrashView ? "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" : "text-slate-400 hover:text-red-600 hover:bg-red-50"}`}
+                          title={isTrashView ? "Restore" : "Delete"}
                         >
-                          <FiTrash2 size={16} />
+                          {isTrashView ? <FiRotateCcw size={16} /> : <FiTrash2 size={16} />}
                         </button>
+                        {isTrashView && (
+                          <button
+                            onClick={() => setDeleteItem({ type: "type", id: t._id || t.id, label: t.name, docCount: typeDocs.length, action: "permanent" })}
+                            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                            title="Delete Permanently"
+                          >
+                            <FiTrash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     ];
                   })}
@@ -980,20 +1024,31 @@ const BrochureMasterManagement = () => {
                                   <div className="flex items-center gap-2">
                                     {isAdmin && (
                                       <>
+                                        {!isTrashView && (
+                                          <button
+                                            onClick={() => setEditItem({ type: "doc", id: doc._id, upId: upId, data: doc })}
+                                            className="cursor-pointer p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                                            title="Edit"
+                                          >
+                                            <FiEdit size={16} />
+                                          </button>
+                                        )}
                                         <button
-                                          onClick={() => setEditItem({ type: "doc", id: doc._id, upId: upId, data: doc })}
-                                          className="cursor-pointer p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
-                                          title="Edit"
+                                          onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name, action: isTrashView ? "restore" : "delete" })}
+                                          className={`cursor-pointer p-2 rounded-lg transition-all ${isTrashView ? "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" : "text-slate-400 hover:text-red-600 hover:bg-red-50"}`}
+                                          title={isTrashView ? "Restore" : "Delete"}
                                         >
-                                          <FiEdit size={16} />
+                                          {isTrashView ? <FiRotateCcw size={16} /> : <FiTrash2 size={16} />}
                                         </button>
-                                        <button
-                                          onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name })}
-                                          className="cursor-pointer p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                                          title="Delete"
-                                        >
-                                          <FiTrash2 size={16} />
-                                        </button>
+                                        {isTrashView && (
+                                          <button
+                                            onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name, action: "permanent" })}
+                                            className="cursor-pointer p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                            title="Delete Permanently"
+                                          >
+                                            <FiTrash2 size={16} />
+                                          </button>
+                                        )}
                                       </>
                                     )}
                                   </div>
@@ -1471,8 +1526,6 @@ const BrochureMasterManagement = () => {
                                             // Cycle through colors for dynamic types
                                             const colors = ["blue", "indigo", "purple", "cyan", "emerald", "amber", "rose"];
                                             const color = colors[tIdx % colors.length];
-                                            const style = { bg: `bg-${color}-100`, text: `text-${color}-600` };
-
                                             return (
                                               <div key={type.name || tIdx} className="space-y-3">
                                                 <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 rounded-lg w-fit border border-slate-100">
@@ -1549,21 +1602,34 @@ const BrochureMasterManagement = () => {
                                                             </td>
                                                             <td className="px-5 py-4">
                                                               <div className="flex justify-center gap-2">
-                                                                <button
-                                                                  onClick={() => setEditItem({ type: "doc", id: doc._id, upId: upId, data: doc })}
-                                                                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
-                                                                  title="Edit"
-                                                                >
-                                                                  <FiEdit size={16} />
-                                                                </button>
-                                                                {isAdmin && (
+                                                                {!isTrashView && (
                                                                   <button
-                                                                    onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name })}
-                                                                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                                                                    title="Delete"
+                                                                    onClick={() => setEditItem({ type: "doc", id: doc._id, upId: upId, data: doc })}
+                                                                    className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                                                                    title="Edit"
                                                                   >
-                                                                    <FiTrash2 size={14} />
+                                                                    <FiEdit size={16} />
                                                                   </button>
+                                                                )}
+                                                                {isAdmin && (
+                                                                  <>
+                                                                    <button
+                                                                      onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name, action: isTrashView ? "restore" : "delete" })}
+                                                                      className={`p-2 rounded-lg transition-all ${isTrashView ? "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" : "text-slate-400 hover:text-rose-600 hover:bg-rose-50"}`}
+                                                                      title={isTrashView ? "Restore" : "Delete"}
+                                                                    >
+                                                                      {isTrashView ? <FiRotateCcw size={14} /> : <FiTrash2 size={14} />}
+                                                                    </button>
+                                                                    {isTrashView && (
+                                                                      <button
+                                                                        onClick={() => setDeleteItem({ type: "doc", id: doc._id, upId: upId, label: doc.title || doc.name, action: "permanent" })}
+                                                                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                                                                        title="Delete Permanently"
+                                                                      >
+                                                                        <FiTrash2 size={14} />
+                                                                      </button>
+                                                                    )}
+                                                                  </>
                                                                 )}
                                                               </div>
                                                             </td>
@@ -1796,10 +1862,13 @@ const BrochureMasterManagement = () => {
         <AlertDialogContent className="rounded-lg max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-red-600">
-              <FiTrash2 /> {showStrongWarning ? "Final Warning!" : "Confirm Delete"}
+              {isTrashView && deleteItem?.action === "restore" ? <FiRotateCcw /> : <FiTrash2 />}
+              {isTrashView
+                ? (deleteItem?.action === "restore" ? "Confirm Restore" : "Confirm Permanent Delete")
+                : (showStrongWarning ? "Final Warning!" : "Confirm Delete")}
             </AlertDialogTitle>
             <AlertDialogDescription className="pt-2">
-              {showStrongWarning ? (
+              {!isTrashView && showStrongWarning ? (
                 <div className="p-3 bg-red-50 border border-red-100 rounded-lg space-y-3">
                   <p className="text-red-700 font-bold text-sm">Action Required: Cascade Deletion</p>
                   <p className="text-red-600 text-xs mt-1">
@@ -1826,8 +1895,16 @@ const BrochureMasterManagement = () => {
                 </div>
               ) : (
                 <span>
-                  Are you sure you want to delete <strong>{deleteItem?.label}</strong>?
-                  {deleteItem?.type === "type" ? " A second confirmation will be required." : " This action cannot be undone."}
+                  {isTrashView ? (
+                    deleteItem?.action === "restore"
+                      ? <>Are you sure you want to restore <strong>{deleteItem?.label}</strong>?</>
+                      : <>Are you sure you want to permanently delete <strong>{deleteItem?.label}</strong>? This action cannot be undone.</>
+                  ) : (
+                    <>
+                      Are you sure you want to delete <strong>{deleteItem?.label}</strong>?
+                      {deleteItem?.type === "type" ? " A second confirmation will be required." : " This action cannot be undone."}
+                    </>
+                  )}
                 </span>
               )}
             </AlertDialogDescription>
@@ -1846,9 +1923,11 @@ const BrochureMasterManagement = () => {
             ) : (
               <button
                 onClick={() => confirmDelete(false)}
-                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-bold transition-all active:scale-95"
+                className={`px-6 py-2 text-white rounded-lg text-sm font-bold transition-all active:scale-95 ${isTrashView && deleteItem?.action === "restore" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-600 hover:bg-red-700"}`}
               >
-                {deleteItem?.type === "type" ? "Continue Delete" : "Delete"}
+                {isTrashView
+                  ? (deleteItem?.action === "restore" ? "Restore" : "Delete Permanently")
+                  : (deleteItem?.type === "type" ? "Continue Delete" : "Delete")}
               </button>
             )}
           </AlertDialogFooter>

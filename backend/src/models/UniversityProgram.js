@@ -25,14 +25,20 @@ const universityProgramSchema = new mongoose.Schema({
     externalId: {
         type: String,
         sparse: true
-    }
+    },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null, index: true },
+    deletedById: { type: mongoose.Schema.Types.ObjectId, default: null },
+    deletedByRole: { type: String, default: null },
+    deletedByName: { type: String, default: null },
 }, {
     timestamps: true
 });
 
 // Index for filtering and uniqueness
-universityProgramSchema.index({ country: 1, name: 1 }, { unique: true });
-universityProgramSchema.index({ brochure_type_id: 1, country: 1 });
-universityProgramSchema.index({ externalId: 1 }, { unique: true, sparse: true });
+universityProgramSchema.index({ country: 1, name: 1, isDeleted: 1 }, { unique: true });
+universityProgramSchema.index({ brochure_type_id: 1, country: 1, isDeleted: 1 });
+universityProgramSchema.index({ externalId: 1, isDeleted: 1 }, { unique: true, sparse: true });
+universityProgramSchema.index({ isDeleted: 1, createdAt: -1 });
 
 module.exports = mongoose.model('UniversityProgram', universityProgramSchema);

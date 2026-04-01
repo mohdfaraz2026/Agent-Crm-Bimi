@@ -3,9 +3,11 @@ import {
   FiUpload, FiTrash2, FiSearch,
   FiGlobe, FiMapPin, FiInfo,
   FiExternalLink, FiPlus, FiList, FiRefreshCw,
-  FiCopy, FiCheck, FiUsers, FiX
+  FiCopy, FiCheck, FiUsers, FiX, FiRotateCcw
 } from 'react-icons/fi';
 import { useToast } from '../../components/ui/toast';
+import { useSelector } from 'react-redux';
+import { useLocation } from 'react-router-dom';
 import Select from 'react-select';
 import PageHeader from '../../components/layout/PageHeader';
 import { commissionService } from '../../services/commissionService';
@@ -18,6 +20,10 @@ import AgentAssignmentModal from '../brochure/components/AgentAssignmentModal';
 
 const CommissionList = () => {
   const toast = useToast();
+  const location = useLocation();
+  const { user } = useSelector((s) => s.auth);
+  const isTrashView = location.pathname.includes('/commissions/trash');
+  const canManageTrash = user?.role === 'SUPER_ADMIN';
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [countries, setCountries] = useState([]);
@@ -40,10 +46,10 @@ const CommissionList = () => {
   const [isUploading, setIsUploading] = useState(false);
 
   // Delete state
-  const [deleteItem, setDeleteItem] = useState(null);
+  const [deleteItem, setDeleteItem] = useState(null); // { id, action, label }
 
   // Assignment Modal
-  const [isAssignmentModalOpen, setAssignmentModalOpen] = useState(false);
+  const [_isAssignmentModalOpen, _setAssignmentModalOpen] = useState(false);
   const [selectedUnis, setSelectedUnis] = useState([]);
 
   const BACKEND_URL = import.meta.env.VITE_API_URL.replace('/api', '');
@@ -51,12 +57,12 @@ const CommissionList = () => {
   useEffect(() => {
     fetchDocuments();
     loadCpCountries();
-  }, []);
+  }, [isTrashView]);
 
   const fetchDocuments = async () => {
     setLoading(true);
     try {
-      const res = await commissionService.getCommissionDocuments();
+      const res = await commissionService.getCommissionDocuments({}, { onlyDeleted: isTrashView });
       setDocuments(res?.data || res || []);
     } catch (err) {
       console.error('Fetch Documents Error:', err);
@@ -128,9 +134,23 @@ const CommissionList = () => {
   const confirmDelete = async () => {
     if (!deleteItem) return;
     try {
-      await commissionService.deleteCommissionDocument(deleteItem);
-      toast.success("Document deleted");
-      setDocuments(prev => prev.filter(d => d._id !== deleteItem));
+      if (isTrashView) {
+        if (!canManageTrash) {
+          toast.error("Only super admin can manage trash.");
+          return;
+        }
+        if (deleteItem.action === 'restore') {
+          await commissionService.restoreCommissionDocument(deleteItem.id);
+          toast.success("Document restored");
+        } else {
+          await commissionService.permanentlyDeleteCommissionDocument(deleteItem.id);
+          toast.success("Document permanently deleted");
+        }
+      } else {
+        await commissionService.deleteCommissionDocument(deleteItem.id);
+        toast.success("Document moved to trash");
+      }
+      setDocuments(prev => prev.filter(d => d._id !== deleteItem.id));
       setDeleteItem(null);
     } catch {
       toast.error("Failed to delete document");
@@ -168,14 +188,17 @@ const CommissionList = () => {
       <PageHeader
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
-          { label: 'Commissions' }
+          { label: 'Commissions', link: '/commissions' },
+          ...(isTrashView ? [{ label: 'Trash' }] : []),
         ]}
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Commission Management</h1>
-          <p className="text-slate-500 text-sm mt-1 text-pretty">Manage commission structures for universities</p>
+          <h1 className="text-2xl font-bold text-slate-800">{isTrashView ? 'Commission Trash' : 'Commission Management'}</h1>
+          <p className="text-slate-500 text-sm mt-1 text-pretty">
+            {isTrashView ? 'Restore or permanently delete commission documents.' : 'Manage commission structures for universities'}
+          </p>
         </div>
         <button
           onClick={fetchDocuments}
@@ -188,6 +211,7 @@ const CommissionList = () => {
       </div>
 
       {/* TOP SECTION: UPLOAD FORM */}
+      {!isTrashView && (
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
         <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
@@ -288,6 +312,7 @@ const CommissionList = () => {
           )}
         </form>
       </div>
+      )}
 
       {/* BOTTOM SECTION: LIST WITH SEARCH */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -434,12 +459,29 @@ const CommissionList = () => {
                           <FiUsers size={16} />
                         </button> */}
                         <button
-                          onClick={() => setDeleteItem(doc._id)}
-                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                          title="Remove"
+                          onClick={() => setDeleteItem({
+                            id: doc._id,
+                            action: isTrashView ? 'restore' : 'delete',
+                            label: doc.name || 'Document',
+                          })}
+                          className={`p-2 rounded-lg transition-all ${isTrashView ? 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:text-red-600 hover:bg-red-50'}`}
+                          title={isTrashView ? 'Restore' : 'Delete'}
                         >
-                          <FiTrash2 size={16} />
+                          {isTrashView ? <FiRotateCcw size={16} /> : <FiTrash2 size={16} />}
                         </button>
+                        {isTrashView && (
+                          <button
+                            onClick={() => setDeleteItem({
+                              id: doc._id,
+                              action: 'permanent',
+                              label: doc.name || 'Document',
+                            })}
+                            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                            title="Delete Permanently"
+                          >
+                            <FiTrash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -494,19 +536,30 @@ const CommissionList = () => {
         <AlertDialogContent className="rounded-lg max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-red-600">
-              <FiTrash2 /> Delete Commission Document?
+              {isTrashView && deleteItem?.action === 'restore' ? <FiRotateCcw /> : <FiTrash2 />}
+              {isTrashView
+                ? (deleteItem?.action === 'restore' ? 'Restore Commission Document?' : 'Permanently Delete Commission Document?')
+                : 'Delete Commission Document?'}
             </AlertDialogTitle>
             <AlertDialogDescription className="pt-2">
-              This action cannot be undone. The commission document will be permanently removed from the system.
+              {isTrashView
+                ? (deleteItem?.action === 'restore'
+                  ? <>Restore <strong>{deleteItem?.label}</strong>?</>
+                  : <>This action cannot be undone. <strong>{deleteItem?.label}</strong> will be permanently deleted.</>)
+                : <>Are you sure you want to delete <strong>{deleteItem?.label}</strong>? This action cannot be undone.</>}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4 gap-2">
             <AlertDialogCancel className="rounded-lg border-slate-200">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
-              className="rounded-lg bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20 transition-all active:scale-95"
+              className={`rounded-lg text-white transition-all active:scale-95 ${isTrashView && deleteItem?.action === 'restore'
+                ? 'bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-600/20'
+                : 'bg-red-600 hover:bg-red-700 shadow-lg shadow-red-600/20'}`}
             >
-              Confirm Delete
+              {isTrashView
+                ? (deleteItem?.action === 'restore' ? 'Confirm Restore' : 'Confirm Permanent Delete')
+                : 'Confirm Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -11,6 +11,28 @@ const { generateAgentCode } = require('../utils/agentCodeGenerator');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const fs = require('fs');
+const path = require('path');
+
+const getActorDisplayName = (user) => {
+  if (!user || typeof user !== 'object') return 'User';
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return user.name || user.fullName || fullName || user.email || 'User';
+};
+
+const removeAgentDocumentFolders = (agentId) => {
+  const UPLOADS_BASE = 'uploads/documents/agents';
+  const uploadsDir = path.join(process.cwd(), UPLOADS_BASE);
+  if (!fs.existsSync(uploadsDir)) return;
+
+  const folders = fs.readdirSync(uploadsDir);
+  folders.forEach((folder) => {
+    if (folder.includes(`_${agentId.toString()}_`)) {
+      const folderPath = path.join(uploadsDir, folder);
+      fs.rmSync(folderPath, { recursive: true, force: true });
+    }
+  });
+};
 
 const normalizeDocumentKey = (value = '') =>
   String(value)
@@ -45,10 +67,21 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source, onlyDeleted = 'false' } = req.query;
       const skip = (page - 1) * limit;
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
 
-      const query = { approvalStatus: 'approved' };
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return ResponseHandler.forbidden(res, 'Only super admin can access agent trash');
+      }
+
+      const query = {
+        isDeleted: isTrashView ? true : { $ne: true }
+      };
+
+      if (!status && !isTrashView) {
+        query.approvalStatus = 'approved';
+      }
       if (status) {
         query.approvalStatus = status;
       }
@@ -162,6 +195,7 @@ class AgentController {
         agents.map(async (agent) => {
           const appCount = await Application.countDocuments({
             recruitmentAgentId: agent._id,
+            isDeleted: { $ne: true },
             createdAt: { $gte: thirtyDaysAgo }
           });
 
@@ -267,6 +301,9 @@ class AgentController {
         .populate('source', 'name');
 
       if (!agent) {
+        return ResponseHandler.notFound(res, 'Agent not found');
+      }
+      if (agent.isDeleted && req.userRole !== 'SUPER_ADMIN') {
         return ResponseHandler.notFound(res, 'Agent not found');
       }
 
@@ -592,49 +629,160 @@ class AgentController {
       if (!agent) {
         return ResponseHandler.notFound(res, 'Agent not found');
       }
-
-      // Delete associated physical documents
-      try {
-        const fs = require('fs');
-        const path = require('path');
-        const UPLOADS_BASE = 'uploads/documents/agents';
-        const uploadsDir = path.join(process.cwd(), UPLOADS_BASE);
-
-        if (fs.existsSync(uploadsDir)) {
-          const folders = fs.readdirSync(uploadsDir);
-          folders.forEach(folder => {
-            // Folder naming convention: name_id_date (e.g. ritik_saini_65c3fd..._2024-02-13)
-            if (folder.includes(`_${agent._id.toString()}_`)) {
-              const folderPath = path.join(uploadsDir, folder);
-              fs.rmSync(folderPath, { recursive: true, force: true });
-            }
-          });
-        }
-      } catch (fileError) {
-        logger.error('Failed to delete agent documents', { error: fileError.message, agentId: id });
-        // Continue with agent deletion even if file deletion fails
+      if (agent.isDeleted) {
+        return ResponseHandler.success(res, 'Agent deleted successfully');
       }
 
-      await agent.deleteOne();
+      const oldValues = agent.toObject();
+
+      agent.isDeleted = true;
+      agent.deletedAt = new Date();
+      agent.deletedById = req.userId;
+      agent.deletedByRole = req.userRole;
+      agent.deletedByName = getActorDisplayName(req.user);
+      agent.canLogin = false;
+      agent.status = 'inactive';
+      await agent.save();
+      const applicationCascadeResult = await Application.updateMany(
+        {
+          recruitmentAgentId: agent._id,
+          isDeleted: { $ne: true },
+        },
+        {
+          $set: {
+            isDeleted: true,
+            deletedAt: new Date(),
+            deletedById: req.userId,
+            deletedByRole: req.userRole,
+            deletedByName: getActorDisplayName(req.user),
+          },
+        }
+      );
 
       // Log audit
       await AuditService.logDelete(
         req.user,
         'Agent',
         id,
-        {
-          agentName: agent.name || `${agent.firstName} ${agent.lastName}`,
-          email: agent.email,
-          uniqueId: agent.uniqueId
-        },
+        oldValues,
         req,
-        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) deleted by ${req.user.name || req.user.email}`
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) moved to trash by ${req.user.name || req.user.email} (cascade applications: ${applicationCascadeResult.modifiedCount || 0})`
       );
 
       return ResponseHandler.success(res, 'Agent deleted successfully');
     } catch (error) {
       logger.error('Delete agent error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to delete agent', error);
+    }
+  }
+
+  /**
+   * Restore trashed agent
+   * PUT /api/agents/:id/restore
+   * Access: Super Admin only
+   */
+  static async restoreAgent(req, res) {
+    try {
+      const { id } = req.params;
+      const agent = await Agent.findOne({ _id: id, isDeleted: true });
+      if (!agent) {
+        return ResponseHandler.notFound(res, 'Agent not found in trash');
+      }
+
+      const oldValues = agent.toObject();
+
+      agent.isDeleted = false;
+      agent.deletedAt = null;
+      agent.deletedById = null;
+      agent.deletedByRole = null;
+      agent.deletedByName = null;
+      agent.canLogin = agent.approvalStatus === 'approved';
+      if (agent.approvalStatus === 'approved') {
+        agent.status = 'active';
+      }
+      await agent.save();
+
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        oldValues,
+        agent.toObject(),
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) restored from trash by ${req.user.name || req.user.email}`
+      );
+
+      return ResponseHandler.success(res, 'Agent restored successfully', { agent });
+    } catch (error) {
+      logger.error('Restore agent error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to restore agent', error);
+    }
+  }
+
+  /**
+   * Permanently delete trashed agent
+   * DELETE /api/agents/:id/permanent
+   * Access: Super Admin only
+   */
+  static async permanentlyDeleteAgent(req, res) {
+    try {
+      const { id } = req.params;
+      const agent = await Agent.findOne({ _id: id, isDeleted: true });
+      if (!agent) {
+        return ResponseHandler.notFound(res, 'Agent not found in trash');
+      }
+
+      const studentOwnershipFilters = [
+        { agentId: agent._id },
+        { referredBy: String(agent._id) }
+      ];
+      if (agent.uniqueId) {
+        studentOwnershipFilters.push({ referredBy: agent.uniqueId });
+      }
+
+      const activeLinkedStudents = await Student.countDocuments({
+        $or: studentOwnershipFilters,
+      });
+      if (activeLinkedStudents > 0) {
+        return ResponseHandler.badRequest(
+          res,
+          'Cannot permanently delete agent while linked students exist'
+        );
+      }
+
+      const activeLinkedApplications = await Application.countDocuments({
+        recruitmentAgentId: agent._id,
+      });
+      if (activeLinkedApplications > 0) {
+        return ResponseHandler.badRequest(
+          res,
+          'Cannot permanently delete agent while linked applications exist'
+        );
+      }
+
+      const oldValues = agent.toObject();
+
+      try {
+        removeAgentDocumentFolders(agent._id);
+      } catch (fileError) {
+        logger.error('Failed to delete agent documents during permanent delete', { error: fileError.message, agentId: id });
+      }
+
+      await Agent.deleteOne({ _id: id });
+
+      await AuditService.logDelete(
+        req.user,
+        'Agent',
+        id,
+        oldValues,
+        req,
+        `Agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) permanently deleted from trash by ${req.user.name || req.user.email}`
+      );
+
+      return ResponseHandler.success(res, 'Agent permanently deleted successfully');
+    } catch (error) {
+      logger.error('Permanent delete agent error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to permanently delete agent', error);
     }
   }
 
@@ -902,13 +1050,15 @@ class AgentController {
       const { page = 1, limit = 10 } = req.query;
       const skip = (page - 1) * limit;
 
-      const agents = await Agent.find({ approvalStatus: 'pending' })
+      const pendingQuery = { approvalStatus: 'pending', isDeleted: { $ne: true } };
+
+      const agents = await Agent.find(pendingQuery)
         .select('-password')
         .limit(parseInt(limit))
         .skip(skip)
         .sort({ createdAt: -1 });
 
-      const count = await Agent.countDocuments({ approvalStatus: 'pending' });
+      const count = await Agent.countDocuments(pendingQuery);
 
       return ResponseHandler.paginated(res, 'Pending agents retrieved successfully', agents, {
         page: parseInt(page),
@@ -1814,9 +1964,17 @@ class AgentController {
    */
   static async getUniqueLocations(req, res) {
     try {
-      const { country, state, source } = req.query;
+      const { country, state, source, onlyDeleted = 'false' } = req.query;
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return ResponseHandler.forbidden(res, 'Only super admin can access agent trash locations');
+      }
       
-      const baseQuery = { approvalStatus: 'approved' };
+      const baseQuery = { isDeleted: isTrashView ? true : { $ne: true } };
+      if (!isTrashView) {
+        baseQuery.approvalStatus = 'approved';
+      }
       if (source && mongoose.Types.ObjectId.isValid(source)) {
         baseQuery.source = source;
       }

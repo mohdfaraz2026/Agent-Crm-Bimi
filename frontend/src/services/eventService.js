@@ -15,6 +15,11 @@ export const eventService = {
     return response.data;
   },
 
+  getTrashEvents: async (params = {}) => {
+    const response = await apiClient.get('/events/trash', { params });
+    return response.data;
+  },
+
   getEligibleAgents: async (params = {}) => {
     const response = await apiClient.get('/events/eligible-agents', { params });
     return response.data;
@@ -58,6 +63,16 @@ export const eventService = {
 
   deleteEvent: async (id) => {
     const response = await apiClient.delete(`/events/${id}`);
+    return response.data;
+  },
+
+  restoreEvent: async (id) => {
+    const response = await apiClient.put(`/events/${id}/restore`);
+    return response.data;
+  },
+
+  permanentlyDeleteEvent: async (id) => {
+    const response = await apiClient.delete(`/events/${id}/permanent`);
     return response.data;
   },
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Check, X, AlertCircle } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, X, AlertCircle, RotateCcw } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { useToast } from '../../components/ui/toast';
@@ -17,10 +18,14 @@ import {
 } from "../../components/ui/alert-dialog";
 
 const MailSignatures = () => {
+    const location = useLocation();
+    const isTrashView = location.pathname.includes('/admin/mail-signatures/trash');
     const [signatures, setSignatures] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isRestoreDialogOpen, setIsRestoreDialogOpen] = useState(false);
+    const [isPermanentDeleteDialogOpen, setIsPermanentDeleteDialogOpen] = useState(false);
     const [selectedSignature, setSelectedSignature] = useState(null);
     const [formData, setFormData] = useState({ name: '', signatureContent: '' });
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,12 +34,14 @@ const MailSignatures = () => {
 
     useEffect(() => {
         fetchSignatures();
-    }, []);
+    }, [isTrashView]);
 
     const fetchSignatures = async () => {
         try {
             setLoading(true);
-            const response = await mailSignatureService.getSignatures();
+            const response = isTrashView
+                ? await mailSignatureService.getTrashSignatures()
+                : await mailSignatureService.getSignatures();
             setSignatures(response.data || []);
         } catch (error) {
             console.error('Failed to fetch signatures:', error);
@@ -109,6 +116,34 @@ const MailSignatures = () => {
         }
     };
 
+    const confirmRestore = async () => {
+        if (!selectedSignature) return;
+        try {
+            await mailSignatureService.restoreSignature(selectedSignature._id);
+            toast.success('Signature restored successfully');
+            setIsRestoreDialogOpen(false);
+            setSelectedSignature(null);
+            fetchSignatures();
+        } catch (error) {
+            console.error('Restore error:', error);
+            toast.error(error.response?.data?.message || 'Failed to restore signature.');
+        }
+    };
+
+    const confirmPermanentDelete = async () => {
+        if (!selectedSignature) return;
+        try {
+            await mailSignatureService.permanentlyDeleteSignature(selectedSignature._id);
+            toast.success('Signature permanently deleted successfully');
+            setIsPermanentDeleteDialogOpen(false);
+            setSelectedSignature(null);
+            fetchSignatures();
+        } catch (error) {
+            console.error('Permanent delete error:', error);
+            toast.error(error.response?.data?.message || 'Failed to permanently delete signature.');
+        }
+    };
+
     const modules = {
         toolbar: [
             ['bold', 'italic', 'underline', 'strike'],
@@ -123,22 +158,29 @@ const MailSignatures = () => {
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
-                    { label: 'Mail Signatures' }
+                    { label: 'Mail Signatures', link: '/admin/mail-signatures' },
+                    ...(isTrashView ? [{ label: 'Trash' }] : []),
                 ]}
             />
 
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800">Mail Signatures</h1>
-                    <p className="text-gray-500 text-sm mt-1">Manage email signatures used in the CRM.</p>
+                    <h1 className="text-2xl font-bold text-gray-800">{isTrashView ? 'Signature Trash' : 'Mail Signatures'}</h1>
+                    <p className="text-gray-500 text-sm mt-1">
+                        {isTrashView
+                            ? 'Restore or permanently delete removed signatures.'
+                            : 'Manage email signatures used in the CRM.'}
+                    </p>
                 </div>
-                <button
-                    onClick={() => handleOpenModal()}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-5 py-2.5 rounded-lg font-medium transition-colors shadow-sm"
-                >
-                    <Plus className="w-5 h-5" />
-                    Create Signature
-                </button>
+                {!isTrashView && (
+                    <button
+                        onClick={() => handleOpenModal()}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-5 py-2.5 rounded-lg font-medium transition-colors shadow-sm"
+                    >
+                        <Plus className="w-5 h-5" />
+                        Create Signature
+                    </button>
+                )}
             </div>
 
             {loading ? (
@@ -151,13 +193,19 @@ const MailSignatures = () => {
                         <AlertCircle className="w-8 h-8 text-gray-400" />
                     </div>
                     <h3 className="text-lg font-bold text-gray-900 mb-1">No Signatures Found</h3>
-                    <p className="text-gray-500 mb-6">Create your first mail signature to get started.</p>
-                    <button
-                        onClick={() => handleOpenModal()}
-                        className="inline-flex items-center gap-2 text-primary-600 font-medium hover:text-primary-700 hover:underline"
-                    >
-                        <Plus className="w-4 h-4" /> Add Signature
-                    </button>
+                    <p className="text-gray-500 mb-6">
+                        {isTrashView
+                            ? 'No deleted signatures found.'
+                            : 'Create your first mail signature to get started.'}
+                    </p>
+                    {!isTrashView && (
+                        <button
+                            onClick={() => handleOpenModal()}
+                            className="inline-flex items-center gap-2 text-primary-600 font-medium hover:text-primary-700 hover:underline"
+                        >
+                            <Plus className="w-4 h-4" /> Add Signature
+                        </button>
+                    )}
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -177,18 +225,43 @@ const MailSignatures = () => {
                             </div>
 
                             <div className="border-t border-gray-100 p-4 bg-gray-50/80 flex justify-end gap-2 shrink-0">
-                                <button
-                                    onClick={() => handleOpenModal(sig)}
-                                    className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-primary-700 bg-white hover:bg-primary-50 rounded-lg transition-colors border border-gray-200 hover:border-primary-200 shadow-sm"
-                                >
-                                    <Edit2 className="w-4 h-4" /> Edit
-                                </button>
-                                <button
-                                    onClick={() => handleDeleteClick(sig)}
-                                    className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-red-700 bg-white hover:bg-red-50 rounded-lg transition-colors border border-gray-200 hover:border-red-200 shadow-sm"
-                                >
-                                    <Trash2 className="w-4 h-4" /> Delete
-                                </button>
+                                {isTrashView ? (
+                                    <>
+                                        <button
+                                            onClick={() => {
+                                                setSelectedSignature(sig);
+                                                setIsRestoreDialogOpen(true);
+                                            }}
+                                            className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-emerald-700 bg-white hover:bg-emerald-50 rounded-lg transition-colors border border-gray-200 hover:border-emerald-200 shadow-sm"
+                                        >
+                                            <RotateCcw className="w-4 h-4" /> Restore
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setSelectedSignature(sig);
+                                                setIsPermanentDeleteDialogOpen(true);
+                                            }}
+                                            className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-red-700 bg-white hover:bg-red-50 rounded-lg transition-colors border border-gray-200 hover:border-red-200 shadow-sm"
+                                        >
+                                            <Trash2 className="w-4 h-4" /> Delete Permanently
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <button
+                                            onClick={() => handleOpenModal(sig)}
+                                            className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-primary-700 bg-white hover:bg-primary-50 rounded-lg transition-colors border border-gray-200 hover:border-primary-200 shadow-sm"
+                                        >
+                                            <Edit2 className="w-4 h-4" /> Edit
+                                        </button>
+                                        <button
+                                            onClick={() => handleDeleteClick(sig)}
+                                            className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-red-700 bg-white hover:bg-red-50 rounded-lg transition-colors border border-gray-200 hover:border-red-200 shadow-sm"
+                                        >
+                                            <Trash2 className="w-4 h-4" /> Delete
+                                        </button>
+                                    </>
+                                )}
                             </div>
                         </div>
                     ))}
@@ -196,7 +269,7 @@ const MailSignatures = () => {
             )}
 
             {/* Create/Edit Modal */}
-            {isModalOpen && (
+            {!isTrashView && isModalOpen && (
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
                     <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
                         <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
@@ -280,7 +353,7 @@ const MailSignatures = () => {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete Signature</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Are you sure you want to delete the signature "{selectedSignature?.name}"? This action cannot be undone.
+                            Are you sure you want to permanently delete the signature "{selectedSignature?.name}"? This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -290,6 +363,46 @@ const MailSignatures = () => {
                             className="bg-red-600 hover:bg-red-700"
                         >
                             Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={isRestoreDialogOpen} onOpenChange={setIsRestoreDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Restore Signature</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to restore the signature "{selectedSignature?.name}"?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmRestore}
+                            className="bg-emerald-600 hover:bg-emerald-700"
+                        >
+                            Restore
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={isPermanentDeleteDialogOpen} onOpenChange={setIsPermanentDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Signature Permanently</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to permanently delete the signature "{selectedSignature?.name}"? This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmPermanentDelete}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            Delete Permanently
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

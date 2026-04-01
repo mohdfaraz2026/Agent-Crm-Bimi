@@ -1,4 +1,4 @@
-const { Application, Student, Counter, Counsellor, User, Notification } = require('../models');
+const { Application, Student, Counter, Counsellor, User, Notification, Agent } = require('../models');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
@@ -172,6 +172,8 @@ const getUserDisplayName = (user, fallback = 'User') => {
   return user.name || user.fullName || fullName || user.email || fallback;
 };
 
+const ACTIVE_APPLICATION_MATCH = { isDeleted: { $ne: true } };
+
 class ApplicationController {
   static async getPendingStudents(req, res) {
     try {
@@ -234,8 +236,15 @@ class ApplicationController {
         {
           $lookup: {
             from: 'applications',
-            localField: '_id',
-            foreignField: 'studentId',
+            let: { studentId: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ['$studentId', '$$studentId'] },
+                  ...ACTIVE_APPLICATION_MATCH
+                }
+              }
+            ],
             as: 'apps'
           }
         },
@@ -354,8 +363,15 @@ class ApplicationController {
         {
           $lookup: {
             from: 'applications',
-            localField: '_id',
-            foreignField: 'studentId',
+            let: { studentId: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ['$studentId', '$$studentId'] },
+                  ...ACTIVE_APPLICATION_MATCH
+                }
+              }
+            ],
             as: 'applications'
           }
         },
@@ -592,11 +608,19 @@ class ApplicationController {
         country,
         state,
         city,
-        university
+        university,
+        onlyDeleted = 'false'
       } = req.query;
       const skip = (page - 1) * limit;
 
       const query = {};
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return ResponseHandler.forbidden(res, 'Only super admin can access application trash');
+      }
+
+      query.isDeleted = isTrashView ? true : { $ne: true };
       if (stage) query.stage = stage;
       if (paymentStatus) query.paymentStatus = paymentStatus;
       if (departmentId) query.departmentRef = departmentId;
@@ -829,6 +853,7 @@ class ApplicationController {
         }
 
         const hasAnyAccessibleApplicationQuery = {
+          ...ACTIVE_APPLICATION_MATCH,
           studentId,
           $or: [
             ...(assignedDepartmentIds.length
@@ -853,6 +878,7 @@ class ApplicationController {
       }
 
       const appQuery = { studentId };
+      appQuery.isDeleted = { $ne: true };
       if (req.userRole === 'COUNSELLOR') {
         const assignedDepartmentIds = await getCounsellorAssignedDepartmentIds(req);
         const assignedAgentIds = await getCounsellorAssignedAgentIds(req);
@@ -905,7 +931,7 @@ class ApplicationController {
         .populate('subStageRef', 'name')
         .populate('departmentRef', 'name');
 
-      if (!application) {
+      if (!application || (application.isDeleted && req.userRole !== 'SUPER_ADMIN')) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
@@ -919,7 +945,10 @@ class ApplicationController {
         const staffId = req.userId.toString();
         // Since application model doesn't store addedByStaff directly, 
         // we check the student's ownership
-        const student = await Student.findById(application.studentId).select('addedBy referredBy');
+        const resolvedStudentId = application.studentId?._id || application.studentId;
+        const student = resolvedStudentId
+          ? await Student.findById(resolvedStudentId).select('addedBy referredBy')
+          : null;
         const staffUniqueId = req.user.uniqueId;
         
         const isOwner = student?.addedBy?.toString() === staffId;
@@ -935,7 +964,8 @@ class ApplicationController {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
       } else if (req.userRole === 'STUDENT') {
-        if (application.studentId._id.toString() !== req.userId.toString()) {
+        const appStudentId = application.studentId?._id?.toString() || application.studentId?.toString();
+        if (!appStudentId || appStudentId !== req.userId.toString()) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
       }
@@ -964,6 +994,9 @@ class ApplicationController {
       if (!application) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
+      if (application.isDeleted) {
+        return ResponseHandler.success(res, 'Application deleted successfully');
+      }
 
       // Business Rule: Paid applications cannot be deleted
       if (application.paymentStatus === 'paid') {
@@ -971,8 +1004,14 @@ class ApplicationController {
       }
 
       // Role-based access
-      if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+      if (req.userRole === 'AGENT') {
+        const agentIdString = req.userId.toString();
         if (application.recruitmentAgentId?.toString() !== agentIdString) {
+          return ResponseHandler.forbidden(res, 'Access denied');
+        }
+      } else if (req.userRole === 'AGENT_STAFF') {
+        const parentAgentId = req.user?.agent_id?.toString();
+        if (!parentAgentId || application.recruitmentAgentId?.toString() !== parentAgentId) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
       } else if (req.userRole === 'COUNSELLOR') {
@@ -980,23 +1019,137 @@ class ApplicationController {
         if (!canAccess) {
           return ResponseHandler.forbidden(res, 'Access denied');
         }
+      } else if (req.userRole !== 'SUPER_ADMIN' && req.userRole !== 'ADMIN') {
+        return ResponseHandler.forbidden(res, 'Access denied');
       }
+
+      const oldValues = application.toObject();
+
+      application.isDeleted = true;
+      application.deletedAt = new Date();
+      application.deletedById = req.userId;
+      application.deletedByRole = req.userRole;
+      application.deletedByName = getUserDisplayName(req.user, req.user?.email || 'User');
+      await application.save();
 
       await AuditService.logDelete(
         req.user,
         'Application',
         application._id,
-        application.toJSON(),
+        oldValues,
         req,
-        `Application ${application.applicationNo} deleted by ${req.user.name || req.user.email}`
+        `Application ${application.applicationNo} moved to trash by ${req.user.name || req.user.email}`
       );
-      await Application.findByIdAndDelete(id);
 
-      logger.info('Application deleted', { applicationNo: application.applicationNo, deletedBy: req.userId });
+      logger.info('Application moved to trash', { applicationNo: application.applicationNo, deletedBy: req.userId });
       return ResponseHandler.success(res, 'Application deleted successfully');
     } catch (error) {
       logger.error('Delete Application Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to delete application', error);
+    }
+  }
+
+  /**
+   * Restore trashed application
+   * PUT /api/applications/:id/restore
+   * Access: SUPER_ADMIN only (enforced in route)
+   */
+  static async restoreApplication(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid application ID');
+      }
+
+      const application = await Application.findOne({ _id: id, isDeleted: true });
+      if (!application) {
+        return ResponseHandler.notFound(res, 'Application not found in trash');
+      }
+
+      const activeStudent = await Student.findOne({
+        _id: application.studentId,
+        isDeleted: { $ne: true }
+      }).select('_id');
+      if (!activeStudent) {
+        return ResponseHandler.badRequest(
+          res,
+          'Cannot restore application because linked student is missing or deleted'
+        );
+      }
+
+      if (application.recruitmentAgentId) {
+        const activeAgent = await Agent.findOne({
+          _id: application.recruitmentAgentId,
+          isDeleted: { $ne: true }
+        }).select('_id');
+        if (!activeAgent) {
+          return ResponseHandler.badRequest(
+            res,
+            'Cannot restore application because linked agent is missing or deleted'
+          );
+        }
+      }
+
+      const oldValues = application.toObject();
+
+      application.isDeleted = false;
+      application.deletedAt = null;
+      application.deletedById = null;
+      application.deletedByRole = null;
+      application.deletedByName = null;
+      await application.save();
+
+      await AuditService.logUpdate(
+        req.user,
+        'Application',
+        application._id,
+        oldValues,
+        application.toObject(),
+        req,
+        `Application ${application.applicationNo} restored from trash by ${req.user.name || req.user.email}`
+      );
+
+      return ResponseHandler.success(res, 'Application restored successfully', application);
+    } catch (error) {
+      logger.error('Restore Application Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to restore application', error);
+    }
+  }
+
+  /**
+   * Permanently delete trashed application
+   * DELETE /api/applications/:id/permanent
+   * Access: SUPER_ADMIN only (enforced in route)
+   */
+  static async permanentlyDeleteApplication(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid application ID');
+      }
+
+      const application = await Application.findOne({ _id: id, isDeleted: true });
+      if (!application) {
+        return ResponseHandler.notFound(res, 'Application not found in trash');
+      }
+
+      const oldValues = application.toObject();
+
+      await Application.deleteOne({ _id: id });
+
+      await AuditService.logDelete(
+        req.user,
+        'Application',
+        application._id,
+        oldValues,
+        req,
+        `Application ${application.applicationNo} permanently deleted from trash by ${req.user.name || req.user.email}`
+      );
+
+      return ResponseHandler.success(res, 'Application permanently deleted successfully');
+    } catch (error) {
+      logger.error('Permanent Delete Application Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to permanently delete application', error);
     }
   }
 
@@ -1020,7 +1173,7 @@ class ApplicationController {
       }
 
       const application = await Application.findById(id);
-      if (!application) {
+      if (!application || application.isDeleted) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
@@ -1150,7 +1303,7 @@ class ApplicationController {
       }
 
       const application = await Application.findById(id);
-      if (!application) {
+      if (!application || application.isDeleted) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
@@ -1243,7 +1396,7 @@ class ApplicationController {
       const application = await Application.findById(id)
         .populate('studentId');
 
-      if (!application) {
+      if (!application || application.isDeleted) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
@@ -1493,7 +1646,7 @@ class ApplicationController {
       }
 
       const application = await Application.findById(id);
-      if (!application) {
+      if (!application || application.isDeleted) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
@@ -1743,7 +1896,7 @@ class ApplicationController {
         .populate('studentId', 'firstName lastName email phone referredBy')
         .populate('recruitmentAgentId', 'firstName lastName email');
 
-      if (!application) {
+      if (!application || application.isDeleted) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 
@@ -1898,7 +2051,7 @@ class ApplicationController {
    */
   static async getFilterOptions(req, res) {
     try {
-      const query = {};
+      const query = { ...ACTIVE_APPLICATION_MATCH };
       
       // Role-based filtering (same as getApplications)
       if (req.userRole === 'AGENT') {
@@ -2032,7 +2185,8 @@ class ApplicationController {
       }
 
       const applications = await Application.find({
-        _id: { $in: uniqueApplicationIds }
+        _id: { $in: uniqueApplicationIds },
+        ...ACTIVE_APPLICATION_MATCH
       }).select('_id applicationNo departmentRef').lean();
 
       if (!applications.length) {
@@ -2070,7 +2224,7 @@ class ApplicationController {
       }
 
       await Application.updateMany(
-        { _id: { $in: assignable } },
+        { _id: { $in: assignable }, ...ACTIVE_APPLICATION_MATCH },
         { $addToSet: { assignedCounsellorIds: counsellor._id } }
       );
 
@@ -2091,6 +2245,7 @@ class ApplicationController {
       await Application.updateMany(
         {
           _id: { $in: assignable },
+          ...ACTIVE_APPLICATION_MATCH,
           $or: [
             { recruitmentCounsellorId: { $exists: false } },
             { recruitmentCounsellorId: null }
@@ -2131,8 +2286,8 @@ class ApplicationController {
         return ResponseHandler.badRequest(res, 'Invalid counsellor ID');
       }
 
-      const application = await Application.findById(id).select('_id applicationNo assignedCounsellorIds recruitmentCounsellorId');
-      if (!application) {
+      const application = await Application.findById(id).select('_id applicationNo assignedCounsellorIds recruitmentCounsellorId isDeleted');
+      if (!application || application.isDeleted) {
         return ResponseHandler.notFound(res, 'Application not found');
       }
 

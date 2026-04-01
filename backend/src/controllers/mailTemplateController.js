@@ -3,6 +3,12 @@ const AuditService = require('../services/auditService');
 const ResponseHandler = require('../utils/responseHandler');
 const logger = require('../utils/logger');
 
+const getActorDisplayName = (user) => {
+    if (!user || typeof user !== 'object') return 'User';
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+    return user.name || user.fullName || fullName || user.email || 'User';
+};
+
 class MailTemplateController {
     static async createTemplate(req, res) {
         try {
@@ -20,7 +26,8 @@ class MailTemplateController {
             }
 
             const existingTemplate = await MailTemplate.findOne({
-                name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+                name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                isDeleted: { $ne: true },
             });
             if (existingTemplate) {
                 return ResponseHandler.badRequest(res, 'A template with this name already exists.');
@@ -60,8 +67,16 @@ class MailTemplateController {
 
     static async getTemplates(req, res) {
         try {
-            const { type } = req.query;
-            const filter = {};
+            const { type, onlyDeleted = 'false' } = req.query;
+            const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+            const filter = {
+                isDeleted: isTrashView ? true : { $ne: true },
+            };
+
+            if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+                return ResponseHandler.forbidden(res, 'Only super admin can access template trash');
+            }
+
             if (type && ['program', 'custom'].includes(type)) {
                 filter.templateType = type;
             }
@@ -114,6 +129,9 @@ class MailTemplateController {
             const template = await MailTemplate.findOne({ _id: req.params.id }).lean();
 
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
+            if (template.isDeleted && req.userRole !== 'SUPER_ADMIN') {
+                return ResponseHandler.notFound(res, 'Template not found');
+            }
 
             // Resolve University
             if (template.universityId) {
@@ -155,12 +173,13 @@ class MailTemplateController {
             const { name, description, templateType, country, universityId, programId, customProgramName, subject, content, status } = req.body;
 
             const template = await MailTemplate.findById(req.params.id);
-            if (!template) return ResponseHandler.notFound(res, 'Template not found');
+            if (!template || template.isDeleted) return ResponseHandler.notFound(res, 'Template not found');
 
             if (name && name !== template.name) {
                 const existing = await MailTemplate.findOne({
                     _id: { $ne: req.params.id },
-                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                    isDeleted: { $ne: true },
                 });
                 if (existing) return ResponseHandler.badRequest(res, 'Another template with this name already exists.');
             }
@@ -196,8 +215,17 @@ class MailTemplateController {
 
     static async deleteTemplate(req, res) {
         try {
-            const template = await MailTemplate.findByIdAndDelete(req.params.id);
+            const template = await MailTemplate.findById(req.params.id);
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
+            if (template.isDeleted) return ResponseHandler.success(res, 'Template deleted successfully');
+
+            const oldTemplate = template.toJSON();
+            template.isDeleted = true;
+            template.deletedAt = new Date();
+            template.deletedById = req.userId;
+            template.deletedByRole = req.userRole;
+            template.deletedByName = getActorDisplayName(req.user);
+            await template.save();
 
             logger.info(`Mail template deleted: ${req.params.id} by user ${req.userId}`);
 
@@ -206,7 +234,7 @@ class MailTemplateController {
                 req.user,
                 'MailTemplate',
                 template._id,
-                template.toJSON(),
+                oldTemplate,
                 req,
                 `Email template '${template.name}' deleted by ${req.user.name || req.user.email}`
             );
@@ -215,6 +243,60 @@ class MailTemplateController {
         } catch (error) {
             logger.error('Delete mail template error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete template', error);
+        }
+    }
+
+    static async restoreTemplate(req, res) {
+        try {
+            const template = await MailTemplate.findOne({ _id: req.params.id, isDeleted: true });
+            if (!template) return ResponseHandler.notFound(res, 'Template not found in trash');
+
+            const oldTemplate = template.toJSON();
+            template.isDeleted = false;
+            template.deletedAt = null;
+            template.deletedById = null;
+            template.deletedByRole = null;
+            template.deletedByName = null;
+            await template.save();
+
+            await AuditService.logUpdate(
+                req.user,
+                'MailTemplate',
+                template._id,
+                oldTemplate,
+                template.toJSON(),
+                req,
+                `Email template '${template.name}' restored from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Template restored successfully', template);
+        } catch (error) {
+            logger.error('Restore mail template error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to restore template', error);
+        }
+    }
+
+    static async permanentlyDeleteTemplate(req, res) {
+        try {
+            const template = await MailTemplate.findOne({ _id: req.params.id, isDeleted: true });
+            if (!template) return ResponseHandler.notFound(res, 'Template not found in trash');
+
+            const oldTemplate = template.toJSON();
+            await MailTemplate.deleteOne({ _id: template._id });
+
+            await AuditService.logDelete(
+                req.user,
+                'MailTemplate',
+                template._id,
+                oldTemplate,
+                req,
+                `Email template '${template.name}' permanently deleted from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Template permanently deleted successfully');
+        } catch (error) {
+            logger.error('Permanent delete mail template error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to permanently delete template', error);
         }
     }
 }

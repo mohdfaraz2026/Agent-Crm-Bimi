@@ -69,6 +69,22 @@ router.get('/student/:studentId', authMiddleware, ApplicationController.getStude
 router.get('/filter-options', authMiddleware, ApplicationController.getFilterOptions);
 
 /**
+ * @route   GET /api/applications/trash
+ * @desc    Get deleted applications (trash)
+ * @access  Private (Super Admin only)
+ */
+router.get(
+  '/trash',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  (req, res, next) => {
+    req.query.onlyDeleted = 'true';
+    next();
+  },
+  ApplicationController.getApplications
+);
+
+/**
  * @route   GET /api/applications
  * @desc    Get all applications (filtered by role)
  * @access  Private
@@ -136,7 +152,36 @@ router.get('/:id', authMiddleware, ApplicationController.getApplicationById);
  * @desc    Delete application (only if not paid)
  * @access  Private
  */
-router.delete('/:id', authMiddleware, ApplicationController.deleteApplication);
+router.delete(
+  '/:id',
+  authMiddleware,
+  roleMiddleware([...roles.ALL_ADMINS, ...roles.AGENT_AND_STAFF]),
+  ApplicationController.deleteApplication
+);
+
+/**
+ * @route   PUT /api/applications/:id/restore
+ * @desc    Restore trashed application
+ * @access  Private (Super Admin only)
+ */
+router.put(
+  '/:id/restore',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  ApplicationController.restoreApplication
+);
+
+/**
+ * @route   DELETE /api/applications/:id/permanent
+ * @desc    Permanently delete trashed application
+ * @access  Private (Super Admin only)
+ */
+router.delete(
+  '/:id/permanent',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  ApplicationController.permanentlyDeleteApplication
+);
 
 /**
  * @route   PUT /api/applications/:id/status

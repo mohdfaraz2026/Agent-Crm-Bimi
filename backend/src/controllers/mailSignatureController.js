@@ -1,12 +1,29 @@
 const { MailSignature } = require('../models');
 const AuditService = require('../services/auditService');
+const ResponseHandler = require('../utils/responseHandler');
+
+const getActorDisplayName = (user) => {
+    if (!user || typeof user !== 'object') return 'User';
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+    return user.name || user.fullName || fullName || user.email || 'User';
+};
 
 // @desc    Get all signatures
 // @route   GET /api/mail-signatures
 // @access  Private (Admin/SuperAdmin)
 exports.getSignatures = async (req, res) => {
     try {
-        const signatures = await MailSignature.find().sort({ createdAt: -1 });
+        const { onlyDeleted = 'false' } = req.query;
+        const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+        if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+            return ResponseHandler.forbidden(res, 'Only super admin can access signature trash');
+        }
+
+        const query = {
+            isDeleted: isTrashView ? true : { $ne: true },
+        };
+
+        const signatures = await MailSignature.find(query).sort({ createdAt: -1 });
         res.status(200).json({
             success: true,
             data: signatures
@@ -59,7 +76,7 @@ exports.updateSignature = async (req, res) => {
 
         let signature = await MailSignature.findById(req.params.id);
 
-        if (!signature) {
+        if (!signature || signature.isDeleted) {
             return res.status(404).json({ success: false, message: 'Signature not found' });
         }
 
@@ -102,9 +119,21 @@ exports.deleteSignature = async (req, res) => {
         if (!signature) {
             return res.status(404).json({ success: false, message: 'Signature not found' });
         }
+        if (signature.isDeleted) {
+            return res.status(200).json({
+                success: true,
+                message: 'Signature deleted successfully'
+            });
+        }
 
         const sigData = signature.toJSON();
-        await signature.deleteOne();
+        signature.isDeleted = true;
+        signature.deletedAt = new Date();
+        signature.deletedById = req.userId;
+        signature.deletedByRole = req.userRole;
+        signature.deletedByName = getActorDisplayName(req.user);
+        signature.isActive = false;
+        await signature.save();
 
         // Log audit
         await AuditService.logDelete(
@@ -132,7 +161,7 @@ exports.toggleActive = async (req, res) => {
     try {
         const signature = await MailSignature.findById(req.params.id);
 
-        if (!signature) {
+        if (!signature || signature.isDeleted) {
             return res.status(404).json({ success: false, message: 'Signature not found' });
         }
 
@@ -158,5 +187,74 @@ exports.toggleActive = async (req, res) => {
         });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Server Error', error: error.message });
+    }
+};
+
+// @desc    Restore a signature from trash
+// @route   PUT /api/mail-signatures/:id/restore
+// @access  Private (SuperAdmin)
+exports.restoreSignature = async (req, res) => {
+    try {
+        const signature = await MailSignature.findOne({ _id: req.params.id, isDeleted: true });
+        if (!signature) {
+            return res.status(404).json({ success: false, message: 'Signature not found in trash' });
+        }
+
+        const oldSig = signature.toJSON();
+        signature.isDeleted = false;
+        signature.deletedAt = null;
+        signature.deletedById = null;
+        signature.deletedByRole = null;
+        signature.deletedByName = null;
+        await signature.save();
+
+        await AuditService.logUpdate(
+            req.user,
+            'MailSignature',
+            req.params.id,
+            oldSig,
+            signature.toJSON(),
+            req,
+            `Mail signature '${signature.name}' restored from trash by ${req.user.name || req.user.email}`
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Signature restored successfully',
+            data: signature
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: 'Server Error', error: error.message });
+    }
+};
+
+// @desc    Permanently delete a signature from trash
+// @route   DELETE /api/mail-signatures/:id/permanent
+// @access  Private (SuperAdmin)
+exports.permanentlyDeleteSignature = async (req, res) => {
+    try {
+        const signature = await MailSignature.findOne({ _id: req.params.id, isDeleted: true });
+        if (!signature) {
+            return res.status(404).json({ success: false, message: 'Signature not found in trash' });
+        }
+
+        const oldSig = signature.toJSON();
+        await MailSignature.deleteOne({ _id: signature._id });
+
+        await AuditService.logDelete(
+            req.user,
+            'MailSignature',
+            req.params.id,
+            oldSig,
+            req,
+            `Mail signature '${signature.name}' permanently deleted from trash by ${req.user.name || req.user.email}`
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Signature permanently deleted successfully'
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: 'Server Error', error: error.message });
     }
 };
