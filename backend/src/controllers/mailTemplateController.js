@@ -20,8 +20,7 @@ class MailTemplateController {
             }
 
             const existingTemplate = await MailTemplate.findOne({
-                name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
-                createdBy: req.userId
+                name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
             });
             if (existingTemplate) {
                 return ResponseHandler.badRequest(res, 'A template with this name already exists.');
@@ -62,7 +61,7 @@ class MailTemplateController {
     static async getTemplates(req, res) {
         try {
             const { type } = req.query;
-            const filter = { createdBy: req.userId };
+            const filter = {};
             if (type && ['program', 'custom'].includes(type)) {
                 filter.templateType = type;
             }
@@ -112,7 +111,7 @@ class MailTemplateController {
 
     static async getTemplateById(req, res) {
         try {
-            const template = await MailTemplate.findOne({ _id: req.params.id, createdBy: req.userId }).lean();
+            const template = await MailTemplate.findOne({ _id: req.params.id }).lean();
 
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
 
@@ -155,14 +154,13 @@ class MailTemplateController {
         try {
             const { name, description, templateType, country, universityId, programId, customProgramName, subject, content, status } = req.body;
 
-            const template = await MailTemplate.findOne({ _id: req.params.id, createdBy: req.userId });
+            const template = await MailTemplate.findById(req.params.id);
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
 
             if (name && name !== template.name) {
                 const existing = await MailTemplate.findOne({
                     _id: { $ne: req.params.id },
-                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
-                    createdBy: req.userId
+                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
                 });
                 if (existing) return ResponseHandler.badRequest(res, 'Another template with this name already exists.');
             }
@@ -198,7 +196,7 @@ class MailTemplateController {
 
     static async deleteTemplate(req, res) {
         try {
-            const template = await MailTemplate.findOneAndDelete({ _id: req.params.id, createdBy: req.userId });
+            const template = await MailTemplate.findByIdAndDelete(req.params.id);
             if (!template) return ResponseHandler.notFound(res, 'Template not found');
 
             logger.info(`Mail template deleted: ${req.params.id} by user ${req.userId}`);
