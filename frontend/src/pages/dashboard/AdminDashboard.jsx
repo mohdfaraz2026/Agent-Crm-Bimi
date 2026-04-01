@@ -142,7 +142,7 @@ const AdminDashboard = () => {
                     value={safeStats.pendingAgents || 0}
                     color="bg-blue-500"
                     trend={null}
-                    link="/agents/pending"
+                    link="/agent-application"
                 />
 
                 {/* Core Stats Section */}
@@ -186,15 +186,15 @@ const AdminDashboard = () => {
                             value={safeStats.totalAdminStaff || 0}
                             color="bg-orange-500"
                             trend={null}
-                            link="/staff"
+                            link="/admins"
                         />
                         <StatCard
                             icon={FiUsers}
                             label="Agents"
-                            value={safeStats.totalAgentStaff || 0}
+                            value={safeStats.totalAgents || 0}
                             color="bg-teal-500"
                             trend={null}
-                            link="/agent/team"
+                            link="/agents"
                         />
                     </>
                 )}
