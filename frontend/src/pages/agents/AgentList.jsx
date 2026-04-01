@@ -188,6 +188,14 @@ const buildContactLinks = (agent = {}) => {
   };
 };
 
+const normalizeActivityStatusFilter = (value = '') => {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (normalized === 'active') return 'Active';
+  if (normalized === 'moderate') return 'Moderate';
+  if (normalized === 'inactive') return 'Inactive';
+  return '';
+};
+
 const AgentList = () => {
   const toast = useToast();
   const navigate = useNavigate();
@@ -254,7 +262,8 @@ const AgentList = () => {
     status: 'all',
     country: '',
     state: '',
-    city: ''
+    city: '',
+    activityStatus: ''
   });
   const [appliedFilters, setAppliedFilters] = useState({
     source: '',
@@ -262,7 +271,8 @@ const AgentList = () => {
     status: 'all',
     country: '',
     state: '',
-    city: ''
+    city: '',
+    activityStatus: ''
   });
   const [agentSources, setAgentSources] = useState([]);
 
@@ -291,6 +301,7 @@ const AgentList = () => {
       try {
         const res = await agentService.getUniqueLocations({
           source: filterInputs.source,
+          status: filterInputs.status === 'all' ? '' : filterInputs.status,
           country: filterInputs.country,
           state: filterInputs.state,
           ...(isTrashView && { onlyDeleted: 'true' })
@@ -303,7 +314,27 @@ const AgentList = () => {
       }
     };
     fetchLocations();
-  }, [filterInputs.source, filterInputs.country, filterInputs.state, isTrashView]);
+  }, [filterInputs.source, filterInputs.status, filterInputs.country, filterInputs.state, isTrashView]);
+
+  useEffect(() => {
+    if (isTrashView || !location.search) return;
+    const query = new URLSearchParams(location.search);
+    const hasFilterQuery = ['source', 'search', 'status', 'country', 'state', 'city', 'activityStatus'].some((key) => query.has(key));
+    if (!hasFilterQuery) return;
+
+    const nextFilters = {
+      source: query.get('source') || '',
+      search: query.get('search') || '',
+      status: query.get('status') || 'all',
+      country: query.get('country') || '',
+      state: query.get('state') || '',
+      city: query.get('city') || '',
+      activityStatus: normalizeActivityStatusFilter(query.get('activityStatus')),
+    };
+
+    setFilterInputs(nextFilters);
+    setAppliedFilters(nextFilters);
+  }, [location.search, isTrashView]);
 
   const handleCountryChange = (e) => {
     const value = e.target.value;
@@ -336,6 +367,7 @@ const AgentList = () => {
         state: appliedFilters.state,
         city: appliedFilters.city,
         status: appliedFilters.status === 'all' ? '' : appliedFilters.status,
+        activityStatus: appliedFilters.activityStatus,
       };
       const data = isTrashView
         ? await agentService.getTrashAgents(params)
@@ -382,7 +414,7 @@ const AgentList = () => {
   };
 
   const handleResetFilter = () => {
-    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '' };
+    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '' };
     setFilterInputs(emptyFilters);
     setAppliedFilters(emptyFilters);
   };
@@ -689,7 +721,7 @@ const AgentList = () => {
           <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
             <select
@@ -764,7 +796,21 @@ const AgentList = () => {
             </select>
           </div>
 
-          <div className="md:col-span-2 xl:col-span-5">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Activity Status</label>
+            <select
+              value={filterInputs.activityStatus}
+              onChange={(e) => setFilterInputs({ ...filterInputs, activityStatus: e.target.value })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            >
+              <option value="">All Activity Status</option>
+              <option value="Active">Active (5+ Apps)</option>
+              <option value="Moderate">Moderate (2-4 Apps)</option>
+              <option value="Inactive">Inactive (0-1 Apps)</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2 xl:col-span-6">
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Search</label>
             <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
