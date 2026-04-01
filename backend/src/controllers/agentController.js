@@ -67,9 +67,19 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source, onlyDeleted = 'false' } = req.query;
-      const skip = (page - 1) * limit;
+      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false' } = req.query;
+      const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+      const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
+      const skip = (parsedPage - 1) * parsedLimit;
       const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+      const normalizedActivityStatus = (() => {
+        const normalized = String(activityStatus || '').trim().toLowerCase();
+        if (normalized === 'active') return 'Active';
+        if (normalized === 'moderate') return 'Moderate';
+        if (normalized === 'inactive') return 'Inactive';
+        return '';
+      })();
+      const shouldFilterByActivity = Boolean(normalizedActivityStatus);
 
       if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
         return ResponseHandler.forbidden(res, 'Only super admin can access agent trash');
@@ -153,15 +163,6 @@ class AgentController {
         }
       }
 
-      const agents = await Agent.find(query)
-        .select('-password')
-        .populate('source', 'name')
-        .limit(parseInt(limit))
-        .skip(skip)
-        .sort({ createdAt: -1 });
-
-      const count = await Agent.countDocuments(query);
-      const agentIds = agents.map((agent) => agent._id);
       const allCountries = await CountryDetail.find({}).select('name phone').lean();
       const countryDialCodeMap = new Map();
       allCountries.forEach((country) => {
@@ -171,33 +172,52 @@ class AgentController {
         countryDialCodeMap.set(key, `+${String(dialCode).trim()}`);
       });
 
-      const issuedLetters = await AuthorizationLetter.find({
-        agentId: { $in: agentIds },
-        status: 'issued'
-      })
-        .sort({ createdAt: -1 })
-        .select('agentId documentUrl')
-        .lean();
-
-      const issuedLetterMap = new Map();
-      issuedLetters.forEach((letter) => {
-        const key = String(letter.agentId);
-        if (!issuedLetterMap.has(key) && letter.documentUrl) {
-          issuedLetterMap.set(key, letter.documentUrl);
-        }
-      });
-
       // Add activity status based on applications in last 30 days
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      const agentsWithActivity = await Promise.all(
-        agents.map(async (agent) => {
-          const appCount = await Application.countDocuments({
-            recruitmentAgentId: agent._id,
-            isDeleted: { $ne: true },
-            createdAt: { $gte: thirtyDaysAgo }
-          });
+      const enrichAgents = async (agentDocs) => {
+        const agentIds = agentDocs.map((agent) => agent._id);
+        if (agentIds.length === 0) return [];
+
+        const [applicationCounts, issuedLetters] = await Promise.all([
+          Application.aggregate([
+            {
+              $match: {
+                recruitmentAgentId: { $in: agentIds },
+                isDeleted: { $ne: true },
+                createdAt: { $gte: thirtyDaysAgo },
+              },
+            },
+            {
+              $group: {
+                _id: '$recruitmentAgentId',
+                count: { $sum: 1 },
+              },
+            },
+          ]),
+          AuthorizationLetter.find({
+            agentId: { $in: agentIds },
+            status: 'issued'
+          })
+            .sort({ createdAt: -1 })
+            .select('agentId documentUrl')
+            .lean(),
+        ]);
+
+        const appCountMap = new Map(
+          applicationCounts.map((item) => [String(item._id), item.count || 0])
+        );
+        const issuedLetterMap = new Map();
+        issuedLetters.forEach((letter) => {
+          const key = String(letter.agentId);
+          if (!issuedLetterMap.has(key) && letter.documentUrl) {
+            issuedLetterMap.set(key, letter.documentUrl);
+          }
+        });
+
+        return agentDocs.map((agent) => {
+          const appCount = appCountMap.get(String(agent._id)) || 0;
 
           let activityStatus = 'Inactive';
           if (appCount >= 5) activityStatus = 'Active';
@@ -231,12 +251,39 @@ class AgentController {
                 ? 'issued'
                 : null
           };
-        })
-      );
+        });
+      };
+
+      if (shouldFilterByActivity) {
+        const allAgentsForFilter = await Agent.find(query)
+          .select('-password')
+          .populate('source', 'name')
+          .sort({ createdAt: -1 });
+
+        const allAgentsWithActivity = await enrichAgents(allAgentsForFilter);
+        const filteredAgents = allAgentsWithActivity.filter((agent) => agent.activityStatus === normalizedActivityStatus);
+        const paginatedAgents = filteredAgents.slice(skip, skip + parsedLimit);
+
+        return ResponseHandler.paginated(res, 'Agents retrieved successfully', paginatedAgents, {
+          page: parsedPage,
+          limit: parsedLimit,
+          totalItems: filteredAgents.length,
+        });
+      }
+
+      const agents = await Agent.find(query)
+        .select('-password')
+        .populate('source', 'name')
+        .limit(parsedLimit)
+        .skip(skip)
+        .sort({ createdAt: -1 });
+
+      const count = await Agent.countDocuments(query);
+      const agentsWithActivity = await enrichAgents(agents);
 
       return ResponseHandler.paginated(res, 'Agents retrieved successfully', agentsWithActivity, {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: parsedPage,
+        limit: parsedLimit,
         totalItems: count,
       });
     } catch (error) {
@@ -1964,7 +2011,7 @@ class AgentController {
    */
   static async getUniqueLocations(req, res) {
     try {
-      const { country, state, source, onlyDeleted = 'false' } = req.query;
+      const { country, state, source, status, onlyDeleted = 'false' } = req.query;
       const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
 
       if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
@@ -1972,7 +2019,9 @@ class AgentController {
       }
       
       const baseQuery = { isDeleted: isTrashView ? true : { $ne: true } };
-      if (!isTrashView) {
+      if (!isTrashView && status) {
+        baseQuery.approvalStatus = status;
+      } else if (!isTrashView) {
         baseQuery.approvalStatus = 'approved';
       }
       if (source && mongoose.Types.ObjectId.isValid(source)) {

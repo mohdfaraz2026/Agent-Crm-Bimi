@@ -118,7 +118,7 @@ const AdminDashboard = () => {
                     value={safeStats.activeAgents || 0}
                     color="bg-emerald-500"
                     trend={null}
-                    link="/agents?status=approved"
+                    link="/agents?status=approved&activityStatus=Active"
                 />
                 <StatCard
                     icon={FiUsers}
@@ -126,7 +126,7 @@ const AdminDashboard = () => {
                     value={safeStats.moderateAgents || 0}
                     color="bg-amber-500"
                     trend={null}
-                    link="/agents?status=approved"
+                    link="/agents?status=approved&activityStatus=Moderate"
                 />
                 <StatCard
                     icon={FiUsers}
@@ -134,7 +134,7 @@ const AdminDashboard = () => {
                     value={safeStats.inactiveAgents || 0}
                     color="bg-gray-400"
                     trend={null}
-                    link="/agents?status=approved"
+                    link="/agents?status=approved&activityStatus=Inactive"
                 />
                 <StatCard
                     icon={FiClock}
