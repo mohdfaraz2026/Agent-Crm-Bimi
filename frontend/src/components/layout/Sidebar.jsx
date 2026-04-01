@@ -93,7 +93,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/applications"],
             subItems: [
               { path: "/applications", label: "All Applications" },
-              { path: "/applications/trash", label: "Trash" },
               {
                 label: "Departments",
                 path: "#",
@@ -103,6 +102,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                   label: dept.name
                 }))
               },
+              { path: "/applications/trash", label: "Trash" },
             ],
           },
 
@@ -114,8 +114,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/agents", "/agent-application"],
             subItems: [
               { path: "/agents", label: "All Agents" },
-              { path: "/agents/trash", label: "Trash" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/agents/trash", label: "Trash" },
             ],
           },
           {
@@ -161,9 +161,9 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/students", "/applied-students", "/pending-students"],
             subItems: [
               { path: "/students", label: "Students List" },
-              { path: "/students/trash", label: "Trash" },
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
+              { path: "/students/trash", label: "Trash" },
             ],
           },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
