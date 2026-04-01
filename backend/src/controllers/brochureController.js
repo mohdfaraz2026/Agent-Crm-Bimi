@@ -32,6 +32,61 @@ const resolveUploadAbsolutePath = (fileUrl) => {
 const isMultipleUniversityEnabled = () =>
     (process.env.MULTIPLE_UNIVERSITY || '').toString().trim().toLowerCase() === 'true';
 
+const isTrashViewRequested = (value) => String(value).toLowerCase() === 'true';
+
+const ensureTrashAccess = (req, res, isTrashView) => {
+    if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        ResponseHandler.forbidden(res, 'Only super admin can access brochure trash');
+        return false;
+    }
+    return true;
+};
+
+const getActorDisplayName = (user) => {
+    if (!user || typeof user !== 'object') return 'User';
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+    return user.name || user.fullName || fullName || user.email || 'User';
+};
+
+const getDeleteMeta = (req) => ({
+    isDeleted: true,
+    deletedAt: new Date(),
+    deletedById: req.userId,
+    deletedByRole: req.userRole,
+    deletedByName: getActorDisplayName(req.user),
+});
+
+const clearDeleteMeta = () => ({
+    isDeleted: false,
+    deletedAt: null,
+    deletedById: null,
+    deletedByRole: null,
+    deletedByName: null,
+});
+
+const softDeleteDocument = async (doc, req) => {
+    if (doc.isDeleted) return;
+    Object.assign(doc, getDeleteMeta(req));
+    await doc.save();
+};
+
+const softDeleteMany = async (Model, query, req) => {
+    const result = await Model.updateMany(
+        { ...query, isDeleted: { $ne: true } },
+        { $set: getDeleteMeta(req) }
+    );
+    return result.modifiedCount || 0;
+};
+
+const restoreDeletedDocument = async (doc) => {
+    Object.assign(doc, clearDeleteMeta());
+    await doc.save();
+};
+
+const hasActive = async (Model, query) => (
+    (await Model.countDocuments({ ...query, isDeleted: { $ne: true } })) > 0
+);
+
 class BrochureController {
     // Flag to enable/disable Search-and-Apply API integration
     static API_ENABLED = true;
@@ -59,13 +114,13 @@ class BrochureController {
                 totalFeeDocuments,
                 totalPrograms,
             ] = await Promise.all([
-                BrochureCountry.countDocuments(),
-                UniversityProgram.countDocuments(),
-                BrochureCategory.countDocuments(),
-                BrochureType.countDocuments(),
-                Brochure.countDocuments(),
-                Brochure.countDocuments({ document_type: 'fee' }),
-                EduProgram.countDocuments(),
+                BrochureCountry.countDocuments({ isDeleted: { $ne: true } }),
+                UniversityProgram.countDocuments({ isDeleted: { $ne: true } }),
+                BrochureCategory.countDocuments({ isDeleted: { $ne: true } }),
+                BrochureType.countDocuments({ isDeleted: { $ne: true } }),
+                Brochure.countDocuments({ isDeleted: { $ne: true } }),
+                Brochure.countDocuments({ document_type: 'fee', isDeleted: { $ne: true } }),
+                EduProgram.countDocuments({ isDeleted: { $ne: true } }),
             ]);
 
             return ResponseHandler.success(res, 'Stats retrieved successfully', {
@@ -88,10 +143,19 @@ class BrochureController {
     // ─────────────────────────────────────────
     static async getAllBrochureTypes(req, res) {
         try {
-            const types = await BrochureType.find().sort({ name: 1 });
+            const { onlyDeleted = 'false' } = req.query;
+            const isTrashView = isTrashViewRequested(onlyDeleted);
+            if (!ensureTrashAccess(req, res, isTrashView)) return;
+
+            const types = await BrochureType.find({
+                isDeleted: isTrashView ? true : { $ne: true },
+            }).sort({ name: 1 });
 
             const typesWithCounts = await Promise.all(types.map(async (type) => {
-                const count = await UniversityProgram.countDocuments({ brochure_type_id: type._id });
+                const count = await UniversityProgram.countDocuments({
+                    brochure_type_id: type._id,
+                    isDeleted: isTrashView ? true : { $ne: true },
+                });
                 return { ...type.toObject(), upCount: count };
             }));
 
@@ -105,7 +169,16 @@ class BrochureController {
     static async createBrochureType(req, res) {
         try {
             const { name } = req.body;
-            const type = await BrochureType.create({ name });
+            const trimmedName = String(name || '').trim();
+            if (!trimmedName) return ResponseHandler.badRequest(res, 'Type name is required');
+
+            const existing = await BrochureType.findOne({
+                name: { $regex: new RegExp(`^${trimmedName}$`, 'i') },
+                isDeleted: { $ne: true },
+            });
+            if (existing) return ResponseHandler.badRequest(res, 'Brochure type with this name already exists');
+
+            const type = await BrochureType.create({ name: trimmedName });
 
             // Log audit event
             await AuditService.logCreate(
@@ -114,7 +187,7 @@ class BrochureController {
                 type._id,
                 type.toJSON(),
                 req,
-                `Brochure type '${name}' created by ${req.user.name || req.user.email}`
+                `Brochure type '${trimmedName}' created by ${req.user.name || req.user.email}`
             );
 
             return ResponseHandler.success(res, 'Brochure type created successfully', type);
@@ -129,12 +202,13 @@ class BrochureController {
             const { id } = req.params;
             const { name } = req.body;
             const existingType = await BrochureType.findById(id);
-            if (!existingType) return ResponseHandler.notFound(res, 'Brochure type not found');
+            if (!existingType || existingType.isDeleted) return ResponseHandler.notFound(res, 'Brochure type not found');
 
             if (name) {
                 const existing = await BrochureType.findOne({
                     _id: { $ne: id },
-                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                    isDeleted: { $ne: true },
                 });
                 if (existing) return ResponseHandler.badRequest(res, 'Brochure type with this name already exists');
             }
@@ -142,7 +216,7 @@ class BrochureController {
             const trimmedName = typeof name === 'string' ? name.trim() : '';
             if (trimmedName && trimmedName !== existingType.name) {
                 await Brochure.updateMany(
-                    { document_type: existingType.name },
+                    { document_type: existingType.name, isDeleted: { $ne: true } },
                     { $set: { document_type: trimmedName } }
                 );
             }
@@ -173,50 +247,34 @@ class BrochureController {
             const { id } = req.params;
             const brochureType = await BrochureType.findById(id);
             if (!brochureType) return ResponseHandler.notFound(res, 'Brochure type not found');
+            if (brochureType.isDeleted) return ResponseHandler.badRequest(res, 'Brochure type already in trash');
 
             const [programs, categories] = await Promise.all([
-                UniversityProgram.find({ brochure_type_id: id }).select('_id'),
-                BrochureCategory.find({ brochure_type_id: id }).select('_id'),
+                UniversityProgram.find({ brochure_type_id: id, isDeleted: { $ne: true } }).select('_id'),
+                BrochureCategory.find({ brochure_type_id: id, isDeleted: { $ne: true } }).select('_id'),
             ]);
 
             const programIds = programs.map(program => program._id);
             const categoryIds = categories.map(category => category._id);
 
-            const brochureFilters = [{ document_type: brochureType.name }];
+            const brochureFilters = [{ document_type: brochureType.name, isDeleted: { $ne: true } }];
             if (programIds.length > 0) {
-                brochureFilters.push({ university_program_id: { $in: programIds } });
+                brochureFilters.push({ university_program_id: { $in: programIds }, isDeleted: { $ne: true } });
             }
             if (categoryIds.length > 0) {
-                brochureFilters.push({ brochure_category_id: { $in: categoryIds } });
+                brochureFilters.push({ brochure_category_id: { $in: categoryIds }, isDeleted: { $ne: true } });
             }
 
             const brochureQuery = brochureFilters.length === 1 ? brochureFilters[0] : { $or: brochureFilters };
-            const brochures = await Brochure.find(brochureQuery);
+            const brochureCount = await Brochure.countDocuments(brochureQuery);
 
-            for (const brochure of brochures) {
-                if (brochure.fileUrl) {
-                    try {
-                        const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
-                        if (absolutePath && fs.existsSync(absolutePath)) {
-                            fs.unlinkSync(absolutePath);
-                            const parentDir = path.dirname(absolutePath);
-                            if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
-                            const grandParentDir = path.dirname(parentDir);
-                            if (grandParentDir.includes(path.join('uploads', 'documents', 'brochure')) && fs.readdirSync(grandParentDir).length === 0) fs.rmdirSync(grandParentDir);
-                        }
-                    } catch (fsError) {
-                        logger.error('Error deleting brochure file during Type deletion', { error: fsError.message });
-                    }
-                }
-            }
-
-            await Promise.all([
-                Brochure.deleteMany(brochureQuery),
-                programIds.length > 0 ? EduProgram.deleteMany({ university_program_id: { $in: programIds } }) : Promise.resolve(),
-                UniversityProgram.deleteMany({ brochure_type_id: id }),
-                BrochureCategory.deleteMany({ brochure_type_id: id }),
-                BrochureType.findByIdAndDelete(id),
+            const [cascadedBrochures, cascadedPrograms, cascadedUniversities, cascadedCategories] = await Promise.all([
+                softDeleteMany(Brochure, brochureQuery, req),
+                programIds.length > 0 ? softDeleteMany(EduProgram, { university_program_id: { $in: programIds } }, req) : Promise.resolve(0),
+                softDeleteMany(UniversityProgram, { brochure_type_id: id }, req),
+                softDeleteMany(BrochureCategory, { brochure_type_id: id }, req),
             ]);
+            await softDeleteDocument(brochureType, req);
 
             // Log audit event
             await AuditService.logDelete(
@@ -225,17 +283,111 @@ class BrochureController {
                 brochureType._id,
                 brochureType.toJSON(),
                 req,
-                `Brochure type '${brochureType.name}' and its associated ${brochures.length} documents deleted by ${req.user.name || req.user.email}`
+                `Brochure type '${brochureType.name}' moved to trash by ${req.user.name || req.user.email} (cascade brochures: ${cascadedBrochures}, universities: ${cascadedUniversities}, categories: ${cascadedCategories}, programs: ${cascadedPrograms})`
             );
 
-            return ResponseHandler.success(res, 'Brochure type and all associated data deleted successfully', {
-                deletedBrochureCount: brochures.length,
-                deletedUniversityCount: programIds.length,
-                deletedCategoryCount: categoryIds.length,
+            return ResponseHandler.success(res, 'Brochure type moved to trash successfully', {
+                deletedBrochureCount: brochureCount,
+                deletedUniversityCount: cascadedUniversities,
+                deletedCategoryCount: cascadedCategories,
+                deletedProgramCount: cascadedPrograms,
             });
         } catch (error) {
             logger.error('Delete brochure type error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete brochure type', error);
+        }
+    }
+
+    static async restoreBrochureType(req, res) {
+        try {
+            const { id } = req.params;
+            const brochureType = await BrochureType.findOne({ _id: id, isDeleted: true });
+            if (!brochureType) return ResponseHandler.notFound(res, 'Brochure type not found in trash');
+
+            const activeDuplicate = await BrochureType.findOne({
+                _id: { $ne: id },
+                name: { $regex: new RegExp(`^${brochureType.name}$`, 'i') },
+                isDeleted: { $ne: true },
+            });
+            if (activeDuplicate) {
+                return ResponseHandler.badRequest(res, 'An active brochure type with same name already exists');
+            }
+
+            const oldData = brochureType.toJSON();
+            await restoreDeletedDocument(brochureType);
+
+            await AuditService.logUpdate(
+                req.user,
+                'BrochureType',
+                brochureType._id,
+                oldData,
+                brochureType.toJSON(),
+                req,
+                `Brochure type '${brochureType.name}' restored from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Brochure type restored', brochureType);
+        } catch (error) {
+            logger.error('Restore brochure type error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to restore brochure type', error);
+        }
+    }
+
+    static async permanentlyDeleteBrochureType(req, res) {
+        try {
+            const { id } = req.params;
+            const brochureType = await BrochureType.findOne({ _id: id, isDeleted: true });
+            if (!brochureType) return ResponseHandler.notFound(res, 'Brochure type not found in trash');
+
+            const oldData = brochureType.toJSON();
+
+            const hasActiveUniversities = await hasActive(UniversityProgram, { brochure_type_id: id });
+            const hasActiveCategories = await hasActive(BrochureCategory, { brochure_type_id: id });
+            const hasActiveBrochures = await hasActive(Brochure, {
+                $or: [
+                    { document_type: brochureType.name },
+                    { brochure_type_id: id },
+                ],
+            });
+
+            if (hasActiveUniversities || hasActiveCategories || hasActiveBrochures) {
+                return ResponseHandler.badRequest(res, 'Cannot permanently delete brochure type while active linked records exist');
+            }
+
+            const deletedUps = await UniversityProgram.find({
+                brochure_type_id: id,
+                isDeleted: true,
+            }).select('_id');
+            const upIds = deletedUps.map((up) => up._id);
+
+            await Brochure.deleteMany({
+                isDeleted: true,
+                $or: [
+                    { document_type: brochureType.name },
+                    { brochure_type_id: id },
+                    ...(upIds.length ? [{ university_program_id: { $in: upIds } }] : []),
+                ],
+            });
+            if (upIds.length) {
+                await EduProgram.deleteMany({ university_program_id: { $in: upIds }, isDeleted: true });
+            }
+            await UniversityProgram.deleteMany({ brochure_type_id: id, isDeleted: true });
+            await BrochureCategory.deleteMany({ brochure_type_id: id, isDeleted: true });
+            await BrochureType.deleteOne({ _id: id });
+
+            await AuditService.logDelete(
+                req.user,
+                'BrochureType',
+                brochureType._id,
+                oldData,
+                req,
+                `Brochure type '${brochureType.name}' permanently deleted from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Brochure type permanently deleted');
+        } catch (error) {
+            logger.error('Permanently delete brochure type error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to permanently delete brochure type', error);
         }
     }
 
@@ -244,7 +396,9 @@ class BrochureController {
     // ─────────────────────────────────────────
     static async getAllCategories(req, res) {
         try {
-            const categories = await BrochureCategory.find().populate('brochure_type_id').sort({ name: 1 });
+            const categories = await BrochureCategory.find({ isDeleted: { $ne: true } })
+                .populate({ path: 'brochure_type_id', match: { isDeleted: { $ne: true } } })
+                .sort({ name: 1 });
             return ResponseHandler.success(res, 'Categories retrieved successfully', categories);
         } catch (error) {
             logger.error('Get categories error', { error: error.message });
@@ -255,6 +409,15 @@ class BrochureController {
     static async createCategory(req, res) {
         try {
             if (req.body.brochure_type_id === "") delete req.body.brochure_type_id;
+            const name = String(req.body.name || '').trim();
+            if (!name) return ResponseHandler.badRequest(res, 'Category name is required');
+
+            const existing = await BrochureCategory.findOne({
+                name: { $regex: new RegExp(`^${name}$`, 'i') },
+                isDeleted: { $ne: true },
+            });
+            if (existing) return ResponseHandler.badRequest(res, 'Category with this name already exists');
+
             const category = await BrochureCategory.create(req.body);
 
             // Log audit event
@@ -284,12 +447,14 @@ class BrochureController {
             if (name) {
                 const existing = await BrochureCategory.findOne({
                     _id: { $ne: id },
-                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                    isDeleted: { $ne: true },
                 });
                 if (existing) return ResponseHandler.badRequest(res, 'Category with this name already exists');
             }
 
             const oldCategory = await BrochureCategory.findById(id);
+            if (!oldCategory || oldCategory.isDeleted) return ResponseHandler.notFound(res, 'Category not found');
             const category = await BrochureCategory.findByIdAndUpdate(id, req.body, { new: true });
 
             // Log audit event
@@ -315,8 +480,10 @@ class BrochureController {
             const { id } = req.params;
             const category = await BrochureCategory.findById(id);
             if (!category) return ResponseHandler.notFound(res, 'Category not found');
+            if (category.isDeleted) return ResponseHandler.badRequest(res, 'Category already in trash');
 
-            await BrochureCategory.findByIdAndDelete(id);
+            await softDeleteDocument(category, req);
+            await softDeleteMany(Brochure, { brochure_category_id: id }, req);
 
             // Log audit event
             await AuditService.logDelete(
@@ -325,10 +492,10 @@ class BrochureController {
                 category._id,
                 category.toJSON(),
                 req,
-                `Brochure category '${category.name}' deleted by ${req.user.name || req.user.email}`
+                `Brochure category '${category.name}' moved to trash by ${req.user.name || req.user.email}`
             );
 
-            return ResponseHandler.success(res, 'Category deleted successfully');
+            return ResponseHandler.success(res, 'Category moved to trash successfully');
         } catch (error) {
             logger.error('Delete category error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete category', error);
@@ -382,8 +549,8 @@ class BrochureController {
 
             const countriesWithCounts = await Promise.all(mergedCountries.map(async (country) => {
                 const [universitiesCount, categoriesCount] = await Promise.all([
-                    UniversityProgram.countDocuments({ country: country.name }),
-                    BrochureCategory.countDocuments(),
+                    UniversityProgram.countDocuments({ country: country.name, isDeleted: { $ne: true } }),
+                    BrochureCategory.countDocuments({ isDeleted: { $ne: true } }),
                 ]);
                 return {
                     ...country,
@@ -532,7 +699,10 @@ class BrochureController {
     // ─────────────────────────────────────────
     static async getUPById(req, res) {
         try {
-            const up = await UniversityProgram.findById(req.params.id || req.params.upId)
+            const up = await UniversityProgram.findOne({
+                _id: req.params.id || req.params.upId,
+                isDeleted: { $ne: true },
+            })
                 .populate('brochure_type_id');
             if (!up) return ResponseHandler.notFound(res, 'University program not found');
             return ResponseHandler.success(res, 'University program retrieved successfully', up);
@@ -545,7 +715,7 @@ class BrochureController {
     static async getAllUniversityPrograms(req, res) {
         try {
             const { country } = req.query;
-            let query = {};
+            let query = { isDeleted: { $ne: true } };
             if (country) query.country = country;
 
             const isMultipleUniv = isMultipleUniversityEnabled();
@@ -555,7 +725,9 @@ class BrochureController {
                 query._id = { $in: assignedUPs };
             }
 
-            const dbUps = await UniversityProgram.find(query).populate('brochure_type_id').sort({ name: 1 });
+            const dbUps = await UniversityProgram.find(query)
+                .populate({ path: 'brochure_type_id', match: { isDeleted: { $ne: true } } })
+                .sort({ name: 1 });
             let allUpsMap = new Map();
 
             // 1. Add DB universities to map (keyed by externalId OR name-country)
@@ -614,9 +786,9 @@ class BrochureController {
                 }
 
                 const [brochureCount, documentCount, feeDocumentCount, assignedAgentsCount] = await Promise.all([
-                    Brochure.countDocuments({ university_program_id: up._id }),
-                    Brochure.countDocuments({ university_program_id: up._id }),
-                    Brochure.countDocuments({ university_program_id: up._id, document_type: 'fee' }),
+                    Brochure.countDocuments({ university_program_id: up._id, isDeleted: { $ne: true } }),
+                    Brochure.countDocuments({ university_program_id: up._id, isDeleted: { $ne: true } }),
+                    Brochure.countDocuments({ university_program_id: up._id, document_type: 'fee', isDeleted: { $ne: true } }),
                     AgentUniversityAssignment.countDocuments({ universityId: up._id }),
                 ]);
                 return {
@@ -638,7 +810,7 @@ class BrochureController {
     static async getUniversityProgramsByType(req, res) {
         try {
             const { typeId } = req.params;
-            let query = { brochure_type_id: typeId };
+            let query = { brochure_type_id: typeId, isDeleted: { $ne: true } };
 
             const isMultipleUniv = isMultipleUniversityEnabled();
             if (isMultipleUniv && (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF')) {
@@ -651,8 +823,8 @@ class BrochureController {
 
             const upsWithCounts = await Promise.all(ups.map(async (up) => {
                 const [brochureCount, feeDocumentCount, assignedAgentsCount] = await Promise.all([
-                    Brochure.countDocuments({ university_program_id: up._id }),
-                    Brochure.countDocuments({ university_program_id: up._id, document_type: 'fee' }),
+                    Brochure.countDocuments({ university_program_id: up._id, isDeleted: { $ne: true } }),
+                    Brochure.countDocuments({ university_program_id: up._id, document_type: 'fee', isDeleted: { $ne: true } }),
                     AgentUniversityAssignment.countDocuments({ universityId: up._id }),
                 ]);
                 return { ...up.toObject(), brochureCount, feeDocumentCount, assignedAgentsCount };
@@ -676,7 +848,8 @@ class BrochureController {
             if (country && name) {
                 const existing = await UniversityProgram.findOne({
                     country: country.trim(),
-                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+                    name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+                    isDeleted: { $ne: true },
                 });
                 if (existing) {
                     return ResponseHandler.success(res, 'University already exists', existing);
@@ -712,7 +885,7 @@ class BrochureController {
             const { country, name } = req.body;
 
             const existingUP = await UniversityProgram.findById(id);
-            if (!existingUP) return ResponseHandler.notFound(res, 'University program not found');
+            if (!existingUP || existingUP.isDeleted) return ResponseHandler.notFound(res, 'University program not found');
 
             const finalCountry = country || existingUP.country;
             const finalName = name || existingUP.name;
@@ -721,7 +894,8 @@ class BrochureController {
                 const duplicate = await UniversityProgram.findOne({
                     _id: { $ne: id },
                     country: finalCountry,
-                    name: { $regex: new RegExp(`^${finalName.trim()}$`, 'i') }
+                    name: { $regex: new RegExp(`^${finalName.trim()}$`, 'i') },
+                    isDeleted: { $ne: true },
                 });
                 if (duplicate) return ResponseHandler.badRequest(res, `University "${finalName}" already exists in ${finalCountry}.`);
             }
@@ -752,34 +926,20 @@ class BrochureController {
             const { id } = req.params;
             const up = await UniversityProgram.findById(id);
             if (!up) return ResponseHandler.notFound(res, 'University program not found');
+            if (up.isDeleted) return ResponseHandler.badRequest(res, 'University program already in trash');
 
-            const brochures = await Brochure.find({ university_program_id: id });
+            const brochures = await Brochure.find({ university_program_id: id, isDeleted: { $ne: true } });
 
             if (brochures.length > 0 && req.query.force !== 'true') {
                 return ResponseHandler.badRequest(res, `Cannot delete university. It contains ${brochures.length} documents.`, { docCount: brochures.length });
             }
 
             // Perform deletion (either no brochures or force=true)
-            for (const brochure of brochures) {
-                if (brochure.fileUrl) {
-                    try {
-                        const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
-                        if (absolutePath && fs.existsSync(absolutePath)) {
-                            fs.unlinkSync(absolutePath);
-                            const parentDir = path.dirname(absolutePath);
-                            if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
-                            const grandParentDir = path.dirname(parentDir);
-                            if (grandParentDir.includes(path.join('uploads', 'documents', 'brochure')) && fs.readdirSync(grandParentDir).length === 0) fs.rmdirSync(grandParentDir);
-                        }
-                    } catch (fsError) {
-                        logger.error('Error deleting brochure file during UP deletion', { error: fsError.message });
-                    }
-                }
-            }
-
-            await Brochure.deleteMany({ university_program_id: id });
-            await EduProgram.deleteMany({ university_program_id: id });
-            await UniversityProgram.findByIdAndDelete(id);
+            await Promise.all([
+                softDeleteMany(Brochure, { university_program_id: id }, req),
+                softDeleteMany(EduProgram, { university_program_id: id }, req),
+            ]);
+            await softDeleteDocument(up, req);
 
             // Log audit event
             await AuditService.logDelete(
@@ -788,10 +948,10 @@ class BrochureController {
                 up._id,
                 up.toJSON(),
                 req,
-                `University '${up.name}' (${up.country}) and its associated data deleted by ${req.user.name || req.user.email}`
+                `University '${up.name}' (${up.country}) moved to trash by ${req.user.name || req.user.email}`
             );
 
-            return ResponseHandler.success(res, 'University program and all associated data deleted successfully');
+            return ResponseHandler.success(res, 'University program moved to trash successfully');
         } catch (error) {
             logger.error('Delete up error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete university program', error);
@@ -804,7 +964,9 @@ class BrochureController {
     static async getAllPrograms(req, res) {
         try {
             const { upId } = req.query;
-            const query = upId ? { university_program_id: upId } : {};
+            const query = upId
+                ? { university_program_id: upId, isDeleted: { $ne: true } }
+                : { isDeleted: { $ne: true } };
             const programs = await EduProgram.find(query)
                 .populate('university_program_id')
                 .sort({ name: 1 });
@@ -817,6 +979,13 @@ class BrochureController {
 
     static async createProgram(req, res) {
         try {
+            if (req.body.university_program_id) {
+                const up = await UniversityProgram.findOne({
+                    _id: req.body.university_program_id,
+                    isDeleted: { $ne: true },
+                });
+                if (!up) return ResponseHandler.badRequest(res, 'Selected university program not found or deleted');
+            }
             const program = await EduProgram.create(req.body);
 
             // Log audit event
@@ -840,6 +1009,7 @@ class BrochureController {
         try {
             const { id } = req.params;
             const oldProg = await EduProgram.findById(id);
+            if (!oldProg || oldProg.isDeleted) return ResponseHandler.notFound(res, 'Program not found');
             const program = await EduProgram.findByIdAndUpdate(id, req.body, { new: true });
             if (!program) return ResponseHandler.notFound(res, 'Program not found');
 
@@ -866,8 +1036,9 @@ class BrochureController {
             const { id } = req.params;
             const program = await EduProgram.findById(id);
             if (!program) return ResponseHandler.notFound(res, 'Program not found');
+            if (program.isDeleted) return ResponseHandler.badRequest(res, 'Program already in trash');
 
-            await EduProgram.findByIdAndDelete(id);
+            await softDeleteDocument(program, req);
 
             // Log audit event
             await AuditService.logDelete(
@@ -876,10 +1047,10 @@ class BrochureController {
                 program._id,
                 program.toJSON(),
                 req,
-                `Custom program '${program.name}' deleted by ${req.user.name || req.user.email}`
+                `Custom program '${program.name}' moved to trash by ${req.user.name || req.user.email}`
             );
 
-            return ResponseHandler.success(res, 'Program deleted successfully');
+            return ResponseHandler.success(res, 'Program moved to trash successfully');
         } catch (error) {
             logger.error('Delete program error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete program', error);
@@ -891,7 +1062,13 @@ class BrochureController {
     // ─────────────────────────────────────────
     static async getAllBrochures(req, res) {
         try {
-            const brochures = await Brochure.find()
+            const { onlyDeleted = 'false' } = req.query;
+            const isTrashView = isTrashViewRequested(onlyDeleted);
+            if (!ensureTrashAccess(req, res, isTrashView)) return;
+
+            const brochures = await Brochure.find({
+                isDeleted: isTrashView ? true : { $ne: true },
+            })
                 .populate('university_program_id')
                 .populate('brochure_category_id')
                 .sort({ createdAt: -1 });
@@ -917,7 +1094,10 @@ class BrochureController {
                 if (!isAssigned) return ResponseHandler.forbidden(res, 'You are not assigned to this university program');
             }
 
-            const brochures = await Brochure.find({ university_program_id: upId }).populate('brochure_category_id');
+            const brochures = await Brochure.find({
+                university_program_id: upId,
+                isDeleted: { $ne: true },
+            }).populate('brochure_category_id');
             return ResponseHandler.success(res, 'Brochures retrieved successfully', brochures);
         } catch (error) {
             logger.error('Get brochures error', { error: error.message });
@@ -926,7 +1106,7 @@ class BrochureController {
     }
 
     static async getDynamicStoragePath(upId, brochureTitle) {
-        const up = await UniversityProgram.findById(upId);
+        const up = await UniversityProgram.findOne({ _id: upId, isDeleted: { $ne: true } });
         if (!up) return null;
 
         const universityName = up.name || 'University';
@@ -970,8 +1150,8 @@ class BrochureController {
                 // Find-or-create a UniversityProgram for this custom university
                 let existingUP = await UniversityProgram.findOne({
                     $or: [
-                        { externalId: `cu_${customUniId}` },
-                        { name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') }, country: customUni.country }
+                        { externalId: `cu_${customUniId}`, isDeleted: { $ne: true } },
+                        { name: { $regex: new RegExp(`^${customUni.university_name.trim()}$`, 'i') }, country: customUni.country, isDeleted: { $ne: true } }
                     ]
                 });
                 if (!existingUP) {
@@ -1006,8 +1186,8 @@ class BrochureController {
                     // Atomic find-or-create using name/country unique pair AND externalId
                     existingUP = await UniversityProgram.findOne({
                         $or: [
-                            { externalId },
-                            { name: { $regex: new RegExp(`^${finalName}$`, 'i') }, country: finalCountry }
+                            { externalId, isDeleted: { $ne: true } },
+                            { name: { $regex: new RegExp(`^${finalName}$`, 'i') }, country: finalCountry, isDeleted: { $ne: true } }
                         ]
                     });
 
@@ -1041,8 +1221,8 @@ class BrochureController {
                     if (createError.code === 11000) {
                         existingUP = await UniversityProgram.findOne({
                             $or: [
-                                { externalId },
-                                { name: { $regex: new RegExp(`^${(upName || "").trim()}$`, 'i') }, country: (upCountry || "").trim() }
+                                { externalId, isDeleted: { $ne: true } },
+                                { name: { $regex: new RegExp(`^${(upName || "").trim()}$`, 'i') }, country: (upCountry || "").trim(), isDeleted: { $ne: true } }
                             ]
                         });
                     } else {
@@ -1193,7 +1373,7 @@ class BrochureController {
             if (req.body.document_type) updateData.document_type = req.body.document_type;
 
             const existingBrochure = await Brochure.findById(id);
-            if (!existingBrochure) return ResponseHandler.notFound(res, 'Document not found');
+            if (!existingBrochure || existingBrochure.isDeleted) return ResponseHandler.notFound(res, 'Document not found');
 
             if (req.file) {
                 const brochureTitle = updateData.title || existingBrochure.title || 'Brochure';
@@ -1259,23 +1439,8 @@ class BrochureController {
             const { id } = req.params;
             const brochure = await Brochure.findById(id);
             if (!brochure) return ResponseHandler.notFound(res, 'Document not found');
-
-            if (brochure.fileUrl) {
-                try {
-                    const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
-                    if (absolutePath && fs.existsSync(absolutePath)) {
-                        fs.unlinkSync(absolutePath);
-                        const parentDir = path.dirname(absolutePath);
-                        if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
-                        const grandParentDir = path.dirname(parentDir);
-                        if (grandParentDir.includes(path.join('uploads', 'documents', 'brochure')) && fs.readdirSync(grandParentDir).length === 0) fs.rmdirSync(grandParentDir);
-                    }
-                } catch (fsError) {
-                    logger.error('Error deleting brochure file', { error: fsError.message });
-                }
-            }
-
-            await Brochure.findByIdAndDelete(id);
+            if (brochure.isDeleted) return ResponseHandler.badRequest(res, 'Document already in trash');
+            await softDeleteDocument(brochure, req);
 
             // Log audit event
             await AuditService.logDelete(
@@ -1284,13 +1449,93 @@ class BrochureController {
                 brochure._id,
                 brochure.toJSON(),
                 req,
-                `Brochure '${brochure.title}' deleted by ${req.user.name || req.user.email}`
+                `Brochure '${brochure.title}' moved to trash by ${req.user.name || req.user.email}`
             );
 
-            return ResponseHandler.success(res, 'Document deleted successfully');
+            return ResponseHandler.success(res, 'Document moved to trash successfully');
         } catch (error) {
             logger.error('Delete brochure error', { error: error.message });
             return ResponseHandler.serverError(res, 'Failed to delete document', error);
+        }
+    }
+
+    static async restoreBrochure(req, res) {
+        try {
+            const { id } = req.params;
+            const brochure = await Brochure.findOne({ _id: id, isDeleted: true });
+            if (!brochure) return ResponseHandler.notFound(res, 'Document not found in trash');
+
+            const up = await UniversityProgram.findOne({
+                _id: brochure.university_program_id,
+                isDeleted: { $ne: true },
+            });
+            if (!up) {
+                return ResponseHandler.badRequest(res, 'Cannot restore document because parent university is deleted. Restore university/type first');
+            }
+
+            const oldData = brochure.toJSON();
+            await restoreDeletedDocument(brochure);
+
+            await AuditService.logUpdate(
+                req.user,
+                'Brochure',
+                brochure._id,
+                oldData,
+                brochure.toJSON(),
+                req,
+                `Brochure '${brochure.title}' restored from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Document restored', brochure);
+        } catch (error) {
+            logger.error('Restore brochure error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to restore document', error);
+        }
+    }
+
+    static async permanentlyDeleteBrochure(req, res) {
+        try {
+            const { id } = req.params;
+            const brochure = await Brochure.findOne({ _id: id, isDeleted: true });
+            if (!brochure) return ResponseHandler.notFound(res, 'Document not found in trash');
+            const oldData = brochure.toJSON();
+
+            if (brochure.fileUrl) {
+                try {
+                    const absolutePath = resolveUploadAbsolutePath(brochure.fileUrl);
+                    if (absolutePath && fs.existsSync(absolutePath)) {
+                        fs.unlinkSync(absolutePath);
+                        const parentDir = path.dirname(absolutePath);
+                        if (fs.existsSync(parentDir) && fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
+                        const grandParentDir = path.dirname(parentDir);
+                        if (
+                            fs.existsSync(grandParentDir) &&
+                            grandParentDir.includes(path.join('uploads', 'documents', 'brochure')) &&
+                            fs.readdirSync(grandParentDir).length === 0
+                        ) {
+                            fs.rmdirSync(grandParentDir);
+                        }
+                    }
+                } catch (fsError) {
+                    logger.error('Error deleting brochure file', { error: fsError.message });
+                }
+            }
+
+            await Brochure.deleteOne({ _id: id });
+
+            await AuditService.logDelete(
+                req.user,
+                'Brochure',
+                brochure._id,
+                oldData,
+                req,
+                `Brochure '${brochure.title}' permanently deleted from trash by ${req.user.name || req.user.email}`
+            );
+
+            return ResponseHandler.success(res, 'Document permanently deleted');
+        } catch (error) {
+            logger.error('Permanently delete brochure error', { error: error.message });
+            return ResponseHandler.serverError(res, 'Failed to permanently delete document', error);
         }
     }
 }

@@ -12,10 +12,22 @@ router.get('/config', authMiddleware, BrochureController.getConfig);
 router.get('/stats', authMiddleware, BrochureController.getStats);
 
 // Brochure Types
+router.get(
+  '/types/trash',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  (req, res, next) => {
+    req.query.onlyDeleted = 'true';
+    next();
+  },
+  BrochureController.getAllBrochureTypes
+);
 router.get('/types', authMiddleware, BrochureController.getAllBrochureTypes);
 router.post('/types', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.createBrochureType);
 router.put('/types/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.updateBrochureType);
 router.delete('/types/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.deleteBrochureType);
+router.put('/types/:id/restore', authMiddleware, roleMiddleware(roles.SUPER_ADMIN_ONLY), BrochureController.restoreBrochureType);
+router.delete('/types/:id/permanent', authMiddleware, roleMiddleware(roles.SUPER_ADMIN_ONLY), BrochureController.permanentlyDeleteBrochureType);
 
 // Brochure Categories
 router.get('/categories', authMiddleware, BrochureController.getAllCategories);
@@ -44,10 +56,22 @@ router.put('/programs/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), Br
 router.delete('/programs/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.deleteProgram);
 
 // Brochures / Documents
+router.get(
+  '/brochures/trash',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  (req, res, next) => {
+    req.query.onlyDeleted = 'true';
+    next();
+  },
+  BrochureController.getAllBrochures
+);
 router.get('/all-documents', authMiddleware, BrochureController.getAllBrochures);
 router.get('/ups/:upId/brochures', authMiddleware, BrochureController.getBrochuresByUP);
 router.post('/ups/:upId/brochures', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.any(), BrochureController.createBrochure);
 router.put('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), brochureUpload.single('file'), BrochureController.updateBrochure);
 router.delete('/brochures/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), BrochureController.deleteBrochure);
+router.put('/brochures/:id/restore', authMiddleware, roleMiddleware(roles.SUPER_ADMIN_ONLY), BrochureController.restoreBrochure);
+router.delete('/brochures/:id/permanent', authMiddleware, roleMiddleware(roles.SUPER_ADMIN_ONLY), BrochureController.permanentlyDeleteBrochure);
 
 module.exports = router;

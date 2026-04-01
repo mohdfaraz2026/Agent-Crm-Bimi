@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Edit2, Trash2, X, AlertCircle, Grid, Type, Check, ChevronDown, Loader2, ArrowLeft, Eye, Save } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, AlertCircle, Grid, Type, Check, ChevronDown, Loader2, ArrowLeft, Eye, Save, RotateCcw } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import BimiEditor from '../../components/common/BimiEditor';
 import { useToast } from '../../components/ui/toast';
 import mailTemplateService from '../../services/mailTemplateService';
@@ -30,6 +31,8 @@ const ENABLE_EXTERNAL_API = import.meta.env.VITE_ENABLE_EXTERNAL_API !== 'false'
 const SEARCH_API_BASE = import.meta.env.VITE_SEARCH_API_URL || 'https://admin.educationmalaysia.in/api';
 
 const UniversityTemplates = () => {
+    const location = useLocation();
+    const isTrashView = location.pathname.includes('/admin/mail-template/trash');
     // View state: 'list' or 'form'
     const [view, setView] = useState('list');
     const [isPreview, setIsPreview] = useState(false);
@@ -42,6 +45,8 @@ const UniversityTemplates = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
     const [templateToPreview, setTemplateToPreview] = useState(null);
+    const [isRestoreDialogOpen, setIsRestoreDialogOpen] = useState(false);
+    const [isPermanentDeleteDialogOpen, setIsPermanentDeleteDialogOpen] = useState(false);
 
     // Form states
     const [formData, setFormData] = useState({
@@ -67,12 +72,14 @@ const UniversityTemplates = () => {
     useEffect(() => {
         fetchTemplates();
         fetchCountries();
-    }, []);
+    }, [isTrashView]);
 
     const fetchTemplates = async () => {
         try {
             setLoading(true);
-            const response = await mailTemplateService.getTemplates();
+            const response = isTrashView
+                ? await mailTemplateService.getTrashTemplates()
+                : await mailTemplateService.getTemplates();
             setTemplates(response || []);
         } catch (error) {
             console.error('Failed to fetch templates:', error);
@@ -138,7 +145,7 @@ const UniversityTemplates = () => {
             }));
 
             setUniversities([...brochureData, ...customData].sort((a, b) => a.name.localeCompare(b.name)));
-        } catch (error) {
+        } catch {
             toast.error('Failed to load universities.');
         } finally {
             setIsUniLoading(false);
@@ -352,8 +359,34 @@ const UniversityTemplates = () => {
             setIsDeleteDialogOpen(false);
             setSelectedTemplate(null);
             fetchTemplates();
-        } catch (error) {
+        } catch {
             toast.error('Failed to delete template.');
+        }
+    };
+
+    const confirmRestore = async () => {
+        if (!selectedTemplate) return;
+        try {
+            await mailTemplateService.restoreTemplate(selectedTemplate._id);
+            toast.success('Template restored successfully');
+            setIsRestoreDialogOpen(false);
+            setSelectedTemplate(null);
+            fetchTemplates();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to restore template.');
+        }
+    };
+
+    const confirmPermanentDelete = async () => {
+        if (!selectedTemplate) return;
+        try {
+            await mailTemplateService.permanentlyDeleteTemplate(selectedTemplate._id);
+            toast.success('Template permanently deleted successfully');
+            setIsPermanentDeleteDialogOpen(false);
+            setSelectedTemplate(null);
+            fetchTemplates();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to permanently delete template.');
         }
     };
 
@@ -374,22 +407,29 @@ const UniversityTemplates = () => {
             <PageHeader
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
-                    { label: 'Mail Templates' }
+                    { label: 'Mail Templates', link: '/admin/mail-template' },
+                    ...(isTrashView ? [{ label: 'Trash' }] : []),
                 ]}
             />
 
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm">
                 <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">University Templates</h1>
-                    <p className="text-gray-500 text-sm mt-1">Manage program-specific and custom email templates.</p>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">{isTrashView ? 'Template Trash' : 'University Templates'}</h1>
+                    <p className="text-gray-500 text-sm mt-1">
+                        {isTrashView
+                            ? 'Restore or permanently delete removed templates.'
+                            : 'Manage program-specific and custom email templates.'}
+                    </p>
                 </div>
-                <button
-                    onClick={() => handleOpenForm()}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm sm:text-base transition-all shadow-lg shadow-blue-100 active:scale-95"
-                >
-                    <Plus className="w-5 h-5 stroke-[3]" />
-                    Create {activeTab === 'program' ? 'Program' : 'Custom'} Template
-                </button>
+                {!isTrashView && (
+                    <button
+                        onClick={() => handleOpenForm()}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm sm:text-base transition-all shadow-lg shadow-blue-100 active:scale-95"
+                    >
+                        <Plus className="w-5 h-5 stroke-[3]" />
+                        Create {activeTab === 'program' ? 'Program' : 'Custom'} Template
+                    </button>
+                )}
             </div>
 
             <div className="flex p-1 bg-gray-100 rounded-xl w-full md:w-fit border border-gray-200 overflow-x-auto no-scrollbar">
@@ -420,13 +460,19 @@ const UniversityTemplates = () => {
                         <AlertCircle className="w-10 h-10 text-slate-400" />
                     </div>
                     <h3 className="text-xl font-bold text-gray-900 mb-2">No {activeTab === 'program' ? 'Program' : 'Custom'} Templates Found</h3>
-                    <p className="text-gray-500 mb-8 max-w-sm mx-auto text-sm">You haven't created any templates for this category yet.</p>
-                    <button
-                        onClick={() => handleOpenForm()}
-                        className="inline-flex items-center gap-2 bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"
-                    >
-                        <Plus className="w-5 h-5" /> Add New Template
-                    </button>
+                    <p className="text-gray-500 mb-8 max-w-sm mx-auto text-sm">
+                        {isTrashView
+                            ? 'No deleted templates found in this category yet.'
+                            : "You haven't created any templates for this category yet."}
+                    </p>
+                    {!isTrashView && (
+                        <button
+                            onClick={() => handleOpenForm()}
+                            className="inline-flex items-center gap-2 bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"
+                        >
+                            <Plus className="w-5 h-5" /> Add New Template
+                        </button>
+                    )}
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -448,20 +494,47 @@ const UniversityTemplates = () => {
                                         >
                                             <Eye className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </button>
-                                        <button 
-                                            onClick={() => handleOpenForm(template)} 
-                                            className="cursor-pointer p-2 text-gray-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors border border-gray-100"
-                                            title="Edit Template"
-                                        >
-                                            <Edit2 className="w-5 h-5 sm:w-6 sm:h-6" />
-                                        </button>
-                                        <button 
-                                            onClick={() => handleDeleteClick(template)} 
-                                            className="cursor-pointer p-2 text-red-400 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors border border-red-50"
-                                            title="Delete Template"
-                                        >
-                                            <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
-                                        </button>
+                                        {isTrashView ? (
+                                            <>
+                                                <button
+                                                    onClick={() => {
+                                                        setSelectedTemplate(template);
+                                                        setIsRestoreDialogOpen(true);
+                                                    }}
+                                                    className="cursor-pointer p-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors border border-emerald-100"
+                                                    title="Restore Template"
+                                                >
+                                                    <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        setSelectedTemplate(template);
+                                                        setIsPermanentDeleteDialogOpen(true);
+                                                    }}
+                                                    className="cursor-pointer p-2 text-red-400 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors border border-red-50"
+                                                    title="Delete Permanently"
+                                                >
+                                                    <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button 
+                                                    onClick={() => handleOpenForm(template)} 
+                                                    className="cursor-pointer p-2 text-gray-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors border border-gray-100"
+                                                    title="Edit Template"
+                                                >
+                                                    <Edit2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                                                </button>
+                                                <button 
+                                                    onClick={() => handleDeleteClick(template)} 
+                                                    className="cursor-pointer p-2 text-red-400 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors border border-red-50"
+                                                    title="Delete Template"
+                                                >
+                                                    <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                                 <h3 className="font-bold text-gray-900 text-lg mb-2 truncate">{template.name}</h3>
@@ -675,7 +748,7 @@ const UniversityTemplates = () => {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete Template</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Are you sure you want to delete <span className="font-bold text-gray-900">"{selectedTemplate?.name}"</span>? This action cannot be undone.
+                            Are you sure you want to permanently delete <span className="font-bold text-gray-900">"{selectedTemplate?.name}"</span>? This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -685,6 +758,46 @@ const UniversityTemplates = () => {
                             className="bg-red-600 hover:bg-red-700 rounded-xl"
                         >
                             Delete Template
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={isRestoreDialogOpen} onOpenChange={setIsRestoreDialogOpen}>
+                <AlertDialogContent className="rounded-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Restore Template</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to restore <span className="font-bold text-gray-900">"{selectedTemplate?.name}"</span>?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmRestore}
+                            className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                        >
+                            Restore Template
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={isPermanentDeleteDialogOpen} onOpenChange={setIsPermanentDeleteDialogOpen}>
+                <AlertDialogContent className="rounded-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Permanently</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to permanently delete <span className="font-bold text-gray-900">"{selectedTemplate?.name}"</span>? This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmPermanentDelete}
+                            className="bg-red-600 hover:bg-red-700 rounded-xl"
+                        >
+                            Delete Permanently
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

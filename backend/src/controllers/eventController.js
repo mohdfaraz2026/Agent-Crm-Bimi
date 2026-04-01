@@ -21,6 +21,11 @@ const parseBoolean = (value, fallback = false) => {
 };
 
 const isTruthyString = (value) => typeof value === 'string' && value.trim().length > 0;
+const getActorDisplayName = (user) => {
+  if (!user || typeof user !== 'object') return 'User';
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return user.name || user.fullName || fullName || user.email || 'User';
+};
 
 const parseAgentIds = (rawAgentIds) => {
   let candidateIds = [];
@@ -66,7 +71,7 @@ const parseAgentIds = (rawAgentIds) => {
 };
 
 const buildAgentQuery = ({ search, country, state, city, source }) => {
-  const query = { approvalStatus: 'approved' };
+  const query = { approvalStatus: 'approved', isDeleted: { $ne: true } };
 
   if (isTruthyString(source) && mongoose.Types.ObjectId.isValid(source.trim())) {
     query.source = source.trim();
@@ -294,9 +299,17 @@ class EventController {
         startDate,
         endDate,
         timeStatus,
+        onlyDeleted = 'false',
       } = req.query;
 
-      const query = {};
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return ResponseHandler.forbidden(res, 'Only super admin can access event trash');
+      }
+
+      const query = {
+        isDeleted: isTrashView ? true : { $ne: true },
+      };
 
       if (timeStatus === 'upcoming') {
         query.scheduleDate = { $gte: new Date() };
@@ -535,6 +548,7 @@ class EventController {
       const { timeStatus } = req.query;
       const query = {
         isActive: true,
+        isDeleted: { $ne: true },
         includeAgents: true,
         agentIds: mongoose.Types.ObjectId.isValid(agentId) ? agentId : null,
       };
@@ -636,6 +650,7 @@ class EventController {
       const query = {
         ...dateFilter,
         ...searchFilter,
+        isDeleted: { $ne: true },
         $or: orConditions,
       };
 
@@ -670,7 +685,7 @@ class EventController {
       }
 
       const existingEvent = await Event.findById(id);
-      if (!existingEvent) {
+      if (!existingEvent || existingEvent.isDeleted) {
         return ResponseHandler.notFound(res, 'Event not found');
       }
 
@@ -791,21 +806,27 @@ class EventController {
       if (!event) {
         return ResponseHandler.notFound(res, 'Event not found');
       }
-
-      if (event.imageUrl) {
-        deleteEventImageFile(event.imageUrl);
+      if (event.isDeleted) {
+        return ResponseHandler.success(res, 'Event deleted successfully');
       }
 
-      await Event.findByIdAndDelete(id);
+      const oldEvent = event.toJSON();
+      event.isDeleted = true;
+      event.deletedAt = new Date();
+      event.deletedById = req.userId;
+      event.deletedByRole = req.userRole;
+      event.deletedByName = getActorDisplayName(req.user);
+      event.isActive = false;
+      await event.save();
 
       // Log audit event
       await AuditService.logDelete(
         req.user,
         'Event',
         event._id,
-        event.toJSON(),
+        oldEvent,
         req,
-        `Event '${event.title}' deleted by ${req.user.name || req.user.email}`
+        `Event '${event.title}' moved to trash by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, 'Event deleted successfully');
@@ -827,7 +848,7 @@ class EventController {
         .populate('agentIds', '_id firstName lastName companyName uniqueId email')
         .lean();
 
-      if (!event) {
+      if (!event || (event.isDeleted && req.userRole !== 'SUPER_ADMIN')) {
         return ResponseHandler.notFound(res, 'Event not found');
       }
 
@@ -874,6 +895,78 @@ class EventController {
     } catch (error) {
       logger.error('Get event by id error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to fetch event details', error);
+    }
+  }
+
+  static async restoreEvent(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid event ID');
+      }
+
+      const event = await Event.findOne({ _id: id, isDeleted: true });
+      if (!event) {
+        return ResponseHandler.notFound(res, 'Event not found in trash');
+      }
+
+      const oldEvent = event.toJSON();
+      event.isDeleted = false;
+      event.deletedAt = null;
+      event.deletedById = null;
+      event.deletedByRole = null;
+      event.deletedByName = null;
+      event.isActive = true;
+      await event.save();
+
+      await AuditService.logUpdate(
+        req.user,
+        'Event',
+        event._id,
+        oldEvent,
+        event.toJSON(),
+        req,
+        `Event '${event.title}' restored from trash by ${req.user.name || req.user.email}`
+      );
+
+      return ResponseHandler.success(res, 'Event restored successfully', mapEventPayload(event));
+    } catch (error) {
+      logger.error('Restore event error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to restore event', error);
+    }
+  }
+
+  static async permanentlyDeleteEvent(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid event ID');
+      }
+
+      const event = await Event.findOne({ _id: id, isDeleted: true });
+      if (!event) {
+        return ResponseHandler.notFound(res, 'Event not found in trash');
+      }
+
+      const oldEvent = event.toJSON();
+      if (event.imageUrl) {
+        deleteEventImageFile(event.imageUrl);
+      }
+      await Event.deleteOne({ _id: id });
+
+      await AuditService.logDelete(
+        req.user,
+        'Event',
+        event._id,
+        oldEvent,
+        req,
+        `Event '${event.title}' permanently deleted from trash by ${req.user.name || req.user.email}`
+      );
+
+      return ResponseHandler.success(res, 'Event permanently deleted successfully');
+    } catch (error) {
+      logger.error('Permanent delete event error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to permanently delete event', error);
     }
   }
 }

@@ -228,6 +228,28 @@ const studentSchema = new mongoose.Schema({
     enum: ['active', 'inactive'],
     default: 'active'
   },
+  isDeleted: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  deletedAt: {
+    type: Date,
+    default: null,
+    index: true
+  },
+  deletedById: {
+    type: mongoose.Schema.Types.ObjectId,
+    default: null
+  },
+  deletedByRole: {
+    type: String,
+    default: null
+  },
+  deletedByName: {
+    type: String,
+    default: null
+  },
   lastLogin: Date
 }, {
   timestamps: true,
@@ -240,6 +262,7 @@ studentSchema.index({ email: 1, isCompleted: 1 }, { unique: true });
 
 // Other indexes
 studentSchema.index({ agentId: 1, status: 1 });
+studentSchema.index({ isDeleted: 1, createdAt: -1 });
 studentSchema.index({ passportNumber: 1 });
 studentSchema.index({ isDraft: 1, createdAt: 1 }); // For cleanup jobs
 // studentSchema.index({ tempStudentId: 1 }, { unique: true, sparse: true }); // Removed duplicate index

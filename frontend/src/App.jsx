@@ -354,6 +354,14 @@ function AppContent() {
           }
         />
         <Route
+          path="admin/mail-template/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <UniversityTemplates />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="templates/authorization-letter"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
@@ -432,6 +440,14 @@ function AppContent() {
           }
         />
         <Route
+          path="agents/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <AgentList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="agents/view/:id"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
@@ -475,6 +491,14 @@ function AppContent() {
           path="events"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <EventList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="events/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <EventList />
             </ProtectedRoute>
           }
@@ -643,6 +667,14 @@ function AppContent() {
           }
         />
         <Route
+          path="students/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <StudentList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="students/create"
           element={
             <ProtectedRoute
@@ -753,6 +785,14 @@ function AppContent() {
           }
         />
         <Route
+          path="applications/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <AllApplicationsList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="applications/:id"
           element={
             <ProtectedRoute
@@ -778,6 +818,14 @@ function AppContent() {
           path="commissions"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CommissionList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="commissions/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <CommissionList />
             </ProtectedRoute>
           }
@@ -839,6 +887,14 @@ function AppContent() {
           }
         />
         <Route
+          path="brochure/category-type/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <BrochureCategoryType />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="brochure/university/:id"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT]}>
@@ -851,6 +907,14 @@ function AppContent() {
           path="leaflets"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <LeafLetType />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="leaflets/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <LeafLetType />
             </ProtectedRoute>
           }
@@ -905,9 +969,25 @@ function AppContent() {
           }
         />
         <Route
+          path="/custom-programs/universities/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <CustomUniversities />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/custom-programs/categories"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CustomCategories />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/custom-programs/categories/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <CustomCategories />
             </ProtectedRoute>
           }
@@ -921,9 +1001,25 @@ function AppContent() {
           }
         />
         <Route
+          path="/custom-programs/specializations/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <CustomSpecializations />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/custom-programs/programs"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <CustomPrograms />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/custom-programs/programs/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <CustomPrograms />
             </ProtectedRoute>
           }
@@ -972,6 +1068,14 @@ function AppContent() {
           path="admin/mail-signatures"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <MailSignatures />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/mail-signatures/trash"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <MailSignatures />
             </ProtectedRoute>
           }

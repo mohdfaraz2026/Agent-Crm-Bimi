@@ -25,8 +25,14 @@ const customProgramSchema = new mongoose.Schema({
     total_fee: { type: String, trim: true },
     commission: { type: String, trim: true },
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null, index: true },
+    deletedById: { type: mongoose.Schema.Types.ObjectId, default: null },
+    deletedByRole: { type: String, default: null },
+    deletedByName: { type: String, default: null },
 }, { timestamps: true });
 
 customProgramSchema.index({ university_id: 1, course_name: 1 });
+customProgramSchema.index({ isDeleted: 1, createdAt: -1 });
 
 module.exports = mongoose.model('CustomProgram', customProgramSchema);

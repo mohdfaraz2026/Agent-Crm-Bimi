@@ -7,6 +7,11 @@ export const studentService = {
     return response.data;
   },
 
+  getTrashStudents: async (params = {}) => {
+    const response = await apiClient.get('/students/trash', { params });
+    return response.data;
+  },
+
   // Get student by ID
   getStudentById: async (id) => {
     const response = await apiClient.get(`/students/${id}`);
@@ -43,13 +48,13 @@ export const studentService = {
     return response.data;
   },
 
-  // Upload document
-  uploadDocument: async (id, formData) => {
-    const response = await apiClient.post(`/students/${id}/documents`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+  restoreStudent: async (id) => {
+    const response = await apiClient.put(`/students/${id}/restore`);
+    return response.data;
+  },
+
+  permanentlyDeleteStudent: async (id) => {
+    const response = await apiClient.delete(`/students/${id}/permanent`);
     return response.data;
   },
 

@@ -11,6 +11,33 @@ const { moveFileToEntityFolder, sanitize } = require('../services/storageService
 const AuditService = require('../services/auditService');
 const { generateStudentCode } = require('../utils/studentCodeGenerator');
 
+const getActorDisplayName = (user) => {
+  if (!user || typeof user !== 'object') return 'User';
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return user.name || user.fullName || fullName || user.email || 'User';
+};
+
+const deleteStudentDocuments = (student) => {
+  if (!student || !student.documents || typeof student.documents.forEach !== 'function') return;
+
+  student.documents.forEach((docPath) => {
+    if (!docPath) return;
+
+    const relativePathRaw =
+      typeof docPath === 'string' ? docPath : docPath.documentUrl || docPath.path;
+    if (!relativePathRaw) return;
+
+    const relativePath = relativePathRaw.startsWith('/')
+      ? relativePathRaw.slice(1)
+      : relativePathRaw;
+    const fullPath = path.join(process.cwd(), relativePath);
+
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+    }
+  });
+};
+
 class StudentController {
   /**
    * Helper to resolve referrer names and roles
@@ -121,7 +148,22 @@ class StudentController {
    */
   static async getAllStudents(req, res) {
     try {
-      const { page = 1, limit = 100, search, startDate, endDate, role, gender, status, mine, agent_id, country, state, city } = req.query;
+      const {
+        page = 1,
+        limit = 100,
+        search,
+        startDate,
+        endDate,
+        role,
+        gender,
+        status,
+        mine,
+        agent_id,
+        country,
+        state,
+        city,
+        onlyDeleted = 'false',
+      } = req.query;
       const skip = (page - 1) * limit;
       const isMultipleUniversityEnabled =
         String(process.env.MULTIPLE_UNIVERSITY || '')
@@ -129,7 +171,17 @@ class StudentController {
           .toLowerCase() === 'true';
 
       // Build query
-      const query = {};
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return res.status(403).json({
+          success: false,
+          message: 'Only super admin can access student trash'
+        });
+      }
+
+      const query = {
+        isDeleted: isTrashView ? true : { $ne: true },
+      };
 
       // ROLE BASED FILTERING: 
       // Agents see ALL their own students (completed or not)
@@ -548,6 +600,12 @@ class StudentController {
           message: 'Student not found'
         });
       }
+      if (student.isDeleted && req.userRole !== 'SUPER_ADMIN') {
+        return res.status(404).json({
+          success: false,
+          message: 'Student not found'
+        });
+      }
 
       // Authorization check
       if (req.userRole === 'STUDENT') {
@@ -820,6 +878,12 @@ class StudentController {
           message: 'Student not found'
         });
       }
+      if (student.isDeleted) {
+        return res.status(200).json({
+          success: true,
+          message: 'Student deleted successfully'
+        });
+      }
 
       // Authorization check (Agents and Staff can delete parent Agent's students)
       if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
@@ -851,7 +915,7 @@ class StudentController {
         }
       } else if (req.userRole === 'COUNSELLOR') {
         const counsellorIdCheck = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(councellorIdCheck).select('uniqueId').lean();
+        const counsellorDoc = await Counsellor.findById(counsellorIdCheck).select('uniqueId').lean();
         const counsellorUniqueId = counsellorDoc?.uniqueId;
 
         const isOwner = student.referredBy?.toString() === counsellorIdCheck ||
@@ -879,34 +943,28 @@ class StudentController {
         });
       }
 
-      // Delete exactly the documents referenced in the student's database record
-      const fs = require('fs');
-      const path = require('path');
-
-      try {
-        if (student.documents && typeof student.documents.forEach === 'function') {
-          student.documents.forEach((docPath) => {
-            if (docPath) {
-              // Handle both Map of strings and Map of objects with documentUrl
-              let relativePath = typeof docPath === 'string' ? docPath : docPath.documentUrl || docPath.path;
-              if (!relativePath) return;
-
-              // Fix any leading slash absolute path issues to make it relative to process.cwd()
-              if (relativePath.startsWith('/')) relativePath = relativePath.substring(1);
-              const fullPath = path.join(process.cwd(), relativePath);
-
-              if (fs.existsSync(fullPath)) {
-                fs.unlinkSync(fullPath);
-                console.log(`Deleted document: ${fullPath}`);
-              }
-            }
-          });
+      student.isDeleted = true;
+      student.deletedAt = new Date();
+      student.deletedById = req.userId;
+      student.deletedByRole = req.userRole;
+      student.deletedByName = getActorDisplayName(req.user);
+      student.status = 'inactive';
+      await student.save();
+      await Application.updateMany(
+        {
+          studentId: student._id,
+          isDeleted: { $ne: true },
+        },
+        {
+          $set: {
+            isDeleted: true,
+            deletedAt: new Date(),
+            deletedById: req.userId,
+            deletedByRole: req.userRole,
+            deletedByName: getActorDisplayName(req.user),
+          },
         }
-      } catch (err) {
-        console.error('Error deleting specific student documents:', err);
-      }
-
-      await Student.findByIdAndDelete(id);
+      );
 
       // Log audit
       await AuditService.logDelete(
@@ -919,7 +977,7 @@ class StudentController {
           studentId: student.studentId
         },
         req,
-        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) deleted by ${req.user.name || req.user.email}`
+        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) moved to trash by ${req.user.name || req.user.email}`
       );
 
       return res.status(200).json({
@@ -931,6 +989,114 @@ class StudentController {
       return res.status(500).json({
         success: false,
         message: 'Failed to delete student',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Restore student from trash
+   * PUT /api/students/:id/restore
+   */
+  static async restoreStudent(req, res) {
+    try {
+      const { id } = req.params;
+      const student = await Student.findOne({ _id: id, isDeleted: true });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student not found in trash'
+        });
+      }
+
+      student.isDeleted = false;
+      student.deletedAt = null;
+      student.deletedById = null;
+      student.deletedByRole = null;
+      student.deletedByName = null;
+      student.status = 'active';
+      await student.save();
+
+      await AuditService.logUpdate(
+        req.user,
+        'Student',
+        student._id,
+        {},
+        { restored: true },
+        req,
+        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) restored from trash by ${req.user.name || req.user.email}`
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: 'Student restored successfully',
+        data: { student }
+      });
+    } catch (error) {
+      console.error('Restore student error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to restore student',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Permanently delete student from trash
+   * DELETE /api/students/:id/permanent
+   */
+  static async permanentlyDeleteStudent(req, res) {
+    try {
+      const { id } = req.params;
+      const student = await Student.findOne({ _id: id, isDeleted: true });
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student not found in trash'
+        });
+      }
+
+      const linkedApplicationsCount = await Application.countDocuments({ studentId: student._id });
+      if (linkedApplicationsCount > 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot permanently delete student while linked applications exist. Delete those applications first.'
+        });
+      }
+
+      try {
+        deleteStudentDocuments(student);
+      } catch (err) {
+        console.error('Error deleting student documents during permanent delete:', err);
+      }
+
+      await Student.deleteOne({ _id: student._id });
+
+      await AuditService.logDelete(
+        req.user,
+        'Student',
+        student._id,
+        {
+          studentName: `${student.firstName} ${student.lastName}`,
+          email: student.email,
+          studentId: student.studentId
+        },
+        req,
+        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) permanently deleted from trash by ${req.user.name || req.user.email}`
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: 'Student permanently deleted successfully'
+      });
+    } catch (error) {
+      console.error('Permanent delete student error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to permanently delete student',
         error: error.message
       });
     }
@@ -1121,7 +1287,7 @@ class StudentController {
 
       const student = await Student.findById(id);
 
-      if (!student) {
+      if (!student || student.isDeleted) {
         return res.status(404).json({
           success: false,
           message: 'Student not found'

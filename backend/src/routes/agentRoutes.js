@@ -50,6 +50,22 @@ router.get('/dashboard/stats', authMiddleware, roleMiddleware(['AGENT', 'AGENT_S
 router.get('/locations/unique', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getUniqueLocations);
 
 /**
+ * @route   GET /api/agents/trash
+ * @desc    Get deleted agents (trash)
+ * @access  Private (Super Admin only)
+ */
+router.get(
+  '/trash',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  (req, res, next) => {
+    req.query.onlyDeleted = 'true';
+    next();
+  },
+  AgentController.getAllAgents
+);
+
+/**
  * @route   GET /api/agents/pending
  * @desc    Get pending agents
  * @access  Private (Admin, Super Admin)
@@ -214,6 +230,30 @@ router.delete(
   authMiddleware,
   roleMiddleware(roles.ALL_ADMINS),
   AgentController.deleteAgent
+);
+
+/**
+ * @route   PUT /api/agents/:id/restore
+ * @desc    Restore trashed agent
+ * @access  Private (Super Admin only)
+ */
+router.put(
+  '/:id/restore',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  AgentController.restoreAgent
+);
+
+/**
+ * @route   DELETE /api/agents/:id/permanent
+ * @desc    Permanently delete trashed agent
+ * @access  Private (Super Admin only)
+ */
+router.delete(
+  '/:id/permanent',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  AgentController.permanentlyDeleteAgent
 );
 
 /**

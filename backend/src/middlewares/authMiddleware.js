@@ -57,7 +57,7 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    if (user.deletedAt) {
+    if (user.deletedAt || user.isDeleted) {
       return res.status(403).json({
         success: false,
         message: 'Account has been deleted',

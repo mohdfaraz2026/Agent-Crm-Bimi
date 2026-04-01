@@ -43,8 +43,9 @@ export const commissionService = {
   },
 
   // Commission Document Methods
-  getCommissionDocuments: async (params = {}) => {
-    const response = await apiClient.get('/commission-documents', { params });
+  getCommissionDocuments: async (params = {}, options = {}) => {
+    const { onlyDeleted = false } = options;
+    const response = await apiClient.get(onlyDeleted ? '/commission-documents/trash' : '/commission-documents', { params });
     return response.data;
   },
 
@@ -57,6 +58,16 @@ export const commissionService = {
 
   deleteCommissionDocument: async (id) => {
     const response = await apiClient.delete(`/commission-documents/${id}`);
+    return response.data;
+  },
+
+  restoreCommissionDocument: async (id) => {
+    const response = await apiClient.put(`/commission-documents/${id}/restore`);
+    return response.data;
+  },
+
+  permanentlyDeleteCommissionDocument: async (id) => {
+    const response = await apiClient.delete(`/commission-documents/${id}/permanent`);
     return response.data;
   },
 };

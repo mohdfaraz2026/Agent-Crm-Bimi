@@ -7,6 +7,12 @@ export const agentService = {
     return response.data;
   },
 
+  // Get trashed agents (Super Admin only)
+  getTrashAgents: async (params = {}) => {
+    const response = await apiClient.get('/agents/trash', { params });
+    return response.data;
+  },
+
   // Get unique agent locations
   getUniqueLocations: async (params = {}) => {
     const response = await apiClient.get('/agents/locations/unique', { params });
@@ -46,6 +52,18 @@ export const agentService = {
   // Delete agent
   deleteAgent: async (id) => {
     const response = await apiClient.delete(`/agents/${id}`);
+    return response.data;
+  },
+
+  // Restore trashed agent (Super Admin only)
+  restoreAgent: async (id) => {
+    const response = await apiClient.put(`/agents/${id}/restore`);
+    return response.data;
+  },
+
+  // Permanently delete trashed agent (Super Admin only)
+  permanentlyDeleteAgent: async (id) => {
+    const response = await apiClient.delete(`/agents/${id}/permanent`);
     return response.data;
   },
 

@@ -197,7 +197,31 @@ const applicationSchema = new mongoose.Schema({
   // Metadata
   notes: String,
   statusHistory: [statusHistorySchema],
-  mailHistory: [mailHistorySchema]
+  mailHistory: [mailHistorySchema],
+
+  // Soft-delete / Trash metadata
+  isDeleted: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  deletedAt: {
+    type: Date,
+    default: null,
+    index: true
+  },
+  deletedById: {
+    type: mongoose.Schema.Types.ObjectId,
+    default: null
+  },
+  deletedByRole: {
+    type: String,
+    default: null
+  },
+  deletedByName: {
+    type: String,
+    default: null
+  }
 }, {
   timestamps: true
 });

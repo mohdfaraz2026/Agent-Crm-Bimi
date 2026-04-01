@@ -19,6 +19,16 @@ const validateRequest = (req, res, next) => {
 const documentUpload = require('../middlewares/documentUploadMiddleware');
 
 router.get('/', authMiddleware, StudentController.getAllStudents);
+router.get(
+  '/trash',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  (req, res, next) => {
+    req.query.onlyDeleted = 'true';
+    next();
+  },
+  StudentController.getAllStudents
+);
 
 // Get current student's own profile (must be before /:id route)
 router.get('/me', authMiddleware, StudentController.getMyProfile);
@@ -43,7 +53,24 @@ router.post(
 
 router.put('/:id', authMiddleware, StudentController.updateStudent);
 
-router.delete('/:id', authMiddleware, StudentController.deleteStudent);
+router.delete(
+  '/:id',
+  authMiddleware,
+  roleMiddleware([...roles.ALL_ADMINS, ...roles.AGENT_AND_STAFF]),
+  StudentController.deleteStudent
+);
+router.put(
+  '/:id/restore',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  StudentController.restoreStudent
+);
+router.delete(
+  '/:id/permanent',
+  authMiddleware,
+  roleMiddleware(roles.SUPER_ADMIN_ONLY),
+  StudentController.permanentlyDeleteStudent
+);
 
 // --- Student Document Management (Parity with Agents) ---
 

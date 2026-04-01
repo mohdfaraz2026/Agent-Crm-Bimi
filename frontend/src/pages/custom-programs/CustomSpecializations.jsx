@@ -1,14 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Check, Tag, RefreshCw, Search } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Check, Tag, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import apiClient from '../../services/apiClient';
 import { useToast } from '../../components/ui/toast';
+import { useLocation } from 'react-router-dom';
 import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 
 const CustomSpecializations = () => {
+    const location = useLocation();
+    const isTrashView = location.pathname.includes('/custom-programs/specializations/trash');
     const { success, error: showError } = useToast();
     const [items, setItems] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -20,26 +23,30 @@ const CustomSpecializations = () => {
     const [showForm, setShowForm] = useState(false);
     const [filterCategory, setFilterCategory] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
+    const [restoreDialog, setRestoreDialog] = useState({ open: false, id: null, name: '' });
+    const [permanentDeleteDialog, setPermanentDeleteDialog] = useState({ open: false, id: null, name: '' });
 
     const loadItems = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await apiClient.get('/custom-programs/specializations', {
+            const res = await apiClient.get(isTrashView ? '/custom-programs/specializations/trash' : '/custom-programs/specializations', {
                 params: { category_id: filterCategory || undefined }
             });
             setItems(res.data?.data || []);
-        } catch (e) {
+        } catch {
             showError('Failed to load specializations');
         } finally {
             setLoading(false);
         }
-    }, [filterCategory, showError]);
+    }, [filterCategory, showError, isTrashView]);
 
     const loadCategories = useCallback(async () => {
         try {
             const res = await apiClient.get('/custom-programs/categories');
             setCategories(res.data?.data || []);
-        } catch (e) { }
+        } catch {
+            // Ignore category load failure; page can still render current data.
+        }
     }, []);
 
     useEffect(() => { loadItems(); }, [loadItems]);
@@ -81,8 +88,36 @@ const CustomSpecializations = () => {
             success('Specialization deleted');
             setDeleteDialog({ open: false, id: null, name: '' });
             loadItems();
-        } catch (e) {
+        } catch {
             showError('Failed to delete specialization');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleRestore = async () => {
+        setSaving(true);
+        try {
+            await apiClient.put(`/custom-programs/specializations/${restoreDialog.id}/restore`);
+            success('Specialization restored');
+            setRestoreDialog({ open: false, id: null, name: '' });
+            loadItems();
+        } catch (e) {
+            showError(e.response?.data?.message || 'Failed to restore specialization');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handlePermanentDelete = async () => {
+        setSaving(true);
+        try {
+            await apiClient.delete(`/custom-programs/specializations/${permanentDeleteDialog.id}/permanent`);
+            success('Specialization permanently deleted');
+            setPermanentDeleteDialog({ open: false, id: null, name: '' });
+            loadItems();
+        } catch (e) {
+            showError(e.response?.data?.message || 'Failed to permanently delete specialization');
         } finally {
             setSaving(false);
         }
@@ -94,22 +129,29 @@ const CustomSpecializations = () => {
                 breadcrumbs={[
                     { label: 'Dashboard', link: '/dashboard' },
                     { label: 'Custom Programs', link: '/custom-programs/programs' },
-                    { label: 'Manage Specializations' },
+                    { label: 'Manage Specializations', link: '/custom-programs/specializations' },
+                    ...(isTrashView ? [{ label: 'Trash' }] : []),
                 ]}
             />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Course Specializations</h1>
-                    <p className="text-sm text-gray-500 mt-1">Manage course-specific specializations linked to categories.</p>
+                    <h1 className="text-2xl font-bold text-gray-900">{isTrashView ? 'Specialization Trash' : 'Course Specializations'}</h1>
+                    <p className="text-sm text-gray-500 mt-1">
+                        {isTrashView
+                            ? 'Restore or permanently delete removed specializations.'
+                            : 'Manage course-specific specializations linked to categories.'}
+                    </p>
                 </div>
-                <button
-                    onClick={() => { if (showForm) setShowForm(false); else setShowForm(true); }}
-                    className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
-                >
-                    {showForm ? <X size={18} /> : <Plus size={18} />}
-                    {showForm ? 'Cancel' : 'Add Specialization'}
-                </button>
+                {!isTrashView && (
+                    <button
+                        onClick={() => { if (showForm) setShowForm(false); else setShowForm(true); }}
+                        className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                    >
+                        {showForm ? <X size={18} /> : <Plus size={18} />}
+                        {showForm ? 'Cancel' : 'Add Specialization'}
+                    </button>
+                )}
             </div>
 
             {/* Filter Bar */}
@@ -141,7 +183,7 @@ const CustomSpecializations = () => {
                 </div>
             </div>
 
-            {showForm && (
+            {!isTrashView && showForm && (
                 <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-top-4 duration-300">
                     <div className="flex items-center gap-4 pb-5 border-b border-gray-100">
                         <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 shrink-0 shadow-sm border border-blue-100/50">
@@ -240,6 +282,10 @@ const CustomSpecializations = () => {
                                     <div className="flex gap-2 pt-3 border-t border-gray-100">
                                         <button
                                             onClick={() => {
+                                                if (isTrashView) {
+                                                    setRestoreDialog({ open: true, id: s._id, name: s.specialization_name });
+                                                    return;
+                                                }
                                                 setForm({
                                                     specialization_name: s.specialization_name,
                                                     category_id: s.category_id?._id || ''
@@ -247,15 +293,26 @@ const CustomSpecializations = () => {
                                                 setEditId(s._id);
                                                 setShowForm(true);
                                             }}
-                                            className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors border border-blue-100"
+                                            className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-lg transition-colors border ${
+                                                isTrashView
+                                                    ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-100'
+                                                    : 'text-blue-700 bg-blue-50 hover:bg-blue-100 border-blue-100'
+                                            }`}
                                         >
-                                            <Pencil size={14} /> Edit
+                                            {isTrashView ? <RotateCcw size={14} /> : <Pencil size={14} />}
+                                            {isTrashView ? 'Restore' : 'Edit'}
                                         </button>
                                         <button
-                                            onClick={() => setDeleteDialog({ open: true, id: s._id, name: s.specialization_name })}
+                                            onClick={() => {
+                                                if (isTrashView) {
+                                                    setPermanentDeleteDialog({ open: true, id: s._id, name: s.specialization_name });
+                                                    return;
+                                                }
+                                                setDeleteDialog({ open: true, id: s._id, name: s.specialization_name });
+                                            }}
                                             className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors border border-red-100"
                                         >
-                                            <Trash2 size={14} /> Delete
+                                            <Trash2 size={14} /> {isTrashView ? 'Delete Permanently' : 'Delete'}
                                         </button>
                                     </div>
                                 </div>
@@ -287,6 +344,10 @@ const CustomSpecializations = () => {
                                                 <div className="flex justify-center gap-3">
                                                     <button
                                                         onClick={() => {
+                                                            if (isTrashView) {
+                                                                setRestoreDialog({ open: true, id: s._id, name: s.specialization_name });
+                                                                return;
+                                                            }
                                                             setForm({
                                                                 specialization_name: s.specialization_name,
                                                                 category_id: s.category_id?._id || ''
@@ -294,15 +355,25 @@ const CustomSpecializations = () => {
                                                             setEditId(s._id);
                                                             setShowForm(true);
                                                         }}
-                                                        className="p-2 text-blue-600 hover:bg-blue-100 rounded-xl transition-colors shadow-sm bg-white border border-blue-50"
-                                                        title="Edit"
+                                                        className={`p-2 rounded-xl transition-colors shadow-sm bg-white border ${
+                                                            isTrashView
+                                                                ? 'text-emerald-600 hover:bg-emerald-100 border-emerald-50'
+                                                                : 'text-blue-600 hover:bg-blue-100 border-blue-50'
+                                                        }`}
+                                                        title={isTrashView ? 'Restore' : 'Edit'}
                                                     >
-                                                        <Pencil size={16} />
+                                                        {isTrashView ? <RotateCcw size={16} /> : <Pencil size={16} />}
                                                     </button>
                                                     <button
-                                                        onClick={() => setDeleteDialog({ open: true, id: s._id, name: s.specialization_name })}
+                                                        onClick={() => {
+                                                            if (isTrashView) {
+                                                                setPermanentDeleteDialog({ open: true, id: s._id, name: s.specialization_name });
+                                                                return;
+                                                            }
+                                                            setDeleteDialog({ open: true, id: s._id, name: s.specialization_name });
+                                                        }}
                                                         className="p-2 text-red-600 hover:bg-red-100 rounded-xl transition-colors shadow-sm bg-white border border-red-50"
-                                                        title="Delete"
+                                                        title={isTrashView ? 'Delete Permanently' : 'Delete'}
                                                     >
                                                         <Trash2 size={16} />
                                                     </button>
@@ -346,6 +417,62 @@ const CustomSpecializations = () => {
                             className="w-full px-4 py-3 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 disabled:opacity-60 transition-colors shadow-lg shadow-red-100 flex items-center justify-center gap-2"
                         >
                             {saving ? <RefreshCw size={16} className="animate-spin" /> : 'Delete'}
+                        </button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog
+                open={restoreDialog.open}
+                onOpenChange={(open) => !open && setRestoreDialog({ open: false, id: null, name: '' })}
+            >
+                <AlertDialogContent className="rounded-2xl max-w-md">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold text-gray-900 text-center">
+                            Restore Specialization?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-gray-500 text-center mt-2 px-4 leading-relaxed">
+                            Are you sure you want to restore <span className="font-bold text-gray-800">{restoreDialog.name}</span>?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="grid grid-cols-2 gap-4 mt-8 sm:justify-center">
+                        <AlertDialogCancel className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                            Cancel
+                        </AlertDialogCancel>
+                        <button
+                            onClick={handleRestore}
+                            disabled={saving}
+                            className="w-full px-4 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 disabled:opacity-60 transition-colors shadow-lg shadow-emerald-100 flex items-center justify-center gap-2"
+                        >
+                            {saving ? <RefreshCw size={16} className="animate-spin" /> : 'Restore'}
+                        </button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog
+                open={permanentDeleteDialog.open}
+                onOpenChange={(open) => !open && setPermanentDeleteDialog({ open: false, id: null, name: '' })}
+            >
+                <AlertDialogContent className="rounded-2xl max-w-md">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold text-gray-900 text-center">
+                            Delete Specialization Permanently?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-gray-500 text-center mt-2 px-4 leading-relaxed">
+                            Are you sure you want to permanently delete <span className="font-bold text-gray-800">{permanentDeleteDialog.name}</span>?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="grid grid-cols-2 gap-4 mt-8 sm:justify-center">
+                        <AlertDialogCancel className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                            Cancel
+                        </AlertDialogCancel>
+                        <button
+                            onClick={handlePermanentDelete}
+                            disabled={saving}
+                            className="w-full px-4 py-3 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 disabled:opacity-60 transition-colors shadow-lg shadow-red-100 flex items-center justify-center gap-2"
+                        >
+                            {saving ? <RefreshCw size={16} className="animate-spin" /> : 'Delete Permanently'}
                         </button>
                     </AlertDialogFooter>
                 </AlertDialogContent>

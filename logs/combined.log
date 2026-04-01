@@ -6,3 +6,7 @@
 {"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 16:54:59"}
 {"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 17:02:52"}
 {"error":"connect EPERM 127.0.0.1:587 - Local (undefined:undefined)","level":"warn","message":"SMTP connection verification failed (non-blocking)","service":"university-crm","timestamp":"2026-03-26 17:04:57"}
+{"level":"info","message":"SMTP server is ready to send emails","service":"university-crm","timestamp":"2026-04-01 15:46:07"}
+{"level":"warn","message":"[BulkWorker] Redis unavailable — starting in In-Memory Fallback mode.","service":"university-crm","timestamp":"2026-04-01 15:46:08"}
+{"level":"info","message":"SMTP server is ready to send emails","service":"university-crm","timestamp":"2026-04-01 16:59:53"}
+{"level":"warn","message":"[BulkWorker] Redis unavailable — starting in In-Memory Fallback mode.","service":"university-crm","timestamp":"2026-04-01 16:59:53"}

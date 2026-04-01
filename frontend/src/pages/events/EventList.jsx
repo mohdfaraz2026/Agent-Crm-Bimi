@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FiCalendar, FiEdit2, FiExternalLink, FiPlus, FiRefreshCw, FiSearch, FiTrash2, FiUsers } from 'react-icons/fi';
-import { Check, RefreshCw, Search, Filter } from 'lucide-react';
+import { Check, RefreshCw, RotateCcw, Search, Filter } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import eventService from '../../services/eventService';
 import agentService from '../../services/agentService';
@@ -20,7 +20,9 @@ import {
 
 const EventList = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
+  const isTrashView = location.pathname.includes('/events/trash');
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -34,11 +36,17 @@ const EventList = () => {
   const [deleteId, setDeleteId] = useState(null);
   const [deleteTitle, setDeleteTitle] = useState('');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [restoreId, setRestoreId] = useState(null);
+  const [restoreTitle, setRestoreTitle] = useState('');
+  const [isRestoreDialogOpen, setIsRestoreDialogOpen] = useState(false);
+  const [permanentDeleteId, setPermanentDeleteId] = useState(null);
+  const [permanentDeleteTitle, setPermanentDeleteTitle] = useState('');
+  const [isPermanentDeleteDialogOpen, setIsPermanentDeleteDialogOpen] = useState(false);
 
   const fetchEvents = async (page = 1) => {
     try {
       setLoading(true);
-      const res = await eventService.getAdminEvents({
+      const payload = {
         page,
         limit: pagination.limit,
         search: appliedFilters.search,
@@ -47,7 +55,10 @@ const EventList = () => {
         state: appliedFilters.state,
         city: appliedFilters.city,
         timeStatus,
-      });
+      };
+      const res = isTrashView
+        ? await eventService.getTrashEvents(payload)
+        : await eventService.getAdminEvents(payload);
 
       setEvents(res?.data || []);
       setPagination((prev) => ({
@@ -65,7 +76,7 @@ const EventList = () => {
 
   useEffect(() => {
     fetchEvents(1);
-  }, [appliedFilters, timeStatus]);
+  }, [appliedFilters, timeStatus, isTrashView]);
 
   useEffect(() => {
     const fetchAgentSources = async () => {
@@ -154,20 +165,57 @@ const EventList = () => {
     }
   };
 
+  const handleRestoreEvent = async () => {
+    if (!restoreId) return;
+
+    try {
+      await eventService.restoreEvent(restoreId);
+      toast.success('Event restored successfully');
+      setIsRestoreDialogOpen(false);
+      setRestoreId(null);
+      setRestoreTitle('');
+      fetchEvents(1);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to restore event');
+    }
+  };
+
+  const handlePermanentDeleteEvent = async () => {
+    if (!permanentDeleteId) return;
+
+    try {
+      await eventService.permanentlyDeleteEvent(permanentDeleteId);
+      toast.success('Event permanently deleted successfully');
+      setIsPermanentDeleteDialogOpen(false);
+      setPermanentDeleteId(null);
+      setPermanentDeleteTitle('');
+      fetchEvents(1);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to permanently delete event');
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 bg-slate-50 min-h-screen">
       <PageHeader
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
-          { label: 'Event Management' },
+          { label: 'Event Management', link: '/events' },
+          ...(isTrashView ? [{ label: 'Trash' }] : []),
         ]}
       />
 
       {/* Header Section */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 sm:gap-6 mb-6 sm:mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Event Management</h1>
-          <p className="text-slate-500 font-medium mt-1">Create and manage webinars for agents and students.</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {isTrashView ? 'Event Trash' : 'Event Management'}
+          </h1>
+          <p className="text-slate-500 font-medium mt-1">
+            {isTrashView
+              ? 'Restore or permanently delete removed events.'
+              : 'Create and manage webinars for agents and students.'}
+          </p>
         </div>
 
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-4 w-full xl:w-auto">
@@ -187,10 +235,12 @@ const EventList = () => {
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
-            <button onClick={() => navigate('/events/create')}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-95">
-              <FiPlus size={18} /> Create New Event
-            </button>
+            {!isTrashView && (
+              <button onClick={() => navigate('/events/create')}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-95">
+                <FiPlus size={18} /> Create New Event
+              </button>
+            )}
             <button onClick={() => fetchEvents(pagination.page)}
               className="p-3 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 transition-colors text-slate-600 shadow-sm" title="Refresh List">
               <FiRefreshCw size={20} className={loading ? 'animate-spin' : ''} />
@@ -261,7 +311,7 @@ const EventList = () => {
           />
           <div className="absolute inset-y-0 right-0 pr-4 items-center pointer-events-none hidden sm:flex">
             <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
-              {Boolean(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
+              {(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city) ? 'Scoped Search' : 'Global Search'}
             </span>
           </div>
         </div>
@@ -281,7 +331,7 @@ const EventList = () => {
           <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-start text-blue-700 text-xs font-medium">
             <Search size={14} className="mr-2 mt-0.5 shrink-0" />
             <span>
-              {Boolean(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city)
+              {(filterInputs.source || filterInputs.country || filterInputs.state || filterInputs.city)
                 ? 'Search results will be restricted to the selected Source and location filters.'
                 : 'Since no source or location filters are selected, searching will run across all events globally.'}
             </span>
@@ -308,7 +358,9 @@ const EventList = () => {
               <FiCalendar className="text-slate-300" size={40} />
             </div>
             <h3 className="text-xl font-bold text-slate-900">No events found</h3>
-            <p className="text-slate-500 mt-2">Try adjusting your filters or search keywords.</p>
+            <p className="text-slate-500 mt-2">
+              {isTrashView ? 'No deleted events found for the current filters.' : 'Try adjusting your filters or search keywords.'}
+            </p>
           </div>
         ) : (
           <>
@@ -373,24 +425,53 @@ const EventList = () => {
                   </div>
 
                   <div className="mt-3 flex gap-2">
-                    <button
-                      onClick={() => navigate(`/events/${event._id}/edit`)}
-                      className="flex-1 p-2.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm text-sm font-bold"
-                      title="Edit Event"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => {
-                        setDeleteId(event._id);
-                        setDeleteTitle(event.title);
-                        setIsDeleteDialogOpen(true);
-                      }}
-                      className="flex-1 p-2.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm text-sm font-bold"
-                      title="Delete Event"
-                    >
-                      Delete
-                    </button>
+                    {isTrashView ? (
+                      <>
+                        <button
+                          onClick={() => {
+                            setRestoreId(event._id);
+                            setRestoreTitle(event.title);
+                            setIsRestoreDialogOpen(true);
+                          }}
+                          className="flex-1 p-2.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm text-sm font-bold inline-flex items-center justify-center gap-2"
+                          title="Restore Event"
+                        >
+                          <RotateCcw size={16} /> Restore
+                        </button>
+                        <button
+                          onClick={() => {
+                            setPermanentDeleteId(event._id);
+                            setPermanentDeleteTitle(event.title);
+                            setIsPermanentDeleteDialogOpen(true);
+                          }}
+                          className="flex-1 p-2.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm text-sm font-bold"
+                          title="Delete Permanently"
+                        >
+                          Delete
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => navigate(`/events/${event._id}/edit`)}
+                          className="flex-1 p-2.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm text-sm font-bold"
+                          title="Edit Event"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteId(event._id);
+                            setDeleteTitle(event.title);
+                            setIsDeleteDialogOpen(true);
+                          }}
+                          className="flex-1 p-2.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm text-sm font-bold"
+                          title="Delete Event"
+                        >
+                          Delete
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -484,24 +565,53 @@ const EventList = () => {
                     </td>
                     <td className="px-4 sm:px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => navigate(`/events/${event._id}/edit`)}
-                          className="p-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
-                          title="Edit Event"
-                        >
-                          <FiEdit2 size={14} />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeleteId(event._id);
-                            setDeleteTitle(event.title);
-                            setIsDeleteDialogOpen(true);
-                          }}
-                          className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm"
-                          title="Delete Event"
-                        >
-                          <FiTrash2 size={14} />
-                        </button>
+                        {isTrashView ? (
+                          <>
+                            <button
+                              onClick={() => {
+                                setRestoreId(event._id);
+                                setRestoreTitle(event.title);
+                                setIsRestoreDialogOpen(true);
+                              }}
+                              className="p-2 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm"
+                              title="Restore Event"
+                            >
+                              <RotateCcw size={14} />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setPermanentDeleteId(event._id);
+                                setPermanentDeleteTitle(event.title);
+                                setIsPermanentDeleteDialogOpen(true);
+                              }}
+                              className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                              title="Delete Permanently"
+                            >
+                              <FiTrash2 size={14} />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => navigate(`/events/${event._id}/edit`)}
+                              className="p-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                              title="Edit Event"
+                            >
+                              <FiEdit2 size={14} />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setDeleteId(event._id);
+                                setDeleteTitle(event.title);
+                                setIsDeleteDialogOpen(true);
+                              }}
+                              className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                              title="Delete Event"
+                            >
+                              <FiTrash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -568,6 +678,46 @@ const EventList = () => {
               className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold border-none"
             >
               Delete Event
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isRestoreDialogOpen} onOpenChange={setIsRestoreDialogOpen}>
+        <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg bg-white border rounded-2xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-black text-slate-900">Restore event?</AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500 font-medium">
+              This will restore the event "<span className="font-bold text-slate-700">{restoreTitle}</span>" to active event list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4 flex-col-reverse sm:flex-row">
+            <AlertDialogCancel className="rounded-xl font-bold border-slate-200 hover:bg-slate-50">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleRestoreEvent}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold border-none"
+            >
+              Restore Event
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isPermanentDeleteDialogOpen} onOpenChange={setIsPermanentDeleteDialogOpen}>
+        <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg bg-white border rounded-2xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-black text-slate-900">Delete permanently?</AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500 font-medium">
+              This will permanently delete the event "<span className="font-bold text-slate-700">{permanentDeleteTitle}</span>". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4 flex-col-reverse sm:flex-row">
+            <AlertDialogCancel className="rounded-xl font-bold border-slate-200 hover:bg-slate-50">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handlePermanentDeleteEvent}
+              className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold border-none"
+            >
+              Delete Permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

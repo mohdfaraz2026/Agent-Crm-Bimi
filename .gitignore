@@ -7,3 +7,4 @@ update_applications.py
 old-sidebar.txt
 .github/workflows/upload.yml
 email-plan.md 
+logs/*

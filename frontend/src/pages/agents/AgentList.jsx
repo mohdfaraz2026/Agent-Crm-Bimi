@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { ROLES } from '../../utils/constants';
 import agentService from '../../services/agentService';
@@ -7,7 +7,7 @@ import { agentSourceService } from '../../services/agentSourceService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock, RotateCcw
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -191,8 +191,10 @@ const buildContactLinks = (agent = {}) => {
 const AgentList = () => {
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useSelector((state) => state.auth);
   const userRole = user?.role;
+  const isTrashView = location.pathname === '/agents/trash';
   const isCounsellor = userRole === ROLES.COUNSELLOR || userRole === ROLES.COUNSELLOR_STAFF;
   const [contactAction, setContactAction] = useState(null); // { type: 'phone' | 'email', agent: Object }
   const [agents, setAgents] = useState([]);
@@ -240,6 +242,7 @@ const AgentList = () => {
 
   // Delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [restoreConfirm, setRestoreConfirm] = useState(null);
 
   // Permissions Confirmation State
   const [permissionConfirm, setPermissionConfirm] = useState(null);
@@ -289,7 +292,8 @@ const AgentList = () => {
         const res = await agentService.getUniqueLocations({
           source: filterInputs.source,
           country: filterInputs.country,
-          state: filterInputs.state
+          state: filterInputs.state,
+          ...(isTrashView && { onlyDeleted: 'true' })
         });
         if (res?.success) {
           setLocations(res.data);
@@ -299,7 +303,7 @@ const AgentList = () => {
       }
     };
     fetchLocations();
-  }, [filterInputs.source, filterInputs.country, filterInputs.state]);
+  }, [filterInputs.source, filterInputs.country, filterInputs.state, isTrashView]);
 
   const handleCountryChange = (e) => {
     const value = e.target.value;
@@ -323,7 +327,7 @@ const AgentList = () => {
   const fetchAgents = async (page = 1) => {
     try {
       setLoading(true);
-      const data = await agentService.getAgents({
+      const params = {
         page,
         limit: pagination.limit,
         source: appliedFilters.source,
@@ -332,7 +336,10 @@ const AgentList = () => {
         state: appliedFilters.state,
         city: appliedFilters.city,
         status: appliedFilters.status === 'all' ? '' : appliedFilters.status,
-      });
+      };
+      const data = isTrashView
+        ? await agentService.getTrashAgents(params)
+        : await agentService.getAgents(params);
       setAgents(data.data || []);
       setPagination({
         ...pagination,
@@ -382,7 +389,7 @@ const AgentList = () => {
 
   useEffect(() => {
     fetchAgents(1);
-  }, [appliedFilters]);
+  }, [appliedFilters, isTrashView]);
 
   useEffect(() => {
     try {
@@ -593,13 +600,32 @@ const AgentList = () => {
     if (!deleteConfirm) return;
 
     try {
-      await agentService.deleteAgent(deleteConfirm._id);
-      toast.success(`Agent "${deleteConfirm.companyName}" deleted successfully`);
+      if (isTrashView) {
+        await agentService.permanentlyDeleteAgent(deleteConfirm._id);
+        toast.success(`Agent "${deleteConfirm.companyName}" permanently deleted successfully`);
+      } else {
+        await agentService.deleteAgent(deleteConfirm._id);
+        toast.success(`Agent "${deleteConfirm.companyName}" deleted successfully`);
+      }
       setDeleteConfirm(null);
       fetchAgents(pagination.page);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete agent');
       setDeleteConfirm(null);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!restoreConfirm) return;
+
+    try {
+      await agentService.restoreAgent(restoreConfirm._id);
+      toast.success(`Agent "${restoreConfirm.companyName}" restored successfully`);
+      setRestoreConfirm(null);
+      fetchAgents(pagination.page);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to restore agent');
+      setRestoreConfirm(null);
     }
   };
 
@@ -618,28 +644,35 @@ const AgentList = () => {
       <PageHeader
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
-          { label: 'Agents List' }
+          { label: isTrashView ? 'Agents Trash' : 'Agents List' }
         ]}
       />
 
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Agents</h1>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-          <button
-            onClick={() => setIsBulkModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 font-medium text-white transition duration-200 shadow-lg shadow-emerald-100 hover:bg-emerald-700 sm:w-auto"
-          >
-            <UploadCloud size={18} />
-            <span>Bulk Add Agents</span>
-          </button>
-          <button
-            onClick={() => navigate('/agents/create')}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 font-medium text-white transition duration-200 shadow-lg shadow-blue-100 hover:bg-blue-700 sm:w-auto"
-          >
-            <Plus size={18} />
-            <span>Add New Agent</span>
-          </button>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">{isTrashView ? 'Agents Trash' : 'Agents'}</h1>
+          {isTrashView && (
+            <p className="mt-1 text-sm text-gray-600">Only Super Admin can restore or permanently delete trashed agents.</p>
+          )}
         </div>
+        {!isTrashView && (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+            <button
+              onClick={() => setIsBulkModalOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 font-medium text-white transition duration-200 shadow-lg shadow-emerald-100 hover:bg-emerald-700 sm:w-auto"
+            >
+              <UploadCloud size={18} />
+              <span>Bulk Add Agents</span>
+            </button>
+            <button
+              onClick={() => navigate('/agents/create')}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 font-medium text-white transition duration-200 shadow-lg shadow-blue-100 hover:bg-blue-700 sm:w-auto"
+            >
+              <Plus size={18} />
+              <span>Add New Agent</span>
+            </button>
+          </div>
+        )}
       </div>
 
 
@@ -777,7 +810,7 @@ const AgentList = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent Profile</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
-                  {!isCounsellor && <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Permission</th>}
+                  {!isCounsellor && !isTrashView && <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Permission</th>}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity Status</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Authorization Letter</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -840,7 +873,7 @@ const AgentList = () => {
                         {agent?.source?.name || 'N/A'}
                       </span>
                     </td>
-                    {!isCounsellor && (
+                    {!isCounsellor && !isTrashView && (
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <button
                           onClick={() => setPermissionConfirm({
@@ -906,15 +939,36 @@ const AgentList = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                           </svg>
                         </button>
-                        <button
-                          onClick={() => setDeleteConfirm(agent)}
-                          className="text-red-600 hover:text-red-900 cursor-pointer"
-                          title="Delete Agent"
-                        >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
-                        </button>
+                        {isTrashView ? (
+                          <>
+                            <button
+                              onClick={() => setRestoreConfirm(agent)}
+                              className="text-emerald-600 hover:text-emerald-900 cursor-pointer"
+                              title="Restore Agent"
+                            >
+                              <RotateCcw size={18} />
+                            </button>
+                            <button
+                              onClick={() => setDeleteConfirm(agent)}
+                              className="text-red-600 hover:text-red-900 cursor-pointer"
+                              title="Delete Permanently"
+                            >
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => setDeleteConfirm(agent)}
+                            className="text-red-600 hover:text-red-900 cursor-pointer"
+                            title="Delete Agent"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -929,14 +983,16 @@ const AgentList = () => {
             </div>
             <h3 className="text-xl font-semibold text-gray-700 mb-2">No Agents Found</h3>
             <p className="text-gray-500 mb-6 font-medium">
-              Start by adding your first agent to the system.
+              {isTrashView ? 'No agents found in trash.' : 'Start by adding your first agent to the system.'}
             </p>
-            <button
-              onClick={() => navigate('/agents/create')}
-              className="bg-indigo-600 text-white px-6 py-3 rounded-xl hover:bg-indigo-700 transition-all font-bold shadow-lg shadow-indigo-200"
-            >
-              Add First Agent
-            </button>
+            {!isTrashView && (
+              <button
+                onClick={() => navigate('/agents/create')}
+                className="bg-indigo-600 text-white px-6 py-3 rounded-xl hover:bg-indigo-700 transition-all font-bold shadow-lg shadow-indigo-200"
+              >
+                Add First Agent
+              </button>
+            )}
           </div>
         )}
 
@@ -1516,8 +1572,17 @@ const AgentList = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the agent{' '}
-              <strong>{deleteConfirm?.companyName}</strong> and their associated account. This action cannot be undone.
+              {isTrashView ? (
+                <>
+                  This will permanently delete the agent{' '}
+                  <strong>{deleteConfirm?.companyName}</strong> from trash. This action cannot be undone.
+                </>
+              ) : (
+                <>
+                  This will permanently delete the agent{' '}
+                  <strong>{deleteConfirm?.companyName}</strong>. This action cannot be undone.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1526,7 +1591,27 @@ const AgentList = () => {
               onClick={handleDelete}
               className="bg-red-600 hover:bg-red-700 focus:ring-red-500"
             >
-              Delete
+              {isTrashView ? 'Delete Permanently' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!restoreConfirm} onOpenChange={() => setRestoreConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore Agent</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to restore agent <strong>{restoreConfirm?.companyName}</strong> from trash?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleRestore}
+              className="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500"
+            >
+              Restore
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

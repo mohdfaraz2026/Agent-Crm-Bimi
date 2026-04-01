@@ -62,6 +62,28 @@ const eventSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    deletedById: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    deletedByRole: {
+      type: String,
+      default: null,
+    },
+    deletedByName: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,
