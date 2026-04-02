@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import PageHeader from "../../../components/layout/PageHeader";
-import { FiPlus, FiFileText, FiDownload, FiTrash2, FiMail, FiSearch, FiFilter, FiEye, FiEdit } from "react-icons/fi";
+import { FiPlus, FiFileText, FiDownload, FiTrash2, FiMail, FiSearch, FiFilter, FiEye, FiEdit, FiClock } from "react-icons/fi";
 import { documentService } from "../../../services/documentService";
 import { useToast } from "../../../components/ui/toast";
 import { format } from "date-fns";
@@ -123,6 +123,7 @@ const AuthorizationLetters = () => {
             <thead>
               <tr className="bg-gray-50/50">
                 <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Agent Profile</th>
+                <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Contact Details</th>
                 <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Document Template</th>
                 <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Issue Date</th>
                 <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Mail Status</th>
@@ -132,22 +133,39 @@ const AuthorizationLetters = () => {
             <tbody className="divide-y divide-gray-50">
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="px-6 py-12 text-center text-gray-400 font-medium">Loading documents...</td>
+                  <td colSpan="6" className="px-6 py-12 text-center text-gray-400 font-medium">Loading documents...</td>
                 </tr>
               ) : filteredDocuments.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="px-6 py-12 text-center text-gray-400 font-medium">No documents found</td>
+                  <td colSpan="6" className="px-6 py-12 text-center text-gray-400 font-medium">No documents found</td>
                 </tr>
               ) : filteredDocuments.map((doc) => (
                 <tr key={doc._id} className="hover:bg-gray-50/50 transition-colors">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black">
+                      <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black">
                         {doc.agentName?.charAt(0)}
                       </div>
                       <div>
-                        <p className="font-bold text-gray-900">{doc.agentName}</p>
-                        <p className="text-xs text-gray-500 font-medium">{doc.companyName} • {doc.location}</p>
+                        <p className="font-bold text-gray-900 leading-tight">{doc.agentName}</p>
+                        <p className="text-[10px] text-indigo-500 font-black uppercase tracking-tighter mb-0.5">
+                          {doc.agentId?.uniqueId || 'N/A'}
+                        </p>
+                        <p className="text-[11px] text-gray-500 font-medium leading-none">
+                          {doc.companyName} • {doc.location}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2 text-[12px] font-bold text-gray-700 bg-gray-50 px-2 py-1 rounded-lg w-fit">
+                        <FiMail className="text-indigo-500" size={12} />
+                        {doc.agentId?.email || doc.email || 'N/A'}
+                      </div>
+                      <div className="flex items-center gap-2 text-[12px] font-bold text-gray-700 bg-gray-50 px-2 py-1 rounded-lg w-fit">
+                        <FiClock className="text-emerald-500 rotate-90" size={12} />
+                        {doc.agentId?.phone || doc.contact || 'N/A'}
                       </div>
                     </div>
                   </td>

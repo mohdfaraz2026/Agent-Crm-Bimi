@@ -227,7 +227,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/documents/authorization-letter", "/documents/Admision-Letter"],
             subItems: [
               { path: "/documents/authorization-letter", label: "Authorization Letter" },
-              { path: "/documents/receipts", label: "Applications Receipt" },
               { path: "/documents/Admision-Letter", label: "Admission Letter" },
             ],
           },
@@ -380,8 +379,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             subItems: [
               { path: "/templates/authorization-letter", label: "Authorisation Letter" },
               { path: "/templates/addmission-letter", label: "Addmission Letter" },
-              // { path: "", label: "Applications Receipt" },
-              // { path: "", label: "Students" },
             ],
           },
           {
@@ -390,7 +387,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/documents/authorization-letter", "/documents/Admision-Letter"],
             subItems: [
               { path: "/documents/authorization-letter", label: "Authorization Letter" },
-              { path: "/documents/receipts", label: "Applications Receipt" },
               { path: "/documents/Admision-Letter", label: "Admission Letter" },
             ],
           },

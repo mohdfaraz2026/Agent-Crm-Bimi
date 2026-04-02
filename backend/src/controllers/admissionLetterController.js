@@ -59,6 +59,8 @@ class AdmissionLetterController {
             const studentName = `${student.firstName} ${student.lastName}`.toUpperCase();
 
             const variables = {
+                '{{REF_NO}}': hexNo,
+                '{{ref_no}}': hexNo,
                 '{{HEX_NO}}': hexNo,
                 '{{hex_no}}': hexNo,
                 '{{TO_DATE}}': formattedIssueDate,

@@ -653,7 +653,7 @@ class StudentController {
 
         const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
           student.referredBy?.toString() === checkCounsellorId ||
-          (councellorUniqueId && student.referredBy === councellorUniqueId);
+          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
 
         if (!isAuthorized) {
           return res.status(403).json({
@@ -805,6 +805,7 @@ class StudentController {
       // Remove fields that shouldn't be updated by student
       delete updateData.password;
       delete updateData.email; // Email shouldn't be changed directly
+      delete updateData.firstName; // First Name shouldn't be changed directly
       delete updateData.referredBy;
       delete updateData.referredByName;
       delete updateData.referredByRole;
@@ -1141,11 +1142,17 @@ class StudentController {
         writingScore,
         speakingScore,
         overallScore,
-        // Background
         visaRefusal,
         studyPermit,
         backgroundDetails
       } = req.body;
+ 
+      /**
+       * VALIDATION LOGIC:
+       * For Admin, Superadmin, and Counsellor roles, only First Name and Email are mandatory.
+       * If NEED_STU_CREATE_VALIDATION is false (in .env), they can skip other details like phone, dob, etc.
+       * The student record will still be marked as 'completed' so they can log in.
+       */
 
       // Check if email exists
       const existingStudent = await Student.findOne({ email: email.toLowerCase() });
@@ -1188,7 +1195,7 @@ class StudentController {
         studentId: studentUniqueId,
         uniqueId: studentUniqueId,
         firstName: firstName || name?.split(' ')[0],
-        lastName: lastName || name?.split(' ').slice(1).join(' '),
+        lastName: lastName || name?.split(' ').slice(1).join(' ') || '',
         email: email.toLowerCase(),
         phone,
         // System generated students don't have password yet, they set it via link
@@ -1236,8 +1243,8 @@ class StudentController {
 
       await student.save();
 
-      // Log audit
-      await AuditService.logCreate(
+      // Log audit (non-blocking for performance)
+      AuditService.logCreate(
         req.user,
         'Student',
         student._id,
@@ -1248,11 +1255,13 @@ class StudentController {
         },
         req,
         `Student '${student.firstName} ${student.lastName}' (${student.studentId}) created manually by ${req.user.name || req.user.email}`
-      );
+      ).catch(err => console.error('Audit log failed during student creation:', err));
 
-      // Send welcome email with setup link
+      // Send welcome email with setup link (non-blocking for performance)
       const emailService = require('../services/emailService');
-      await emailService.sendStudentWelcomeEmail(student, setupToken);
+      emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => {
+        console.error('Welcome email failed to send:', err);
+      });
 
       console.log('Student created manually and welcome email sent:', student.studentId);
 
@@ -1402,7 +1411,7 @@ class StudentController {
 
         const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
           student.referredBy?.toString() === checkCounsellorId ||
-          (councellorUniqueId && student.referredBy === councellorUniqueId);
+          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
 
         if (!isAuthorized) {
           if (file && fs.existsSync(file.path)) fs.unlinkSync(file.path);

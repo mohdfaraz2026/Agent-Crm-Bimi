@@ -17,6 +17,7 @@ import {
   validateDate,
   validateNumber
 } from '../../utils/validation';
+import { NEED_STU_CREATE_VALIDATION } from '../../utils/validation/student/studentValidation';
 
 const StudentForm = () => {
   const { id } = useParams();
@@ -24,7 +25,25 @@ const StudentForm = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { user } = useSelector((state) => state.auth);
+  
+  // Logic for Relaxed Validation (Admin/Superadmin/Counsellor only need First Name & Email)
+  const normalizedRole = user?.role?.toString().toUpperCase();
+  const isAdminRoleForRelaxation = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR].includes(normalizedRole);
+  const isRelaxed = !NEED_STU_CREATE_VALIDATION && isAdminRoleForRelaxation;
+  
   const isFastTrackRole = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT].includes(user?.role);
+
+  const isFieldRequired = (fieldName) => {
+    if (isRelaxed) {
+      return ['firstName', 'email'].includes(fieldName);
+    }
+    
+    // Standard requirements based on existing logic
+    if (isFastTrackRole) {
+      return ['firstName', 'lastName', 'email', 'mobile', 'city', 'state', 'country', 'zipcode'].includes(fieldName);
+    }
+    return ['firstName', 'lastName', 'email', 'mobile', 'dob', 'education_country', 'highest_level', 'grading_scheme', 'grade_average', 'exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score', 'visa_refusal', 'study_permit'].includes(fieldName);
+  };
 
   // Use custom hook for countries and phone codes
   const { countries: countriesData, phoneCodes: phoneCode, loading: countriesLoading } = useCountries();
@@ -312,19 +331,26 @@ const StudentForm = () => {
 
   const validateStep = (step) => {
     const newErrors = {};
-    const stepFields = isFastTrackRole
+    const stepFields = isRelaxed
       ? {
-        1: ['firstName', 'lastName', 'email', 'mobile', 'city', 'state', 'country', 'zipcode'],
+        1: ['firstName', 'email'],
         2: [],
         3: [],
         4: []
       }
-      : {
-        1: ['firstName', 'lastName', 'email', 'mobile', 'dob'],
-        2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
-        3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'],
-        4: ['visa_refusal', 'study_permit']
-      };
+      : isFastTrackRole
+        ? {
+          1: ['firstName', 'lastName', 'email', 'mobile', 'city', 'state', 'country', 'zipcode'],
+          2: [],
+          3: [],
+          4: []
+        }
+        : {
+          1: ['firstName', 'lastName', 'email', 'mobile', 'dob'],
+          2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
+          3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'],
+          4: ['visa_refusal', 'study_permit']
+        };
 
     const fieldsToCheck = stepFields[step] || [];
 
@@ -540,7 +566,7 @@ const StudentForm = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">First Name <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">First Name {isFieldRequired('firstName') && <span className="text-red-500">*</span>}</label>
                 <input
                   type="text"
                   name="firstName"
@@ -552,7 +578,7 @@ const StudentForm = () => {
                 {errors.firstName && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.firstName}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Last Name <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Last Name {isFieldRequired('lastName') && <span className="text-red-500">*</span>}</label>
                 <input
                   type="text"
                   name="lastName"
@@ -564,7 +590,7 @@ const StudentForm = () => {
                 {errors.lastName && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.lastName}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Email Address <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Email Address {isFieldRequired('email') && <span className="text-red-500">*</span>}</label>
                 <input
                   type="email"
                   name="email"
@@ -576,7 +602,7 @@ const StudentForm = () => {
                 {errors.email && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.email}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Mobile Number <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Mobile Number {isFieldRequired('mobile') && <span className="text-red-500">*</span>}</label>
                 <div className="flex gap-2">
                   <div className="w-[110px] md:w-[140px]">
                     <SearchableSelect
@@ -734,7 +760,7 @@ const StudentForm = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">City <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">City {isFieldRequired('city') && <span className="text-red-500">*</span>}</label>
                   <input
                     type="text"
                     name="city"
@@ -746,7 +772,7 @@ const StudentForm = () => {
                   {errors.city && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.city}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">State/Province <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">State/Province {isFieldRequired('state') && <span className="text-red-500">*</span>}</label>
                   <input
                     type="text"
                     name="state"
@@ -758,7 +784,7 @@ const StudentForm = () => {
                   {errors.state && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.state}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Country <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Country {isFieldRequired('country') && <span className="text-red-500">*</span>}</label>
                   <SearchableSelect
                     options={countriesData.map(c => ({ label: c.name, value: c.name }))}
                     value={formData.country}
@@ -769,7 +795,7 @@ const StudentForm = () => {
                   {errors.country && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.country}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Postal/Zip Code <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Postal/Zip Code {isFieldRequired('zipcode') && <span className="text-red-500">*</span>}</label>
                   <input
                     type="text"
                     name="zipcode"

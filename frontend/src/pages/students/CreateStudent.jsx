@@ -8,6 +8,7 @@ import {
     validateStudentStep2,
     validateStudentStep3,
     validateStudentStep4,
+    NEED_STU_CREATE_VALIDATION
 } from '../../utils/validation/student/studentValidation';
 
 const CreateStudent = () => {
@@ -96,7 +97,8 @@ const CreateStudent = () => {
             validateStudentStep3,
             validateStudentStep4,
         ];
-        const errors = validators[currentStep - 1](formData);
+        // Pass user role for conditional validation
+        const errors = validators[currentStep - 1](formData, user?.role);
         if (Object.keys(errors).length > 0) {
             toast.error(Object.values(errors)[0]);
             return false;
@@ -126,6 +128,19 @@ const CreateStudent = () => {
         setTimeout(() => {
             navigate('/students');
         }, 1500);
+    };
+
+    // Logic for Relaxed Validation (Admin/Counsellor only need First Name & Email)
+    const normalizedRole = user?.role?.toString().toUpperCase();
+    const isAdminRole = ['ADMIN', 'SUPER_ADMIN', 'COUNSELLOR'].includes(normalizedRole);
+    const isRelaxed = !NEED_STU_CREATE_VALIDATION && isAdminRole;
+
+    const isFieldRequired = (fieldName) => {
+        if (isRelaxed) {
+            return ['firstName', 'email'].includes(fieldName);
+        }
+        // Default required fields for Agents/Students/Strict Mode
+        return ['firstName', 'lastName', 'email', 'mobile'].includes(fieldName);
     };
 
     // Static data
@@ -212,7 +227,7 @@ const CreateStudent = () => {
                             {/* First Name */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    First Name <span className="text-red-500">*</span>
+                                    First Name {isFieldRequired('firstName') && <span className="text-red-500">*</span>}
                                 </label>
                                 <input
                                     type="text"
@@ -220,7 +235,7 @@ const CreateStudent = () => {
                                     placeholder="Enter first name"
                                     value={formData.firstName}
                                     onChange={handleChange}
-                                    required
+                                    required={isFieldRequired('firstName')}
                                     className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                                 />
                             </div>
@@ -228,7 +243,7 @@ const CreateStudent = () => {
                             {/* Last Name */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Last Name <span className="text-red-500">*</span>
+                                    Last Name {isFieldRequired('lastName') && <span className="text-red-500">*</span>}
                                 </label>
                                 <input
                                     type="text"
@@ -236,7 +251,7 @@ const CreateStudent = () => {
                                     placeholder="Enter last name"
                                     value={formData.lastName}
                                     onChange={handleChange}
-                                    required
+                                    required={isFieldRequired('lastName')}
                                     className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                                 />
                             </div>
@@ -244,7 +259,7 @@ const CreateStudent = () => {
                             {/* Email */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Email Address <span className="text-red-500">*</span>
+                                    Email Address {isFieldRequired('email') && <span className="text-red-500">*</span>}
                                 </label>
                                 <input
                                     type="email"
@@ -252,7 +267,7 @@ const CreateStudent = () => {
                                     placeholder="student@example.com"
                                     value={formData.email}
                                     onChange={handleChange}
-                                    required
+                                    required={isFieldRequired('email')}
                                     className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                                 />
                             </div>
@@ -260,13 +275,14 @@ const CreateStudent = () => {
                             {/* Mobile Number */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Mobile Number <span className="text-red-500">*</span>
+                                    Mobile Number {isFieldRequired('mobile') && <span className="text-red-500">*</span>}
                                 </label>
                                 <div className="flex">
                                     <select
                                         name="c_code"
                                         value={formData.c_code}
                                         onChange={handleChange}
+                                        required={isFieldRequired('mobile')}
                                         className="border border-gray-300 rounded-l-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                                     >
                                         <option value="">Code</option>
@@ -282,6 +298,7 @@ const CreateStudent = () => {
                                         placeholder="Enter mobile number"
                                         value={formData.mobile}
                                         onChange={handleChange}
+                                        required={isFieldRequired('mobile')}
                                         className="border border-gray-300 rounded-r-lg p-3 w-full focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                                     />
                                 </div>

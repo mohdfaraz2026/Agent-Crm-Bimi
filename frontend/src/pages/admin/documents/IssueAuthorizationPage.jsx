@@ -63,8 +63,10 @@ const IssueAuthorizationPage = () => {
 
       if (docsRes.success) {
         docsRes.data.forEach(doc => {
+          // Handle both populated object and ID string
+          const docAgentId = doc.agentId?._id || doc.agentId;
           if (doc.status === 'issued') {
-            issuedIds.add(doc.agentId);
+            issuedIds.add(String(docAgentId));
           }
           if (editId && doc._id === editId) {
             editingLetter = doc;
@@ -76,15 +78,19 @@ const IssueAuthorizationPage = () => {
       // 2. Fetch Approved Agents
       const agentsRes = await apiClient.get('/agents?status=approved&limit=1000');
       if (agentsRes.data.success) {
+        const allAgents = agentsRes.data.data;
         // If editing, allow the agent associated with this letter to be seen even if they have a letter
-        const eligibleAgents = agentsRes.data.data.filter(agent =>
-          !issuedIds.has(agent._id) || (editingLetter && editingLetter.agentId === agent._id)
-        );
+        const eligibleAgents = allAgents.filter(agent => {
+          const agentIdStr = String(agent._id);
+          const editingAgentId = editingLetter ? String(editingLetter.agentId?._id || editingLetter.agentId) : null;
+          return !issuedIds.has(agentIdStr) || (editingAgentId && editingAgentId === agentIdStr);
+        });
         setAgents(eligibleAgents);
         setFilteredAgents(eligibleAgents);
 
         if (editingLetter) {
-          const agent = eligibleAgents.find(a => a._id === editingLetter.agentId);
+          const targetId = String(editingLetter.agentId?._id || editingLetter.agentId);
+          const agent = allAgents.find(a => String(a._id) === targetId);
           if (agent) {
             setSelectedAgent(agent);
             setFormData(prev => ({
@@ -124,6 +130,7 @@ const IssueAuthorizationPage = () => {
       setLoading(true);
       const res = await documentService.issueDocument({
         ...formData,
+        id: editId, // Pass the existing record ID if editing
         agentId: selectedAgent._id,
         templateId: template._id
       });
@@ -162,76 +169,99 @@ const IssueAuthorizationPage = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Agent Search & Selection */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="card glass-morphism overflow-hidden">
-            <div className="p-4 border-b border-gray-100 flex items-center gap-4 bg-white/50">
-              <div className="relative flex-1">
-                <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search by ID, Name, Email, or Company..."
-                  className="w-full pl-12 pr-4 py-3 bg-white border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-medium text-gray-700 shadow-sm"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+        {/* Left Column: Agent Search & Selection (Hidden in edit mode) */}
+        {!editMode ? (
+          <div className="lg:col-span-2 space-y-4">
+            <div className="card glass-morphism overflow-hidden">
+              <div className="p-4 border-b border-gray-100 flex items-center gap-4 bg-white/50">
+                <div className="relative flex-1">
+                  <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by ID, Name, Email, or Company..."
+                    className="w-full pl-12 pr-4 py-3 bg-white border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-medium text-gray-700 shadow-sm"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="max-h-[600px] overflow-y-auto">
+                {fetchingData ? (
+                  <div className="p-8 text-center text-gray-500 font-medium animation-pulse">
+                    Fetching eligible agents...
+                  </div>
+                ) : filteredAgents.length > 0 ? (
+                  <table className="w-full text-left">
+                    <thead className="bg-gray-50/50 text-xs font-black text-gray-400 uppercase tracking-widest sticky top-0">
+                      <tr>
+                        <th className="px-6 py-4">Agent Details</th>
+                        <th className="px-6 py-4">Company</th>
+                        <th className="px-6 py-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {filteredAgents.map(agent => (
+                        <tr
+                          key={agent._id}
+                          className={`hover:bg-indigo-50/30 transition-colors cursor-pointer ${selectedAgent?._id === agent._id ? 'bg-indigo-50/50' : ''}`}
+                          onClick={() => setSelectedAgent(agent)}
+                        >
+                          <td className="px-6 py-4">
+                            <div className="font-black text-gray-800">{agent.firstName} {agent.lastName}</div>
+                            <div className="text-xs font-bold text-gray-400 uppercase tracking-tighter">ID: {agent.uniqueId} • {agent.email}</div>
+                          </td>
+                          <td className="px-6 py-4 font-bold text-gray-600">
+                            {agent.companyName}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <button
+                              className={`px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest transition-all ${selectedAgent?._id === agent._id
+                                  ? 'bg-indigo-600 text-white shadow-lg'
+                                  : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
+                                }`}
+                            >
+                              {selectedAgent?._id === agent._id ? "Selected" : "Select"}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="p-12 text-center">
+                    <div className="text-gray-300 mb-2 flex justify-center"><FiSearch size={48} /></div>
+                    <div className="text-lg font-black text-gray-400">No Eligible Agents Found</div>
+                    <p className="text-sm text-gray-400 max-w-xs mx-auto mt-2">
+                      {searchQuery ? "Try a different search term." : "All approved agents already have an authorization letter issued."}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
-
-            <div className="max-h-[600px] overflow-y-auto">
-              {fetchingData ? (
-                <div className="p-8 text-center text-gray-500 font-medium animation-pulse">
-                  Fetching eligible agents...
-                </div>
-              ) : filteredAgents.length > 0 ? (
-                <table className="w-full text-left">
-                  <thead className="bg-gray-50/50 text-xs font-black text-gray-400 uppercase tracking-widest sticky top-0">
-                    <tr>
-                      <th className="px-6 py-4">Agent Details</th>
-                      <th className="px-6 py-4">Company</th>
-                      <th className="px-6 py-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {filteredAgents.map(agent => (
-                      <tr
-                        key={agent._id}
-                        className={`hover:bg-indigo-50/30 transition-colors cursor-pointer ${selectedAgent?._id === agent._id ? 'bg-indigo-50/50' : ''}`}
-                        onClick={() => setSelectedAgent(agent)}
-                      >
-                        <td className="px-6 py-4">
-                          <div className="font-black text-gray-800">{agent.firstName} {agent.lastName}</div>
-                          <div className="text-xs font-bold text-gray-400 uppercase tracking-tighter">ID: {agent.uniqueId} • {agent.email}</div>
-                        </td>
-                        <td className="px-6 py-4 font-bold text-gray-600">
-                          {agent.companyName}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <button
-                            className={`px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest transition-all ${selectedAgent?._id === agent._id
-                                ? 'bg-indigo-600 text-white shadow-lg'
-                                : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
-                              }`}
-                          >
-                            {selectedAgent?._id === agent._id ? "Selected" : "Select"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div className="p-12 text-center">
-                  <div className="text-gray-300 mb-2 flex justify-center"><FiSearch size={48} /></div>
-                  <div className="text-lg font-black text-gray-400">No Eligible Agents Found</div>
-                  <p className="text-sm text-gray-400 max-w-xs mx-auto mt-2">
-                    {searchQuery ? "Try a different search term." : "All approved agents already have an authorization letter issued."}
-                  </p>
-                </div>
-              )}
+          </div>
+        ) : (
+          <div className="lg:col-span-2 space-y-4">
+            <div className="card glass-morphism p-8 flex flex-col items-center justify-center text-center space-y-4 border-2 border-dashed border-indigo-100">
+              <div className="h-24 w-24 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-500 shadow-inner">
+                <FiEdit2 size={40} />
+              </div>
+              <div>
+                <h2 className="text-2xl font-black text-gray-900 uppercase tracking-tight">Editing Authorization</h2>
+                <p className="text-gray-500 font-medium max-w-md mx-auto mt-2">
+                  You are currently modifying the authorization letter for <strong>{selectedAgent?.firstName} {selectedAgent?.lastName}</strong>. 
+                  The search list is hidden to focus on the specific update.
+                </p>
+              </div>
+              <button 
+                onClick={() => navigate('/documents/authorization-letter/issue')}
+                className="px-6 py-2 bg-white text-indigo-600 border border-indigo-100 rounded-xl font-bold text-sm hover:bg-indigo-50 transition-all flex items-center gap-2"
+              >
+                <FiArrowLeft /> Select Different Agent
+              </button>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Right Column: Issuance Form */}
         <div className="space-y-6">

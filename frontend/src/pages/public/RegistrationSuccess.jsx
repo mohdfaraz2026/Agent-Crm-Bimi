@@ -4,7 +4,7 @@ import { Check, Mail, Phone, Calendar, Lock, ArrowRight } from 'lucide-react';
 
 const RegistrationSuccess = () => {
     const location = useLocation();
-    const { setupToken, uniqueId, email } = location.state || {};
+    const { setupToken, uniqueId, email, fromLead } = location.state || {};
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 flex items-center justify-center px-4">
@@ -103,6 +103,15 @@ const RegistrationSuccess = () => {
                         >
                             Return to Homepage
                         </a>
+                        {fromLead && (
+                            <Link
+                                to={`/student/setup-password?token=${setupToken}&redirect=profile`}
+                                className="px-8 py-3 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-all shadow-lg flex items-center justify-center gap-2"
+                            >
+                                Go with full application form
+                                <ArrowRight size={18} />
+                            </Link>
+                        )}
                         <a
                             href="mailto:support@example.com"
                             className="px-8 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-all"

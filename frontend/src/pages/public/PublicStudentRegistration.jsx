@@ -767,18 +767,24 @@ const PublicStudentRegistration = () => {
             setLoading(true);
             const response = await studentService.saveDraftStep1({
                 ...formData,
-                // Ensure mapping matches backend expectations if needed
+                shouldComplete: true
             });
 
             saveTempStudentId(response.tempStudentId);
             setLeadSuccess(true);
 
-            // Show success for 2 seconds then reveal full form
+            // Redirect to success page
             setTimeout(() => {
-                setShowLeadForm(false);
                 setLeadSuccess(false);
-                toast.success('Lead captured! Now please complete the full application.');
-            }, 2500);
+                navigate('/registration-success', {
+                    state: {
+                        setupToken: response.setupToken,
+                        uniqueId: response.uniqueId,
+                        email: formData.email,
+                        fromLead: true
+                    }
+                });
+            }, 2000);
         } catch (error) {
             console.error('Lead capture failed:', error);
             toast.error(error.response?.data?.message || 'Failed to capture details. Please try again.');

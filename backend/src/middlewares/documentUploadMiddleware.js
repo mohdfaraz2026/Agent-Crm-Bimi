@@ -32,6 +32,11 @@ const fileFilter = (req, file, cb) => {
         'application/vnd.ms-powerpoint',
         'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         'text/plain',
+        'text/csv',
+        'application/csv',
+        'application/x-csv',
+        'text/comma-separated-values',
+        'text/x-comma-separated-values',
         'application/rtf',
         // Images
         'image/jpeg',

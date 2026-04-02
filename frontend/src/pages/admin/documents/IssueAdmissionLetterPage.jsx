@@ -463,13 +463,13 @@ const IssueAdmissionLetterPage = () => {
                 {/* Form Fields */}
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">Reference Number (HEX_NO)</label>
+                        <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">Reference Number (REF_NO)</label>
                         <div className="relative">
                             <Hash className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                             <input
                             type="text"
                             required
-                            placeholder="e.g., HEX-2024-001"
+                            placeholder="e.g., REF-2024-001"
                             className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-bold"
                             value={formData.hexNo}
                             onChange={(e) => setFormData({ ...formData, hexNo: e.target.value })}
