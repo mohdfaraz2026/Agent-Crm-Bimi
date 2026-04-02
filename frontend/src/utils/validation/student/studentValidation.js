@@ -11,16 +11,43 @@
 import { validateEmail, validateMobile, validateDate } from '../../validation';
 
 // ─────────────────────────────────────────────
+// VALIDATION CONTROL
+// ─────────────────────────────────────────────
+/**
+ * NEED_STU_CREATE_VALIDATION: 
+ * If true, strict validation is applied (as per default).
+ * If false, validation is relaxed for administrative roles (Admin, Super Admin, Counsellor)
+ * for student manual creation, requiring ONLY First Name and Email.
+ */
+// Use env variable if available, otherwise default to false
+const envValue = import.meta.env.VITE_NEED_STU_CREATE_VALIDATION;
+export const NEED_STU_CREATE_VALIDATION = envValue === undefined ? false : (envValue === 'true' || envValue === true);
+
+// ─────────────────────────────────────────────
 // Step 1 – Personal Information
 // ─────────────────────────────────────────────
-export const validateStudentStep1 = (data) => {
+export const validateStudentStep1 = (data, userRole = 'AGENT') => {
     const errors = {};
+    const normalizedRole = userRole?.toString().toUpperCase();
+    const isAdminRole = ['ADMIN', 'SUPER_ADMIN', 'COUNSELLOR'].includes(normalizedRole);
+    const isRelaxed = !NEED_STU_CREATE_VALIDATION && isAdminRole;
 
-    if (!data.firstName?.trim()) errors.firstName = 'First name is required';
-    if (!data.lastName?.trim()) errors.lastName = 'Last name is required';
+    if (!data.firstName?.trim()) {
+        errors.firstName = 'First name is required';
+    }
 
     const emailError = validateEmail(data.email);
-    if (emailError) errors.email = emailError;
+    if (emailError) {
+        errors.email = emailError;
+    }
+
+    // Relaxed Validation: Only First Name and Email are mandatory for Administrative roles
+    if (isRelaxed) {
+        return errors;
+    }
+
+    // Standard Validation for Agents / Students / Non-relaxed Admin
+    if (!data.lastName?.trim()) errors.lastName = 'Last name is required';
 
     // Mobile: required + 10 digits
     const mobileError = validateMobile(data.mobile);
@@ -100,9 +127,9 @@ export const validateStudentStep4 = (/* data */) => {
 // Full validation (Edit Page – all fields at once)
 // Uses the same editData alias keys as StudentDetails.jsx
 // ─────────────────────────────────────────────
-export const validateStudentEdit = (data) => {
+export const validateStudentEdit = (data, userRole = 'AGENT') => {
     return {
-        ...validateStudentStep1(data),
+        ...validateStudentStep1(data, userRole),
         ...validateStudentStep2(data),
         ...validateStudentStep3(data),
         ...validateStudentStep4(data),

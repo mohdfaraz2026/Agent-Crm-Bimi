@@ -202,6 +202,7 @@ exports.restoreSignature = async (req, res) => {
 
         const oldSig = signature.toJSON();
         signature.isDeleted = false;
+        signature.isActive = true; // Automatically reactivate restored signatures
         signature.deletedAt = null;
         signature.deletedById = null;
         signature.deletedByRole = null;

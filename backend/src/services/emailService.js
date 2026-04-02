@@ -391,7 +391,7 @@ class EmailService {
       <p>If you have any questions or would like to provide additional information for a future re-evaluation, please feel free to contact our support team.</p>
     `;
 
-    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo, '#EF4444');
+    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo);
     return this.sendEmail(agent.email, subject, html);
   }
 
@@ -414,7 +414,7 @@ class EmailService {
       <p>If you have any questions, please feel free to contact our support team.</p>
     `;
 
-    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo, '#EF4444');
+    const html = this.getEmailLayout(content, platformName, 'Application Status Update', logo);
     return this.sendEmail(counsellor.email, subject, html);
   }
 

@@ -29,8 +29,8 @@ const DEFAULT_TOP_CONTENT = {
 };
 const TEMPLATE_VARIABLES = [
     {
-        token: '{{HEX_NO}}',
-        label: 'Hex. No',
+        token: '{{REF_NO}}',
+        label: 'Ref. No',
         description: 'Admission letter reference number.',
     },
     {
@@ -74,8 +74,10 @@ const AddmissionLetterTemplate = () => {
 
     const toast = useToast();
     const previewVariables = {
-        '{{HEX_NO}}': '[HEX_NO]',
-        '{{hex_no}}': '[HEX_NO]',
+        '{{REF_NO}}': '[REF_NO]',
+        '{{ref_no}}': '[REF_NO]',
+        '{{HEX_NO}}': '[REF_NO]',
+        '{{hex_no}}': '[REF_NO]',
         '{{TO_DATE}}': '[TO_DATE]',
         '{{to_date}}': '[TO_DATE]',
         '{{STUDENT_NAME}}': '<strong>[STUDENT_NAME]</strong>',
@@ -477,14 +479,14 @@ const AddmissionLetterTemplate = () => {
                             <BimiEditor
                                 value={form.body}
                                 onChange={(val) => setField('body')(val)}
-                                placeholder="Use {{HEX_NO}}, {{TO_DATE}}, {{STUDENT_NAME}}, {{STUDENT_DOB}}, {{STUDENT_PASPORT_NO}} in body..."
+                                placeholder="Use {{REF_NO}}, {{TO_DATE}}, {{STUDENT_NAME}}, {{STUDENT_DOB}}, {{STUDENT_PASPORT_NO}} in body..."
                                 className="flex-1 border-none shadow-none"
                             />
                         </div>
                         <p className="text-[11px] text-gray-400">
                             Variables supported in this template:
                             {' '}
-                            <code className="bg-gray-100 px-1 rounded">{'{{HEX_NO}}'}</code>
+                            <code className="bg-gray-100 px-1 rounded">{'{{REF_NO}}'}</code>
                             {' '}
                             <code className="bg-gray-100 px-1 rounded">{'{{TO_DATE}}'}</code>
                             {' '}

@@ -30,7 +30,7 @@ class AuthorizationLetterController {
      */
     async issueDocument(req, res) {
         try {
-            const { agentId, templateId, date, issueDocument, sendInMail } = req.body;
+            const { id, agentId, templateId, date, issueDocument, sendInMail } = req.body;
 
             if (!agentId || !templateId || !date) {
                 return res.status(400).json({ success: false, message: 'Missing required fields' });
@@ -116,25 +116,63 @@ class AuthorizationLetterController {
                 await agent.save();
             }
 
-            // 6. Save Record to DB
-            const authorizationLetter = new AuthorizationLetter({
-                agentId: agent._id,
-                agentName: agent.fullName || `${agent.firstName} ${agent.lastName}`,
-                companyName: agent.companyName,
-                location: agent.city || agent.location,
-                contact: agent.phone,
-                email: agent.email,
-                templateId: template._id,
-                templateName: template.templateName,
-                documentUrl: savedPath,
-                date: new Date(date),
-                issuedBy: req.user?._id,
-                mailStatus: sendInMail ? 'pending' : 'n/a'
-            });
+            // 6. Save Record to DB (Update if ID exists, else create new)
+            let authorizationLetter;
+            if (id) {
+                authorizationLetter = await AuthorizationLetter.findById(id);
+                if (!authorizationLetter) {
+                    return res.status(404).json({ success: false, message: 'Existing authorization letter not found.' });
+                }
+
+                // Delete old file if updating
+                if (authorizationLetter.documentUrl) {
+                    const oldPath = path.join(process.cwd(), authorizationLetter.documentUrl);
+                    if (fs.existsSync(oldPath)) {
+                        try {
+                            fs.unlinkSync(oldPath);
+                        } catch (err) {
+                            console.warn('Failed to delete old authorization letter file:', err);
+                        }
+                    }
+                }
+
+                authorizationLetter.agentId = agent._id;
+                authorizationLetter.agentName = agent.fullName || `${agent.firstName} ${agent.lastName}`;
+                authorizationLetter.companyName = agent.companyName;
+                authorizationLetter.location = agent.city || agent.location;
+                authorizationLetter.contact = agent.phone;
+                authorizationLetter.email = agent.email;
+                authorizationLetter.templateId = template._id;
+                authorizationLetter.templateName = template.templateName;
+                authorizationLetter.documentUrl = savedPath;
+                authorizationLetter.date = new Date(date);
+                authorizationLetter.issuedBy = req.user?._id;
+                authorizationLetter.mailStatus = sendInMail ? 'pending' : (authorizationLetter.mailStatus || 'n/a');
+                authorizationLetter.status = 'issued';
+            } else {
+                authorizationLetter = new AuthorizationLetter({
+                    agentId: agent._id,
+                    agentName: agent.fullName || `${agent.firstName} ${agent.lastName}`,
+                    companyName: agent.companyName,
+                    location: agent.city || agent.location,
+                    contact: agent.phone,
+                    email: agent.email,
+                    templateId: template._id,
+                    templateName: template.templateName,
+                    documentUrl: savedPath,
+                    date: new Date(date),
+                    issuedBy: req.user?._id,
+                    mailStatus: sendInMail ? 'pending' : 'n/a'
+                });
+            }
 
             await authorizationLetter.save();
 
             // 7. Log audit
+            const auditMsg = id 
+                ? `Authorization letter re-issued to agent ${authorizationLetter.agentName} (${agent.uniqueId})`
+                : `Authorization letter issued to agent ${authorizationLetter.agentName} (${agent.uniqueId})`;
+
             await AuditService.logCreate(
                 req.user,
                 'AuthorizationLetter',
@@ -142,10 +180,11 @@ class AuthorizationLetterController {
                 {
                     agentName: authorizationLetter.agentName,
                     templateName: authorizationLetter.templateName,
-                    date: authorizationLetter.date
+                    date: authorizationLetter.date,
+                    isReissue: !!id
                 },
                 req,
-                `Authorization letter issued to agent ${authorizationLetter.agentName} (${agent.uniqueId}) using template '${authorizationLetter.templateName}' by ${req.user.name || req.user.email}`
+                `${auditMsg} using template '${authorizationLetter.templateName}' by ${req.user.name || req.user.email}`
             );
 
             // 7. Send Response Immediately
@@ -192,6 +231,7 @@ class AuthorizationLetterController {
 
             const letters = await AuthorizationLetter.find(query)
                 .sort({ createdAt: -1 })
+                .populate('agentId', 'uniqueId firstName lastName email phone companyName')
                 .populate('issuedBy', 'name email');
 
             res.status(200).json({ success: true, data: letters });
@@ -251,9 +291,35 @@ class AuthorizationLetterController {
             const letters = await AuthorizationLetter.find({ agentId, status: 'issued' })
                 .sort({ date: -1 });
 
-            res.status(200).json({ success: true, data: letters });
+            // Fetch profile documents from the Agent model
+            const agent = await Agent.findById(agentId).select('documents').lean();
+            
+            // Normalize profile documents from Map/Object to Array
+            const profileDocs = [];
+            if (agent && agent.documents) {
+                // Using lean() converts Map to a plain object
+                Object.entries(agent.documents).forEach(([key, url]) => {
+                    if (url && typeof url === 'string') {
+                        profileDocs.push({
+                            _id: key, // Use key as placeholder ID
+                            templateName: key, // Will be mapped to label on frontend
+                            documentUrl: url,
+                            date: agent.updatedAt || new Date(),
+                            type: 'profile'
+                        });
+                    }
+                });
+            }
+
+            res.status(200).json({ 
+                success: true, 
+                data: {
+                    issued: letters,
+                    profile: profileDocs
+                }
+            });
         } catch (error) {
-            console.error('Error fetching my authorization letters:', error);
+            console.error('Error fetching my documents:', error);
             res.status(500).json({ success: false, message: 'Internal Server Error' });
         }
     }

@@ -4,6 +4,8 @@ const { generateStudentCode } = require('../utils/studentCodeGenerator');
 const Agent = require('../models/Agent');
 const AgentStaff = require('../models/AgentStaff');
 const AuditService = require('../services/auditService');
+const crypto = require('crypto');
+const emailService = require('../services/emailService');
 
 /**
  * Map form fields to database schema fields
@@ -130,12 +132,11 @@ exports.createDraft = async (req, res) => {
                 }
             }
 
-            student.currentStep = 1;
             student.lastSavedStep = 1;
             student.isEmailVerified = true;
             student.emailVerifiedAt = new Date();
-
-
+ 
+            const oldStudent = await Student.findById(student._id).lean();
             await student.save();
 
             // Log audit event
@@ -143,7 +144,7 @@ exports.createDraft = async (req, res) => {
                 req.user || { role: 'STUDENT', email: student.email },
                 'Student',
                 student._id,
-                {}, // Optional: compare with truly empty if needed
+                oldStudent || {}, 
                 student.toJSON(),
                 req,
                 `Student draft for ${student.firstName} ${student.lastName} updated (Step 1) by ${req.user ? (req.user.name || req.user.email) : student.email}`
@@ -200,12 +201,36 @@ exports.createDraft = async (req, res) => {
             );
         }
 
+        let setupToken = null;
+        if (formData.shouldComplete) {
+            setupToken = crypto.randomBytes(32).toString('hex');
+            const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
+            const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+            student.isCompleted = true;
+            student.isDraft = false;
+            student.isPasswordSet = false;
+            student.passwordSetupToken = hashedToken;
+            student.passwordSetupExpires = tokenExpires;
+
+            await student.save();
+
+            // Send welcome email with password setup link
+            try {
+                await emailService.sendStudentWelcomeEmail(student, setupToken);
+            } catch (emailError) {
+                console.error('Failed to send welcome email in createDraft:', emailError);
+                // Don't fail the registration if email fails, but log it
+            }
+        }
+
         res.status(200).json({
             success: true,
             tempStudentId: student.tempStudentId,
             uniqueId: student.uniqueId,
             currentStep: student.currentStep,
-            message: 'Step 1 saved successfully'
+            setupToken: setupToken, // Return setupToken if completed
+            message: formData.shouldComplete ? 'Registration completed successfully' : 'Step 1 saved successfully'
         });
     } catch (error) {
         console.error('Error creating draft:', error);

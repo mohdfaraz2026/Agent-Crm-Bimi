@@ -128,12 +128,12 @@ const StudentDashboard = () => {
     <div className="max-w-7xl mx-auto space-y-5 pb-8">
 
       {/* ── Welcome Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-5">
-        <p className="text-blue-200 text-xs font-semibold uppercase tracking-widest mb-1">Student Portal</p>
-        <h1 style={{ color: 'white' }} className="text-2xl font-bold">
+      <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-6">
+        <p className="text-blue-200 text-sm font-semibold uppercase tracking-widest mb-1">Student Portal</p>
+        <h1 style={{ color: 'white' }} className="text-3xl font-bold">
           Welcome back, {profile?.firstName || user?.firstName || 'Student'}! 👋
         </h1>
-        <p className="text-blue-200 text-sm mt-1">Here's your application journey at a glance</p>
+        <p className="text-blue-200 text-base mt-2">Here's your application journey at a glance</p>
       </div>
 
       {/* ── Action Banners — Complete Profile + Education (ABOVE profile summary) */}
@@ -150,8 +150,8 @@ const StudentDashboard = () => {
                   <User className="w-5 h-5 text-orange-600" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-gray-900 text-sm">Complete Your Profile</p>
-                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                  <p className="font-bold text-gray-900 text-base">Complete Your Profile</p>
+                  <p className="text-sm text-gray-500 mt-1 leading-relaxed">
                     Your profile is <span className="font-semibold text-orange-600">{completion}%</span> complete. Fill in missing details to boost your chances.
                   </p>
                   {/* Progress bar */}
@@ -162,7 +162,7 @@ const StudentDashboard = () => {
                     />
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-orange-400 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-5 h-5 text-orange-400 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
               </button>
             )}
 
@@ -176,15 +176,15 @@ const StudentDashboard = () => {
                   <GraduationCap className="w-5 h-5 text-blue-600" />
                 </div>
                 <div className="flex-1">
-                  <p className="font-bold text-gray-900 text-sm">Add Education History</p>
-                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                  <p className="font-bold text-gray-900 text-base">Add Education History</p>
+                  <p className="text-sm text-gray-500 mt-1 leading-relaxed">
                     Add your schools, colleges & degrees to strengthen your university applications.
                   </p>
-                  <p className="mt-3 text-xs font-bold text-blue-600 flex items-center gap-1">
-                    Add Now <ArrowRight className="w-3 h-3" />
+                  <p className="mt-3 text-sm font-bold text-blue-600 flex items-center gap-1">
+                    Add Now <ArrowRight className="w-3.5 h-3.5" />
                   </p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-blue-400 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-5 h-5 text-blue-400 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
               </button>
             )}
           </div>
@@ -201,22 +201,22 @@ const StudentDashboard = () => {
             <FileText className="w-5 h-5 text-blue-600" />
           </div>
           <div>
-            <p className="text-2xl font-black text-gray-900">{stats.totalApplications}</p>
-            <p className="text-sm font-semibold text-gray-600 mt-0.5">Applications</p>
-            <p className="text-xs text-gray-400">Total submitted</p>
+            <p className="text-3xl font-black text-gray-900">{stats.totalApplications}</p>
+            <p className="text-base font-bold text-gray-600 mt-0.5">Applications</p>
+            <p className="text-sm text-gray-400">Total submitted</p>
           </div>
         </button>
         <button
           onClick={() => navigate('/profile')}
-          className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4 hover:shadow-md transition-shadow text-left"
+          className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex items-center gap-5 hover:shadow-md transition-shadow text-left"
         >
-          <div className="w-11 h-11 bg-purple-50 rounded-xl flex items-center justify-center shrink-0">
-            <Upload className="w-5 h-5 text-purple-600" />
+          <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center shrink-0">
+            <Upload className="w-6 h-6 text-purple-600" />
           </div>
           <div>
-            <p className="text-2xl font-black text-gray-900">{stats.documentsUploaded}</p>
-            <p className="text-sm font-semibold text-gray-600 mt-0.5">Documents</p>
-            <p className="text-xs text-gray-400">Files uploaded</p>
+            <p className="text-3xl font-black text-gray-900">{stats.documentsUploaded}</p>
+            <p className="text-base font-bold text-gray-600 mt-0.5">Documents</p>
+            <p className="text-sm text-gray-400">Files uploaded</p>
           </div>
         </button>
       </div>
@@ -229,14 +229,14 @@ const StudentDashboard = () => {
 
           {/* Recent Applications */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-50">
-              <h2 className="text-base font-bold text-gray-900">Recent Applications</h2>
+            <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-50">
+              <h2 className="text-lg font-bold text-gray-900">Recent Applications</h2>
               {applications.length > 0 && (
                 <button
                   onClick={() => navigate('/my-applications')}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1"
+                  className="text-sm text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1.5"
                 >
-                  View All <ArrowRight className="w-3.5 h-3.5" />
+                  View All <ArrowRight className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -270,17 +270,17 @@ const StudentDashboard = () => {
                           <GraduationCap className="w-5 h-5 text-blue-600" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-gray-900 truncate">
+                          <p className="text-base font-bold text-gray-900 truncate">
                             {app.programSnapshot?.universityName || 'University Name'}
                           </p>
-                          <p className="text-xs text-gray-500 truncate mt-0.5">
+                          <p className="text-sm text-gray-500 truncate mt-0.5">
                             {app.programSnapshot?.programName || 'Program Name'}
                           </p>
                         </div>
-                        <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-semibold ${cfg.bg} ${cfg.text}`}>
+                        <span className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${cfg.bg} ${cfg.text}`}>
                           {cfg.label}
                         </span>
-                        <ChevronRight className="w-4 h-4 text-gray-300 shrink-0 group-hover:text-gray-500 transition-colors" />
+                        <ChevronRight className="w-5 h-5 text-gray-300 shrink-0 group-hover:text-gray-500 transition-colors" />
                       </div>
                     );
                   })}
@@ -290,8 +290,8 @@ const StudentDashboard = () => {
           </div>
 
           {/* Quick Actions */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-            <h2 className="text-base font-bold text-gray-900 mb-4">Quick Actions</h2>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+            <h2 className="text-lg font-bold text-gray-900 mb-5">Quick Actions</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <QuickBtn icon={BookOpen} label="Browse Programs" color="blue" onClick={() => navigate('/search-and-apply')} />
               <QuickBtn icon={User} label="My Profile" color="green" onClick={() => navigate('/profile')} />
@@ -307,15 +307,15 @@ const StudentDashboard = () => {
           {/* Profile Summary */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             {/* Avatar / Top */}
-            <div className="bg-gradient-to-br from-gray-50 to-gray-100 px-5 pt-5 pb-4 flex items-center gap-3 border-b border-gray-100">
-              <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-bold text-lg shrink-0">
+            <div className="bg-gradient-to-br from-gray-50 to-gray-100 px-6 pt-6 pb-5 flex items-center gap-4 border-b border-gray-100">
+              <div className="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-bold text-xl shrink-0">
                 {(profile?.firstName?.[0] || user?.firstName?.[0] || 'S').toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="font-bold text-gray-900 text-sm truncate">
+                <p className="font-bold text-gray-900 text-base truncate">
                   {profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}` : user?.firstName || 'Student'}
                 </p>
-                <p className="text-xs text-gray-400 truncate">{profile?.email || user?.email || ''}</p>
+                <p className="text-sm text-gray-400 truncate">{profile?.email || user?.email || ''}</p>
               </div>
             </div>
 
@@ -328,9 +328,9 @@ const StudentDashboard = () => {
 
             {/* Completion bar */}
             <div className="px-5 pb-4">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs text-gray-400 font-medium">Profile Completion</span>
-                <span className="text-xs font-bold text-gray-700">{completion}%</span>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm text-gray-400 font-semibold">Profile Completion</span>
+                <span className="text-sm font-bold text-gray-700">{completion}%</span>
               </div>
               <div className="bg-gray-100 rounded-full h-2 overflow-hidden">
                 <div
@@ -425,22 +425,22 @@ const QuickBtn = ({ icon: Icon, label, color, onClick }) => {
   return (
     <button
       onClick={onClick}
-      className={`${palette[color]} rounded-xl p-4 transition-colors flex flex-col items-center gap-2 text-xs font-semibold`}
+      className={`${palette[color]} rounded-xl p-5 transition-colors flex flex-col items-center gap-3 text-sm font-bold`}
     >
-      <Icon className="w-5 h-5" />
+      <Icon className="w-6 h-6" />
       <span className="text-center leading-tight">{label}</span>
     </button>
   );
 };
 
 const ProfileRow = ({ icon: Icon, label, value }) => (
-  <div className="flex items-start gap-3">
-    <div className="w-7 h-7 bg-gray-50 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
-      <Icon className="w-3.5 h-3.5 text-gray-400" />
+  <div className="flex items-start gap-4">
+    <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
+      <Icon className="w-4 h-4 text-gray-400" />
     </div>
     <div className="min-w-0">
-      <p className="text-[10.5px] text-gray-400 font-medium uppercase tracking-wider">{label}</p>
-      <p className="text-sm text-gray-800 font-medium mt-0.5 truncate">{value}</p>
+      <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">{label}</p>
+      <p className="text-base text-gray-800 font-bold mt-0.5 truncate">{value}</p>
     </div>
   </div>
 );
@@ -454,14 +454,14 @@ const AlertBanner = ({ icon: Icon, title, desc, color, onClick, btnLabel }) => {
   return (
     <div className={`bg-gradient-to-br ${c.wrap} border rounded-2xl p-4`}>
       <div className="flex items-start gap-3">
-        <div className={`w-9 h-9 ${c.icn} rounded-xl flex items-center justify-center shrink-0`}>
-          <Icon className={`w-4 h-4 ${c.ico}`} />
+        <div className={`w-10 h-10 ${c.icn} rounded-xl flex items-center justify-center shrink-0`}>
+          <Icon className={`w-5 h-5 ${c.ico}`} />
         </div>
         <div>
-          <p className="text-sm font-bold text-gray-900">{title}</p>
-          <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{desc}</p>
-          <button onClick={onClick} className={`mt-2 text-xs font-bold ${c.btn} flex items-center gap-1`}>
-            {btnLabel} <ArrowRight className="w-3 h-3" />
+          <p className="text-base font-bold text-gray-900">{title}</p>
+          <p className="text-sm text-gray-500 mt-1 leading-relaxed">{desc}</p>
+          <button onClick={onClick} className={`mt-3 text-sm font-bold ${c.btn} flex items-center gap-1.5`}>
+            {btnLabel} <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

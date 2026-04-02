@@ -220,66 +220,68 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
     return (
         <div className="space-y-6">
 
-            {/* 2. Upload Form */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-                <h4 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
-                    <Upload className="w-4 h-4 text-blue-600" />
-                    {isManualMode ? 'Add Document ' : 'Upload Document'}
-                </h4>
+            {/* 2. Upload Form - HIDE FOR STUDENTS */}
+            {!isStudent && (
+                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
+                    <h4 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        <Upload className="w-4 h-4 text-blue-600" />
+                        {isManualMode ? 'Add Document ' : 'Upload Document'}
+                    </h4>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                    <div className="md:col-span-5">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
-                            Document Type / Name
-                        </label>
-                        <div className="relative">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                        <div className="md:col-span-5">
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
+                                Document Type / Name
+                            </label>
+                            <div className="relative">
+                                <input
+                                    type="text"
+                                    value={docName}
+                                    onChange={(e) => {
+                                        setDocName(e.target.value);
+                                        if (docKey && e.target.value !== REQUIRED_STUDENT_DOCUMENTS.find(d => d.key === docKey)?.label) {
+                                            setDocKey('');
+                                        }
+                                    }}
+                                    placeholder="e.g. 10th Marksheet"
+                                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:border-blue-500 focus:bg-white transition-all placeholder:font-normal"
+                                />
+                                {docKey && (
+                                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                        <span className="flex items-center gap-1 text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-bold">
+                                            Auto-Link <CheckCircle2 className="w-3 h-3" />
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="md:col-span-5">
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
+                                File
+                            </label>
                             <input
-                                type="text"
-                                value={docName}
-                                onChange={(e) => {
-                                    setDocName(e.target.value);
-                                    if (docKey && e.target.value !== REQUIRED_STUDENT_DOCUMENTS.find(d => d.key === docKey)?.label) {
-                                        setDocKey('');
-                                    }
-                                }}
-                                placeholder="e.g. 10th Marksheet"
-                                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:border-blue-500 focus:bg-white transition-all placeholder:font-normal"
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleFileSelect}
+                                accept={docKey === 'photo' ? ".jpg,.jpeg,.png,.webp,.avif,.heic" : ".pdf,.jpg,.jpeg,.png,.webp"}
+                                className="w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer"
                             />
-                            {docKey && (
-                                <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                                    <span className="flex items-center gap-1 text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-bold">
-                                        Auto-Link <CheckCircle2 className="w-3 h-3" />
-                                    </span>
-                                </div>
-                            )}
+                        </div>
+
+                        <div className="md:col-span-2">
+                            <button
+                                onClick={handleUpload}
+                                disabled={uploadingDoc || !docName || !file}
+                                className="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm"
+                            >
+                                {uploadingDoc ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                {uploadingDoc ? 'Saving...' : (isManualMode ? 'Add' : 'Upload')}
+                            </button>
                         </div>
                     </div>
-
-                    <div className="md:col-span-5">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
-                            File
-                        </label>
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleFileSelect}
-                            accept={docKey === 'photo' ? ".jpg,.jpeg,.png,.webp,.avif,.heic" : ".pdf,.jpg,.jpeg,.png,.webp"}
-                            className="w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer"
-                        />
-                    </div>
-
-                    <div className="md:col-span-2">
-                        <button
-                            onClick={handleUpload}
-                            disabled={uploadingDoc || !docName || !file}
-                            className="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm"
-                        >
-                            {uploadingDoc ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                            {uploadingDoc ? 'Saving...' : (isManualMode ? 'Add' : 'Upload')}
-                        </button>
-                    </div>
                 </div>
-            </div>
+            )}
 
             {/* Missing Documents Inline Mapping */}
             {missingDocs.length > 0 && (
@@ -293,33 +295,40 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
                         </span>
                     </div>
 
-                    {missingDocs.map((doc) => (
-                        <div key={doc.key} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-amber-50/30 p-4 rounded-xl border border-amber-100/50">
-                            {/* Read-Only Document Name Field */}
-                            <div className="md:col-span-5">
-                                <label className="text-[10px] font-bold uppercase tracking-widest text-amber-600 mb-2 block">
-                                    Document Name
-                                </label>
-                                <input
-                                    type="text"
-                                    value={doc.label}
-                                    readOnly={true}
-                                    className="w-full px-4 py-2.5 bg-gray-100/80 border-transparent text-gray-600 rounded-xl text-sm font-bold focus:outline-none cursor-not-allowed"
-                                />
-                            </div>
+                    {missingDocs.map((doc) => {
+                        // Admission Letter should ONLY be seen/uploaded by staff (Admin, Agent, etc.)
+                        // Students should not see the uploader for Admission Letter
+                        if (isStudent && (doc.key === 'admission_letter' || doc.key === 'visa_letter')) {
+                           return null;
+                        }
 
-                            {/* File Selector */}
-                            <div className="md:col-span-5">
-                                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
-                                    File
-                                </label>
-                                <input
-                                    type="file"
-                                    onChange={(e) => handleMissingDocFileSelect(doc.key, e)}
-                                    accept={doc.key === 'photo' ? ".jpg,.jpeg,.png,.webp,.avif,.heic" : ".pdf,.jpg,.jpeg,.png,.webp"}
-                                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer"
-                                />
-                            </div>
+                        return (
+                            <div key={doc.key} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-amber-50/30 p-4 rounded-xl border border-amber-100/50">
+                                {/* Read-Only Document Name Field */}
+                                <div className="md:col-span-5">
+                                    <label className="text-[10px] font-bold uppercase tracking-widest text-amber-600 mb-2 block">
+                                        Document Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={doc.label}
+                                        readOnly={true}
+                                        className="w-full px-4 py-2.5 bg-gray-100/80 border-transparent text-gray-600 rounded-xl text-sm font-bold focus:outline-none cursor-not-allowed"
+                                    />
+                                </div>
+
+                                {/* File Selector */}
+                                <div className="md:col-span-5">
+                                    <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
+                                        File
+                                    </label>
+                                    <input
+                                        type="file"
+                                        onChange={(e) => handleMissingDocFileSelect(doc.key, e)}
+                                        accept={doc.key === 'photo' ? ".jpg,.jpeg,.png,.webp,.avif,.heic" : ".pdf,.jpg,.jpeg,.png,.webp"}
+                                        className="w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer"
+                                    />
+                                </div>
 
                             {/* Upload Button */}
                             <div className="md:col-span-2">
@@ -333,7 +342,8 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
                                 </button>
                             </div>
                         </div>
-                    ))}
+                    );
+                })}
                 </div>
             )}
 

@@ -964,7 +964,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.lastName : studentData.lastName}
                       onChange={(val) => setEditData({ ...editData, lastName: val })}
                       isEditing={isEditing}
-                      forceReadOnly={isStudent}
                       validationType="alpha"
                     />
                     <EditableField
@@ -1013,7 +1012,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.nationality : studentData.nationality}
                       onChange={(val) => setEditData({ ...editData, nationality: val })}
                       isEditing={isEditing}
-                      forceReadOnly={isStudent}
                       type="select"
                       options={countries.map(c => c.name)}
                       icon={Globe}
