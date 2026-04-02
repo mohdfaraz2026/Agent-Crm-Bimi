@@ -291,9 +291,35 @@ class AuthorizationLetterController {
             const letters = await AuthorizationLetter.find({ agentId, status: 'issued' })
                 .sort({ date: -1 });
 
-            res.status(200).json({ success: true, data: letters });
+            // Fetch profile documents from the Agent model
+            const agent = await Agent.findById(agentId).select('documents').lean();
+            
+            // Normalize profile documents from Map/Object to Array
+            const profileDocs = [];
+            if (agent && agent.documents) {
+                // Using lean() converts Map to a plain object
+                Object.entries(agent.documents).forEach(([key, url]) => {
+                    if (url && typeof url === 'string') {
+                        profileDocs.push({
+                            _id: key, // Use key as placeholder ID
+                            templateName: key, // Will be mapped to label on frontend
+                            documentUrl: url,
+                            date: agent.updatedAt || new Date(),
+                            type: 'profile'
+                        });
+                    }
+                });
+            }
+
+            res.status(200).json({ 
+                success: true, 
+                data: {
+                    issued: letters,
+                    profile: profileDocs
+                }
+            });
         } catch (error) {
-            console.error('Error fetching my authorization letters:', error);
+            console.error('Error fetching my documents:', error);
             res.status(500).json({ success: false, message: 'Internal Server Error' });
         }
     }

@@ -498,6 +498,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
           { isCategory: true, label: "RESOURCES" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
+          { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },

@@ -1099,6 +1099,14 @@ function AppContent() {
           }
         />
         <Route
+          path="agent/my-documents"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF]}>
+              <MyDocuments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="agent/team"
           element={
             <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.COUNSELLOR]}>
