@@ -175,8 +175,6 @@ app.use('/api/commission-payouts', require('./src/routes/commissionPayoutRoutes'
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api/users', userRoutes);
-app.use('/api/audit-logs', auditLogRoutes);
-app.use('/api/users', userRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/inquiry', inquiryRoutes);
 app.use('/api/external-search', require('./src/routes/externalApiRoutes'));
@@ -227,7 +225,9 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     const hostHeader = String(req.get('host') || '').trim();
 
     const protocol = forwardedProtoHeader || req.protocol || 'https';
-    const host = forwardedHostHeader || hostHeader;
+    // Strip any accidental path from host (some proxies send host+path in x-forwarded-host)
+    const rawHost = forwardedHostHeader || hostHeader;
+    const host = rawHost.split('/')[0].trim(); // keep only "hostname:port", drop any /path
 
     // Host header is mandatory in HTTP/1.1 — always present in production
     if (host) {
@@ -261,12 +261,12 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             currentUrl = `${baseUrl}${req.originalUrl}`;
 
             if (req.path === '/agent-register') {
-                title = `Become an Authorized Recruitment Partner | ${platformName}`;
-                description = `Join ${platformName} as an authorized recruitment partner. Start your application to partner with a leading institution.`;
+                title = `Become an Authorized Recruitment Partner | ${platformName} (Kyrgyzstan)`;
+                description = `Join ${platformName} as an authorized recruitment partner. Apply now to represent a leading medical institution in Kyrgyzstan and grow your education consultancy.`;
                 image = `${baseUrl}/og-image/Agent.jpeg`;
             } else {
-                title = `Start Your Application | ${platformName} Student Registration`;
-                description = `Begin your journey to a degree at ${platformName}. Our easy registration process helps you apply for programs today.`;
+                title = `Apply Now for MBBS Admission | ${platformName} Student Registration`;
+                description = `Start your MBBS journey at ${platformName}, Kyrgyzstan. Easy online registration for international students seeking premium medical education.`;
                 image = `${baseUrl}/og-image/Student.jpeg`;
             }
 
@@ -308,14 +308,66 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     });
 });
 
-// All other frontend routes - serve index.html normally without injection
+// All other frontend routes - serve index.html with Main.jpeg OG injection
 app.get('*', (req, res, next) => {
     // If it starts with /api, let it fall through
     if (req.path.startsWith('/api')) {
         return next();
     }
-    
-    res.sendFile(path.join(__dirname, '../frontend/dist/index.html'));
+
+    const indexPath = path.join(__dirname, '../frontend/dist/index.html');
+    fs.readFile(indexPath, 'utf8', async (err, htmlData) => {
+        if (err) {
+            return res.sendFile(indexPath);
+        }
+        try {
+            const platformSetting = await Setting.findOne({ key: 'platform_name' });
+            const platformName = platformSetting?.value || 'Britannica';
+
+            const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+            const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().split('/')[0];
+            const protocol = forwardedProto || req.protocol || 'https';
+            const host = forwardedHost || String(req.get('host') || '').trim().split('/')[0];
+            const baseUrl = host ? `${protocol}://${host}`.replace(/\/$/, '') : '';
+
+            const currentUrl = `${baseUrl}${req.originalUrl}`;
+            const title = `${platformName} | Official Portal — Bishkek International Medical Institute`;
+            const description = `${platformName} (BIMI) — A premier medical university in Kyrgyzstan offering world-class MBBS education for international students.`;
+            const image = `${baseUrl}/og-image/Main.jpeg`;
+
+            const seoBlock = `
+    <!-- Dynamic SEO Injection -->
+    <title>${title}</title>
+    <meta name="description" content="${description}" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${image}" />
+    <meta property="og:url" content="${currentUrl}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="canonical" href="${currentUrl}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="${currentUrl}" />
+    <meta name="twitter:title" content="${title}" />
+    <meta name="twitter:description" content="${description}" />
+    <meta name="twitter:image" content="${image}" />
+    <!-- End SEO Injection -->
+    `;
+
+            const modifiedHtml = htmlData
+                .replace(/<title>[\s\S]*?<\/title>/gi, '')
+                .replace(/<meta\s+name=["']description["'][^>]*>/gi, '')
+                .replace(/<meta\s+(name|property)=["']og:[^"']+["'][^>]*>/gi, '')
+                .replace(/<meta\s+(name|property)=["']twitter:[^"']+["'][^>]*>/gi, '')
+                .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
+                .replace(/<\/head>/i, `${seoBlock}</head>`);
+
+            res.send(modifiedHtml);
+        } catch (e) {
+            res.sendFile(indexPath);
+        }
+    });
 });
 
 // 404 handler for API or missing files
