@@ -42,6 +42,10 @@ const AgentBrochures = () => {
     const toast = useToast();
     const location = useLocation();
     const initialOpenPath = location.state?.openPath || {};
+    const isMultipleUniversityEnabled =
+        String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || '')
+            .trim()
+            .toLowerCase() === 'true';
     const [universityPrograms, setUniversityPrograms] = useState([]);
     const [brochures, setBrochures] = useState([]);
     const [filteredBrochures, setFilteredBrochures] = useState([]);
@@ -56,6 +60,40 @@ const AgentBrochures = () => {
     const [previewDoc, setPreviewDoc] = useState(null);
     const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
+    const singleUniversityDefault = useMemo(() => {
+        if (isMultipleUniversityEnabled) return null;
+
+        // Prefer real brochure data (what agent can actually open)
+        if (brochures.length > 0) {
+            const firstBrochure = brochures[0];
+            const upRaw = firstBrochure?.university_program_id;
+            const up = upRaw && typeof upRaw === 'object' ? upRaw : null;
+            const universityId =
+                (typeof upRaw === 'string' ? upRaw : null) ||
+                up?._id ||
+                up?.id ||
+                firstBrochure?.universityId ||
+                firstBrochure?.university_id ||
+                null;
+
+            if (universityId) {
+                return {
+                    country: firstBrochure?.country || up?.country || null,
+                    university: universityId
+                };
+            }
+        }
+
+        // Fallback to first assigned UP only if brochure data is empty
+        const firstAssignedUniversity = universityPrograms[0];
+        if (!firstAssignedUniversity) return null;
+
+        return {
+            country: firstAssignedUniversity.country || null,
+            university: firstAssignedUniversity._id || firstAssignedUniversity.id || null
+        };
+    }, [isMultipleUniversityEnabled, brochures, universityPrograms]);
+
     // Close dropdown on click outside
     useEffect(() => {
         const handleClickOutside = () => setActiveDropdown(null);
@@ -66,6 +104,25 @@ const AgentBrochures = () => {
     useEffect(() => {
         fetchInitialData();
     }, []);
+
+    useEffect(() => {
+        if (isMultipleUniversityEnabled || !singleUniversityDefault?.university) return;
+
+        setCurrentPath((prev) => {
+            const nextCountry = singleUniversityDefault.country || prev.country || null;
+            const nextUniversity = singleUniversityDefault.university;
+
+            if (prev.country === nextCountry && prev.university === nextUniversity) {
+                return prev;
+            }
+
+            return {
+                ...prev,
+                country: nextCountry,
+                university: nextUniversity
+            };
+        });
+    }, [isMultipleUniversityEnabled, singleUniversityDefault]);
 
     useEffect(() => {
         filterBrochures();
@@ -242,7 +299,17 @@ const AgentBrochures = () => {
     }, [filteredBrochures, currentPath]);
 
     const navigateTo = (path) => {
-        setCurrentPath(path);
+        let nextPath = path;
+
+        if (!isMultipleUniversityEnabled && singleUniversityDefault?.university) {
+            nextPath = {
+                ...nextPath,
+                country: nextPath.country || singleUniversityDefault.country,
+                university: nextPath.university || singleUniversityDefault.university
+            };
+        }
+
+        setCurrentPath(nextPath);
         setSearchQuery(''); // Clear search on navigation
     };
 
@@ -299,41 +366,43 @@ const AgentBrochures = () => {
                 </div>
 
                 {/* Quick Access Filters */}
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-6">
-                    <h2 className="text-sm font-black text-slate-800 mb-4 flex items-center gap-2">
-                        <FiLayers className="text-primary-500" /> Quick Access
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                        {/* Country Filter */}
-                        <div>
-                            <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Select Country</label>
-                            <select
-                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none transition-all cursor-pointer"
-                                value={currentPath.country || ''}
-                                onChange={(e) => navigateTo({ country: e.target.value || null, university: null, type: null })}
-                            >
-                                <option value="">Select Country</option>
-                                {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
-                        </div>
+                {isMultipleUniversityEnabled && (
+                    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-6">
+                        <h2 className="text-sm font-black text-slate-800 mb-4 flex items-center gap-2">
+                            <FiLayers className="text-primary-500" /> Quick Access
+                        </h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                            {/* Country Filter */}
+                            <div>
+                                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Select Country</label>
+                                <select
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none transition-all cursor-pointer"
+                                    value={currentPath.country || ''}
+                                    onChange={(e) => navigateTo({ country: e.target.value || null, university: null, type: null })}
+                                >
+                                    <option value="">Select Country</option>
+                                    {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                            </div>
 
-                        {/* University Selector */}
-                        <div className={`transition-all duration-300 ${!currentPath.country ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
-                            <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                                Select University {currentPath.country && <span className="text-primary-500 bg-primary-50 px-2 py-0.5 rounded-full ml-1">{universitiesInCountry.length} Available</span>}
-                            </label>
-                            <select
-                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none transition-all cursor-pointer"
-                                value={currentPath.university || ''}
-                                onChange={(e) => navigateTo({ country: currentPath.country, university: e.target.value || null, type: null })}
-                                disabled={!currentPath.country}
-                            >
-                                <option value="">Select a University...</option>
-                                {universitiesInCountry.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                            </select>
+                            {/* University Selector */}
+                            <div className={`transition-all duration-300 ${!currentPath.country ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
+                                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
+                                    Select University {currentPath.country && <span className="text-primary-500 bg-primary-50 px-2 py-0.5 rounded-full ml-1">{universitiesInCountry.length} Available</span>}
+                                </label>
+                                <select
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none transition-all cursor-pointer"
+                                    value={currentPath.university || ''}
+                                    onChange={(e) => navigateTo({ country: currentPath.country, university: e.target.value || null, type: null })}
+                                    disabled={!currentPath.country}
+                                >
+                                    <option value="">Select a University...</option>
+                                    {universitiesInCountry.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                                </select>
+                            </div>
                         </div>
                     </div>
-                </div>
+                )}
 
                 {/* Search & Breadcrumbs Container */}
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 mb-6">
@@ -380,7 +449,7 @@ const AgentBrochures = () => {
                 ) : (
                     <div className="">
                         {/* University List Rendering */}
-                        {!currentPath.university && !currentPath.type && (
+                        {isMultipleUniversityEnabled && !currentPath.university && !currentPath.type && (
                             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                                 <div className="hidden md:block overflow-x-auto">
                                     <table className="w-full text-left text-sm min-w-[720px]">

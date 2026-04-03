@@ -56,14 +56,13 @@ class DashboardController {
       let totalAdminStaff = 0;
       let totalAgentStaff = 0;
       let totalCounsellors = 0;
-      let pendingAgents = 0;
+      let pendingAgents = await Agent.countDocuments({ approvalStatus: 'pending' });
       let pendingCounsellors = 0;
 
       if (isSuperAdmin) {
         totalAdminStaff = await User.countDocuments({ role: 'ADMIN' });
         totalAgentStaff = await AgentStaff.countDocuments({ status: 'active' });
         totalCounsellors = await Counsellor.countDocuments({ approvalStatus: 'approved' });
-        pendingAgents = await Agent.countDocuments({ approvalStatus: 'pending' });
         pendingCounsellors = await Counsellor.countDocuments({ approvalStatus: 'pending' });
       }
 

@@ -1217,6 +1217,36 @@ class AgentController {
         `Document '${documentName}' uploaded for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
       );
 
+      const normalizedUploadedDocumentName = normalizeDocumentKey(documentName);
+      const isAuthorizationLetterUpload =
+        normalizedUploadedDocumentName === 'authorization_letter' ||
+        normalizedUploadedDocumentName === 'authorisation_letter';
+
+      if (isAuthorizationLetterUpload && relativePath) {
+        (async () => {
+          try {
+            const absolutePath = path.isAbsolute(relativePath)
+              ? relativePath
+              : path.join(process.cwd(), relativePath);
+
+            const uploadedFileBuffer = await fs.promises.readFile(absolutePath);
+            const originalName = String(file?.originalname || '').trim();
+            const safeOriginalName = originalName || `Authorization_Letter_${(agent.companyName || 'Agent').replace(/\s+/g, '_')}.pdf`;
+
+            await emailService.sendAuthorizationLetterEmail(agent, uploadedFileBuffer, {
+              filename: safeOriginalName,
+              contentType: file?.mimetype || 'application/pdf'
+            });
+          } catch (emailError) {
+            logger.error('Manual authorization letter email error', {
+              error: emailError.message,
+              agentId: agent._id,
+              documentName
+            });
+          }
+        })();
+      }
+
       const responseDocuments = agent.documents instanceof Map 
         ? Object.fromEntries(agent.documents) 
         : (agent.documents || {});
@@ -1253,32 +1283,73 @@ class AgentController {
         return ResponseHandler.notFound(res, 'Agent not found');
       }
 
+      if (!agent.documents || typeof agent.documents.get !== 'function') {
+        agent.documents = new Map(Object.entries(agent.documents || {}));
+      }
+
+      const normalizedDocumentName = normalizeDocumentKey(documentName);
+      const isAuthorizationLetterDelete =
+        normalizedDocumentName === 'authorization_letter' ||
+        normalizedDocumentName === 'authorisation_letter';
+
       // Check if document exists
       if (!agent.documents || !agent.documents.get(documentName)) {
         return ResponseHandler.notFound(res, 'Document not found');
       }
 
-      const filePath = agent.documents.get(documentName);
+      const deleteStoredFile = async (storedPath) => {
+        const relativePath = String(storedPath || '').trim();
+        if (!relativePath) return;
 
-      // Create a promise-based unlink to handle file deletion
-      const fs = require('fs');
-      const util = require('util');
-      const unlink = util.promisify(fs.unlink);
+        const absolutePath = path.isAbsolute(relativePath)
+          ? relativePath
+          : path.join(process.cwd(), relativePath);
 
-      try {
-        // Check if file exists before trying to delete
-        if (fs.existsSync(filePath)) {
-          await unlink(filePath);
-        } else {
-          console.warn(`File not found at path: ${filePath}, removing reference from DB anyway.`);
+        try {
+          if (fs.existsSync(absolutePath)) {
+            await fs.promises.unlink(absolutePath);
+          }
+        } catch (err) {
+          console.error('Error deleting file:', err);
         }
-      } catch (err) {
-        console.error('Error deleting file properties:', err);
-        // Continue to remove from DB even if file delete fails (or maybe it was already gone)
+      };
+
+      let deletedIssuedCount = 0;
+
+      if (isAuthorizationLetterDelete) {
+        // Remove every auth-letter variant key from profile documents
+        const authKeysToDelete = [];
+        for (const [key, value] of agent.documents.entries()) {
+          const normalizedKey = normalizeDocumentKey(key);
+          if (normalizedKey === 'authorization_letter' || normalizedKey === 'authorisation_letter') {
+            await deleteStoredFile(value);
+            authKeysToDelete.push(key);
+          }
+        }
+        authKeysToDelete.forEach((key) => agent.documents.delete(key));
+
+        // Remove all issued authorization letters for this agent so fallback doesn't reappear
+        const issuedLetters = await AuthorizationLetter.find({
+          agentId: agent._id,
+          status: 'issued'
+        }).select('_id documentUrl');
+
+        for (const issuedLetter of issuedLetters) {
+          await deleteStoredFile(issuedLetter.documentUrl);
+        }
+
+        if (issuedLetters.length > 0) {
+          await AuthorizationLetter.deleteMany({
+            _id: { $in: issuedLetters.map((letter) => letter._id) }
+          });
+          deletedIssuedCount = issuedLetters.length;
+        }
+      } else {
+        const filePath = agent.documents.get(documentName);
+        await deleteStoredFile(filePath);
+        agent.documents.delete(documentName);
       }
 
-      // Remove from map
-      agent.documents.delete(documentName);
       agent.markModified('documents');
 
       await agent.save();
@@ -1288,7 +1359,11 @@ class AgentController {
         req.user,
         'Agent',
         agent._id,
-        { action: 'delete_document', document: documentName },
+        {
+          action: 'delete_document',
+          document: documentName,
+          deletedIssuedAuthorizationLetters: deletedIssuedCount
+        },
         {},
         req,
         `Document '${documentName}' deleted for agent ${agent.firstName} ${agent.lastName} (${agent.uniqueId}) by ${req.user.name || req.user.email}`
