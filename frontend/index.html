@@ -34,15 +34,9 @@
     <script>
       (function () {
         var path = window.location.pathname || '/';
-        var configuredOrigin = '%VITE_PUBLIC_SITE_URL%';
-        if (!configuredOrigin || configuredOrigin === '%VITE_PUBLIC_SITE_URL%') {
-          configuredOrigin = '';
-        }
-        configuredOrigin = configuredOrigin ? configuredOrigin.replace(/\/$/, '') : '';
-
-        var runtimeOrigin = window.location.origin || '';
-        var origin = configuredOrigin || runtimeOrigin || 'https://www.bimi.unibridgecrm.com';
-        var currentUrl = origin + (window.location.pathname || '/') + (window.location.search || '');
+        // Always use actual browser origin — no hardcoding needed
+        var origin = (window.location.origin || '').replace(/\/$/, '');
+        var currentUrl = origin + (window.location.pathname || '') + (window.location.search || '');
 
         var defaults = {
           title: 'Bishkek International Medical Institute (BIMI)',
