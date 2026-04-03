@@ -26,7 +26,7 @@ const AgentRegistrationSuccess = () => {
                     <div className="inline-flex items-center justify-center w-20 h-20 bg-white/20 rounded-full mb-6">
                         <CheckCircle size={48} className="text-white" />
                     </div>
-                    <h1 className="text-3xl font-bold mb-2">Application Submitted!</h1>
+                    <h1 style={{color:'white'}} className="text-3xl font-bold mb-2">Application Submitted!</h1>
                     <p className="text-emerald-50 text-lg">Your application has been received and is now under review.</p>
                 </div>
 
