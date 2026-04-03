@@ -18,6 +18,11 @@ const MyDocuments = () => {
   };
 
   const getDocLabel = (key) => {
+    const normalizedKey = String(key || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (normalizedKey === 'authorizationletter' || normalizedKey === 'authorisationletter') {
+      return 'Authorization Letter';
+    }
+
     return REQUIRED_AGENT_DOCUMENTS.find(d => d.key === key)?.label || key.replace(/([A-Z])/g, ' $1').trim();
   };
 

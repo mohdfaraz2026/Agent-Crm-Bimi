@@ -259,6 +259,37 @@ class AuthorizationLetterController {
                 fs.unlinkSync(absolutePath);
             }
 
+            // Keep agent profile document map in sync with issued-letter deletion
+            const agent = await Agent.findById(letter.agentId);
+            if (agent?.documents) {
+                if (typeof agent.documents.get !== 'function') {
+                    agent.documents = new Map(Object.entries(agent.documents || {}));
+                }
+
+                let documentRefRemoved = false;
+                const letterUrl = String(letter.documentUrl || '').trim();
+
+                for (const [key, value] of agent.documents.entries()) {
+                    const normalizedKey = String(key)
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '_')
+                        .replace(/^_+|_+$/g, '');
+
+                    const isAuthorizationKey = normalizedKey === 'authorization_letter' || normalizedKey === 'authorisation_letter';
+                    const isSameFile = String(value || '').trim() === letterUrl;
+
+                    if (isAuthorizationKey && isSameFile) {
+                        agent.documents.delete(key);
+                        documentRefRemoved = true;
+                    }
+                }
+
+                if (documentRefRemoved) {
+                    agent.markModified('documents');
+                    await agent.save();
+                }
+            }
+
             await AuthorizationLetter.findByIdAndDelete(id);
 
             // Log audit

@@ -1087,12 +1087,14 @@ class EmailService {
   /**
    * Send Official Authorization Letter email to agent
    */
-  async sendAuthorizationLetterEmail(agent, pdfBuffer) {
+  async sendAuthorizationLetterEmail(agent, fileBuffer, options = {}) {
     const { platformName, logo } = await this.getPlatformSettings();
     const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
     const companyName = agent.companyName || 'Authorized Partner';
     const currentYear = new Date().getFullYear();
     const loginUrl = `${process.env.FRONTEND_URL}/login?role=AGENT`;
+    const attachmentFilename = options.filename || `Authorization_Letter_${companyName.replace(/\s+/g, '_')}.pdf`;
+    const attachmentContentType = options.contentType || 'application/pdf';
 
     const subject = `Official Authorization Letter - ${companyName} (${currentYear})`;
 
@@ -1142,9 +1144,9 @@ class EmailService {
     const html = this.getEmailLayout(content, platformName, 'Authorization Letter Issued', logo, '#1e3a8a');
 
     const attachments = [{
-      filename: `Authorization_Letter_${companyName.replace(/\s+/g, '_')}.pdf`,
-      content: pdfBuffer,
-      contentType: 'application/pdf'
+      filename: attachmentFilename,
+      content: fileBuffer,
+      contentType: attachmentContentType
     }];
 
     return this.sendEmail(agent.email, subject, html, attachments);

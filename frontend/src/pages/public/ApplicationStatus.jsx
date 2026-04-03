@@ -3,7 +3,6 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { CheckCircle2, Clock, XCircle, ArrowLeft, Building, Mail, MapPin, Calendar, ShieldCheck } from 'lucide-react';
 import apiClient from '../../services/apiClient';
-import { useToast } from '../../components/ui/toast';
 import { fetchSettings, selectSetting } from '../../store/slices/settingsSlice';
 
 const ApplicationStatus = () => {
@@ -11,7 +10,6 @@ const ApplicationStatus = () => {
     const token = searchParams.get('token');
     const navigate = useNavigate();
     const dispatch = useDispatch();
-    const toast = useToast();
     const [statusData, setStatusData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -80,7 +78,7 @@ const ApplicationStatus = () => {
         );
     }
 
-    const { approvalStatus, firstName, lastName, companyName, email, submittedAt, phase, details } = statusData;
+    const { approvalStatus, companyName, email, submittedAt, phase, details, isPasswordSet, setupPasswordToken } = statusData;
 
     const getStatusIcon = () => {
         switch (approvalStatus) {
@@ -113,7 +111,7 @@ const ApplicationStatus = () => {
                         <div className="absolute top-0 right-0 p-8 opacity-10">
                             <ShieldCheck size={120} />
                         </div>
-                        <h1 className="text-3xl font-extrabold mb-2">Application Status</h1>
+                        <h1 style={{ color: 'white' }} className="text-3xl font-extrabold mb-2">Application Status</h1>
                         <p className="text-emerald-100 flex items-center gap-2">
                             Tracking ID: <span className="font-mono bg-emerald-700/50 px-2 py-0.5 rounded text-xs">{token.substring(0, 12)}...</span>
                         </p>
@@ -189,7 +187,15 @@ const ApplicationStatus = () => {
                             >
                                 Print Status
                             </button>
-                            {approvalStatus === 'approved' && (
+                            {approvalStatus === 'approved' && !isPasswordSet && setupPasswordToken && (
+                                <button
+                                    onClick={() => navigate(`/setup-password?token=${setupPasswordToken}`)}
+                                    className="flex-1 py-3 px-6 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition-colors shadow-lg flex items-center justify-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-500"
+                                >
+                                    Create Password
+                                </button>
+                            )}
+                            {approvalStatus === 'approved' && isPasswordSet && (
                                 <button
                                     onClick={() => navigate('/login?role=AGENT')}
                                     className="flex-1 py-3 px-6 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition-colors shadow-lg flex items-center justify-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-500"

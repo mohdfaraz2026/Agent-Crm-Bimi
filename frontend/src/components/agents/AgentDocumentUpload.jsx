@@ -13,6 +13,7 @@ import {
     AlertDialogTitle,
 } from '../ui/alert-dialog';
 import agentService from '../../services/agentService';
+import { documentService } from '../../services/documentService';
 import { REQUIRED_AGENT_DOCUMENTS } from '../../utils/constants';
 
 const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
@@ -27,6 +28,8 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
     // Missing Docs dedicated state
     const [missingDocFiles, setMissingDocFiles] = useState({});
     const [uploadingMissingDoc, setUploadingMissingDoc] = useState({});
+    const [manualAuthFile, setManualAuthFile] = useState(null);
+    const [uploadingManualAuth, setUploadingManualAuth] = useState(false);
 
     // Safe document data extraction
     const docs = agent?.documents || {};
@@ -41,8 +44,22 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
     // Injected documents (like issued letters that aren't in the documents map)
     const normalizedKeys = uploadedKeys.map(k => normalizeDocKey(k));
     const authVariants = ['authorizationletter', 'authorisationletter'];
+    const manualAuthorizationLetterUrl = (() => {
+        const entries = typeof docs.get === 'function' ? Array.from(docs.entries()) : Object.entries(docs || {});
+        const manualKeyVariants = ['authorizationletter', 'authorisationletter'];
+
+        for (const [key, value] of entries) {
+            if (typeof value !== 'string' || !value.trim()) continue;
+            if (manualKeyVariants.includes(normalizeDocKey(key))) {
+                return value;
+            }
+        }
+
+        return '';
+    })();
     const hasManualAuth = normalizedKeys.some(k => authVariants.includes(k));
     const hasIssuedAuth = agent?.authorizationLetterUrl && !hasManualAuth;
+    const shouldShowManualAuthorizationField = Boolean(isAdmin) && !manualAuthorizationLetterUrl && !hasIssuedAuth;
     
     const displayKeys = hasIssuedAuth ? [...uploadedKeys, 'SYSTEM_ISSUED_AUTH_LETTER'] : uploadedKeys;
 
@@ -138,24 +155,128 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
         }
     };
 
+    const handleManualAuthorizationUpload = async () => {
+        if (!manualAuthFile) {
+            toast.error('Please select a file first.');
+            return;
+        }
+
+        setUploadingManualAuth(true);
+        const formData = new FormData();
+        formData.append('documentName', 'authorization_letter');
+        formData.append('file', manualAuthFile);
+
+        try {
+            const userId = agent._id || agent.id;
+            await agentService.uploadDocument(userId, formData);
+            toast.success('Manual authorization letter uploaded successfully!');
+            setManualAuthFile(null);
+            if (onUploadSuccess) onUploadSuccess();
+        } catch (error) {
+            console.error('Manual authorization letter upload failed:', error);
+            toast.error(error.response?.data?.message || 'Failed to upload manual authorization letter');
+        } finally {
+            setUploadingManualAuth(false);
+        }
+    };
+
     const handleDelete = async () => {
         if (!deleteConfirm) return;
 
         try {
             const userId = agent._id || agent.id;
-            await agentService.deleteDocument(userId, deleteConfirm);
-            toast.success('Document deleted successfully');
+
+            if (deleteConfirm === 'SYSTEM_ISSUED_AUTH_LETTER') {
+                const issuedResponse = await documentService.getIssuedDocuments({
+                    agentId: userId,
+                    status: 'issued'
+                });
+
+                const issuedLetters = Array.isArray(issuedResponse?.data) ? issuedResponse.data : [];
+                if (issuedLetters.length === 0) {
+                    toast.error('Issued authorization letter not found');
+                    setDeleteConfirm(null);
+                    return;
+                }
+
+                await Promise.all(
+                    issuedLetters
+                        .map((letter) => letter?._id)
+                        .filter(Boolean)
+                        .map((letterId) => documentService.deleteIssuedDocument(letterId))
+                );
+
+                toast.success('Issued authorization letter deleted successfully');
+            } else {
+                await agentService.deleteDocument(userId, deleteConfirm);
+                toast.success('Document deleted successfully');
+            }
             setDeleteConfirm(null);
             if (onUploadSuccess) onUploadSuccess();
         } catch (error) {
             console.error('Delete failed:', error);
-            toast.error('Failed to delete document');
+            toast.error(error?.message || 'Failed to delete document');
             setDeleteConfirm(null);
         }
     };
 
     return (
         <div className="space-y-6">
+
+            {/* 1. Manual Authorization Letter */}
+            {shouldShowManualAuthorizationField && (
+                <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
+                    <h4 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        <Shield className="w-4 h-4 text-indigo-600" />
+                        Manual Authorization Letter
+                    </h4>
+
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-indigo-50/30 p-4 rounded-xl border border-indigo-100/60">
+                        <div className="md:col-span-5">
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-indigo-600 mb-2 block">
+                                Document Name
+                            </label>
+                            <input
+                                type="text"
+                                value="Authorization Letter"
+                                readOnly
+                                className="w-full px-4 py-2.5 bg-gray-100/80 border-transparent text-gray-600 rounded-xl text-sm font-bold focus:outline-none cursor-not-allowed"
+                            />
+                        </div>
+
+                        <div className="md:col-span-5">
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
+                                File
+                            </label>
+                            <input
+                                type="file"
+                                onChange={(e) => {
+                                    const selectedFile = e.target.files?.[0];
+                                    if (!selectedFile) return;
+                                    if (selectedFile.size > 5 * 1024 * 1024) {
+                                        toast.error('File size must be less than 5MB');
+                                        return;
+                                    }
+                                    setManualAuthFile(selectedFile);
+                                }}
+                                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                className="w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition-all cursor-pointer"
+                            />
+                        </div>
+
+                        <div className="md:col-span-2">
+                            <button
+                                onClick={handleManualAuthorizationUpload}
+                                disabled={uploadingManualAuth || !manualAuthFile}
+                                className="w-full py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm"
+                            >
+                                {uploadingManualAuth ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                {uploadingManualAuth ? 'Saving...' : 'Upload'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* 2. Upload Form */}
             <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
@@ -334,8 +455,8 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
                                     <a href={fullUrl} download className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Download">
                                         <Download className="w-4 h-4" />
                                     </a>
-                                    {isAdmin && !isSystemIssued && (
-                                        <button onClick={() => setDeleteConfirm(key)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete">
+                                    {isAdmin && (
+                                        <button onClick={() => setDeleteConfirm(key)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title={isSystemIssued ? 'Delete issued authorization letter' : 'Delete'}>
                                             <Trash2 className="w-4 h-4" />
                                         </button>
                                     )}

@@ -543,6 +543,20 @@ class InquiryController {
                 return ResponseHandler.error(res, 'Tracking token has expired.', null, 401);
             }
 
+            let setupPasswordToken = null;
+            const isApproved = String(user.approvalStatus || '').toLowerCase() === 'approved';
+            const isPasswordAlreadySet = Boolean(user.isPasswordSet);
+
+            if (isApproved && !isPasswordAlreadySet) {
+                setupPasswordToken = crypto.randomBytes(32).toString('hex');
+                const hashedToken = crypto.createHash('sha256').update(setupPasswordToken).digest('hex');
+                const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+                user.passwordSetupToken = hashedToken;
+                user.passwordSetupExpires = tokenExpires;
+                await user.save();
+            }
+
             // Return safe data for public view
             const statusData = {
                 firstName: user.firstName,
@@ -551,6 +565,8 @@ class InquiryController {
                 email: user.email,
                 approvalStatus: user.approvalStatus,
                 status: user.status,
+                isPasswordSet: Boolean(user.isPasswordSet),
+                setupPasswordToken,
                 submittedAt: user.createdAt,
                 phase: user.approvalStatus === 'pending' ? 'Verification' : 'Completed',
                 details: {
