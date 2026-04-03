@@ -212,6 +212,14 @@ app.use('/documents', express.static(path.join(__dirname, 'uploads/documents')))
 // Serve frontend static files
 app.use(express.static(path.join(__dirname, '../frontend/dist')));
 
+const sanitizeHost = (value = '') => String(value)
+  .trim()
+  .replace(/^https?:\/\//i, '')
+  .split('/')[0]
+  .split('?')[0]
+  .split('#')[0]
+  .trim();
+
 // Dynamic SEO injection for specific routes
 app.get(['/agent-register', '/student-registration'], (req, res) => {
     const indexPath = path.join(__dirname, '../frontend/dist/index.html');
@@ -225,9 +233,8 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     const hostHeader = String(req.get('host') || '').trim();
 
     const protocol = forwardedProtoHeader || req.protocol || 'https';
-    // Strip any accidental path from host (some proxies send host+path in x-forwarded-host)
     const rawHost = forwardedHostHeader || hostHeader;
-    const host = rawHost.split('/')[0].trim(); // keep only "hostname:port", drop any /path
+    const host = sanitizeHost(rawHost);
 
     // Host header is mandatory in HTTP/1.1 — always present in production
     if (host) {
@@ -325,9 +332,9 @@ app.get('*', (req, res, next) => {
             const platformName = platformSetting?.value || 'Britannica';
 
             const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
-            const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().split('/')[0];
+            const forwardedHost = sanitizeHost(String(req.headers['x-forwarded-host'] || '').split(',')[0]);
             const protocol = forwardedProto || req.protocol || 'https';
-            const host = forwardedHost || String(req.get('host') || '').trim().split('/')[0];
+            const host = forwardedHost || sanitizeHost(req.get('host') || '');
             const baseUrl = host ? `${protocol}://${host}`.replace(/\/$/, '') : '';
 
             const currentUrl = `${baseUrl}${req.originalUrl}`;
