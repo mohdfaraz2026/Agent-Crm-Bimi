@@ -13,14 +13,14 @@
     <meta name="robots" content="index, follow" />
     <title>Bishkek International Medical Institute (BIMI)</title>
     <meta name="description" content="Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education." />
-    <link rel="canonical" href="/" />
+    <link rel="canonical" href="https://test.unibridgecrm.com" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="/" />
     <meta property="og:title" content="Bishkek International Medical Institute (BIMI)" />
     <meta property="og:description" content="Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education." />
-    <meta property="og:image" content="/og-image/Student.jpeg" />
+    <meta property="og:image" content="/og-image/Main.jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
@@ -29,7 +29,7 @@
     <meta property="twitter:url" content="/" />
     <meta property="twitter:title" content="Bishkek International Medical Institute (BIMI)" />
     <meta property="twitter:description" content="Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education." />
-    <meta property="twitter:image" content="/og-image/Student.jpeg" />
+    <meta property="twitter:image" content="/og-image/Main.jpeg" />
 
     <script>
       (function () {
@@ -38,24 +38,25 @@
         var origin = (window.location.origin || '').replace(/\/$/, '');
         var currentUrl = origin + (window.location.pathname || '') + (window.location.search || '');
 
+        // Global default — for all pages except agent-register & student-registration
         var defaults = {
-          title: 'Bishkek International Medical Institute (BIMI)',
-          description: 'Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education.',
-          image: origin + '/og-image/Student.jpeg'
+          title: 'Bishkek International Medical Institute (BIMI) | Official Portal',
+          description: 'Bishkek International Medical Institute (BIMI) — A premier medical university in Kyrgyzstan offering world-class MBBS education for international students.',
+          image: origin + '/og-image/Main.jpeg'
         };
 
         var routeMeta = defaults;
 
         if (path === '/agent-register') {
           routeMeta = {
-            title: 'Become an Authorized Recruitment Partner for BIMI University (Kyrgyzstan)',
-            description: 'Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.',
+            title: 'Become an Authorized Recruitment Partner | BIMI University (Kyrgyzstan)',
+            description: 'Join BIMI University as an authorized recruitment partner. Apply now to represent a leading medical institution in Kyrgyzstan and grow your education consultancy.',
             image: origin + '/og-image/Agent.jpeg'
           };
         } else if (path === '/student-registration') {
           routeMeta = {
-            title: 'Start Your Application | BIMI University (Kyrgyzstan) Student Registration',
-            description: 'Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.',
+            title: 'Apply Now for MBBS Admission | BIMI University (Kyrgyzstan) Student Registration',
+            description: 'Start your MBBS journey at Bishkek International Medical Institute (BIMI), Kyrgyzstan. Easy online registration for international students seeking premium medical education.',
             image: origin + '/og-image/Student.jpeg'
           };
         }
