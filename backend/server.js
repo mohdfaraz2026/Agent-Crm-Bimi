@@ -20,6 +20,8 @@ const app = express();
 const PORT = parseInt(process.env.PORT, 10) || 5050;
 const HOST = process.env.HOST || '0.0.0.0';
 
+app.set('trust proxy', true);
+
 const ensureDefaultAgentSource = async () => {
   const existingSource = await AgentSource.findOne({
     name: { $regex: /^Registration$/i },
@@ -215,6 +217,33 @@ app.use(express.static(path.join(__dirname, '../frontend/dist')));
 // Dynamic SEO injection for specific routes
 app.get(['/agent-register', '/student-registration'], (req, res) => {
     const indexPath = path.join(__dirname, '../frontend/dist/index.html');
+
+  const getPublicBaseUrl = () => {
+    // Priority 1: forwarded headers (ngrok, reverse proxy, CDN)
+    const forwardedProtoHeader = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const forwardedHostHeader = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+
+    // Priority 2: direct Host header from the actual incoming request
+    const hostHeader = String(req.get('host') || '').trim();
+
+    const protocol = forwardedProtoHeader || req.protocol || 'https';
+    const host = forwardedHostHeader || hostHeader;
+
+    // Host header is mandatory in HTTP/1.1 — always present in production
+    if (host) {
+      return `${protocol}://${host}`.replace(/\/$/, '');
+    }
+
+    // Priority 3: env override (set PUBLIC_SITE_URL in .env for safety)
+    const envPublicUrl = String(process.env.PUBLIC_SITE_URL || process.env.FRONTEND_URL || '').trim();
+    if (envPublicUrl) {
+      return envPublicUrl.replace(/\/$/, '');
+    }
+
+    // Should never reach here in production (Host header always present)
+    console.warn('[SEO] Warning: Could not determine public base URL from request or env');
+    return '';
+  };
     
     fs.readFile(indexPath, 'utf8', async (err, htmlData) => {
         if (err) {
@@ -226,7 +255,7 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             // Fetch platform name from settings
             const platformSetting = await Setting.findOne({ key: 'platform_name' });
             const platformName = platformSetting?.value || 'Britannica';
-            const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+          const baseUrl = getPublicBaseUrl();
 
             let title, description, image, currentUrl;
             currentUrl = `${baseUrl}${req.originalUrl}`;
@@ -253,7 +282,9 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     <meta property="og:type" content="website" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <link rel="canonical" href="${currentUrl}" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="${currentUrl}" />
     <meta name="twitter:title" content="${title}" />
     <meta name="twitter:description" content="${description}" />
     <meta name="twitter:image" content="${image}" />
@@ -262,8 +293,12 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
 
             // Strategy: Remove any existing title/meta and Inject our block before </head>
             let modifiedHtml = htmlData
-                .replace(/<title>.*?<\/title>/i, '') // Remove existing title if any
-                .replace(/<\/head>/i, `${seoBlock}</head>`); // Inject our fresh block
+              .replace(/<title>[\s\S]*?<\/title>/gi, '')
+              .replace(/<meta\s+name=["']description["'][^>]*>/gi, '')
+              .replace(/<meta\s+(name|property)=["']og:[^"']+["'][^>]*>/gi, '')
+              .replace(/<meta\s+(name|property)=["']twitter:[^"']+["'][^>]*>/gi, '')
+              .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
+              .replace(/<\/head>/i, `${seoBlock}</head>`);
 
             res.send(modifiedHtml);
         } catch (error) {

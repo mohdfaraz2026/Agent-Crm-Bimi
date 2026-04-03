@@ -10,24 +10,105 @@
       href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="index, follow" />
     <title>Bishkek International Medical Institute (BIMI)</title>
     <meta name="description" content="Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education." />
+    <link rel="canonical" href="/" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://www.bimi.unibridgecrm.com" />
+    <meta property="og:url" content="/" />
     <meta property="og:title" content="Bishkek International Medical Institute (BIMI)" />
     <meta property="og:description" content="Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education." />
-    <meta property="og:image" content="https://www.bimi.unibridgecrm.com/og-image/Student.jpeg" />
+    <meta property="og:image" content="/og-image/Student.jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://www.bimi.unibridgecrm.com" />
+    <meta property="twitter:url" content="/" />
     <meta property="twitter:title" content="Bishkek International Medical Institute (BIMI)" />
     <meta property="twitter:description" content="Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education." />
-    <meta property="twitter:image" content="https://www.bimi.unibridgecrm.com/og-image/Student.jpeg" />
+    <meta property="twitter:image" content="/og-image/Student.jpeg" />
+
+    <script>
+      (function () {
+        var path = window.location.pathname || '/';
+        var configuredOrigin = '%VITE_PUBLIC_SITE_URL%';
+        if (!configuredOrigin || configuredOrigin === '%VITE_PUBLIC_SITE_URL%') {
+          configuredOrigin = '';
+        }
+        configuredOrigin = configuredOrigin ? configuredOrigin.replace(/\/$/, '') : '';
+
+        var runtimeOrigin = window.location.origin || '';
+        var origin = configuredOrigin || runtimeOrigin || 'https://www.bimi.unibridgecrm.com';
+        var currentUrl = origin + (window.location.pathname || '/') + (window.location.search || '');
+
+        var defaults = {
+          title: 'Bishkek International Medical Institute (BIMI)',
+          description: 'Bishkek International Medical Institute (BIMI) - A leading medical institution in Kyrgyzstan offering premium medical education.',
+          image: origin + '/og-image/Student.jpeg'
+        };
+
+        var routeMeta = defaults;
+
+        if (path === '/agent-register') {
+          routeMeta = {
+            title: 'Become an Authorized Recruitment Partner for BIMI University (Kyrgyzstan)',
+            description: 'Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.',
+            image: origin + '/og-image/Agent.jpeg'
+          };
+        } else if (path === '/student-registration') {
+          routeMeta = {
+            title: 'Start Your Application | BIMI University (Kyrgyzstan) Student Registration',
+            description: 'Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.',
+            image: origin + '/og-image/Student.jpeg'
+          };
+        }
+
+        document.title = routeMeta.title;
+
+        var upsertMeta = function (selector, attr, value) {
+          var el = document.head.querySelector(selector);
+          if (!el) {
+            el = document.createElement('meta');
+            var match = selector.match(/\[(name|property)="([^"]+)"\]/);
+            if (match) {
+              el.setAttribute(match[1], match[2]);
+            }
+            document.head.appendChild(el);
+          }
+          el.setAttribute(attr, value);
+        };
+
+        var canonical = document.head.querySelector('link[rel="canonical"]');
+        if (!canonical) {
+          canonical = document.createElement('link');
+          canonical.setAttribute('rel', 'canonical');
+          document.head.appendChild(canonical);
+        }
+        canonical.setAttribute('href', currentUrl);
+
+        upsertMeta('meta[name="description"]', 'content', routeMeta.description);
+        upsertMeta('meta[property="og:type"]', 'content', 'website');
+        upsertMeta('meta[property="og:url"]', 'content', currentUrl);
+        upsertMeta('meta[property="og:title"]', 'content', routeMeta.title);
+        upsertMeta('meta[property="og:description"]', 'content', routeMeta.description);
+        upsertMeta('meta[property="og:image"]', 'content', routeMeta.image);
+        upsertMeta('meta[property="og:image:width"]', 'content', '1200');
+        upsertMeta('meta[property="og:image:height"]', 'content', '630');
+        upsertMeta('meta[name="twitter:card"]', 'content', 'summary_large_image');
+        upsertMeta('meta[name="twitter:url"]', 'content', currentUrl);
+        upsertMeta('meta[name="twitter:title"]', 'content', routeMeta.title);
+        upsertMeta('meta[name="twitter:description"]', 'content', routeMeta.description);
+        upsertMeta('meta[name="twitter:image"]', 'content', routeMeta.image);
+        upsertMeta('meta[property="twitter:card"]', 'content', 'summary_large_image');
+        upsertMeta('meta[property="twitter:url"]', 'content', currentUrl);
+        upsertMeta('meta[property="twitter:title"]', 'content', routeMeta.title);
+        upsertMeta('meta[property="twitter:description"]', 'content', routeMeta.description);
+        upsertMeta('meta[property="twitter:image"]', 'content', routeMeta.image);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
