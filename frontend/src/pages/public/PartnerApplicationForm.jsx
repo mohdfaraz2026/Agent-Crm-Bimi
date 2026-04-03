@@ -26,8 +26,7 @@ const PartnerApplicationForm = () => {
 
     // SEO and OG Tags
     useEffect(() => {
-        const configuredOrigin = String(import.meta.env.VITE_PUBLIC_SITE_URL || '').trim().replace(/\/$/, '');
-        const publicOrigin = configuredOrigin || window.location.origin;
+        const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
         const title = "Become an Authorized Recruitment Partner for BIMI University (Kyrgyzstan)";
         const description = "Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.";
         const ogImage = publicOrigin + "/og-image/Agent.jpeg";

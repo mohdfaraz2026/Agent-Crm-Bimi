@@ -46,8 +46,7 @@ const PublicStudentRegistration = () => {
 
     // SEO and OG Tags
     useEffect(() => {
-        const configuredOrigin = String(import.meta.env.VITE_PUBLIC_SITE_URL || '').trim().replace(/\/$/, '');
-        const publicOrigin = configuredOrigin || window.location.origin;
+        const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
         const title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
         const description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
         const ogImage = publicOrigin + "/og-image/Student.jpeg";
