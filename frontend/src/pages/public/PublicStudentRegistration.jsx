@@ -46,10 +46,12 @@ const PublicStudentRegistration = () => {
 
     // SEO and OG Tags
     useEffect(() => {
+        const configuredOrigin = String(import.meta.env.VITE_PUBLIC_SITE_URL || '').trim().replace(/\/$/, '');
+        const publicOrigin = configuredOrigin || window.location.origin;
         const title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
         const description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
-        const ogImage = window.location.origin + "/og-image/Student.jpeg";
-        const currentUrl = window.location.href;
+        const ogImage = publicOrigin + "/og-image/Student.jpeg";
+        const currentUrl = publicOrigin + window.location.pathname + window.location.search;
 
         // Set Title
         document.title = title;
@@ -68,15 +70,26 @@ const PublicStudentRegistration = () => {
         // Standard SEO
         setMetaTag('description', description, 'name');
 
+        let canonical = document.querySelector('link[rel="canonical"]');
+        if (!canonical) {
+            canonical = document.createElement('link');
+            canonical.setAttribute('rel', 'canonical');
+            document.head.appendChild(canonical);
+        }
+        canonical.setAttribute('href', currentUrl);
+
         // Open Graph tags
         setMetaTag('og:title', title);
         setMetaTag('og:description', description);
         setMetaTag('og:image', ogImage);
         setMetaTag('og:url', currentUrl);
         setMetaTag('og:type', 'website');
+        setMetaTag('og:image:width', '1200');
+        setMetaTag('og:image:height', '630');
 
         // Twitter tags
         setMetaTag('twitter:card', 'summary_large_image', 'name');
+        setMetaTag('twitter:url', currentUrl, 'name');
         setMetaTag('twitter:title', title, 'name');
         setMetaTag('twitter:description', description, 'name');
         setMetaTag('twitter:image', ogImage, 'name');
