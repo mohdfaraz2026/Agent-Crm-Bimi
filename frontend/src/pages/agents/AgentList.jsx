@@ -890,9 +890,16 @@ const AgentList = () => {
                         <div className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded w-fit capitalize">
                           {agent.companyName}
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                          <MapPin size={12} className="text-gray-400" />
-                          {agent.city}, {agent.state}
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1 text-xs text-gray-600 font-semibold">
+                            <MapPin size={13} className="text-gray-400 shrink-0" />
+                            {[agent.city, agent.state].filter(Boolean).join(', ')}
+                          </div>
+                          {agent.country && (
+                            <div className="text-xs text-gray-500 font-semibold pl-[17px]">
+                              {agent.country}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>

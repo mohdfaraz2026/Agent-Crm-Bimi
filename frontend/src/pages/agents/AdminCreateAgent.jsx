@@ -614,7 +614,27 @@ const AdminCreateAgent = () => {
                                     {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700">Country</label>
+                                        <select
+                                            value={formData.country}
+                                            onChange={(e) => handleInputChange('country', e.target.value)}
+                                            className={`w-full px-4 py-3 bg-white border ${errors.country ? 'border-red-500' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-gray-900 outline-none`}
+                                            disabled={isLoadingCountries}
+                                        >
+                                            <option value="">{isLoadingCountries ? 'Loading...' : 'Select Country'}</option>
+                                            {countries.length > 0
+                                                ? countries.map((c, i) => (
+                                                    <option key={`country-${c.code}-${i}`} value={c.name}>
+                                                        {c.name}
+                                                    </option>
+                                                ))
+                                                : <option value="India">India</option>
+                                            }
+                                        </select>
+                                        {errors.country && <p className="text-red-500 text-xs mt-1">{errors.country}</p>}
+                                    </div>
                                     <div className="space-y-1.5">
                                         <label className="text-sm font-semibold text-gray-700">City</label>
                                         <input type="text" value={formData.city} onChange={(e) => handleInputChange('city', e.target.value)}
@@ -912,7 +932,7 @@ const AdminCreateAgent = () => {
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Company Type:</span> {formData.companyType}</p>
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Source:</span> {agentSources.find((source) => source._id === formData.source)?.name || 'N/A'}</p>
                                             <p className="text-gray-600"><span className="font-medium text-gray-500">Partnership:</span> {formData.partnershipType}</p>
-                                            <p className="text-gray-600 mt-2"><span className="font-medium text-gray-500">Location:</span> {formData.city}, {formData.state}</p>
+                                            <p className="text-gray-600 mt-2"><span className="font-medium text-gray-500">Location:</span> {formData.city}, {formData.state}{formData.country ? `, ${formData.country}` : ''}</p>
                                             {(formData.latitude || formData.longitude) && (
                                                 <p className="text-gray-600">
                                                     <span className="font-medium text-gray-500">Coordinates:</span> {formData.latitude || '—'}, {formData.longitude || '—'}
