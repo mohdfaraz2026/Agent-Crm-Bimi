@@ -160,6 +160,45 @@ const CreateStudent = () => {
         { phonecode: '91' },
     ];
 
+    const states = [
+        'Andhra Pradesh',
+        'Arunachal Pradesh',
+        'Assam',
+        'Bihar',
+        'Chhattisgarh',
+        'Goa',
+        'Gujarat',
+        'Haryana',
+        'Himachal Pradesh',
+        'Jharkhand',
+        'Karnataka',
+        'Kerala',
+        'Madhya Pradesh',
+        'Maharashtra',
+        'Manipur',
+        'Meghalaya',
+        'Mizoram',
+        'Nagaland',
+        'Odisha',
+        'Punjab',
+        'Rajasthan',
+        'Sikkim',
+        'Tamil Nadu',
+        'Telangana',
+        'Tripura',
+        'Uttar Pradesh',
+        'Uttarakhand',
+        'West Bengal',
+        'Andaman and Nicobar Islands',
+        'Chandigarh',
+        'Dadra and Nagar Haveli and Daman and Diu',
+        'Delhi (NCT)',
+        'Jammu and Kashmir',
+        'Ladakh',
+        'Lakshadweep',
+        'Puducherry'
+    ];
+
     const steps = [
         { number: 1, title: 'Personal Info' },
         { number: 2, title: 'Education' },
@@ -502,14 +541,15 @@ const CreateStudent = () => {
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         State/Province
                                     </label>
-                                    <input
-                                        type="text"
+                                    <select
                                         name="state"
-                                        placeholder="Enter state"
                                         value={formData.state}
                                         onChange={handleChange}
                                         className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                    />
+                                    >
+                                        <option value="">Select State</option>
+                                        {states.map(s => <option key={s} value={s}>{s}</option>)}
+                                    </select>
                                 </div>
 
                                 {/* Country */}

@@ -806,7 +806,7 @@ function AppContent() {
           path="notifications"
           element={
             <ProtectedRoute
-              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}
+              allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR, ROLES.AGENT, ROLES.AGENT_STAFF]}
             >
               <NotificationsPage />
             </ProtectedRoute>

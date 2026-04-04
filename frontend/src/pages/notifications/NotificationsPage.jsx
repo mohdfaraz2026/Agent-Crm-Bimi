@@ -95,6 +95,10 @@ const NotificationsPage = () => {
       return '/agent-application';
     }
 
+    if (notification?.type === 'student_registration' || notification?.metadata?.studentId) {
+      return `/students/${notification.metadata.studentId}`;
+    }
+
     return null;
   }, []);
 

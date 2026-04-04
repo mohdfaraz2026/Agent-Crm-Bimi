@@ -7,7 +7,7 @@ import { agentSourceService } from '../../services/agentSourceService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock, RotateCcw
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, ChevronDown, ChevronUp, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock, RotateCcw
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -275,6 +275,17 @@ const AgentList = () => {
     activityStatus: ''
   });
   const [agentSources, setAgentSources] = useState([]);
+  const [expandedRows, setExpandedRows] = useState(new Set());
+
+  const toggleRow = (id) => {
+    const newExpanded = new Set(expandedRows);
+    if (newExpanded.has(id)) {
+      newExpanded.delete(id);
+    } else {
+      newExpanded.add(id);
+    }
+    setExpandedRows(newExpanded);
+  };
 
   const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
 
@@ -852,14 +863,15 @@ const AgentList = () => {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Agent ID</th>
+                  <th className="px-4 py-3 2xl:hidden text-center w-10"></th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent ID</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent Profile</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
-                  {!isCounsellor && !isTrashView && <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Permission</th>}
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity Status</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Authorization Letter</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Contact</th>
+                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden xl:table-cell">Source</th>
+                  {!isCounsellor && !isTrashView && <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider hidden 2xl:table-cell">Permission</th>}
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden 2xl:table-cell">Activity Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Authorization Letter</th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider hidden 2xl:table-cell">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -867,11 +879,19 @@ const AgentList = () => {
                   const authorizationLetterPath = getAuthorizationLetterPath(agent);
                   const hasAuthorizationLetter = Boolean(authorizationLetterPath);
                   const rowContactLinks = buildContactLinks(agent);
-
                   return (
-                  <tr key={agent._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
-                      <span className="text-gray-400 text-xs font-medium">#{(pagination.page - 1) * pagination.limit + index + 1}</span>
+                  <React.Fragment key={agent._id}>
+                  <tr className={`hover:bg-gray-50 transition-colors ${expandedRows.has(agent._id) ? 'bg-blue-50/20' : ''}`}>
+                    <td className="px-4 py-4 2xl:hidden text-center">
+                      <button
+                        onClick={() => toggleRow(agent._id)}
+                        className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-blue-600 transition-all"
+                      >
+                        {expandedRows.has(agent._id) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                      </button>
+                    </td>
+                    <td className="px-6 py-4 text-sm font-bold text-blue-600">
+                      <span className="text-gray-400 text-xs font-semibold block mb-1">#{(pagination.page - 1) * pagination.limit + index + 1}</span>
                       <div className="font-bold">
                         {agent.uniqueId ? (
                           <Link to={`/agents/view/${agent._id}`} className="text-blue-600 hover:text-blue-800 transition-colors">
@@ -882,7 +902,7 @@ const AgentList = () => {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4">
                       <div className="flex flex-col gap-1">
                         <div className="text-sm font-bold text-gray-900">
                           {getAgentDisplayName(agent.firstName, agent.lastName)}
@@ -903,7 +923,7 @@ const AgentList = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 hidden sm:table-cell">
                       <div className="flex flex-col gap-1">
                         <div 
                           className="flex items-center gap-1.5 text-sm text-gray-700 hover:text-blue-600 cursor-pointer transition-colors"
@@ -921,13 +941,13 @@ const AgentList = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 hidden xl:table-cell">
                       <span className="text-sm font-medium text-gray-700">
                         {agent?.source?.name || 'N/A'}
                       </span>
                     </td>
                     {!isCounsellor && !isTrashView && (
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-6 py-4 whitespace-nowrap text-center hidden 2xl:table-cell">
                         <button
                           onClick={() => setPermissionConfirm({
                             id: agent._id,
@@ -945,7 +965,7 @@ const AgentList = () => {
                         </button>
                       </td>
                     )}
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 whitespace-nowrap hidden 2xl:table-cell">
                       <span
                         className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${agent.activityStatus === 'Active'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
@@ -957,7 +977,7 @@ const AgentList = () => {
                         {agent.activityStatus || 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 hidden md:table-cell">
                       <div className="flex items-center gap-2">
                         <span
                           className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${hasAuthorizationLetter
@@ -980,7 +1000,7 @@ const AgentList = () => {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <td className="px-6 py-4 text-center text-sm font-medium hidden 2xl:table-cell">
                       <div className="flex space-x-3">
                         <button
                           onClick={() => navigate(`/agents/view/${agent._id}`)}
@@ -1025,6 +1045,122 @@ const AgentList = () => {
                       </div>
                     </td>
                   </tr>
+
+                  {/* Expanded Mobile Row Details */}
+                  {expandedRows.has(agent._id) && (
+                    <tr className="2xl:hidden bg-slate-50/50 border-t border-slate-100/60">
+                      <td colSpan="10" className="px-8 py-6 animate-in fade-in slide-in-from-top-1 duration-300">
+                        <div className="flex flex-wrap items-center gap-y-6">
+                          
+                          {/* Contact Details (Hidden on sm+) */}
+                          <div className="sm:hidden flex flex-col gap-1.5 min-w-[150px]">
+                            <span className="text-[10px] font-black text-gray-900 uppercase tracking-widest flex items-center gap-1.5">
+                              <Phone size={10} className="text-gray-400" /> Get in Touch
+                            </span>
+                            <div className="space-y-1">
+                              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer hover:text-blue-600" onClick={() => setContactAction({ type: 'email', agent })}>
+                                <Mail size={12} className="text-slate-400" /> {agent.email}
+                              </div>
+                              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer hover:text-blue-600" onClick={() => setContactAction({ type: 'phone', agent })}>
+                                <Phone size={12} className="text-slate-400" /> {rowContactLinks.displayPhone || 'N/A'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="w-[1px] h-10 bg-slate-200 mx-8 sm:hidden"></div>
+
+                          {/* Permissions & Activity (Hidden at 2xl) */}
+                          <div className="2xl:hidden flex flex-wrap items-center gap-x-12 gap-y-6">
+                            {!isCounsellor && !isTrashView && (
+                              <div className="flex flex-col gap-2 min-w-[140px]">
+                                <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
+                                  <Lock size={14} className="text-gray-400" /> Security Access
+                                </span>
+                                <button
+                                  onClick={() => setPermissionConfirm({
+                                    id: agent._id,
+                                    canLogin: !(agent.canLogin !== false),
+                                    firstName: agent.firstName,
+                                    lastName: agent.lastName
+                                  })}
+                                  className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all shadow-sm ${agent.canLogin === false 
+                                    ? 'bg-red-600 text-white hover:bg-red-700 shadow-red-100' 
+                                    : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-100'}`}
+                                >
+                                  {agent.canLogin === false ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
+                                  {agent.canLogin === false ? 'Enable Access' : 'Disable Access'}
+                                </button>
+                              </div>
+                            )}
+                            <div className="w-[1px] h-10 bg-slate-200 2xl:hidden hidden sm:block"></div>
+                            
+                            <div className="flex flex-col gap-2 min-w-[120px]">
+                              <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
+                                <BarChart3 size={14} className="text-gray-400" /> Status
+                              </span>
+                              <span className={`w-full text-center px-4 py-2 text-[10px] font-black rounded-lg border ${agent.activityStatus === 'Active' ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : agent.activityStatus === 'Moderate' ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                                {agent.activityStatus || 'Inactive'}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="w-[1px] h-10 bg-slate-200 mx-8 xl:hidden hidden sm:block"></div>
+
+                          {/* Source Detail (Hidden at xl) */}
+                          <div className="xl:hidden flex flex-col gap-1.5 min-w-[120px]">
+                            <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
+                              <Globe size={14} className="text-gray-400" /> Origin
+                            </span>
+                            <span className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                              {agent?.source?.name || 'Manual Registration'}
+                            </span>
+                          </div>
+                          <div className="w-[1px] h-10 bg-slate-200 mx-8 md:hidden"></div>
+
+                          {/* Authorization Letter (Hidden at md) */}
+                          <div className="md:hidden flex flex-col gap-1.5 min-w-[120px]">
+                            <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
+                              <Shield size={14} className="text-gray-400" /> Document
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-xs font-bold ${hasAuthorizationLetter ? 'text-blue-600' : 'text-slate-400'}`}>
+                                {hasAuthorizationLetter ? 'Letter Issued' : 'No Letter'}
+                              </span>
+                              {hasAuthorizationLetter && (
+                                <a href={getFullUrl(authorizationLetterPath)} target="_blank" rel="noopener noreferrer" className="p-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors">
+                                  <ExternalLink size={12} />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Quick Actions */}
+                          <div className="flex items-center gap-3 ml-auto">
+                            <button
+                              onClick={() => navigate(`/agents/view/${agent._id}`)}
+                              className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-bold text-xs hover:bg-blue-700 transition-all shadow-md shadow-blue-100 flex items-center gap-2"
+                            >
+                              <ExternalLink size={14} /> Full Profile
+                            </button>
+                            
+                            {isTrashView ? (
+                              <div className="flex items-center gap-2 ml-2">
+                                <button onClick={() => setRestoreConfirm(agent)} className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg font-bold text-xs hover:bg-emerald-700 shadow-md shadow-emerald-100 transition-all">Restore Member</button>
+                                <button onClick={() => setDeleteConfirm(agent)} className="px-6 py-2.5 bg-red-50 text-red-600 border border-red-100 rounded-lg font-bold text-xs hover:bg-red-100 transition-all">Delete Permanently</button>
+                              </div>
+                            ) : (
+                              <button 
+                                onClick={() => setDeleteConfirm(agent)} 
+                                className="px-6 py-2.5 bg-red-600 text-white rounded-lg font-bold text-xs hover:bg-red-700 shadow-md shadow-red-100 transition-all flex items-center gap-2"
+                              >
+                                <AlertTriangle size={14} /> Remove Agent
+                              </button>
+                            )}
+                          </div>
+
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 )})}
               </tbody>
             </table>

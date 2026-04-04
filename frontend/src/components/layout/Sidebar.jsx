@@ -437,6 +437,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         return [
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
+          { path: "/notifications", icon: FiBell, label: "Notifications" },
           { path: "/students", icon: FiUserCheck, label: "My Students" },
           {
             label: "Student Applications",
@@ -479,6 +480,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
         return [
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
+          { path: "/notifications", icon: FiBell, label: "Notifications" },
           { path: "/students", icon: FiUserCheck, label: "Students" },
           {
             label: "Student Applications",

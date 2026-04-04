@@ -19,6 +19,11 @@ const documentTemplateSchema = new mongoose.Schema({
         type: String,
         required: [true, 'Template body is required']
     },
+    refNoLabel: {
+        type: String,
+        trim: true,
+        default: 'Ref. No.'
+    },
     footerLeft: {
         type: String,
         trim: true

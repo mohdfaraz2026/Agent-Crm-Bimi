@@ -1243,7 +1243,7 @@ class StudentController {
 
       await student.save();
 
-      // Log audit (non-blocking for performance)
+      // Log audit (non-blocking)
       AuditService.logCreate(
         req.user,
         'Student',
@@ -1251,17 +1251,26 @@ class StudentController {
         {
           studentName: `${student.firstName} ${student.lastName}`,
           email: student.email,
-          studentId: student.studentId
+          description: 'Manual registration'
         },
-        req,
-        `Student '${student.firstName} ${student.lastName}' (${student.studentId}) created manually by ${req.user.name || req.user.email}`
-      ).catch(err => console.error('Audit log failed during student creation:', err));
+        req
+      ).catch(err => console.error('Background Audit Log Error:', err));
 
-      // Send welcome email with setup link (non-blocking for performance)
-      const emailService = require('../services/emailService');
-      emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => {
-        console.error('Welcome email failed to send:', err);
-      });
+      // Trigger internal admin/agent notifications (Background)
+      try {
+        const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
+        resolveReferrerAndNotify(student).catch(err => 
+          console.error('Background Registration Notification Error:', err)
+        );
+
+        // Also send welcome email to student (Background)
+        const emailService = require('../services/emailService');
+        emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => 
+          console.error('Background Welcome Email Error:', err)
+        );
+      } catch (err) {
+        console.error('Email trigger error:', err);
+      }
 
       console.log('Student created manually and welcome email sent:', student.studentId);
 

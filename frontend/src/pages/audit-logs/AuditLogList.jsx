@@ -331,7 +331,7 @@ const AuditLogList = () => {
           <AlertDialogFooter className="gap-2 mt-4">
             <AlertDialogCancel className="rounded-xl border-slate-200 font-bold text-slate-600">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleClearLogs}
+              onClick={() => handleClearLogs()}
               className="bg-red-600 hover:bg-red-700 rounded-xl font-bold text-white shadow-lg shadow-red-100"
             >
               Confirm Clear

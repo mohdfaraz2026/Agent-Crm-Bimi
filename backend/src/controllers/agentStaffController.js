@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { AgentStaff, Agent, User, Student } = require('../models');
 const AuditService = require('../services/auditService');
+const emailService = require('../services/emailService');
 const { sendAgentStaffInvitationEmail, sendAgentStaffWelcomeEmail } = require('../utils/emailService');
 const { generateStaffCode } = require('../utils/staffCodeGenerator');
 
@@ -442,7 +443,7 @@ exports.registerTeamFromReferral = async (req, res) => {
             status: 'active',
             approvalStatus: 'approved',
             canLogin: { $ne: false }
-        }).select('_id firstName lastName companyName uniqueId');
+        }).select('_id firstName lastName companyName uniqueId email');
 
         if (!agent) {
             return res.status(404).json({
@@ -478,7 +479,18 @@ exports.registerTeamFromReferral = async (req, res) => {
 
         const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
         const loginLink = `${frontEndUrl}/login?role=AGENT`;
-        await sendAgentStaffWelcomeEmail(staff.email, loginLink);
+        
+        // Send emails in background for near-zero registration delay
+        sendAgentStaffWelcomeEmail(staff.email, loginLink).catch(err => 
+            console.error(`[BackgroundEmail] Welcome Email Error: ${err.message}`)
+        );
+
+        // Notify referring agent about new team member registration using default layout
+        if (agent.email) {
+            emailService.sendTeamMemberRegistrationNotification(agent, staff).catch(err => 
+                console.error(`[BackgroundEmail] Agent Notification Error: ${err.message}`)
+            );
+        }
 
         // Log audit event
         await AuditService.logCreate(

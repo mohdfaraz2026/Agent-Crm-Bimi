@@ -21,6 +21,7 @@ const IssueAuthorizationPage = () => {
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
+    refNoValue: "",
     issueDocument: true,
     sendInMail: false
   });
@@ -96,6 +97,7 @@ const IssueAuthorizationPage = () => {
             setFormData(prev => ({
               ...prev,
               date: new Date(editingLetter.date).toISOString().split('T')[0],
+              refNoValue: editingLetter.refNoValue || "",
               sendInMail: editingLetter.mailStatus !== 'n/a'
             }));
           }
@@ -212,7 +214,7 @@ const IssueAuthorizationPage = () => {
                             <div className="text-xs font-bold text-gray-400 uppercase tracking-tighter">ID: {agent.uniqueId} • {agent.email}</div>
                           </td>
                           <td className="px-6 py-4 font-bold text-gray-600">
-                            {agent.companyName}
+                            {agent.companyName || `${agent.firstName} ${agent.lastName}`}
                           </td>
                           <td className="px-6 py-4 text-right">
                             <button
@@ -282,7 +284,7 @@ const IssueAuthorizationPage = () => {
                     {editMode ? "Modifying Agent" : "Selected Agent"}
                   </div>
                   <div className="font-black text-indigo-900">{selectedAgent.firstName} {selectedAgent.lastName}</div>
-                  <div className="text-sm font-bold text-indigo-700">{selectedAgent.companyName}</div>
+                  <div className="text-sm font-bold text-indigo-700">{selectedAgent.companyName || `${selectedAgent.firstName} ${selectedAgent.lastName}`}</div>
                   <div className="mt-2 space-y-0.5">
                     <div className="text-xs font-bold text-indigo-500 flex items-center gap-2">
                       <FiMail size={12} /> {selectedAgent.email}
@@ -295,11 +297,26 @@ const IssueAuthorizationPage = () => {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                    <FiClock className="text-indigo-600" />
-                    Effective Date
-                  </label>
+                  <div className="space-y-2">
+                    <label className="text-sm font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                      <FiFileText className="text-indigo-600" />
+                      Reference Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 100/OP-10-447"
+                      className="w-full px-4 py-3 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-gray-700"
+                      required
+                      value={formData.refNoValue}
+                      onChange={(e) => setFormData({ ...formData, refNoValue: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                      <FiClock className="text-indigo-600" />
+                      Effective Date
+                    </label>
                   <input
                     type="date"
                     className="w-full px-4 py-3 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-gray-700"

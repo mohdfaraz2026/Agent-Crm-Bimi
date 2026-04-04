@@ -130,6 +130,7 @@ export function normalizeAuthorizationLetterTemplate(template = {}) {
         headerLeft: template.headerLeft || '',
         headerRight: template.headerRight || '',
         body: template.body || '',
+        refNoLabel: template.refNoLabel || 'Ref. No.',
         footerLeft: template.footerLeft || '',
         footerRight: template.footerRight || '',
         signature: template.signature || '',
@@ -230,6 +231,13 @@ export function buildAuthorizationLetterHtml(templateInput, variables = {}, opti
             font-weight: 700;
             color: ${templateTextColor};
             margin-bottom: 12px;
+        }
+
+        .authorization-letter-ref {
+            font-size: 12px;
+            font-weight: 700;
+            color: ${templateTextColor};
+            margin-bottom: 2px;
         }
 
         .authorization-letter-title {
@@ -391,6 +399,11 @@ export function buildAuthorizationLetterHtml(templateInput, variables = {}, opti
 
                 <div class="authorization-letter-divider"></div>
 
+                ${(variables['{{ref_no_value}}'] || variables['{{REF_NO}}'] || variables['{{ref_no_var}}']) ? `
+                <div class="authorization-letter-ref">
+                    ${template.refNoLabel || 'Ref. No.'}: ${variables['{{ref_no_value}}'] || variables['{{REF_NO}}'] || variables['{{ref_no_var}}']}
+                </div>` : ''}
+
                 <div class="authorization-letter-date">Date: ${variables['{{date}}'] ?? 'DD.MM.YYYY'}</div>
 
                 <div class="authorization-letter-title">Letter of Authorization</div>
@@ -411,7 +424,7 @@ export function buildAuthorizationLetterHtml(templateInput, variables = {}, opti
 
                         ${template.signature
                             ? `<img src="${escapeAttr(template.signature)}" alt="Signature" style="position:absolute;top:${toNumber(L.signature.marginTop)}px;left:${toNumber(L.signature.left)}px;right:${toNumber(L.signature.right)}px;width:${toNumber(L.signature.width, 110)}px;height:${toNumber(L.signature.height, 40)}px;object-fit:contain;" />`
-                            : `<div style="position:absolute;top:${toNumber(L.signature.marginTop)}px;left:${toNumber(L.signature.left)}px;width:${toNumber(L.signature.width, 110)}px;height:${toNumber(L.signature.height, 40)}px;border:1px dashed #ccc;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#ccc;">Signature</div>`}
+                            : ''}
                     </div>
 
                     <div style="${buildFooterWrapperStyle(L.footerRight, 'right')}">

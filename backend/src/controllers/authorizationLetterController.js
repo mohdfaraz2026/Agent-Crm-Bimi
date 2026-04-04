@@ -30,7 +30,7 @@ class AuthorizationLetterController {
      */
     async issueDocument(req, res) {
         try {
-            const { id, agentId, templateId, date, issueDocument, sendInMail } = req.body;
+            const { id, agentId, templateId, date, refNoValue, issueDocument, sendInMail } = req.body;
 
             if (!agentId || !templateId || !date) {
                 return res.status(400).json({ success: false, message: 'Missing required fields' });
@@ -67,9 +67,9 @@ class AuthorizationLetterController {
             const normalizedTemplate = normalizeAuthorizationLetterTemplate(
                 typeof template.toObject === 'function' ? template.toObject() : template
             );
-            const agentDisplayName = agent.fullName || `${agent.firstName} ${agent.lastName}`;
+            const agentDisplayName = (agent.fullName || `${agent.firstName || ''} ${agent.lastName || ''}`).trim() || 'Agent';
             const upperAgentName = escapeAuthorizationLetterText(agentDisplayName).toUpperCase();
-            const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || 'N/A').toUpperCase();
+            const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || agentDisplayName).toUpperCase();
             const upperLocation = escapeAuthorizationLetterText(agent.city || agent.location || 'N/A').toUpperCase();
             const upperAgentId = escapeAuthorizationLetterText(agent.uniqueId || agent._id.toString()).toUpperCase();
 
@@ -86,6 +86,9 @@ class AuthorizationLetterController {
                 '{{date}}': formattedDate,
                 '{{AGENT_ID}}': upperAgentId,
                 '{{agent_id}}': upperAgentId,
+                '{{REF_NO}}': refNoValue || '',
+                '{{ref_no_var}}': refNoValue || '',
+                '{{ref_no_value}}': refNoValue || '',
             };
 
             // 3. Generate HTML using the same renderer as the builder and preview pages
@@ -99,8 +102,8 @@ class AuthorizationLetterController {
             });
 
             // 5. Save PDF to storage
-            const agentName = (agent.fullName || `${agent.firstName}_${agent.lastName}`).replace(/\s+/g, '_');
-            const folderName = `${agent._id}_${agentName}`;
+            const agentFilename = (agent.fullName || `${agent.firstName || 'Agent'}_${agent.lastName || ''}`).replace(/\s+/g, '_');
+            const folderName = `${agent._id}_${agentFilename}`;
             const filename = `authorization_letter_${Date.now()}.pdf`;
             const relativePath = `uploads/documents/issued-documents/authoriztion/${folderName}/${filename}`;
             const savedPath = await pdfService.savePdfToFile(pdfBuffer, relativePath);
@@ -146,6 +149,8 @@ class AuthorizationLetterController {
                 authorizationLetter.templateName = template.templateName;
                 authorizationLetter.documentUrl = savedPath;
                 authorizationLetter.date = new Date(date);
+                authorizationLetter.refNoLabel = template.refNoLabel || 'Ref. No.';
+                authorizationLetter.refNoValue = refNoValue;
                 authorizationLetter.issuedBy = req.user?._id;
                 authorizationLetter.mailStatus = sendInMail ? 'pending' : (authorizationLetter.mailStatus || 'n/a');
                 authorizationLetter.status = 'issued';
@@ -161,6 +166,8 @@ class AuthorizationLetterController {
                     templateName: template.templateName,
                     documentUrl: savedPath,
                     date: new Date(date),
+                    refNoLabel: template.refNoLabel || 'Ref. No.',
+                    refNoValue: refNoValue,
                     issuedBy: req.user?._id,
                     mailStatus: sendInMail ? 'pending' : 'n/a'
                 });
