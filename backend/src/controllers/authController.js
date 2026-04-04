@@ -536,6 +536,12 @@ class AuthController {
       if (existingAgent) {
         // Cleanup files
         Object.values(files).flat().forEach(file => { try { fs.unlinkSync(file.path); } catch (e) { } });
+        
+        // Block rejected applications from re-registering with the same email
+        if (existingAgent.approvalStatus === 'declined' || existingAgent.approvalStatus === 'rejected') {
+          return ResponseHandler.error(res, 'Your application with this email address has been previously reviewed and rejected. Please use an alternative email address to re-apply.', 400);
+        }
+        
         return ResponseHandler.error(res, 'Email already exists', 400);
       }
 
