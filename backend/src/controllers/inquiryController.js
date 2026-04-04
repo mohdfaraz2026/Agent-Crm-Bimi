@@ -127,6 +127,12 @@ class InquiryController {
                 if (existingUserByEmail.approvalStatus === 'pending') {
                     return ResponseHandler.error(res, `You already have a pending application with this email.`, null, 400);
                 }
+                
+                // Block rejected/declined applications from re-registering
+                if (existingUserByEmail.approvalStatus === 'declined' || existingUserByEmail.approvalStatus === 'rejected') {
+                    return ResponseHandler.error(res, 'Your application associated with this email address has been reviewed and rejected. Please use an alternative email address if you wish to re-apply.', null, 400);
+                }
+                
                 return ResponseHandler.error(res, 'An account with this email already exists.', null, 400);
             }
 
@@ -304,6 +310,10 @@ class InquiryController {
             // Check if email is already registered/pending
             const existingUser = await Model.findOne({ email });
             if (existingUser) {
+                // Block rejected applications from re-registering
+                if (existingUser.approvalStatus === 'declined' || existingUser.approvalStatus === 'rejected') {
+                    return ResponseHandler.badRequest(res, 'Your application associated with this email address has been reviewed and rejected. Please use an alternative email address if you wish to re-apply.');
+                }
                 return ResponseHandler.badRequest(res, 'This email is already registered or has a pending application.');
             }
 
