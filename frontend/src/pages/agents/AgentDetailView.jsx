@@ -794,16 +794,18 @@ const AgentDetailView = () => {
                                 <div className="md:col-span-2">
                                     <DataField label="Full Address" value={editData.address} name="address" isEditing={isEditing} onChange={handleEditChange} type="textarea" />
                                 </div>
+                                <DataField label="City" value={editData.city} name="city" isEditing={isEditing} onChange={handleEditChange} />
+                                <DataField label="State" value={editData.state} name="state" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Postal Code" value={editData.pincode} name="pincode" isEditing={isEditing} onChange={handleEditChange} mono />
-                                    <DataField
-                                        label="Country"
-                                        value={editData.country}
-                                        name="country"
-                                        isEditing={isEditing}
-                                        onChange={handleEditChange}
-                                        type="select"
-                                        options={countries.map(c => c.name)}
-                                    />
+                                <DataField
+                                    label="Country"
+                                    value={editData.country}
+                                    name="country"
+                                    isEditing={isEditing}
+                                    onChange={handleEditChange}
+                                    type="select"
+                                    options={countries.map(c => c.name)}
+                                />
                                 <DataField label="Latitude" value={editData.latitude} name="latitude" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Longitude" value={editData.longitude} name="longitude" isEditing={isEditing} onChange={handleEditChange} />
                             </div>
