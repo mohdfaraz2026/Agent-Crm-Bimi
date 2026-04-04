@@ -49,7 +49,27 @@ const mapFormToSchema = (formData) => {
         visaRefusal: formData.visa_refusal,
         studyPermit: formData.study_permit,
         backgroundDetails: formData.background_details,
-        referredBy: formData.referredBy
+        referredBy: formData.referredBy,
+        // Detailed academic fields
+        qualifications: formData.qualifications,
+        academicLevel: formData.academic_level,
+        homeContactNumber: formData.home_contact_number,
+        // NEET Details
+        neet_year: formData.neet_year,
+        neet_marks: formData.neet_marks,
+        neet_rank: formData.neet_rank,
+        neetYear: formData.neet_year,
+        neetMarks: formData.neet_marks,
+        neetRank: formData.neet_rank,
+        // Transfer Student Details
+        transfer_program: formData.transfer_program,
+        transfer_year: formData.transfer_year,
+        transfer_grade: formData.transfer_grade,
+        transfer_country: formData.transfer_country,
+        transferProgram: formData.transfer_program,
+        transferYearSemester: formData.transfer_year,
+        transferGrade: formData.transfer_grade,
+        transferCountry: formData.transfer_country
     };
 };
 

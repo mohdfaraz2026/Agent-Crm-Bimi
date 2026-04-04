@@ -512,10 +512,12 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           transfer_grade: studentInfo.transferGrade || studentInfo.transfer_grade || "",
           transfer_country: studentInfo.transferCountry || studentInfo.transfer_country || "",
           // Qualifications
-          qualifications: studentInfo.qualifications || [
-            { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
-            { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
-          ],
+          qualifications: (studentInfo.qualifications && studentInfo.qualifications.length > 0) 
+            ? studentInfo.qualifications 
+            : [
+                { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+                { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+              ],
           // Test Scores
           examType: studentInfo.examType || "",
           examDate: studentInfo.examDate || "",
