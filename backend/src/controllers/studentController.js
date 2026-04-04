@@ -1129,6 +1129,9 @@ class StudentController {
         postalCode,
         homeContactNumber,
         referredBy,
+        countryCode,
+        fatherName,
+        motherName,
         // Education
         educationCountry,
         highestLevel,
@@ -1143,8 +1146,26 @@ class StudentController {
         speakingScore,
         overallScore,
         visaRefusal,
+        visa_refusal,
         studyPermit,
-        backgroundDetails
+        backgroundDetails,
+        background_details,
+        // New Fields (Both casings for resilience)
+        qualifications,
+        neetYear,
+        neetMarks,
+        neetRank,
+        neet_year,
+        neet_marks,
+        neet_rank,
+        transferProgram,
+        transferYear,
+        transferGrade,
+        transferCountry,
+        transfer_program,
+        transfer_year,
+        transfer_grade,
+        transfer_country
       } = req.body;
  
       /**
@@ -1213,7 +1234,9 @@ class StudentController {
         state,
         country,
         postalCode,
-        homeContactNumber,
+        countryCode,
+        fatherName,
+        motherName,
         referredBy: resolvedReferredBy,
         agentId: req.userRole === 'AGENT' ? req.userId : (req.userRole === 'AGENT_STAFF' ? req.user.agent_id : null),
         counsellorId: req.userRole === 'COUNSELLOR' ? req.userId : null,
@@ -1236,49 +1259,76 @@ class StudentController {
         writingScore,
         speakingScore,
         overallScore,
-        visaRefusal,
+        visaRefusal: visaRefusal || visa_refusal,
+        visa_refusal: visa_refusal || visaRefusal,
         studyPermit,
-        backgroundDetails
+        backgroundDetails: backgroundDetails || background_details,
+        background_details: background_details || backgroundDetails,
+        // Added New Fields
+        qualifications: qualifications || [],
+        neet_year: neet_year || neetYear,
+        neet_marks: neet_marks || neetMarks,
+        neet_rank: neet_rank || neetRank,
+        neetYear: neetYear || neet_year,
+        neetMarks: neetMarks || neet_marks,
+        neetRank: neetRank || neet_rank,
+        transfer_program: transfer_program || transferProgram,
+        transfer_year: transfer_year || transferYear,
+        transfer_grade: transfer_grade || transferGrade,
+        transfer_country: transfer_country || transferCountry,
+        transferProgram: transferProgram || transfer_program,
+        transferYearSemester: transferYear || transfer_year,
+        transferGrade: transferGrade || transfer_grade,
+        transferCountry: transferCountry || transfer_country
       });
 
       await student.save();
 
-      // Log audit (non-blocking)
-      AuditService.logCreate(
-        req.user,
-        'Student',
-        student._id,
-        {
-          studentName: `${student.firstName} ${student.lastName}`,
-          email: student.email,
-          description: 'Manual registration'
-        },
-        req
-      ).catch(err => console.error('Background Audit Log Error:', err));
+      // Extract necessary data from req for background tasks (to avoid req context issues post-response)
+      const actorData = req.user;
+      const ip = req.ip;
+      const userAgent = req.get('user-agent');
+      // Create a minimal fake req object for services that expect one
+      const minimalReq = { ip, get: (header) => header === 'user-agent' ? userAgent : null };
 
-      // Trigger internal admin/agent notifications (Background)
-      try {
-        const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
-        resolveReferrerAndNotify(student).catch(err => 
-          console.error('Background Registration Notification Error:', err)
-        );
-
-        // Also send welcome email to student (Background)
-        const emailService = require('../services/emailService');
-        emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => 
-          console.error('Background Welcome Email Error:', err)
-        );
-      } catch (err) {
-        console.error('Email trigger error:', err);
-      }
-
-      console.log('Student created manually and welcome email sent:', student.studentId);
-
-      return res.status(201).json({
+      // Send response first for instant feedback (Background tasks follow)
+      res.status(201).json({
         success: true,
         message: 'Student created successfully',
         data: { student: student.toObject({ getters: true, virtuals: false }) }
       });
+
+      // Background Tasks (Executed after response)
+      setImmediate(async () => {
+        try {
+          // Log audit
+          await AuditService.logCreate(
+            actorData,
+            'Student',
+            student._id,
+            {
+              studentName: `${student.firstName} ${student.lastName}`,
+              email: student.email,
+              description: 'Manual registration'
+            },
+            minimalReq
+          );
+
+          // Trigger internal notifications
+          const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
+          await resolveReferrerAndNotify(student);
+
+          // Send welcome email
+          const emailService = require('../services/emailService');
+          await emailService.sendStudentWelcomeEmail(student, setupToken);
+
+          console.log('Background tasks (Audit, Notify, Email) completed for student:', student.studentId);
+        } catch (bgError) {
+          console.error('Error in background student creation tasks:', bgError);
+        }
+      });
+
+      return;
     } catch (error) {
       console.error('Create student error:', error);
       return res.status(500).json({

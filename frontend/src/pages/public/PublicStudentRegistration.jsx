@@ -11,7 +11,7 @@ import authService from '../../services/authService';
 import studentService from '../../services/studentService';
 import {
     ArrowLeft, Save, ArrowRight, Check, User, GraduationCap, FileText, Info, UploadCloud,
-    Mail, Lock, ChevronRight, LogIn, UserPlus, UserCircle, CheckCircle2, Globe, Send, Phone
+    Mail, Lock, ChevronRight, LogIn, UserPlus, UserCircle, CheckCircle2, Globe, Send, Phone, Trophy
 } from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
 import { getTempStudentId, saveTempStudentId, clearTempStudentId, getDaysUntilExpiry } from '../../utils/draftStorage';
@@ -176,6 +176,19 @@ const PublicStudentRegistration = () => {
         highest_level: '',
         grading_scheme: '',
         grade_average: '',
+        qualifications: [
+            { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+            { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+        ],
+        // NEET Dedicated Fields
+        neet_year: '',
+        neet_marks: '',
+        neet_rank: '',
+        // Transfer Student Fields
+        transfer_program: '',
+        transfer_year: '',
+        transfer_grade: '',
+        transfer_country: '',
         // Step 3: Test Scores
         exam_type: '',
         exam_date: '',
@@ -186,8 +199,6 @@ const PublicStudentRegistration = () => {
         overall_score: '',
         // Step 4: Background
         documents: [], // Array to store { documentType, documentUrl, documentName }
-        identity_type: 'Aadhaar', // Default value
-        identity_number: '',       // Initialize to empty string
         visa_refusal: '',
         study_permit: '',
         background_details: ''
@@ -263,8 +274,6 @@ const PublicStudentRegistration = () => {
             setFormData(prev => ({
                 ...prev,
                 ...student.formData,
-                identity_type: student.formData.identity_type || 'Passport',
-                identity_number: student.formData.identity_number || '',
                 // Ensure other potential undefineds are handled if needed
             }));
             setCurrentStep(student.currentStep);
@@ -285,6 +294,11 @@ const PublicStudentRegistration = () => {
         }
     };
 
+    const isFieldRequired = (fieldName) => {
+        // Public registration always follows standard requirements
+        return ['firstName', 'lastName', 'email', 'mobile', 'dob', 'education_country', 'highest_level', 'grading_scheme', 'grade_average', 'exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score', 'visa_refusal', 'study_permit'].includes(fieldName);
+    };
+
     const validateField = (name, value) => {
         let error = '';
         switch (name) {
@@ -299,6 +313,18 @@ const PublicStudentRegistration = () => {
                 break;
             case 'mobile':
                 error = validateMobile(value);
+                break;
+            case 'city':
+                error = validateRequired(value, 'City');
+                break;
+            case 'state':
+                error = validateRequired(value, 'State/Province');
+                break;
+            case 'country':
+                error = validateRequired(value, 'Country');
+                break;
+            case 'zipcode':
+                error = validateRequired(value, 'Postal/Zip code');
                 break;
             case 'dob':
                 error = validateDate(value, { past: true, label: 'Date of Birth' });
@@ -324,8 +350,28 @@ const PublicStudentRegistration = () => {
                     }
                 }
                 break;
+            case 'education_country':
+                error = validateRequired(value, 'Education country');
+                break;
+            case 'highest_level':
+                error = validateRequired(value, 'Highest level');
+                break;
+            case 'grading_scheme':
+                error = validateRequired(value, 'Grading scheme');
+                break;
+            case 'grade_average':
+                error = validateRequired(value, 'Grade average/score');
+                break;
+            case 'visa_refusal':
+                error = validateRequired(value, 'Visa refusal status');
+                break;
+            case 'exam_type':
+                error = validateRequired(value, 'Exam type');
+                break;
             case 'exam_date':
-                if (value) {
+                if (!value) {
+                    error = 'Exam date is required';
+                } else {
                     error = validateDate(value, { past: true, label: 'Exam date' });
                     if (!error) {
                         const year = new Date(value).getFullYear();
@@ -339,10 +385,9 @@ const PublicStudentRegistration = () => {
             case 'speaking_score':
             case 'overall_score':
                 error = validateNumber(value, { positive: true, label: 'Score' });
-                break;
-            case 'zipcode':
-                error = validateNumber(value, { label: 'Pincode' });
-                if (!error && value && value.length < 5) error = 'Pincode must be at least 5 digits';
+                if (!error && value && !/^\d+(\.\d{1,1})?$/.test(value)) {
+                    error = 'Invalid format (e.g. 7.5)';
+                }
                 break;
             default:
                 break;
@@ -351,6 +396,28 @@ const PublicStudentRegistration = () => {
     };
 
 
+
+    const handleQualificationChange = (index, field, value) => {
+        // Validation Logic
+        if (field === 'board') {
+            if (value !== "" && !/^[a-zA-Z\s.]*$/.test(value)) return;
+        }
+        if (field === 'year') {
+            if (value !== "" && (!/^\d*$/.test(value) || value.length > 4)) return;
+            if (value.length >= 1 && value[0] !== '2') return;
+            if (value.length >= 2 && value[1] !== '0') return;
+        }
+        if (['physics', 'chemistry', 'biology', 'percentile'].includes(field)) {
+            if (value !== "" && !/^\d*\.?\d*$/.test(value)) return;
+        }
+        if (field === 'score') {
+            if (value !== "" && !/^[\d/]*\.?[\d/]*$/.test(value)) return;
+        }
+
+        const updatedQuals = [...formData.qualifications];
+        updatedQuals[index][field] = value;
+        setFormData({ ...formData, qualifications: updatedQuals });
+    };
 
     const handleChange = (e) => {
         let { name, value } = e.target;
@@ -376,8 +443,14 @@ const PublicStudentRegistration = () => {
         }
 
         // Input Filtering: Only allow numbers for mobile and zipcode
-        if (name === 'mobile' || name === 'zipcode' || name === 'home_contact_number') {
-            value = value.replace(/\D/g, ''); // Remove non-digits
+        if (name === 'mobile' || name === 'zipcode' || name === 'home_contact_number' || name === 'neet_year' || name === 'neet_marks' || name === 'neet_rank') {
+            if (name === 'neet_year') {
+                if (value !== "" && (!/^\d*$/.test(value) || value.length > 4)) return;
+                if (value.length >= 1 && value[0] !== '2') return;
+                if (value.length >= 2 && value[1] !== '0') return;
+            } else {
+                value = value.replace(/\D/g, ''); // Remove non-digits
+            }
         }
 
         if (name === 'country') {
@@ -395,129 +468,52 @@ const PublicStudentRegistration = () => {
     };
 
     // Validate current step before saving/proceeding
-    const validateCurrentStep = () => {
+    const validateCurrentStep = (step) => {
         const newErrors = {};
-        let isValid = true;
-        const today = new Date();
-
-        // Helper to set error
-        const setError = (field, message) => {
-            newErrors[field] = message;
-            isValid = false;
+        const stepFields = {
+            1: ['firstName', 'lastName', 'email', 'mobile', 'dob'],
+            2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
+            3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score', 'visa_refusal', 'study_permit'],
+            4: []
         };
 
-        if (currentStep === 1) {
-            if (!formData.firstName?.trim()) setError('firstName', 'First Name is required');
-            if (!formData.lastName?.trim()) setError('lastName', 'Last Name is required');
-            if (!formData.email?.trim()) setError('email', 'Email Address is required');
-            if (!formData.mobile?.trim()) setError('mobile', 'Mobile Number is required');
-            if (!formData.nationality) setError('nationality', 'Nationality is required');
-
-            // DOB Validation
-            if (!formData.dob) {
-                setError('dob', 'Date of Birth is required');
-            } else {
-                const dobDate = new Date(formData.dob);
-                const minYear = 1900;
-                const maxYear = today.getFullYear();
-
-                if (dobDate > today) setError('dob', 'Date of Birth cannot be in the future');
-                else if (dobDate.getFullYear() < minYear) setError('dob', 'Invalid Date of Birth');
-                else if (dobDate.getFullYear().toString().length > 4) setError('dob', 'Invalid Year');
+        const fieldsToCheck = stepFields[step] || [];
+        fieldsToCheck.forEach(field => {
+            const error = validateField(field, formData[field]);
+            if (error) {
+                newErrors[field] = error;
             }
+        });
 
-            // Passport Expiry Validation (Must be > 6 months from today if provided)
-            if (formData.passport_expiry) {
-                const expiryDate = new Date(formData.passport_expiry);
-                const sixMonthsFuture = new Date();
-                sixMonthsFuture.setMonth(sixMonthsFuture.getMonth() + 6);
-                const maxExpiryYear = today.getFullYear() + 20; // Reasonable cap (20 years)
-
-                if (expiryDate < today) setError('passport_expiry', 'Passport has expired');
-                else if (expiryDate < sixMonthsFuture) setError('passport_expiry', 'Passport must be valid for at least 6 months');
-                else if (expiryDate.getFullYear() > maxExpiryYear) setError('passport_expiry', 'Invalid Expiry Date (Year too far in future)');
-                else if (expiryDate.getFullYear().toString().length > 4) setError('passport_expiry', 'Invalid Year');
-            }
-
-            if (!emailVerified) {
-                toast.error('Please verify your email address before proceeding');
-                isValid = false;
-            }
-        }
-
-        if (currentStep === 2) {
-            if (!formData.education_country) setError('education_country', 'Country is required');
-            if (!formData.highest_level) setError('highest_level', 'Highest Level is required');
-            if (!formData.grading_scheme) setError('grading_scheme', 'Grading Scheme is required');
-            if (!formData.grade_average?.trim()) setError('grade_average', 'Grade Average is required');
-        }
-
-        if (currentStep === 3) {
-            if (!formData.exam_type) setError('exam_type', 'Exam Type is required');
-            if (!formData.exam_date) {
-                setError('exam_date', 'Exam Date is required');
-            } else {
-                const examDate = new Date(formData.exam_date);
-                if (examDate.getFullYear().toString().length > 4) setError('exam_date', 'Invalid Year');
-                // Exam date can be slightly in future if booked? Usually score report implies past.
-                // But let's just cap the year to reasonable size.
-            }
-
-            // Score Validation Helper
-            const validateScore = (field, label) => {
-                const val = formData[field];
-                if (!val) {
-                    setError(field, `${label} is required`);
-                } else if (isNaN(val) || Number(val) < 0) {
-                    setError(field, 'Must be a positive number');
-                } else if (!/^\d+(\.\d{1,1})?$/.test(val)) {
-                    // Allow 1 decimal place max, or integer
-                    // Actually, usually checks against alphabets are covered by isNaN, but let's be strict
-                    setError(field, 'Invalid format (e.g. 7.5)');
+        // Special handling for Step 2 Qualification Table (Mandatory Year/Board if present)
+        if (step === 2) {
+            formData.qualifications.forEach((qual, idx) => {
+                if (!qual.board?.trim() && (qual.year || qual.score)) {
+                    newErrors[`qual_board_${idx}`] = `Board for ${qual.qualification} is required`;
                 }
-            };
-
-            validateScore('listening_score', 'Listening Score');
-            validateScore('reading_score', 'Reading Score');
-            validateScore('writing_score', 'Writing Score');
-            validateScore('speaking_score', 'Speaking Score');
-            validateScore('overall_score', 'Overall Score');
+                if (!qual.year?.trim() && (qual.board || qual.score)) {
+                    newErrors[`qual_year_${idx}`] = `Year for ${qual.qualification} is required`;
+                }
+            });
         }
 
-        if (currentStep === 4) {
-            if (!formData.visa_refusal) setError('visa_refusal', 'Please select an option');
-            if (!formData.study_permit) setError('study_permit', 'Please select an option');
-        }
-
-        if (currentStep === 5) {
-            // Document existence check (chk uploaded OR selected)
+        // Handle Step 4 Document validation separately as it checks existence not string
+        if (step === 4) {
             const getDoc = (type) => {
                 const uploaded = formData.documents?.find(d => d.documentType === type);
                 const selected = selectedFiles[type];
                 return uploaded || selected;
             };
+            const optionalDocs = ['marksheet_10', 'marksheet_12', 'photo', 'identity_proof', 'resume'];
             const docErrors = [];
-
-            if (!getDoc('photo')) docErrors.push('Student Photo');
-            if (!getDoc('identity_proof')) docErrors.push('Identity Proof');
-            if (!getDoc('marksheet_10')) docErrors.push('10th Marksheet');
-            if (!getDoc('marksheet_12')) docErrors.push('12th Marksheet');
-            if (!getDoc('resume')) docErrors.push('Resume');
-
-            if (docErrors.length > 0) {
-                toast.error(`Please upload: ${docErrors.join(', ')}`);
-                isValid = false;
-            }
+            optionalDocs.forEach(type => {
+                if (!getDoc(type)) docErrors.push(type);
+            });
+            // Public form usually requires these. For now just toast.
         }
 
         setErrors(newErrors);
-
-        // Show generic toast if validation failed
-        if (!isValid && Object.keys(newErrors).length > 0) {
-            toast.error('Please fix the errors in the form');
-        }
-
-        return isValid;
+        return Object.keys(newErrors).length === 0;
     };
 
     // Save current step
@@ -581,7 +577,7 @@ const PublicStudentRegistration = () => {
         }
 
         await handleSaveStep();
-        if (currentStep < 5) {
+        if (currentStep < 4) {
             setCurrentStep(currentStep + 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -639,6 +635,16 @@ const PublicStudentRegistration = () => {
                 visaRefusal: formData.visa_refusal || null,
                 studyPermit: formData.study_permit || null,
                 backgroundDetails: formData.background_details || null,
+
+                // Academic Enriched Fields
+                qualifications: formData.qualifications,
+                neetYear: formData.neet_year || null,
+                neetMarks: formData.neet_marks || null,
+                neetRank: formData.neet_rank || null,
+                transferProgram: formData.transfer_program || null,
+                transferYear: formData.transfer_year || null,
+                transferGrade: formData.transfer_grade || null,
+                transferCountry: formData.transfer_country || null,
             };
 
             console.log('Final Submission Data:', sanitizedData);
@@ -676,9 +682,8 @@ const PublicStudentRegistration = () => {
     const steps = [
         { number: 1, title: 'Personal Info', icon: User },
         { number: 2, title: 'Education', icon: GraduationCap },
-        { number: 3, title: 'Test Scores', icon: FileText },
-        { number: 4, title: 'Background', icon: Info },
-        { number: 5, title: 'Documents', icon: UploadCloud },
+        { number: 3, title: 'Test Scores & Background', icon: FileText },
+        { number: 4, title: 'Documents', icon: UploadCloud },
     ];
 
     // Helper to update document state after upload
@@ -725,21 +730,24 @@ const PublicStudentRegistration = () => {
 
                 try {
                     const result = await studentService.uploadDraftDocument(tempId, formData);
-                    results.push(result);
+                    results.push({ ...result, docType });
                 } catch (err) {
-                    console.error(`Failed to upload ${docType}:`, err);
-                    results.push({ success: false, error: err });
+                    const serverMsg = err?.response?.data?.message || err.message || 'Unknown error';
+                    console.error(`Failed to upload ${docType}: [${err?.response?.status}] ${serverMsg}`, err?.response?.data);
+                    results.push({ success: false, error: err, docType, serverMsg });
                 }
             }
 
             // Check if all uploads were successful and update formData
-            const allSuccess = results.every(result => result && result.success);
+            const failedUploads = results.filter(r => !r?.success);
+            const allSuccess = failedUploads.length === 0;
+            const anySuccess = results.some(r => r?.success);
 
-            if (allSuccess) {
+            if (anySuccess || allSuccess) {
                 setFormData(prev => {
                     let updatedDocs = [...(prev.documents || [])];
                     results.forEach(result => {
-                        if (result && result.document) {
+                        if (result && result.success && result.document) {
                             updatedDocs = updatedDocs.filter(d => d.documentType !== result.document.documentType);
                             updatedDocs.push(result.document);
                         }
@@ -747,11 +755,18 @@ const PublicStudentRegistration = () => {
                     return { ...prev, documents: updatedDocs };
                 });
 
-                setSelectedFiles({}); // Clear selection
-                toast.success('Documents uploaded successfully!');
-                return true;
+                setSelectedFiles({});
+
+                if (!allSuccess && failedUploads.length > 0) {
+                    const failedNames = failedUploads.map(f => f.docType).join(', ');
+                    console.warn('Some documents failed to upload:', failedUploads.map(f => `${f.docType}: ${f.serverMsg}`));
+                    toast.warning(`Some documents could not be uploaded (${failedNames}). You can upload them later from your profile.`);
+                } else {
+                    toast.success('Documents uploaded successfully!');
+                }
+                return true; // Always return true — docs are optional, don't block submission
             }
-            return false;
+            return true; // Even if no docs uploaded — they're optional
         } catch (error) {
             console.error('Batch upload error:', error);
             toast.error('Failed to upload documents. Please try again.');
@@ -1285,14 +1300,14 @@ const PublicStudentRegistration = () => {
                                             </div>
                                             Personal Information
                                         </h3>
-                                        <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 1: Fill in your passport details</p>
+                                        <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 1: Fill in your personal details</p>
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                                         {/* First Name */}
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                First Name <span className="text-red-500">*</span>
+                                                First Name {isFieldRequired('firstName') && <span className="text-red-500">*</span>}
                                             </label>
                                             <input
                                                 type="text"
@@ -1300,15 +1315,15 @@ const PublicStudentRegistration = () => {
                                                 placeholder="Enter first name"
                                                 value={formData.firstName}
                                                 onChange={handleChange}
-                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.firstName ? 'border-red-500' : 'border-gray-300'}`}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.firstName ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                             />
-                                            {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
+                                            {errors.firstName && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.firstName}</p>}
                                         </div>
 
                                         {/* Last Name */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Last Name <span className="text-red-500">*</span>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                Last Name {isFieldRequired('lastName') && <span className="text-red-500">*</span>}
                                             </label>
                                             <input
                                                 type="text"
@@ -1316,62 +1331,56 @@ const PublicStudentRegistration = () => {
                                                 placeholder="Enter last name"
                                                 value={formData.lastName}
                                                 onChange={handleChange}
-                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.lastName ? 'border-red-500' : 'border-gray-300'}`}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.lastName ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                             />
-                                            {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
+                                            {errors.lastName && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.lastName}</p>}
                                         </div>
 
                                         {/* Email */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Email Address <span className="text-red-500">*</span>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                Email Address {isFieldRequired('email') && <span className="text-red-500">*</span>}
                                             </label>
                                             <input
                                                 type="email"
                                                 name="email"
-                                                placeholder="student@example.com"
+                                                placeholder="Enter email address"
                                                 value={formData.email}
                                                 onChange={handleChange}
-                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.email ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                             />
-                                            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+                                            {errors.email && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.email}</p>}
                                         </div>
 
-                                        {/* Mobile Number */}
+                                        {/* Mobile */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Mobile Number <span className="text-red-500">*</span>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                Mobile Number {isFieldRequired('mobile') && <span className="text-red-500">*</span>}
                                             </label>
                                             <div className="flex gap-2">
-                                                <div className="w-[110px] md:w-[140px]">
+                                                <div className="w-[110px]">
                                                     <SearchableSelect
                                                         options={phoneCode.map(c => ({ label: `+${c.phonecode}`, value: c.phonecode }))}
                                                         value={formData.c_code}
                                                         onChange={(val) => handleChange({ target: { name: 'c_code', value: val } })}
                                                         placeholder="+91"
-                                                        searchPlaceholder="Search code..."
                                                     />
                                                 </div>
-                                                <div className="flex-1">
-                                                    <input
-                                                        type="tel"
-                                                        name="mobile"
-                                                        placeholder="Enter mobile number"
-                                                        value={formData.mobile}
-                                                        onChange={handleChange}
-                                                        className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.mobile ? 'border-red-500' : 'border-gray-300'
-                                                            }`}
-                                                    />
-                                                </div>
+                                                <input
+                                                    type="text"
+                                                    name="mobile"
+                                                    placeholder="Enter mobile number"
+                                                    value={formData.mobile}
+                                                    onChange={handleChange}
+                                                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.mobile ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                                />
                                             </div>
-                                            {errors.mobile && <p className="text-red-500 text-xs mt-1">{errors.mobile}</p>}
+                                            {errors.mobile && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.mobile}</p>}
                                         </div>
 
-                                        {/* Father Name */}
+                                        {/* Father's Name */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Father's Name
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Father's Name</label>
                                             <input
                                                 type="text"
                                                 name="father"
@@ -1382,11 +1391,9 @@ const PublicStudentRegistration = () => {
                                             />
                                         </div>
 
-                                        {/* Mother Name */}
+                                        {/* Mother's Name */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Mother's Name
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Mother's Name</label>
                                             <input
                                                 type="text"
                                                 name="mother"
@@ -1399,25 +1406,22 @@ const PublicStudentRegistration = () => {
 
                                         {/* Date of Birth */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Date of Birth
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                Date of Birth {isFieldRequired('dob') && <span className="text-red-500">*</span>}
                                             </label>
                                             <input
                                                 type="date"
-                                                max="9999-12-31"
                                                 name="dob"
                                                 value={formData.dob}
                                                 onChange={handleChange}
-                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.dob ? 'border-red-500' : 'border-gray-300'}`}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.dob ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                             />
-                                            {errors.dob && <p className="text-red-500 text-xs mt-1">{errors.dob}</p>}
+                                            {errors.dob && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.dob}</p>}
                                         </div>
 
                                         {/* First Language */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                First Language
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">First Language</label>
                                             <input
                                                 type="text"
                                                 name="first_language"
@@ -1428,31 +1432,20 @@ const PublicStudentRegistration = () => {
                                             />
                                         </div>
 
-                                        {/* Nationality */}
+                                        {/* Country of Citizenship */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Country of Citizenship
-                                            </label>
-                                            <select
-                                                name="nationality"
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Country of Citizenship</label>
+                                            <SearchableSelect
+                                                options={countriesData.map(c => ({ label: c.name, value: c.name }))}
                                                 value={formData.nationality}
-                                                onChange={handleChange}
-                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${errors.nationality ? 'border-red-500' : 'border-gray-300'}`}
-                                            >
-                                                <option value="">Select country</option>
-                                                {countriesData.map((country) => (
-                                                    <option key={country.code} value={country.name}>
-                                                        {country.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                onChange={(val) => handleChange({ target: { name: 'nationality', value: val } })}
+                                                placeholder="Select country"
+                                            />
                                         </div>
 
                                         {/* Passport Number */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Passport Number
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Passport Number</label>
                                             <input
                                                 type="text"
                                                 name="passport_number"
@@ -1463,27 +1456,22 @@ const PublicStudentRegistration = () => {
                                             />
                                         </div>
 
-                                        {/* Passport Expiry */}
+                                        {/* Passport Expiry Date */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Passport Expiry Date
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Passport Expiry Date</label>
                                             <input
                                                 type="date"
-                                                max="9999-12-31"
                                                 name="passport_expiry"
                                                 value={formData.passport_expiry}
                                                 onChange={handleChange}
-                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.passport_expiry ? 'border-red-500' : 'border-gray-300'}`}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.passport_expiry ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                             />
-                                            {errors.passport_expiry && <p className="text-red-500 text-xs mt-1">{errors.passport_expiry}</p>}
+                                            {errors.passport_expiry && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.passport_expiry}</p>}
                                         </div>
 
                                         {/* Marital Status */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Marital Status
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Marital Status</label>
                                             <select
                                                 name="marital_status"
                                                 value={formData.marital_status}
@@ -1498,9 +1486,7 @@ const PublicStudentRegistration = () => {
 
                                         {/* Gender */}
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Gender
-                                            </label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
                                             <select
                                                 name="gender"
                                                 value={formData.gender}
@@ -1513,116 +1499,100 @@ const PublicStudentRegistration = () => {
                                             </select>
                                         </div>
 
-                                        {/* Address Section */}
-                                        <div className="col-span-1 md:col-span-2">
-                                            <h4 className="text-lg font-semibold text-gray-800 mb-4">Address Details</h4>
                                         </div>
 
-                                        {/* Home Address */}
-                                        <div className="col-span-1 md:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Home Address
-                                            </label>
-                                            <input
-                                                type="text"
-                                                name="home_address"
-                                                placeholder="Enter complete address"
-                                                value={formData.home_address}
-                                                onChange={handleChange}
-                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                            />
-                                        </div>
-
-                                        {/* City */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                City
-                                            </label>
-                                            <input
-                                                type="text"
-                                                name="city"
-                                                placeholder="Enter city"
-                                                value={formData.city}
-                                                onChange={handleChange}
-                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                            />
-                                        </div>
-
-                                        {/* Country */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Country
-                                            </label>
-                                            <select
-                                                name="country"
-                                                value={formData.country}
-                                                onChange={handleChange}
-                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                            >
-                                                <option value="">Select country</option>
-                                                {countriesData.map((country) => (
-                                                    <option key={country.code} value={country.name}>
-                                                        {country.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        {/* State */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                State/Province
-                                            </label>
-                                            {formData.country === 'India' ? (
-                                                <select
-                                                    name="state"
-                                                    value={formData.state}
+                                    {/* Address Details */}
+                                    <div className="mt-8 pt-8 border-t border-gray-100">
+                                        <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-indigo-600 pl-3">
+                                            📍 Address Details
+                                        </h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                                            <div className="md:col-span-2 lg:col-span-3">
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">Home Address</label>
+                                                <input
+                                                    type="text"
+                                                    name="home_address"
+                                                    placeholder="Enter complete address"
+                                                    value={formData.home_address}
                                                     onChange={handleChange}
                                                     className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                                >
-                                                    <option value="" disabled hidden>Select State *</option>
-                                                    {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
-                                                </select>
-                                            ) : (
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    City {isFieldRequired('city') && <span className="text-red-500">*</span>}
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    name="city"
+                                                    placeholder="Enter city"
+                                                    value={formData.city}
+                                                    onChange={handleChange}
+                                                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.city ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                                />
+                                                {errors.city && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.city}</p>}
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    State/Province {isFieldRequired('state') && <span className="text-red-500">*</span>}
+                                                </label>
                                                 <input
                                                     type="text"
                                                     name="state"
                                                     placeholder="Enter state"
                                                     value={formData.state}
                                                     onChange={handleChange}
-                                                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.state ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                                 />
-                                            )}
-                                        </div>
+                                                {errors.state && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.state}</p>}
+                                            </div>
 
-                                        {/* Zipcode */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Pincode
-                                            </label>
-                                            <input
-                                                type="text"
-                                                name="zipcode"
-                                                placeholder="Enter postal code"
-                                                value={formData.zipcode}
-                                                onChange={handleChange}
-                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                            />
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    Country {isFieldRequired('country') && <span className="text-red-500">*</span>}
+                                                </label>
+                                                <SearchableSelect
+                                                    options={countriesData.map(c => ({ label: c.name, value: c.name }))}
+                                                    value={formData.country}
+                                                    onChange={(val) => handleChange({ target: { name: 'country', value: val } })}
+                                                    placeholder="Select country"
+                                                />
+                                                {errors.country && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.country}</p>}
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    Postal/Zip Code {isFieldRequired('zipcode') && <span className="text-red-500">*</span>}
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    name="zipcode"
+                                                    placeholder="Enter postal code"
+                                                    value={formData.zipcode}
+                                                    onChange={handleChange}
+                                                    className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.zipcode ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                                />
+                                                {errors.zipcode && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.zipcode}</p>}
+                                            </div>
                                         </div>
                                     </div>
 
-                                    {/* NEW: Email Verification Component */}
+                                    {/* Email Verification Component */}
                                     {formData.email && !emailVerified && (
-                                        <EmailVerification
-                                            email={formData.email}
-                                            onVerified={() => setEmailVerified(true)}
-                                        />
+                                        <div className="mt-6">
+                                            <EmailVerification
+                                                email={formData.email}
+                                                onVerified={() => setEmailVerified(true)}
+                                            />
+                                        </div>
                                     )}
                                 </div>
                             </div>
                         )}
 
-                        {/* Step 2: Education - Will continue in next message due to length */}
+                        {/* Step 2: Education History */}
                         {currentStep === 2 && (
                             <div ref={educationRef}>
                                 <div className="mb-6 sm:mb-10">
@@ -1634,77 +1604,242 @@ const PublicStudentRegistration = () => {
                                     </h3>
                                     <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 2: Provide your education details</p>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* Similar fields as CreateStudent form */}
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Country of Education
+                                            Country of Education {isFieldRequired('education_country') && <span className="text-red-500">*</span>}
                                         </label>
-                                        <select
-                                            name="education_country"
+                                        <SearchableSelect
+                                            options={countriesData.map(c => ({ label: c.name, value: c.name }))}
                                             value={formData.education_country}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.education_country ? 'border-red-500' : 'border-gray-300'}`}
-                                        >
-                                            <option value="">Select country</option>
-                                            {countriesData.map((country) => (
-                                                <option key={country.code} value={country.name}>
-                                                    {country.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        {errors.education_country && <p className="text-red-500 text-xs mt-1">{errors.education_country}</p>}
+                                            onChange={(val) => handleChange({ target: { name: 'education_country', value: val } })}
+                                            placeholder="Select country"
+                                        />
+                                        {errors.education_country && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.education_country}</p>}
                                     </div>
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Highest Level of Education
-                                        </label>
-                                        <select
-                                            name="highest_level"
-                                            value={formData.highest_level}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.highest_level ? 'border-red-500' : 'border-gray-300'}`}
-                                        >
-                                            <option value="">Select level</option>
-                                            <option>Under-Graduate</option>
-                                            <option>Post-Graduate</option>
-                                            <option>Diploma</option>
-                                        </select>
-                                        {errors.highest_level && <p className="text-red-500 text-xs mt-1">{errors.highest_level}</p>}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Grading Scheme
+                                            Grading Scheme {isFieldRequired('grading_scheme') && <span className="text-red-500">*</span>}
                                         </label>
                                         <select
                                             name="grading_scheme"
                                             value={formData.grading_scheme}
                                             onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grading_scheme ? 'border-red-500' : 'border-gray-300'}`}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grading_scheme ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                         >
                                             <option value="">Select scheme</option>
                                             <option>Percentage</option>
                                             <option>CGPA</option>
                                             <option>GPA</option>
                                         </select>
-                                        {errors.grading_scheme && <p className="text-red-500 text-xs mt-1">{errors.grading_scheme}</p>}
+                                        {errors.grading_scheme && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.grading_scheme}</p>}
                                     </div>
 
-                                    <div>
+                                    <div className="md:col-span-1 lg:col-span-1">
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Grade Average/Score
+                                            Grade Average/Score (Overall) {isFieldRequired('grade_average') && <span className="text-red-500">*</span>}
                                         </label>
                                         <input
                                             type="text"
                                             name="grade_average"
-                                            placeholder="e.g., 85%, 8.5 CGPA"
+                                            placeholder="e.g., 85% or 8.5 CGPA"
                                             value={formData.grade_average}
                                             onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grade_average ? 'border-red-500' : 'border-gray-300'}`}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grade_average ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                         />
-                                        {errors.grade_average && <p className="text-red-500 text-xs mt-1">{errors.grade_average}</p>}
+                                        {errors.grade_average && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.grade_average}</p>}
+                                    </div>
+                                </div>
+
+                                {/* Educational Qualifications Table */}
+                                <div className="mt-8">
+                                    <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-indigo-600 pl-3">
+                                        Educational Qualifications
+                                    </h4>
+                                    <div className="overflow-hidden border border-gray-200 rounded-xl bg-white shadow-sm overflow-x-auto">
+                                        <table className="w-full text-xs sm:text-sm text-left border-collapse min-w-[1000px]">
+                                            <thead className="bg-gray-50 border-b border-gray-200">
+                                                <tr className="text-[10px] sm:text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                                                    <th className="px-4 py-4 border-r border-gray-200">Qualification</th>
+                                                    <th className="px-4 py-4 min-w-[200px] border-r border-gray-200">Board / University Name</th>
+                                                    <th className="px-3 py-4 text-center border-r border-gray-200">Year Of Passing</th>
+                                                    <th className="px-2 py-4 text-center border-r border-gray-200">Phy Marks</th>
+                                                    <th className="px-2 py-4 text-center border-r border-gray-200">Chem Marks</th>
+                                                    <th className="px-2 py-4 text-center border-r border-gray-200">Bio Marks</th>
+                                                    <th className="px-3 py-4 text-center border-r border-gray-200">%tile</th>
+                                                    <th className="px-4 py-4 min-w-[150px]">Score / Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-200">
+                                                {formData.qualifications.map((qual, index) => (
+                                                    <tr key={index} className="hover:bg-gray-50 transition-colors">
+                                                        <td className="px-4 py-3 font-bold text-gray-700 bg-gray-50/30 border-r border-gray-200">{qual.qualification}</td>
+                                                        <td className="px-3 py-3 border-r border-gray-200">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="e.g., CBSE"
+                                                                value={qual.board}
+                                                                onChange={(e) => handleQualificationChange(index, 'board', e.target.value)}
+                                                                className="w-full bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition"
+                                                            />
+                                                        </td>
+                                                        <td className="px-2 py-3 border-r border-gray-200 text-center">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="YYYY"
+                                                                value={qual.year}
+                                                                onChange={(e) => handleQualificationChange(index, 'year', e.target.value)}
+                                                                className="w-16 mx-auto bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition text-center"
+                                                            />
+                                                        </td>
+                                                        <td className="px-2 py-3 border-r border-gray-200">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="0"
+                                                                value={qual.physics}
+                                                                onChange={(e) => handleQualificationChange(index, 'physics', e.target.value)}
+                                                                className="w-full bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition text-center"
+                                                            />
+                                                        </td>
+                                                        <td className="px-2 py-3 border-r border-gray-200">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="0"
+                                                                value={qual.chemistry}
+                                                                onChange={(e) => handleQualificationChange(index, 'chemistry', e.target.value)}
+                                                                className="w-full bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition text-center"
+                                                            />
+                                                        </td>
+                                                        <td className="px-2 py-3 border-r border-gray-200">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="0"
+                                                                value={qual.biology}
+                                                                onChange={(e) => handleQualificationChange(index, 'biology', e.target.value)}
+                                                                className="w-full bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition text-center"
+                                                            />
+                                                        </td>
+                                                        <td className="px-2 py-3 border-r border-gray-200">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="0.0"
+                                                                value={qual.percentile}
+                                                                onChange={(e) => handleQualificationChange(index, 'percentile', e.target.value)}
+                                                                className="w-full bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition text-center font-bold text-indigo-600"
+                                                            />
+                                                        </td>
+                                                        <td className="px-3 py-3">
+                                                            <input
+                                                                type="text"
+                                                                placeholder="450/600"
+                                                                value={qual.score}
+                                                                onChange={(e) => handleQualificationChange(index, 'score', e.target.value)}
+                                                                className="w-full bg-transparent border-b border-transparent focus:border-indigo-500 outline-none py-1 transition font-black text-gray-800"
+                                                            />
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                {/* NEET Exam Information */}
+                                <div className="mt-8">
+                                    <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-orange-500 pl-3">
+                                        NEET Exam Information
+                                    </h4>
+                                    <div className="bg-gray-50 border border-gray-200 rounded-xl p-6">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">NEET Year of Passing</label>
+                                                <input
+                                                    type="text"
+                                                    name="neet_year"
+                                                    placeholder="YYYY"
+                                                    value={formData.neet_year}
+                                                    onChange={handleChange}
+                                                    className="w-full bg-white border border-gray-200 focus:border-orange-500 rounded-lg px-4 py-2.5 outline-none text-sm transition font-bold"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">Total Marks Obtained</label>
+                                                <input
+                                                    type="text"
+                                                    name="neet_marks"
+                                                    placeholder="e.g., 450"
+                                                    value={formData.neet_marks}
+                                                    onChange={handleChange}
+                                                    className="w-full bg-white border border-gray-200 focus:border-orange-500 rounded-lg px-4 py-2.5 outline-none text-sm transition font-black text-orange-700"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">Category Rank</label>
+                                                <input
+                                                    type="text"
+                                                    name="neet_rank"
+                                                    placeholder="e.g., 12500"
+                                                    value={formData.neet_rank}
+                                                    onChange={handleChange}
+                                                    className="w-full bg-white border border-gray-200 focus:border-orange-500 rounded-lg px-4 py-2.5 outline-none text-sm transition font-bold"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* For Transfer Student */}
+                                <div className="mt-8">
+                                    <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-indigo-600 pl-3">
+                                        For Transfer Student (Previous Studies)
+                                    </h4>
+                                    <div className="bg-gray-50 border border-gray-200 rounded-xl p-6">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">Program Name</label>
+                                                <input
+                                                    type="text"
+                                                    name="transfer_program"
+                                                    placeholder="e.g. MBBS (Year 1/2)"
+                                                    value={formData.transfer_program}
+                                                    onChange={handleChange}
+                                                    className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded-lg px-4 py-2.5 outline-none text-sm transition font-bold"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">Year / Semester</label>
+                                                <input
+                                                    type="text"
+                                                    name="transfer_year"
+                                                    placeholder="e.g. 2nd Year / 4th Sem"
+                                                    value={formData.transfer_year}
+                                                    onChange={handleChange}
+                                                    className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded-lg px-4 py-2.5 outline-none text-sm transition font-bold"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">Grade / CGPA</label>
+                                                <input
+                                                    type="text"
+                                                    name="transfer_grade"
+                                                    placeholder="e.g. 75% or 3.8 GPA"
+                                                    value={formData.transfer_grade}
+                                                    onChange={handleChange}
+                                                    className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded-lg px-4 py-2.5 outline-none text-sm transition font-bold"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">Country</label>
+                                                <SearchableSelect
+                                                    options={countriesData.map(c => ({ label: c.name, value: c.name }))}
+                                                    value={formData.transfer_country}
+                                                    onChange={(val) => handleChange({ target: { name: 'transfer_country', value: val } })}
+                                                    placeholder="Select country"
+                                                />
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1718,20 +1853,19 @@ const PublicStudentRegistration = () => {
                                         <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
                                             <FileText size={24} className="sm:w-7 sm:h-7" />
                                         </div>
-                                        Test Scores
+                                        Test Scores & Background
                                     </h3>
-                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 3: Enter English proficiency exam scores</p>
+                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 3: Provide your proficiency and background details</p>
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-                                    <div className="sm:col-span-1 md:col-span-1">
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            English Exam Type
-                                        </label>
+
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">English Exam Type</label>
                                         <select
                                             name="exam_type"
                                             value={formData.exam_type}
                                             onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_type ? 'border-red-500' : 'border-gray-300'}`}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_type ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                         >
                                             <option value="">Select exam</option>
                                             <option>IELTS</option>
@@ -1739,170 +1873,128 @@ const PublicStudentRegistration = () => {
                                             <option>PTE</option>
                                             <option>Duolingo</option>
                                         </select>
-                                        {errors.exam_type && <p className="text-red-500 text-xs mt-1">{errors.exam_type}</p>}
+                                        {errors.exam_type && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.exam_type}</p>}
                                     </div>
-
-                                    <div className="sm:col-span-2 md:col-span-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Exam Date
-                                        </label>
+                                    <div className="col-span-1 md:col-span-2">
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Exam Date</label>
                                         <input
                                             type="date"
-                                            max="9999-12-31"
                                             name="exam_date"
                                             value={formData.exam_date}
                                             onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_date ? 'border-red-500' : 'border-gray-300'}`}
+                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.exam_date ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                                         />
-                                        {errors.exam_date && <p className="text-red-500 text-xs mt-1">{errors.exam_date}</p>}
+                                        {errors.exam_date && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.exam_date}</p>}
                                     </div>
 
-                                    {/* Score boxes — 2 per row on mobile, 3 per row on desktop */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Listening Score
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="listening_score"
-                                            placeholder="0.0"
-                                            value={formData.listening_score}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.listening_score ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.listening_score && <p className="text-red-500 text-xs mt-1">{errors.listening_score}</p>}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Reading Score
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="reading_score"
-                                            placeholder="0.0"
-                                            value={formData.reading_score}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.reading_score ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.reading_score && <p className="text-red-500 text-xs mt-1">{errors.reading_score}</p>}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Writing Score
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="writing_score"
-                                            placeholder="0.0"
-                                            value={formData.writing_score}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.writing_score ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.writing_score && <p className="text-red-500 text-xs mt-1">{errors.writing_score}</p>}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Speaking Score
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="speaking_score"
-                                            placeholder="0.0"
-                                            value={formData.speaking_score}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.speaking_score ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.speaking_score && <p className="text-red-500 text-xs mt-1">{errors.speaking_score}</p>}
-                                    </div>
-
-                                    <div className="sm:col-span-2 md:col-span-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Overall Score
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="overall_score"
-                                            placeholder="0.0"
-                                            value={formData.overall_score}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.overall_score ? 'border-red-500' : 'border-gray-300'}`}
-                                        />
-                                        {errors.overall_score && <p className="text-red-500 text-xs mt-1">{errors.overall_score}</p>}
-                                    </div>
-                                </div>
-
-                            </div>
-                        )}
-
-                        {/* Step 4: Background */}
-                        {currentStep === 4 && (
-                            <div ref={backgroundRef}>
-                                <div className="mb-6 sm:mb-10">
-                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
-                                        <div className="bg-indigo-50 p-2.5 sm:p-3 rounded-2xl text-indigo-600 ring-1 ring-indigo-200 shrink-0">
-                                            <Info size={24} className="sm:w-7 sm:h-7" />
+                                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4 col-span-1 md:col-span-3 mt-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Listening</label>
+                                            <input
+                                                type="text"
+                                                name="listening_score"
+                                                placeholder="0.0"
+                                                value={formData.listening_score}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.listening_score ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                            />
+                                            {errors.listening_score && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.listening_score}</p>}
                                         </div>
-                                        Background Information
-                                    </h3>
-                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 4: Provide additional background details</p>
+                                        <div>
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Reading</label>
+                                            <input
+                                                type="text"
+                                                name="reading_score"
+                                                placeholder="0.0"
+                                                value={formData.reading_score}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.reading_score ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                            />
+                                            {errors.reading_score && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.reading_score}</p>}
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Writing</label>
+                                            <input
+                                                type="text"
+                                                name="writing_score"
+                                                placeholder="0.0"
+                                                value={formData.writing_score}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.writing_score ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                            />
+                                            {errors.writing_score && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.writing_score}</p>}
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Speaking</label>
+                                            <input
+                                                type="text"
+                                                name="speaking_score"
+                                                placeholder="0.0"
+                                                value={formData.speaking_score}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.speaking_score ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                            />
+                                            {errors.speaking_score && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.speaking_score}</p>}
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Overall</label>
+                                            <input
+                                                type="text"
+                                                name="overall_score"
+                                                placeholder="0.0"
+                                                value={formData.overall_score}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.overall_score ? 'border-red-500 bg-red-50' : 'border-gray-300 font-black text-indigo-600'}`}
+                                            />
+                                            {errors.overall_score && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.overall_score}</p>}
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="space-y-6">
-                                    <div>
-                                        <label className="block font-medium text-gray-700 mb-2">
-                                            Visa Refusal History?
-                                        </label>
-                                        <select
-                                            name="visa_refusal"
-                                            value={formData.visa_refusal}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.visa_refusal ? 'border-red-500' : 'border-gray-300'}`}
-                                        >
-                                            <option value="">Select</option>
-                                            <option value="YES">Yes</option>
-                                            <option value="NO">No</option>
-                                        </select>
-                                        {errors.visa_refusal && <p className="text-red-500 text-xs mt-1">{errors.visa_refusal}</p>}
+
+                                {/* Background Information — full width, OUTSIDE the scores grid */}
+                                <div ref={backgroundRef} className="mt-10 pt-10 border-t border-gray-100 animate-in fade-in slide-in-from-top-4 duration-700">
+                                    <div className="mb-6">
+                                        <h4 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                            <Info size={20} className="text-indigo-600" />
+                                            Background Information
+                                        </h4>
+                                        <p className="text-gray-500 text-xs font-medium uppercase tracking-wider mt-1 opacity-70">Provide additional background details</p>
                                     </div>
 
-                                    <div>
-                                        <label className="block font-medium text-gray-700 mb-2">
-                                            Valid Study Permit?
-                                        </label>
-                                        <select
-                                            name="study_permit"
-                                            value={formData.study_permit}
-                                            onChange={handleChange}
-                                            className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.study_permit ? 'border-red-500' : 'border-gray-300'}`}
-                                        >
-                                            <option value="">Select</option>
-                                            <option value="YES">Yes</option>
-                                            <option value="NO">No</option>
-                                        </select>
-                                        {errors.study_permit && <p className="text-red-500 text-xs mt-1">{errors.study_permit}</p>}
-                                    </div>
+                                    <div className="space-y-6">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">Visa Refusal History?</label>
+                                            <select
+                                                name="visa_refusal"
+                                                value={formData.visa_refusal}
+                                                onChange={handleChange}
+                                                className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.visa_refusal ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                                            >
+                                                <option value="">Select</option>
+                                                <option value="YES">Yes</option>
+                                                <option value="NO">No</option>
+                                            </select>
+                                            {errors.visa_refusal && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.visa_refusal}</p>}
+                                        </div>
 
-                                    <div>
-                                        <label className="block font-medium text-gray-700 mb-2">
-                                            Additional Details
-                                        </label>
-                                        <textarea
-                                            name="background_details"
-                                            rows="4"
-                                            placeholder="Any additional information about your background..."
-                                            value={formData.background_details}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                        ></textarea>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">Additional Details</label>
+                                            <textarea
+                                                name="background_details"
+                                                rows="4"
+                                                placeholder="Any additional information about the student's background..."
+                                                value={formData.background_details}
+                                                onChange={handleChange}
+                                                className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                            ></textarea>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         )}
 
-                        {/* Step 5: Documents */}
-                        {currentStep === 5 && (
+                        {/* Step 4: Documents */}
+                        {currentStep === 4 && (
                             <div ref={documentsRef}>
                                 <div className="mb-6 sm:mb-10">
                                     <h3 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2 sm:gap-3 tracking-tight">
@@ -1911,15 +2003,15 @@ const PublicStudentRegistration = () => {
                                         </div>
                                         Documents Upload
                                     </h3>
-                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 5: Upload required documents and ID proof</p>
+                                    <p className="text-gray-500 text-xs sm:text-sm font-bold tracking-wide sm:tracking-widest uppercase mt-3 sm:mt-4 opacity-70">Step 4: Upload required documents and ID proof</p>
                                 </div>
 
                                 {/* ID Details Section Removed */}
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    {/* Student Photo */}
+                                    {/* Passport Size Photo */}
                                     <DocumentUpload
-                                        label="Student Photo"
+                                        label="Passport Size Photo"
                                         documentType="photo"
                                         description="Recent passport size photograph (JPG/PNG)"
                                         tempId={getTempStudentId()}
@@ -1927,20 +2019,85 @@ const PublicStudentRegistration = () => {
                                         onFileSelect={(file) => handleFileSelection('photo', file)}
                                         autoUpload={false}
                                         acceptedTypes="image/*"
-                                        required={true}
+                                        required={false}
                                     />
 
-                                    {/* ID Proof Upload */}
+                                    {/* Identity Proof / Aadhar */}
                                     <DocumentUpload
-                                        label="Identity Proof"
-                                        documentType="identity_proof"
-                                        description="Scanned copy of the selected ID proof"
+                                        label="Identity Proof / Aadhar"
+                                        documentType="idproof"
+                                        description="Scanned copy of Aadhar or any government ID"
                                         tempId={getTempStudentId()}
-                                        currentUrl={getDocumentUrl('identity_proof')}
-                                        onFileSelect={(file) => handleFileSelection('identity_proof', file)}
+                                        currentUrl={getDocumentUrl('idproof')}
+                                        onFileSelect={(file) => handleFileSelection('idproof', file)}
                                         autoUpload={false}
                                         acceptedTypes="image/*,.pdf"
-                                        required={true}
+                                        required={false}
+                                    />
+
+                                    {/* Passport Copy */}
+                                    <DocumentUpload
+                                        label="Passport Copy"
+                                        documentType="passport"
+                                        description="Scanned copy of valid passport"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('passport')}
+                                        onFileSelect={(file) => handleFileSelection('passport', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={false}
+                                    />
+
+                                    {/* Police Verification */}
+                                    <DocumentUpload
+                                        label="Police Verification"
+                                        documentType="police_verification"
+                                        description="Police verification certificate"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('police_verification')}
+                                        onFileSelect={(file) => handleFileSelection('police_verification', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={false}
+                                    />
+
+                                    {/* Medical Certificate */}
+                                    <DocumentUpload
+                                        label="Medical Certificate"
+                                        documentType="medical_certificate"
+                                        description="Medical fitness certificate from a registered doctor"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('medical_certificate')}
+                                        onFileSelect={(file) => handleFileSelection('medical_certificate', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={false}
+                                    />
+
+                                    {/* Medical Report */}
+                                    <DocumentUpload
+                                        label="Medical Report"
+                                        documentType="medical_report"
+                                        description="Detailed medical report if applicable"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('medical_report')}
+                                        onFileSelect={(file) => handleFileSelection('medical_report', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={false}
+                                    />
+
+                                    {/* English Test Scorecard */}
+                                    <DocumentUpload
+                                        label="English Test Scorecard (If Required)"
+                                        documentType="english_test_scorecard"
+                                        description="IELTS / TOEFL / PTE / Duolingo scorecard"
+                                        tempId={getTempStudentId()}
+                                        currentUrl={getDocumentUrl('english_test_scorecard')}
+                                        onFileSelect={(file) => handleFileSelection('english_test_scorecard', file)}
+                                        autoUpload={false}
+                                        acceptedTypes="image/*,.pdf"
+                                        required={false}
                                     />
 
                                     {/* 10th Marksheet */}
@@ -1953,7 +2110,7 @@ const PublicStudentRegistration = () => {
                                         onFileSelect={(file) => handleFileSelection('marksheet_10', file)}
                                         autoUpload={false}
                                         acceptedTypes="image/*,.pdf"
-                                        required={true}
+                                        required={false}
                                     />
 
                                     {/* 12th Marksheet */}
@@ -1966,32 +2123,20 @@ const PublicStudentRegistration = () => {
                                         onFileSelect={(file) => handleFileSelection('marksheet_12', file)}
                                         autoUpload={false}
                                         acceptedTypes="image/*,.pdf"
-                                        required={true}
+                                        required={false}
                                     />
 
-                                    {/* Resume/CV */}
+                                    {/* NEET Scorecard */}
                                     <DocumentUpload
-                                        label="Resume / CV"
-                                        documentType="resume"
-                                        description="Updated resume in PDF format only"
+                                        label="NEET Scorecard"
+                                        documentType="neet"
+                                        description="NEET score card (if applicable)"
                                         tempId={getTempStudentId()}
-                                        currentUrl={getDocumentUrl('resume')}
-                                        onFileSelect={(file) => handleFileSelection('resume', file)}
+                                        currentUrl={getDocumentUrl('neet')}
+                                        onFileSelect={(file) => handleFileSelection('neet', file)}
                                         autoUpload={false}
-                                        acceptedTypes=".pdf"
-                                        required={true}
-                                    />
-
-                                    {/* Degree Certificate (Optional) */}
-                                    <DocumentUpload
-                                        label="Degree Certificate"
-                                        documentType="degree_certificate"
-                                        description="Bachelor's/Master's certificate (PDF only)"
-                                        tempId={getTempStudentId()}
-                                        currentUrl={getDocumentUrl('degree_certificate')}
-                                        onFileSelect={(file) => handleFileSelection('degree_certificate', file)}
-                                        autoUpload={false}
-                                        acceptedTypes=".pdf"
+                                        acceptedTypes="image/*,.pdf"
+                                        required={false}
                                     />
                                 </div>
                             </div>
@@ -2026,35 +2171,29 @@ const PublicStudentRegistration = () => {
                                         Save Draft
                                     </button>
 
-                                    {currentStep === 5 ? (
+                                    {currentStep === 4 ? (
                                         <button
                                             onClick={handleFinalSubmit}
                                             disabled={loading}
-                                            className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-green-600 hover:bg-green-700 shadow-lg shadow-green-200 transition-all"
+                                            className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-green-600 hover:bg-green-700 shadow-lg shadow-green-200 transition-all disabled:opacity-75"
                                         >
-                                            {loading ? (
-                                                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                            ) : (
-                                                <>
-                                                    Complete Registration
-                                                    <Check size={18} />
-                                                </>
+                                            {loading && (
+                                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                                             )}
+                                            Complete Registration
+                                            {!loading && <Check size={18} />}
                                         </button>
                                     ) : (
                                         <button
                                             onClick={handleNext}
                                             disabled={loading}
-                                            className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all"
+                                            className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 rounded-xl font-medium text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all disabled:opacity-75"
                                         >
-                                            {loading ? (
-                                                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                            ) : (
-                                                <>
-                                                    Next Step
-                                                    <ArrowRight size={18} />
-                                                </>
+                                            {loading && (
+                                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                                             )}
+                                            Next Step
+                                            {!loading && <ArrowRight size={18} />}
                                         </button>
                                     )}
                                 </div>

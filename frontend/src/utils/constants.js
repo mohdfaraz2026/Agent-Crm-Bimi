@@ -188,11 +188,16 @@ export const REQUIRED_AGENT_DOCUMENTS = [
 ];
 // Required Student Documents
 export const REQUIRED_STUDENT_DOCUMENTS = [
-  { key: 'photo', label: 'Student Photo' },
-  { key: 'idproof', label: 'Identity Proof' },
+  { key: 'photo', label: 'Passport Size Photo' },
+  { key: 'idproof', label: 'Identity Proof / Aadhar' },
+  { key: 'passport', label: 'Passport Copy' },
+  { key: 'police_verification', label: 'Police Verification' },
+  { key: 'medical_certificate', label: 'Medical Certificate' },
+  { key: 'medical_report', label: 'Medical Report' },
+  { key: 'english_test_scorecard', label: 'English Test Scorecard (If Required)' },
   { key: 'marksheet_10', label: '10th Marksheet' },
   { key: 'marksheet_12', label: '12th Marksheet' },
-  { key: 'resume', label: 'Student Resume' },
-  { key: 'degreecertificate', label: 'Degree Certificate' },
+  { key: 'neet', label: 'NEET Scorecard' },
+  // { key: 'degreecertificate', label: 'Degree Certificate' },
   { key: 'admission_letter', label: 'Admission Letter' }
 ];

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, FileText, Trash2, ExternalLink, Download, Save, CheckCircle2, Shield, AlertCircle, Info, Loader2 } from 'lucide-react';
+import { Upload, FileText, Trash2, ExternalLink, Download, Save, CheckCircle2, Shield, AlertCircle, Info, Loader2, UploadCloud } from 'lucide-react';
 import { useToast } from '../ui/toast';
 import {
     AlertDialog,
@@ -28,13 +28,52 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
     const [missingDocFiles, setMissingDocFiles] = useState({});
     const [uploadingMissingDoc, setUploadingMissingDoc] = useState({});
 
+    const [transcriptFiles, setTranscriptFiles] = useState({});
+    const [uploadingTranscripts, setUploadingTranscripts] = useState({});
+    const [activeTranscriptRows, setActiveTranscriptRows] = useState([]);
+
     // Calculate missing documents
     // In manual mode, check against pendingDocs
     const uploadedKeys = isManualMode
         ? pendingDocs.map(d => d.key || d.label)
         : (student?.documents ? Object.keys(student.documents).filter(key => student.documents[key]) : []);
 
-    const missingDocs = REQUIRED_STUDENT_DOCUMENTS.filter(doc => !uploadedKeys.includes(doc.key));
+    // Initialize transcript counter based on existing docs
+    useEffect(() => {
+        const numbers = uploadedKeys
+            .filter(key => key.startsWith('transcript_year_'))
+            .map(key => parseInt(key.replace('transcript_year_', '')))
+            .filter(num => !isNaN(num));
+        const max = numbers.length > 0 ? Math.max(...numbers) : 0;
+        
+        // If no active rows and we just initialized, add the first available one
+        if (activeTranscriptRows.length === 0) {
+            setActiveTranscriptRows([max + 1]);
+        }
+    }, [uploadedKeys]);
+
+    const addTranscriptRow = () => {
+        const maxActive = activeTranscriptRows.length > 0 ? Math.max(...activeTranscriptRows) : 0;
+        const maxUploaded = uploadedKeys
+            .filter(key => key.startsWith('transcript_year_'))
+            .map(key => parseInt(key.replace('transcript_year_', '')))
+            .filter(num => !isNaN(num))
+            .reduce((max, num) => Math.max(max, num), 0);
+        
+        const nextNum = Math.max(maxActive, maxUploaded) + 1;
+        setActiveTranscriptRows(prev => [...prev, nextNum]);
+    };
+
+    const removeTranscriptRow = (num) => {
+        setActiveTranscriptRows(prev => prev.filter(n => n !== num));
+        setTranscriptFiles(prev => {
+            const updated = { ...prev };
+            delete updated[num];
+            return updated;
+        });
+    };
+
+    const missingDocs = REQUIRED_STUDENT_DOCUMENTS;
 
     const handleFileSelect = (e) => {
         const selectedFile = e.target.files[0];
@@ -47,6 +86,22 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
         }
     };
 
+    const renderLabel = (text) => {
+        if (!text) return text;
+        if (text.includes('(')) {
+            const parts = text.split('(');
+            return (
+                <span className="flex items-center gap-1.5 flex-wrap">
+                    <span>{parts[0].trim()}</span>
+                    <span className="text-[9px] lowercase font-medium text-gray-400 normal-case tracking-normal">
+                        ({parts[1]}
+                    </span>
+                </span>
+            );
+        }
+        return text;
+    };
+
     const handleMissingDocFileSelect = (key, e) => {
         const selectedFile = e.target.files[0];
         if (selectedFile) {
@@ -54,7 +109,29 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
                 toast.error("File size must be less than 5MB");
                 return;
             }
+            // Temporarily set in state for visual feedback if needed, 
+            // but we pass it directly to the upload function to avoid state delay
             setMissingDocFiles(prev => ({ ...prev, [key]: selectedFile }));
+            
+            // Immediate upload/add trigger
+            const doc = missingDocs.find(d => d.key === key);
+            if (doc) {
+                handleMissingDocUpload(doc, selectedFile);
+            }
+        }
+    };
+
+    const handleTranscriptFileSelect = (num, e) => {
+        const selectedFile = e.target.files[0];
+        if (selectedFile) {
+            if (selectedFile.size > 5 * 1024 * 1024) {
+                toast.error("File size must be less than 5MB");
+                return;
+            }
+            setTranscriptFiles(prev => ({ ...prev, [num]: selectedFile }));
+            
+            // Immediate upload/add trigger
+            handleTranscriptUpload(num, selectedFile);
         }
     };
 
@@ -112,8 +189,8 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
         }
     };
 
-    const handleMissingDocUpload = async (doc) => {
-        const fileToUpload = missingDocFiles[doc.key];
+    const handleMissingDocUpload = async (doc, forcedFile = null) => {
+        const fileToUpload = forcedFile || missingDocFiles[doc.key];
         if (!fileToUpload) {
             toast.error('Please select a file first.');
             return;
@@ -169,6 +246,57 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
             toast.error(error.response?.data?.message || `Failed to upload ${doc.label}`);
         } finally {
             setUploadingMissingDoc(prev => ({ ...prev, [doc.key]: false }));
+        }
+    };
+
+    const handleTranscriptUpload = async (num, forcedFile = null) => {
+        const fileToUpload = forcedFile || transcriptFiles[num];
+        if (!fileToUpload) {
+            toast.error('Please select a file first.');
+            return;
+        }
+
+        const key = `transcript_year_${num}`;
+        const label = `Transcript Year ${num}`;
+
+        setUploadingTranscripts(prev => ({ ...prev, [num]: true }));
+
+        try {
+            if (isManualMode) {
+                const newDoc = {
+                    key: key,
+                    label: label,
+                    file: fileToUpload,
+                    previewUrl: URL.createObjectURL(fileToUpload),
+                    type: fileToUpload.type
+                };
+
+                const filtered = pendingDocs.filter(d => d.key !== newDoc.key);
+                setPendingDocs([...filtered, newDoc]);
+                toast.success(`${label} added to list`);
+
+                // Keep the row active on success
+                // removeTranscriptRow(num); 
+            } else {
+                const formData = new FormData();
+                formData.append('documentName', key);
+                formData.append('file', fileToUpload);
+
+                const userId = student._id || student.id;
+                await studentService.uploadDocument(userId, formData);
+                
+                toast.success(`${label} uploaded successfully!`);
+                
+                // Keep the row active on success
+                // removeTranscriptRow(num);
+                
+                if (onUploadSuccess) onUploadSuccess();
+            }
+        } catch (error) {
+            console.error(`Upload failed for ${label}:`, error);
+            toast.error(error.response?.data?.message || `Failed to upload ${label}`);
+        } finally {
+            setUploadingTranscripts(prev => ({ ...prev, [num]: false }));
         }
     };
 
@@ -285,16 +413,7 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
 
             {/* Missing Documents Inline Mapping */}
             {missingDocs.length > 0 && (
-                <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b border-gray-100 pb-2">
-                        <h4 className="text-sm font-black text-gray-800 uppercase tracking-widest">
-                            Missing Documents
-                        </h4>
-                        <span className="px-3 py-1 bg-amber-100 text-amber-700 font-bold text-xs rounded-full">
-                            {missingDocs.length} Remaining
-                        </span>
-                    </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
                     {missingDocs.map((doc) => {
                         // Admission Letter should ONLY be seen/uploaded by staff (Admin, Agent, etc.)
                         // Students should not see the uploader for Admission Letter
@@ -303,52 +422,164 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
                         }
 
                         return (
-                            <div key={doc.key} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-amber-50/30 p-4 rounded-xl border border-amber-100/50">
-                                {/* Read-Only Document Name Field */}
-                                <div className="md:col-span-5">
-                                    <label className="text-[10px] font-bold uppercase tracking-widest text-amber-600 mb-2 block">
-                                        Document Name
+                            <div key={doc.key} className="border-b border-gray-100 pb-4">
+                                <div className="flex items-center justify-between mb-2">
+                                    <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                                        {renderLabel(doc.label)}
                                     </label>
-                                    <input
-                                        type="text"
-                                        value={doc.label}
-                                        readOnly={true}
-                                        className="w-full px-4 py-2.5 bg-gray-100/80 border-transparent text-gray-600 rounded-xl text-sm font-bold focus:outline-none cursor-not-allowed"
-                                    />
+                                    {missingDocFiles[doc.key] && (
+                                        <button 
+                                            onClick={() => {
+                                                setMissingDocFiles(prev => {
+                                                    const updated = { ...prev };
+                                                    delete updated[doc.key];
+                                                    return updated;
+                                                });
+                                            }}
+                                            className="text-red-400 hover:text-red-600 transition-colors"
+                                            title="Clear Selection"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
                                 </div>
-
-                                {/* File Selector */}
-                                <div className="md:col-span-5">
-                                    <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2 block">
-                                        File
+                                <div className="relative group">
+                                    <label className={`flex flex-col items-center justify-center w-full min-h-[90px] border-2 rounded-xl transition-all cursor-pointer group ${uploadedKeys.includes(doc.key) ? 'border-indigo-100 bg-indigo-50/30' : 'border-dashed border-gray-200 bg-gray-50/30 hover:bg-gray-100/50 hover:border-blue-300'}`}>
+                                        <div className="flex flex-col items-center justify-center py-4 text-center">
+                                            {uploadingMissingDoc[doc.key] ? (
+                                                <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                                            ) : uploadedKeys.includes(doc.key) ? (
+                                                <div className="flex flex-col items-center gap-1 px-4">
+                                                    <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center mb-1">
+                                                        <CheckCircle2 className="w-5 h-5 text-indigo-600" />
+                                                    </div>
+                                                    <p className="text-[10px] font-black text-indigo-700 uppercase tracking-widest">
+                                                        Verified / Uploaded
+                                                    </p>
+                                                    <p className="text-[9px] font-medium text-indigo-400 normal-case">
+                                                        Update document anytime
+                                                    </p>
+                                                </div>
+                                            ) : missingDocFiles[doc.key] ? (
+                                                <div className="flex flex-col items-center gap-1 px-4">
+                                                    <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                                                    <p className="text-[10px] font-bold text-gray-600 truncate max-w-[150px]">
+                                                        {missingDocFiles[doc.key].name}
+                                                    </p>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <UploadCloud className="w-5 h-5 text-gray-400 group-hover:text-blue-500 transition-colors mb-1" />
+                                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest group-hover:text-blue-600 transition-colors">
+                                                        Click to Upload
+                                                    </p>
+                                                </>
+                                            )}
+                                        </div>
+                                        <input
+                                            type="file"
+                                            onChange={(e) => handleMissingDocFileSelect(doc.key, e)}
+                                            accept={doc.key === 'photo' ? ".jpg,.jpeg,.png,.webp,.avif,.heic" : ".pdf,.jpg,.jpeg,.png,.webp"}
+                                            className="hidden"
+                                        />
                                     </label>
-                                    <input
-                                        type="file"
-                                        onChange={(e) => handleMissingDocFileSelect(doc.key, e)}
-                                        accept={doc.key === 'photo' ? ".jpg,.jpeg,.png,.webp,.avif,.heic" : ".pdf,.jpg,.jpeg,.png,.webp"}
-                                        className="w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer"
-                                    />
                                 </div>
-
-                            {/* Upload Button */}
-                            <div className="md:col-span-2">
-                                <button
-                                    onClick={() => handleMissingDocUpload(doc)}
-                                    disabled={uploadingMissingDoc[doc.key] || !missingDocFiles[doc.key]}
-                                    className="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm"
-                                >
-                                    {uploadingMissingDoc[doc.key] ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                    {uploadingMissingDoc[doc.key] ? 'Saving...' : (isManualMode ? 'Add' : 'Upload')}
-                                </button>
                             </div>
-                        </div>
-                    );
-                })}
+                        );
+                    })}
                 </div>
             )}
 
+            {/* Academic Transcripts Section */}
+            <div className="space-y-4 pt-6 border-t border-gray-100">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h4 className="text-sm font-black text-indigo-700 uppercase tracking-widest flex items-center gap-2">
+                            <FileText className="w-4 h-4" />
+                            Academic Transcripts
+                        </h4>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">Add multiple years as needed</p>
+                    </div>
+                    <button 
+                        onClick={addTranscriptRow}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-xs font-bold transition-all border border-gray-200 cursor-pointer"
+                    >
+                        + Add Year
+                    </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    {activeTranscriptRows.map((num) => (
+                        <div key={num} className="border-b border-gray-100 pb-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                                    {renderLabel(`Transcript Year ${num}`)}
+                                </label>
+                                {num !== 1 && (
+                                    <button 
+                                        onClick={() => removeTranscriptRow(num)}
+                                        className="text-red-400 hover:text-red-600 transition-colors"
+                                        title="Remove Row"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+                            <div className="relative group">
+                                <label className={`flex flex-col items-center justify-center w-full min-h-[90px] border-2 rounded-xl transition-all cursor-pointer group ${uploadedKeys.includes(`transcript_year_${num}`) ? 'border-indigo-100 bg-indigo-50/30' : 'border-dashed border-gray-200 bg-gray-50/30 hover:bg-gray-100/50 hover:border-indigo-300'}`}>
+                                    <div className="flex flex-col items-center justify-center py-4 text-center">
+                                        {uploadingTranscripts[num] ? (
+                                            <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                                        ) : uploadedKeys.includes(`transcript_year_${num}`) ? (
+                                            <div className="flex flex-col items-center gap-1 px-4">
+                                                <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center mb-1">
+                                                    <CheckCircle2 className="w-5 h-5 text-indigo-600" />
+                                                </div>
+                                                <p className="text-[10px] font-black text-indigo-700 uppercase tracking-widest">
+                                                    Verified / Uploaded
+                                                </p>
+                                                <p className="text-[9px] font-medium text-indigo-400 normal-case">
+                                                    Update document anytime
+                                                </p>
+                                            </div>
+                                        ) : transcriptFiles[num] ? (
+                                            <div className="flex flex-col items-center gap-1 px-4">
+                                                <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                                                <p className="text-[10px] font-bold text-gray-600 truncate max-w-[150px]">
+                                                    {transcriptFiles[num].name}
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <UploadCloud className="w-5 h-5 text-gray-400 group-hover:text-indigo-500 transition-colors mb-1" />
+                                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest group-hover:text-indigo-600 transition-colors">
+                                                    Click to Upload
+                                                </p>
+                                            </>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="file"
+                                        onChange={(e) => handleTranscriptFileSelect(num, e)}
+                                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                        className="hidden"
+                                    />
+                                </label>
+                            </div>
+                        </div>
+                    ))}
+                    
+                    {activeTranscriptRows.length === 0 && (
+                        <div className="py-8 text-center bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
+                             <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">All transcripts added or uploaded.</p>
+                             <button onClick={addTranscriptRow} className="mt-2 text-indigo-600 font-black text-[10px] uppercase cursor-pointer hover:underline">+ Add More Fields</button>
+                        </div>
+                    )}
+                </div>
+            </div>
+
             {/* 3. Uploaded Documents List */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {uploadedKeys.length > 0 ? (
                     uploadedKeys.map((key) => {
                         let url, label, isRequired;

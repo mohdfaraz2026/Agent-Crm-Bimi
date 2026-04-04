@@ -46,16 +46,15 @@ const storage = multer.diskStorage({
     }
 });
 
-// File Filter
+// File Filter — extension only (MIME types are browser-dependent and unreliable)
 const fileFilter = (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|pdf|doc|docx/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
+    const allowedExtensions = /\.(jpeg|jpg|png|webp|pdf|doc|docx)$/i;
+    const extname = allowedExtensions.test(path.extname(file.originalname));
 
-    if (extname && mimetype) {
+    if (extname) {
         return cb(null, true);
     } else {
-        cb(new Error('Only images, PDF, and Word documents are allowed!'));
+        cb(new Error(`File type not allowed. Allowed: jpeg, jpg, png, webp, pdf, doc, docx. Got: ${path.extname(file.originalname)}`));
     }
 };
 
@@ -157,13 +156,12 @@ exports.uploadBatchDocuments = (req, res) => {
         storage: storage,
         limits: { fileSize: 10 * 1024 * 1024 }, // Increased to 10MB
         fileFilter: (req, file, cb) => {
-            const allowedTypes = /jpeg|jpg|png|pdf|doc|docx/;
-            const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-            const mimetype = allowedTypes.test(file.mimetype);
-            if (extname && mimetype) {
+            const allowedExtensions = /\.(jpeg|jpg|png|webp|pdf|doc|docx)$/i;
+            const extname = allowedExtensions.test(path.extname(file.originalname));
+            if (extname) {
                 cb(null, true);
             } else {
-                cb(new Error('Invalid file type'));
+                cb(new Error(`File type not allowed. Got: ${path.extname(file.originalname)}`));
             }
         }
     }).any();
