@@ -1515,6 +1515,44 @@ class EmailService {
     const html = this.getEmailLayout(content, platformName, 'Payment Receipt Uploaded', logo);
     return this.sendEmail(to, subject, html, attachments);
   }
+
+  /**
+   * Send notification to agent when a new team member registers via referral link
+   */
+  async sendTeamMemberRegistrationNotification(agent, member) {
+    const { platformName, logo } = await this.getPlatformSettings();
+    const agentName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
+    const memberName = `${member.firstName || ''} ${member.lastName || ''}`.trim() || 'New Member';
+    const subject = `New Team Member Registered - ${memberName} | ${platformName}`;
+
+    const content = `
+      <p>Dear <strong>${agentName}</strong>,</p>
+      <p>A new team member has successfully registered using your referral link on <strong>${platformName}</strong>.</p>
+      
+      <div style="background-color: #f9fafb; padding: 24px; border-radius: 12px; margin: 24px 0; border: 1px solid #e5e7eb;">
+        <h3 style="margin: 0 0 16px 0; color: #111827; font-size: 16px;">Registered Team Member Details:</h3>
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td style="padding: 4px 0; color: #6b7280; width: 100px;"><strong>Name:</strong></td>
+            <td style="padding: 4px 0; color: #111827;">${memberName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 0; color: #6b7280;"><strong>Email:</strong></td>
+            <td style="padding: 4px 0; color: #111827;">${member.email}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 0; color: #6b7280;"><strong>Time:</strong></td>
+            <td style="padding: 4px 0; color: #111827;">${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+          </tr>
+        </table>
+      </div>
+      
+      <p>The new member has been added to your team as an Agent Staff and is now active in the system.</p>
+    `;
+
+    const html = this.getEmailLayout(content, platformName, 'New Team Registration', logo);
+    return this.sendEmail(agent.email, subject, html);
+  }
 }
 
 module.exports = new EmailService();
