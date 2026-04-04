@@ -262,7 +262,9 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             // Fetch platform name from settings
             const platformSetting = await Setting.findOne({ key: 'platform_name' });
             const platformName = platformSetting?.value || 'Britannica';
-          const baseUrl = getPublicBaseUrl();
+            
+            // Hardcoded absolute URL for social media preview reliability
+            const baseUrl = 'https://www.bimi.unibridgecrm.com';
 
             let title, description, image, currentUrl;
             currentUrl = `${baseUrl}${req.originalUrl}`;
@@ -331,11 +333,8 @@ app.get('*', (req, res, next) => {
             const platformSetting = await Setting.findOne({ key: 'platform_name' });
             const platformName = platformSetting?.value || 'Britannica';
 
-            const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
-            const forwardedHost = sanitizeHost(String(req.headers['x-forwarded-host'] || '').split(',')[0]);
-            const protocol = forwardedProto || req.protocol || 'https';
-            const host = forwardedHost || sanitizeHost(req.get('host') || '');
-            const baseUrl = host ? `${protocol}://${host}`.replace(/\/$/, '') : '';
+            // Hardcoded absolute URL for social media preview reliability
+            const baseUrl = 'https://www.bimi.unibridgecrm.com';
 
             const currentUrl = `${baseUrl}${req.originalUrl}`;
             const title = `${platformName} | Official Portal — Bishkek International Medical Institute`;
