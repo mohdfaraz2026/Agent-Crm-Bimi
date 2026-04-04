@@ -168,8 +168,85 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
   const [missingDocs, setMissingDocs] = useState([]);
   const { user } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
+  const [studentData, setStudentData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    mobile: "",
+    c_code: "91",
+    father: "",
+    mother: "",
+    dob: "",
+    first_language: "",
+    nationality: "",
+    passport_number: "",
+    passport_expiry: "",
+    marital_status: "Single",
+    gender: "Male",
+    home_address: "",
+    city: "",
+    state: "",
+    country: "",
+    zipcode: "",
+    home_contact_number: "",
+    // Education
+    academicLevel: "",
+    educationCountry: "",
+    highestLevel: "",
+    gradingScheme: "",
+    gradeAverage: "",
+    // Test Scores
+    examType: "",
+    examDate: "",
+    listeningScore: "",
+    readingScore: "",
+    writingScore: "",
+    speakingScore: "",
+    overallScore: "",
+    // Background
+    visaRefusal: "",
+    studyPermit: "",
+    backgroundDetails: "",
+    // System fields
+    studentId: "",
+    referredBy: "",
+    referrerUniqueId: "",
+    referrerObjectId: null,
+    addedBy: null,
+    agentId: null,
+    counsellorId: null,
+    isDeleted: false,
+    status: "",
+    // Extra fields from record
+    isEmailVerified: false,
+    emailVerifiedAt: "",
+    tempStudentId: "",
+    currentStep: 1,
+    isCompleted: false,
+    isDraft: true,
+  });
+
   const isAdmin = [ROLES.ADMIN, ROLES.SUPER_ADMIN].includes(user?.role);
   const isStudent = user?.role === 'student' || user?.role === ROLES.STUDENT;
+  const isAgent = [ROLES.AGENT, ROLES.AGENT_STAFF].includes(user?.role);
+  const isCounsellor = [ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF].includes(user?.role);
+
+  // Agency/Ownership logic to determine if the user can edit this student
+  const userAgentId = user?.role === ROLES.AGENT ? user?._id : user?.agent_id;
+  const isAgencyOwner = isAgent && userAgentId && (
+    studentData.agentId === userAgentId ||
+    studentData.referrerObjectId === userAgentId ||
+    studentData.referredBy === userAgentId
+  );
+
+  const isSpecificOwner = (isAgent || isCounsellor) && (
+    studentData.addedBy === user?._id ||
+    (user?._id && studentData.referredBy === user?._id) ||
+    (user?.uniqueId && studentData.referredBy === user?.uniqueId)
+  );
+
+  const canEdit = isAdmin || isStudent || isAgencyOwner || isSpecificOwner;
+
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   const toast = useToast();
 
@@ -280,6 +357,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
         postalCode: editData.zipcode,
         homeContactNumber: editData.home_contact_number,
         // Education
+        academicLevel: editData.academicLevel,
         educationCountry: editData.educationCountry,
         highestLevel: editData.highestLevel,
         gradingScheme: editData.gradingScheme,
@@ -318,61 +396,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     navigate('/login');
   };
 
-  const [studentData, setStudentData] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    mobile: "",
-    c_code: "91",
-    father: "",
-    mother: "",
-    dob: "",
-    first_language: "",
-    nationality: "",
-    passport_number: "",
-    passport_expiry: "",
-    marital_status: "Single",
-    gender: "Male",
-    home_address: "",
-    city: "",
-    state: "",
-    country: "",
-    zipcode: "",
-    home_contact_number: "",
-    referredBy: "",
-    referrerUniqueId: "",
-    // Extra fields from record
-    isEmailVerified: false,
-    emailVerifiedAt: "",
-    tempStudentId: "",
-    currentStep: 1,
-    isCompleted: false,
-    isDraft: true,
-    lastSavedStep: 0,
-    status: "",
-    createdAt: "",
-    updatedAt: "",
-    // Academic
-    academicLevel: "",
-    educationCountry: "",
-    highestLevel: "",
-    gradingScheme: "",
-    gradeAverage: "",
-    // Test Scores
-    examType: "",
-    examDate: "",
-    listeningScore: "",
-    readingScore: "",
-    writingScore: "",
-    speakingScore: "",
-    overallScore: "",
-    // Background
-    visaRefusal: "",
-    studyPermit: "",
-    backgroundDetails: "",
-    documents: {},
-    applications: [] // Added applications array
-  });
+
 
   const [referrerName, setReferrerName] = useState("");
   const [referrerRole, setReferrerRole] = useState("");
@@ -703,7 +727,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           </h1>
 
           <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto items-stretch md:items-center">
-            {!isEditing && (isAdmin || isStudent) && !forceReadOnly && (
+            {!isEditing && canEdit && !forceReadOnly && (
               <button
                 onClick={handleEditToggle}
                 className="w-full md:w-auto px-4 py-2 bg-blue-50 text-blue-700 text-sm font-bold rounded-xl border border-blue-100 hover:bg-blue-100 flex items-center justify-center gap-2"
@@ -956,7 +980,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.firstName : studentData.firstName}
                       onChange={(val) => setEditData({ ...editData, firstName: val })}
                       isEditing={isEditing}
-                      forceReadOnly={isStudent}
+                      forceReadOnly={!isAdmin}
                       validationType="alpha"
                     />
                     <EditableField
@@ -971,7 +995,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.email : studentData.email}
                       onChange={(val) => setEditData({ ...editData, email: val })}
                       isEditing={isEditing}
-                      forceReadOnly={isStudent}
+                      forceReadOnly={!isAdmin}
                       type="email"
                       icon={Mail}
                     />
@@ -1135,52 +1159,45 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                   </h3>
                 </div>
                 <div className="p-4 sm:p-8">
-                  {studentData.academicLevel || studentData.highestLevel || isEditing ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      <EditableField
-                        label="Academic Level"
-                        value={isEditing ? editData.academicLevel : studentData.academicLevel}
-                        onChange={(val) => setEditData({ ...editData, academicLevel: val })}
-                        isEditing={isEditing}
-                        type="select"
-                        options={["High School", "Undergraduate", "Postgraduate", "Diploma", "Certificate"]}
-                      />
-                      <EditableField
-                        label="Education Country"
-                        value={isEditing ? editData.educationCountry : studentData.educationCountry}
-                        onChange={(val) => setEditData({ ...editData, educationCountry: val })}
-                        isEditing={isEditing}
-                        type="select"
-                        options={countries.map(c => c.name)}
-                      />
-                      <EditableField
-                        label="Highest Education"
-                        value={isEditing ? editData.highestLevel : studentData.highestLevel}
-                        onChange={(val) => setEditData({ ...editData, highestLevel: val })}
-                        isEditing={isEditing}
-                      />
-                      <EditableField
-                        label="Grading Scheme"
-                        value={isEditing ? editData.gradingScheme : studentData.gradingScheme}
-                        onChange={(val) => setEditData({ ...editData, gradingScheme: val })}
-                        isEditing={isEditing}
-                        type="select"
-                        options={["Percentage", "CGPA", "GPA", "Grade"]}
-                      />
-                      <EditableField
-                        label="Grade Average"
-                        value={isEditing ? editData.gradeAverage : studentData.gradeAverage}
-                        onChange={(val) => setEditData({ ...editData, gradeAverage: val })}
-                        isEditing={isEditing}
-                        validationType="decimal"
-                      />
-                    </div>
-                  ) : (
-                    <div className="text-center py-10 text-gray-400 italic">
-                      <GraduationCap className="mx-auto w-10 h-10 mb-2 opacity-20" />
-                      Academic records not available for this student.
-                    </div>
-                  )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <EditableField
+                      label="Academic Level"
+                      value={isEditing ? editData.academicLevel : studentData.academicLevel}
+                      onChange={(val) => setEditData({ ...editData, academicLevel: val })}
+                      isEditing={isEditing}
+                      type="select"
+                      options={["High School", "Undergraduate", "Postgraduate", "Diploma", "Certificate"]}
+                    />
+                    <EditableField
+                      label="Education Country"
+                      value={isEditing ? editData.educationCountry : studentData.educationCountry}
+                      onChange={(val) => setEditData({ ...editData, educationCountry: val })}
+                      isEditing={isEditing}
+                      type="select"
+                      options={countries.map(c => c.name)}
+                    />
+                    <EditableField
+                      label="Highest Education"
+                      value={isEditing ? editData.highestLevel : studentData.highestLevel}
+                      onChange={(val) => setEditData({ ...editData, highestLevel: val })}
+                      isEditing={isEditing}
+                    />
+                    <EditableField
+                      label="Grading Scheme"
+                      value={isEditing ? editData.gradingScheme : studentData.gradingScheme}
+                      onChange={(val) => setEditData({ ...editData, gradingScheme: val })}
+                      isEditing={isEditing}
+                      type="select"
+                      options={["Percentage", "CGPA", "GPA", "Grade"]}
+                    />
+                    <EditableField
+                      label="Grade Average"
+                      value={isEditing ? editData.gradeAverage : studentData.gradeAverage}
+                      onChange={(val) => setEditData({ ...editData, gradeAverage: val })}
+                      isEditing={isEditing}
+                      validationType="decimal"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1190,91 +1207,84 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
                 <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                    <MessageSquare className="text-blue-600 w-5 h-5" /> Proficiency Test Scores
+                    <MessageSquare className="text-blue-600 w-5 h-5" /> Proficiency Test Scores <span className="text-gray-400 text-sm font-medium ml-1">(If Required)</span>
                   </h3>
                 </div>
                 <div className="p-4 sm:p-8">
-                  {studentData.examType || isEditing ? (
-                    <div className="space-y-8">
-                      <div className="flex flex-wrap items-center gap-4">
-                        {isEditing ? (
-                          <>
-                            <div className="flex-1 min-w-[200px]">
-                              <EditableField
-                                label="Exam Type"
-                                value={editData.examType}
-                                onChange={(val) => setEditData({ ...editData, examType: val })}
-                                isEditing={true}
-                                type="select"
-                                options={["IELTS", "TOEFL", "PTE", "Duolingo", "Medium of Instruction", "None"]}
-                              />
-                            </div>
-                            <div className="flex-1 min-w-[200px]">
-                              <EditableField
-                                label="Exam Date"
-                                value={editData.examDate}
-                                onChange={(val) => setEditData({ ...editData, examDate: val })}
-                                isEditing={true}
-                                type="date"
-                                max={new Date().toISOString().split("T")[0]}
-                              />
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold text-lg shadow-md">
-                              {studentData.examType}
-                            </div>
-                            <div className="flex items-center gap-2 text-gray-500 text-sm">
-                              <Calendar className="w-4 h-4" /> Exam Date: {studentData.examDate ? new Date(studentData.examDate).toLocaleDateString() : "N/A"}
-                            </div>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                        {[
-                          { label: "Listening", key: "listeningScore" },
-                          { label: "Reading", key: "readingScore" },
-                          { label: "Writing", key: "writingScore" },
-                          { label: "Speaking", key: "speakingScore" },
-                        ].map((item, i) => (
-                          <div key={i} className="bg-gray-50 border border-gray-100 rounded-2xl p-4 text-center hover:shadow-md transition-shadow">
-                            <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{item.label}</div>
-                            {isEditing ? (
-                              <input
-                                type="text"
-                                className="w-full bg-white border border-blue-300 rounded-lg px-2 py-1 text-center text-xl font-black text-gray-800 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                                value={editData[item.key] || ""}
-                                onChange={(e) => handleScoreChange(item.key, e.target.value)}
-                              />
-                            ) : (
-                              <div className="text-xl font-black text-gray-800">{studentData[item.key] || "-"}</div>
-                            )}
+                  <div className="space-y-8">
+                    <div className="flex flex-wrap items-center gap-4">
+                      {isEditing ? (
+                        <>
+                          <div className="flex-1 min-w-[200px]">
+                            <EditableField
+                              label="Exam Type"
+                              value={editData.examType}
+                              onChange={(val) => setEditData({ ...editData, examType: val })}
+                              isEditing={true}
+                              type="select"
+                              options={["IELTS", "TOEFL", "PTE", "Duolingo", "Medium of Instruction", "None"]}
+                            />
                           </div>
-                        ))}
-                        <div className="col-span-2 bg-blue-600 rounded-2xl p-4 text-center shadow-lg shadow-blue-200">
-                          <div className="text-[10px] font-bold text-blue-100 uppercase tracking-widest mb-1">Overall Band</div>
+                          <div className="flex-1 min-w-[200px]">
+                            <EditableField
+                              label="Exam Date"
+                              value={editData.examDate}
+                              onChange={(val) => setEditData({ ...editData, examDate: val })}
+                              isEditing={true}
+                              type="date"
+                              max={new Date().toISOString().split("T")[0]}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold text-lg shadow-md">
+                            {studentData.examType || "NONE"}
+                          </div>
+                          <div className="flex items-center gap-2 text-gray-500 text-sm">
+                            <Calendar className="w-4 h-4" /> Exam Date: {studentData.examDate ? new Date(studentData.examDate).toLocaleDateString() : "N/A"}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                      {[
+                        { label: "Listening", key: "listeningScore" },
+                        { label: "Reading", key: "readingScore" },
+                        { label: "Writing", key: "writingScore" },
+                        { label: "Speaking", key: "speakingScore" },
+                      ].map((item, i) => (
+                        <div key={i} className="bg-gray-50 border border-gray-100 rounded-2xl p-4 text-center hover:shadow-md transition-shadow">
+                          <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{item.label}</div>
                           {isEditing ? (
                             <input
                               type="text"
-                              className="w-full bg-white/20 border border-blue-400 rounded-lg px-2 py-1 text-center text-2xl font-black text-white placeholder-blue-200 focus:ring-2 focus:ring-white outline-none transition-all"
-                              value={editData.overallScore || ""}
-                              onChange={(e) => handleScoreChange('overallScore', e.target.value)}
-                              placeholder="Overall Score"
+                              className="w-full bg-white border border-blue-300 rounded-lg px-2 py-1 text-center text-xl font-black text-gray-800 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                              value={editData[item.key] || ""}
+                              onChange={(e) => handleScoreChange(item.key, e.target.value)}
                             />
                           ) : (
-                            <div className="text-2xl font-black text-white">{studentData.overallScore || "-"}</div>
+                            <div className="text-xl font-black text-gray-800">{studentData[item.key] || "-"}</div>
                           )}
                         </div>
+                      ))}
+                      <div className="col-span-2 bg-blue-600 rounded-2xl p-4 text-center shadow-lg shadow-blue-200">
+                        <div className="text-[10px] font-bold text-blue-100 uppercase tracking-widest mb-1">Overall Band</div>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            className="w-full bg-white/20 border border-blue-400 rounded-lg px-2 py-1 text-center text-2xl font-black text-white placeholder-blue-200 focus:ring-2 focus:ring-white outline-none transition-all"
+                            value={editData.overallScore || ""}
+                            onChange={(e) => handleScoreChange('overallScore', e.target.value)}
+                            placeholder="Overall Score"
+                          />
+                        ) : (
+                          <div className="text-2xl font-black text-white">{studentData.overallScore || "-"}</div>
+                        )}
                       </div>
                     </div>
-                  ) : (
-                    <div className="text-center py-10 text-gray-400 italic">
-                      <MessageSquare className="mx-auto w-10 h-10 mb-2 opacity-20" />
-                      No proficiency tests taken by this student yet.
-                    </div>
-                  )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1331,23 +1341,21 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     </div>
                   </div>
 
-                  {(studentData.backgroundDetails || isEditing) && (
-                    <div className="bg-blue-50 border border-blue-100 p-6 rounded-2xl">
-                      <h5 className="text-blue-900 font-bold mb-2">Additional Background Information</h5>
-                      {isEditing ? (
-                        <textarea
-                          className="w-full bg-white border border-blue-300 rounded-xl px-4 py-3 text-gray-900 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all min-h-[100px]"
-                          value={editData.backgroundDetails || ""}
-                          onChange={(e) => setEditData({ ...editData, backgroundDetails: e.target.value })}
-                          placeholder="Provide any additional background specifics..."
-                        />
-                      ) : (
-                        <p className="text-blue-800 text-sm leading-relaxed">
-                          {studentData.backgroundDetails}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  <div className="bg-blue-50 border border-blue-100 p-6 rounded-2xl">
+                    <h5 className="text-blue-900 font-bold mb-2">Additional Background Information</h5>
+                    {isEditing ? (
+                      <textarea
+                        className="w-full bg-white border border-blue-300 rounded-xl px-4 py-3 text-gray-900 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all min-h-[100px]"
+                        value={editData.backgroundDetails || ""}
+                        onChange={(e) => setEditData({ ...editData, backgroundDetails: e.target.value })}
+                        placeholder="Provide any additional background specifics..."
+                      />
+                    ) : (
+                      <p className="text-blue-800 text-sm leading-relaxed">
+                        {studentData.backgroundDetails || "No additional background specifics provided."}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
