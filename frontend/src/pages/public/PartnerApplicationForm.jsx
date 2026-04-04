@@ -29,7 +29,7 @@ const PartnerApplicationForm = () => {
         const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
         const title = "Become an Authorized Recruitment Partner for BIMI University (Kyrgyzstan)";
         const description = "Join BIMI University as an authorized recruitment partner. Start your application to partner with a leading medical institution in Kyrgyzstan.";
-        const ogImage = publicOrigin + "/og-image/Agent.jpeg";
+        const ogImage = publicOrigin + "/og-image/Agent.jpg";
         const currentUrl = publicOrigin + window.location.pathname + window.location.search;
 
         // Set Title
@@ -61,10 +61,16 @@ const PartnerApplicationForm = () => {
         setMetaTag('og:title', title);
         setMetaTag('og:description', description);
         setMetaTag('og:image', ogImage);
+        setMetaTag('og:image:secure_url', ogImage);
+        setMetaTag('og:image:type', 'image/jpeg');
         setMetaTag('og:url', currentUrl);
         setMetaTag('og:type', 'website');
         setMetaTag('og:image:width', '1200');
         setMetaTag('og:image:height', '630');
+
+        // WhatsApp / Schema.org
+        setMetaTag('image', ogImage, 'itemprop');
+        setMetaTag('thumbnailUrl', ogImage, 'itemprop');
 
         // Twitter tags
         setMetaTag('twitter:card', 'summary_large_image', 'name');
@@ -74,8 +80,7 @@ const PartnerApplicationForm = () => {
         setMetaTag('twitter:image', ogImage, 'name');
 
         return () => {
-            // Optional: reset on unmount if needed
-            document.title = settings?.platform_name;
+            document.title = settings?.platform_name || "BIMI University";
         };
     }, [settings?.platform_name]);
 

@@ -14,6 +14,7 @@ const TeamRegistration = () => {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [referralInfo, setReferralInfo] = useState(null);
+    const [emailVerified, setEmailVerified] = useState(false);
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
@@ -21,6 +22,66 @@ const TeamRegistration = () => {
         password: '',
         confirmPassword: ''
     });
+
+    // SEO and OG Tags
+    useEffect(() => {
+        const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
+        const title = `Join Agent Team | ${referralInfo?.agentName || 'BIMI University'} Recruitment Partner`;
+        const description = "Accept your invitation to join an authorized recruitment team for BIMI University (Kyrgyzstan). Register now to start managing student applications.";
+        const ogImage = publicOrigin + "/og-image/Agent.jpg";
+        const currentUrl = publicOrigin + window.location.pathname + window.location.search;
+
+        // Set Title
+        document.title = title;
+
+        // Helper to set or update meta tags
+        const setMetaTag = (property, content, attr = 'property') => {
+            let element = document.querySelector(`meta[${attr}="${property}"]`);
+            if (!element) {
+                element = document.createElement('meta');
+                element.setAttribute(attr, property);
+                document.head.appendChild(element);
+            }
+            element.setAttribute('content', content);
+        };
+
+        // Standard SEO
+        setMetaTag('description', description, 'name');
+
+        let canonical = document.querySelector('link[rel="canonical"]');
+        if (!canonical) {
+            canonical = document.createElement('link');
+            canonical.setAttribute('rel', 'canonical');
+            document.head.appendChild(canonical);
+        }
+        canonical.setAttribute('href', currentUrl);
+
+        // Open Graph tags
+        setMetaTag('og:title', title);
+        setMetaTag('og:description', description);
+        setMetaTag('og:image', ogImage);
+        setMetaTag('og:image:secure_url', ogImage);
+        setMetaTag('og:image:type', 'image/jpeg');
+        setMetaTag('og:url', currentUrl);
+        setMetaTag('og:type', 'website');
+        setMetaTag('og:image:width', '1200');
+        setMetaTag('og:image:height', '630');
+
+        // WhatsApp / Schema.org
+        setMetaTag('image', ogImage, 'itemprop');
+        setMetaTag('thumbnailUrl', ogImage, 'itemprop');
+
+        // Twitter tags
+        setMetaTag('twitter:card', 'summary_large_image', 'name');
+        setMetaTag('twitter:url', currentUrl, 'name');
+        setMetaTag('twitter:title', title, 'name');
+        setMetaTag('twitter:description', description, 'name');
+        setMetaTag('twitter:image', ogImage, 'name');
+
+        return () => {
+            document.title = referralInfo?.agentName ? `Join ${referralInfo.agentName}` : "Join Agent Team";
+        };
+    }, [referralInfo, referralCode]);
 
     useEffect(() => {
         const fetchReferralDetails = async () => {

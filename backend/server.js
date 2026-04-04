@@ -263,8 +263,8 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             const platformSetting = await Setting.findOne({ key: 'platform_name' });
             const platformName = platformSetting?.value || 'Britannica';
             
-            // Hardcoded absolute URL for social media preview reliability
-            const baseUrl = 'https://www.bimi.unibridgecrm.com';
+            // Determine base URL dynamically
+            const baseUrl = getPublicBaseUrl() || 'https://test.unibridgecrm.com';
 
             let title, description, image, currentUrl;
             currentUrl = `${baseUrl}${req.originalUrl}`;
@@ -272,11 +272,11 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
             if (req.path === '/agent-register') {
                 title = `Become an Authorized Recruitment Partner | ${platformName} (Kyrgyzstan)`;
                 description = `Join ${platformName} as an authorized recruitment partner. Apply now to represent a leading medical institution in Kyrgyzstan and grow your education consultancy.`;
-                image = `${baseUrl}/og-image/Agent.jpeg`;
+                image = `${baseUrl}/og-image/Agent.jpg`;
             } else {
                 title = `Apply Now for MBBS Admission | ${platformName} Student Registration`;
                 description = `Start your MBBS journey at ${platformName}, Kyrgyzstan. Easy online registration for international students seeking premium medical education.`;
-                image = `${baseUrl}/og-image/Student.jpeg`;
+                image = `${baseUrl}/og-image/Student.jpg`;
             }
 
             // SEO Injection Block (Pure HTML for Scrapers/Bots)
@@ -287,6 +287,10 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta property="og:image" content="${image}" />
+    <meta property="og:image:secure_url" content="${image}" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta itemprop="image" content="${image}" />
+    <meta itemprop="thumbnailUrl" content="${image}" />
     <meta property="og:url" content="${currentUrl}" />
     <meta property="og:type" content="website" />
     <meta property="og:image:width" content="1200" />
@@ -317,7 +321,7 @@ app.get(['/agent-register', '/student-registration'], (req, res) => {
     });
 });
 
-// All other frontend routes - serve index.html with Main.jpeg OG injection
+// All other frontend routes - serve index.html with Main.jpg OG injection
 app.get('*', (req, res, next) => {
     // If it starts with /api, let it fall through
     if (req.path.startsWith('/api')) {
@@ -333,13 +337,13 @@ app.get('*', (req, res, next) => {
             const platformSetting = await Setting.findOne({ key: 'platform_name' });
             const platformName = platformSetting?.value || 'Britannica';
 
-            // Hardcoded absolute URL for social media preview reliability
-            const baseUrl = 'https://www.bimi.unibridgecrm.com';
+            // Determine base URL dynamically
+            const baseUrl = getPublicBaseUrl() || 'https://test.unibridgecrm.com';
 
             const currentUrl = `${baseUrl}${req.originalUrl}`;
             const title = `${platformName} | Official Portal — Bishkek International Medical Institute`;
             const description = `${platformName} (BIMI) — A premier medical university in Kyrgyzstan offering world-class MBBS education for international students.`;
-            const image = `${baseUrl}/og-image/Main.jpeg`;
+            const image = `${baseUrl}/og-image/Main.jpg`;
 
             const seoBlock = `
     <!-- Dynamic SEO Injection -->
@@ -348,6 +352,10 @@ app.get('*', (req, res, next) => {
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta property="og:image" content="${image}" />
+    <meta property="og:image:secure_url" content="${image}" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta itemprop="image" content="${image}" />
+    <meta itemprop="thumbnailUrl" content="${image}" />
     <meta property="og:url" content="${currentUrl}" />
     <meta property="og:type" content="website" />
     <meta property="og:image:width" content="1200" />
