@@ -77,11 +77,12 @@ const PublicStudentRegistration = () => {
     const [isLoginPage, setIsLoginPage] = useState(false);
 
     // SEO and OG Tags
+    // SEO and OG Tags
     useEffect(() => {
         const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
         const title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
         const description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
-        const ogImage = publicOrigin + "/og-image/Student.jpeg";
+        const ogImage = publicOrigin + "/og-image/Student.jpg";
         const currentUrl = publicOrigin + window.location.pathname + window.location.search;
 
         // Set Title
@@ -113,10 +114,16 @@ const PublicStudentRegistration = () => {
         setMetaTag('og:title', title);
         setMetaTag('og:description', description);
         setMetaTag('og:image', ogImage);
+        setMetaTag('og:image:secure_url', ogImage);
+        setMetaTag('og:image:type', 'image/jpeg');
         setMetaTag('og:url', currentUrl);
         setMetaTag('og:type', 'website');
         setMetaTag('og:image:width', '1200');
         setMetaTag('og:image:height', '630');
+
+        // WhatsApp / Schema.org
+        setMetaTag('image', ogImage, 'itemprop');
+        setMetaTag('thumbnailUrl', ogImage, 'itemprop');
 
         // Twitter tags
         setMetaTag('twitter:card', 'summary_large_image', 'name');
@@ -126,7 +133,7 @@ const PublicStudentRegistration = () => {
         setMetaTag('twitter:image', ogImage, 'name');
 
         return () => {
-            document.title = settings?.platform_name;
+            document.title = settings?.platform_name || "BIMI University";
         };
     }, [settings?.platform_name]);
     const [loginData, setLoginData] = useState({ email: '', password: '', role: ROLES.STUDENT });
