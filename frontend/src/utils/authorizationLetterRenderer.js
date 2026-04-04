@@ -130,6 +130,7 @@ export function normalizeAuthorizationLetterTemplate(template = {}) {
         headerLeft: template.headerLeft || '',
         headerRight: template.headerRight || '',
         body: template.body || '',
+        refNoLabel: template.refNoLabel || 'Ref. No.',
         footerLeft: template.footerLeft || '',
         footerRight: template.footerRight || '',
         signature: template.signature || '',
@@ -230,6 +231,13 @@ export function buildAuthorizationLetterHtml(templateInput, variables = {}, opti
             font-weight: 700;
             color: ${templateTextColor};
             margin-bottom: 12px;
+        }
+
+        .authorization-letter-ref {
+            font-size: 12px;
+            font-weight: 700;
+            color: ${templateTextColor};
+            margin-bottom: 2px;
         }
 
         .authorization-letter-title {
@@ -390,6 +398,11 @@ export function buildAuthorizationLetterHtml(templateInput, variables = {}, opti
                 </div>
 
                 <div class="authorization-letter-divider"></div>
+
+                ${(variables['{{ref_no_value}}'] || variables['{{REF_NO}}'] || variables['{{ref_no_var}}']) ? `
+                <div class="authorization-letter-ref">
+                    ${template.refNoLabel || 'Ref. No.'}: ${variables['{{ref_no_value}}'] || variables['{{REF_NO}}'] || variables['{{ref_no_var}}']}
+                </div>` : ''}
 
                 <div class="authorization-letter-date">Date: ${variables['{{date}}'] ?? 'DD.MM.YYYY'}</div>
 

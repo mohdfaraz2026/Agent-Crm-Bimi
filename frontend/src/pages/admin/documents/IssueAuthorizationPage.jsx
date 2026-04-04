@@ -21,6 +21,7 @@ const IssueAuthorizationPage = () => {
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
+    refNoValue: "",
     issueDocument: true,
     sendInMail: false
   });
@@ -96,6 +97,7 @@ const IssueAuthorizationPage = () => {
             setFormData(prev => ({
               ...prev,
               date: new Date(editingLetter.date).toISOString().split('T')[0],
+              refNoValue: editingLetter.refNoValue || "",
               sendInMail: editingLetter.mailStatus !== 'n/a'
             }));
           }
@@ -295,11 +297,26 @@ const IssueAuthorizationPage = () => {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                    <FiClock className="text-indigo-600" />
-                    Effective Date
-                  </label>
+                  <div className="space-y-2">
+                    <label className="text-sm font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                      <FiFileText className="text-indigo-600" />
+                      Reference Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 100/OP-10-447"
+                      className="w-full px-4 py-3 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-gray-700"
+                      required
+                      value={formData.refNoValue}
+                      onChange={(e) => setFormData({ ...formData, refNoValue: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                      <FiClock className="text-indigo-600" />
+                      Effective Date
+                    </label>
                   <input
                     type="date"
                     className="w-full px-4 py-3 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-gray-700"

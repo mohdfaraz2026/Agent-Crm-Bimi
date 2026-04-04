@@ -31,6 +31,11 @@ const TEMPLATE_VARIABLES = [
         label: 'Agent Company',
         description: 'Selected agent company name from the assignment page. That value will render here.',
     },
+    {
+        token: '{{REF_NO}}',
+        label: 'Ref No.',
+        description: 'Manual reference number from the assignment page. That entered value will render here.',
+    },
 ];
 const PREVIEW_FRAME_WIDTH = 620;
 const PREVIEW_FRAME_HEIGHT = 877;
@@ -46,6 +51,7 @@ const AuthorizationLetterTemplate = () => {
         body: '',
         footerLeft: '', footerRight: '',
         signature: '', logo: '', stamp: '',
+        refNoLabel: 'Ref. No.',
         fontColor: DEFAULT_TEMPLATE_FONT_COLOR,
         layout: DEFAULT_LAYOUT
     });
@@ -58,6 +64,8 @@ const AuthorizationLetterTemplate = () => {
         '{{agent_name}}': `<strong>${VARIABLE_AGENT_NAME}</strong>`,
         '{{AGENT_COMPANY}}': VARIABLE_AGENT_COMPANY,
         '{{agent_company}}': VARIABLE_AGENT_COMPANY,
+        '{{REF_NO}}': '123/XYZ/2026',
+        '{{ref_no_var}}': '123/XYZ/2026',
     };
 
     useEffect(() => { fetchTemplate(); }, []);
@@ -182,29 +190,49 @@ const AuthorizationLetterTemplate = () => {
                 <div className="space-y-4">
                     <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
                         <div>
-                            <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Global Typography</p>
-                            <p className="text-xs text-gray-500 mt-1">One color setting for the entire authorization letter text.</p>
+                            <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Global Documents Settings</p>
+                            <p className="text-xs text-gray-500 mt-1">Configure global document variables and styles.</p>
                         </div>
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                            <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
-                                <input
-                                    type="color"
-                                    value={templateTextColor}
-                                    onChange={(e) => setForm((prev) => ({ ...prev, fontColor: e.target.value }))}
-                                    className="h-10 w-12 cursor-pointer rounded-lg border border-gray-200 bg-white p-1"
-                                />
-                                <div>
-                                    <p className="text-[11px] font-black uppercase tracking-widest text-gray-500">Font Color</p>
+                        <div className="space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
                                     <input
-                                        type="text"
+                                        type="color"
                                         value={templateTextColor}
                                         onChange={(e) => setForm((prev) => ({ ...prev, fontColor: e.target.value }))}
-                                        className="mt-1 w-28 rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm font-semibold text-gray-700 outline-none focus:border-primary-400"
+                                        className="h-10 w-12 cursor-pointer rounded-lg border border-gray-200 bg-white p-1"
                                     />
+                                    <div>
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-gray-500">Font Color</p>
+                                        <input
+                                            type="text"
+                                            value={templateTextColor}
+                                            onChange={(e) => setForm((prev) => ({ ...prev, fontColor: e.target.value }))}
+                                            className="mt-1 w-28 rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm font-semibold text-gray-700 outline-none focus:border-primary-400"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                    <p className="text-xs text-gray-500">Header, date row, title, body content, and footer labels will all use this color.</p>
                                 </div>
                             </div>
-                            <div className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
-                                <p className="text-xs text-gray-500">Header, date row, title, body content, and footer labels will all use this color.</p>
+                            
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 flex-1">
+                                    <div className="flex-1">
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-gray-500">Reference Number Label</p>
+                                        <input
+                                            type="text"
+                                            value={form.refNoLabel}
+                                            onChange={setField('refNoLabel')}
+                                            className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm font-semibold text-gray-700 outline-none focus:border-primary-400"
+                                            placeholder="e.g. Ref No."
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                    <p className="text-xs text-gray-500">This label will appear above the Date in the issued authorization letter.</p>
+                                </div>
                             </div>
                         </div>
                     </div>

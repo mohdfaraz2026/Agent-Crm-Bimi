@@ -30,7 +30,7 @@ class AuthorizationLetterController {
      */
     async issueDocument(req, res) {
         try {
-            const { id, agentId, templateId, date, issueDocument, sendInMail } = req.body;
+            const { id, agentId, templateId, date, refNoValue, issueDocument, sendInMail } = req.body;
 
             if (!agentId || !templateId || !date) {
                 return res.status(400).json({ success: false, message: 'Missing required fields' });
@@ -86,6 +86,9 @@ class AuthorizationLetterController {
                 '{{date}}': formattedDate,
                 '{{AGENT_ID}}': upperAgentId,
                 '{{agent_id}}': upperAgentId,
+                '{{REF_NO}}': refNoValue || '',
+                '{{ref_no_var}}': refNoValue || '',
+                '{{ref_no_value}}': refNoValue || '',
             };
 
             // 3. Generate HTML using the same renderer as the builder and preview pages
@@ -146,6 +149,8 @@ class AuthorizationLetterController {
                 authorizationLetter.templateName = template.templateName;
                 authorizationLetter.documentUrl = savedPath;
                 authorizationLetter.date = new Date(date);
+                authorizationLetter.refNoLabel = template.refNoLabel || 'Ref. No.';
+                authorizationLetter.refNoValue = refNoValue;
                 authorizationLetter.issuedBy = req.user?._id;
                 authorizationLetter.mailStatus = sendInMail ? 'pending' : (authorizationLetter.mailStatus || 'n/a');
                 authorizationLetter.status = 'issued';
@@ -161,6 +166,8 @@ class AuthorizationLetterController {
                     templateName: template.templateName,
                     documentUrl: savedPath,
                     date: new Date(date),
+                    refNoLabel: template.refNoLabel || 'Ref. No.',
+                    refNoValue: refNoValue,
                     issuedBy: req.user?._id,
                     mailStatus: sendInMail ? 'pending' : 'n/a'
                 });

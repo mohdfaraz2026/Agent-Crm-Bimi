@@ -24,6 +24,8 @@ const authorizationLetterSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    refNoLabel: String,
+    refNoValue: String,
     date: {
         type: Date,
         required: true
