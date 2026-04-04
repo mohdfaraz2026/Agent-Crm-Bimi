@@ -210,7 +210,7 @@ app.use('/upload', express.static(path.join(__dirname, 'upload')));
 app.use('/documents', express.static(path.join(__dirname, 'uploads/documents')));
 
 // Serve frontend static files
-app.use(express.static(path.join(__dirname, '../frontend/dist')));
+app.use(express.static(path.join(__dirname, '../frontend/dist'), { index: false }));
 
 const sanitizeHost = (value = '') => String(value)
   .trim()
@@ -220,111 +220,30 @@ const sanitizeHost = (value = '') => String(value)
   .split('#')[0]
   .trim();
 
-// Dynamic SEO injection for specific routes
-app.get(['/agent-register', '/student-registration'], (req, res) => {
-    const indexPath = path.join(__dirname, '../frontend/dist/index.html');
-
-  const getPublicBaseUrl = () => {
-    // Priority 1: forwarded headers (ngrok, reverse proxy, CDN)
+// Helper for dynamic SEO Injection (Server-Side)
+const getPublicBaseUrl = (req) => {
     const forwardedProtoHeader = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
     const forwardedHostHeader = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
-
-    // Priority 2: direct Host header from the actual incoming request
     const hostHeader = String(req.get('host') || '').trim();
 
     const protocol = forwardedProtoHeader || req.protocol || 'https';
-    const rawHost = forwardedHostHeader || hostHeader;
-    const host = sanitizeHost(rawHost);
+    const host = forwardedHostHeader || hostHeader;
 
-    // Host header is mandatory in HTTP/1.1 — always present in production
     if (host) {
-      return `${protocol}://${host}`.replace(/\/$/, '');
+        return `${protocol}://${host}`.replace(/\/$/, '');
     }
 
-    // Priority 3: env override (set PUBLIC_SITE_URL in .env for safety)
     const envPublicUrl = String(process.env.PUBLIC_SITE_URL || process.env.FRONTEND_URL || '').trim();
     if (envPublicUrl) {
-      return envPublicUrl.replace(/\/$/, '');
+        return envPublicUrl.replace(/\/$/, '');
     }
+    return 'https://test.unibridgecrm.com'; // Absolute fallback
+};
 
-    // Should never reach here in production (Host header always present)
-    console.warn('[SEO] Warning: Could not determine public base URL from request or env');
-    return '';
-  };
-    
-    fs.readFile(indexPath, 'utf8', async (err, htmlData) => {
-        if (err) {
-            console.error('Error reading index.html:', err);
-            return res.status(500).send('Error loading page. Please ensure frontend is built.');
-        }
-
-        try {
-            // Fetch platform name from settings
-            const platformSetting = await Setting.findOne({ key: 'platform_name' });
-            const platformName = platformSetting?.value || 'Britannica';
-            
-            // Determine base URL dynamically
-            const baseUrl = getPublicBaseUrl() || 'https://test.unibridgecrm.com';
-
-            let title, description, image, currentUrl;
-            currentUrl = `${baseUrl}${req.originalUrl}`;
-
-            if (req.path === '/agent-register') {
-                title = `Become an Authorized Recruitment Partner | ${platformName} (Kyrgyzstan)`;
-                description = `Join ${platformName} as an authorized recruitment partner. Apply now to represent a leading medical institution in Kyrgyzstan and grow your education consultancy.`;
-                image = `${baseUrl}/og-image/Agent.jpg`;
-            } else {
-                title = `Apply Now for MBBS Admission | ${platformName} Student Registration`;
-                description = `Start your MBBS journey at ${platformName}, Kyrgyzstan. Easy online registration for international students seeking premium medical education.`;
-                image = `${baseUrl}/og-image/Student.jpg`;
-            }
-
-            // SEO Injection Block (Pure HTML for Scrapers/Bots)
-            const seoBlock = `
-    <!-- Dynamic SEO Injection -->  
-    <title>${title}</title>
-    <meta name="description" content="${description}" />
-    <meta property="og:title" content="${title}" />
-    <meta property="og:description" content="${description}" />
-    <meta property="og:image" content="${image}" />
-    <meta property="og:image:secure_url" content="${image}" />
-    <meta property="og:image:type" content="image/jpeg" />
-    <meta itemprop="image" content="${image}" />
-    <meta itemprop="thumbnailUrl" content="${image}" />
-    <meta property="og:url" content="${currentUrl}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <link rel="canonical" href="${currentUrl}" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="${currentUrl}" />
-    <meta name="twitter:title" content="${title}" />
-    <meta name="twitter:description" content="${description}" />
-    <meta name="twitter:image" content="${image}" />
-    <!-- End SEO Injection -->
-    `;
-
-            // Strategy: Remove any existing title/meta and Inject our block before </head>
-            let modifiedHtml = htmlData
-              .replace(/<title>[\s\S]*?<\/title>/gi, '')
-              .replace(/<meta\s+name=["']description["'][^>]*>/gi, '')
-              .replace(/<meta\s+(name|property)=["']og:[^"']+["'][^>]*>/gi, '')
-              .replace(/<meta\s+(name|property)=["']twitter:[^"']+["'][^>]*>/gi, '')
-              .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
-              .replace(/<\/head>/i, `${seoBlock}</head>`);
-
-            res.send(modifiedHtml);
-        } catch (error) {
-            console.error('Error during SEO injection:', error);
-            res.send(htmlData); // Fallback to original HTML
-        }
-    });
-});
-
-// All other frontend routes - serve index.html with Main.jpg OG injection
+// All frontend routes - serve index.html with Dynamic SEO injection
 app.get('*', (req, res, next) => {
-    // If it starts with /api, let it fall through
-    if (req.path.startsWith('/api')) {
+    // If it starts with /api or is a static file, let it fall through
+    if (req.path.startsWith('/api') || req.path.includes('.')) {
         return next();
     }
 
@@ -336,17 +255,29 @@ app.get('*', (req, res, next) => {
         try {
             const platformSetting = await Setting.findOne({ key: 'platform_name' });
             const platformName = platformSetting?.value || 'Britannica';
-
-            // Determine base URL dynamically
-            const baseUrl = getPublicBaseUrl() || 'https://test.unibridgecrm.com';
-
+            const baseUrl = getPublicBaseUrl(req);
             const currentUrl = `${baseUrl}${req.originalUrl}`;
-            const title = `${platformName} | Official Portal — Bishkek International Medical Institute`;
-            const description = `${platformName} (BIMI) — A premier medical university in Kyrgyzstan offering world-class MBBS education for international students.`;
-            const image = `${baseUrl}/og-image/Main.jpg`;
+            const path = req.path.replace(/\/$/, ''); // Remove trailing slash for comparison
+
+            let title, description, image;
+
+            // STRICT 3-TIER RULE: Agent, Student, or Main
+            if (path === '/agent-register') {
+                title = `Become an Authorized Recruitment Partner | ${platformName} (Kyrgyzstan)`;
+                description = `Join ${platformName} as an authorized Recruitment partner. Apply now to represent a leading medical institution and grow your consultancy.`;
+                image = `${baseUrl}/og-image/Agent.jpg`;
+            } else if (path === '/student-registration') {
+                title = `Apply Now for MBBS Admission | ${platformName} Student Registration`;
+                description = `Start your MBBS journey at ${platformName}, Kyrgyzstan. Easy online registration for international students seeking premium medical education.`;
+                image = `${baseUrl}/og-image/Student.jpg`;
+            } else {
+                title = `${platformName} | Official Portal — Bishkek International Medical Institute`;
+                description = `${platformName} (BIMI) — A premier medical university in Kyrgyzstan offering world-class MBBS education for international students.`;
+                image = `${baseUrl}/og-image/Main.jpg`;
+            }
 
             const seoBlock = `
-    <!-- Dynamic SEO Injection -->
+    <!-- Dynamic SEO Injection (Strict Mode) -->
     <title>${title}</title>
     <meta name="description" content="${description}" />
     <meta property="og:title" content="${title}" />
@@ -379,6 +310,7 @@ app.get('*', (req, res, next) => {
 
             res.send(modifiedHtml);
         } catch (e) {
+            console.error('SEO Injection Error:', e);
             res.sendFile(indexPath);
         }
     });
