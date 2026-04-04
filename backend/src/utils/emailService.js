@@ -27,6 +27,103 @@ transporter.verify((error, success) => {
 });
 
 /**
+ * Fetch platform settings
+ */
+const getPlatformSettings = async () => {
+  try {
+    const platformNameSetting = await Setting.findOne({ key: 'platform_name' });
+    const logoSetting = await Setting.findOne({ key: 'logo_light' });
+    
+    let logoUrl = logoSetting?.value || null;
+    if (logoUrl && !logoUrl.startsWith('http')) {
+      const imageBase = process.env.FRONTEND_URL || process.env.BACKEND_URL || 'http://localhost:5173';
+      logoUrl = `${imageBase}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
+    }
+
+    return {
+      platformName: platformNameSetting?.value || 'University CRM',
+      logo: logoUrl
+    };
+  } catch (error) {
+    console.error('Error fetching platform settings:', error);
+    return { platformName: 'University CRM', logo: null };
+  }
+};
+
+/**
+ * Wrap content in a common HTML layout
+ */
+const getEmailLayout = (content, platformName, title, logo = null, headerColor = '#4F46E5') => {
+  const resolvedPlatformName = String(platformName || '').trim();
+  const isBimiBrand = /bimi/i.test(resolvedPlatformName);
+  const headerBrandName = isBimiBrand
+    ? 'Bishkek International Medical Institute (BIMI)'
+    : (resolvedPlatformName || 'University CRM');
+  const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : 'Kyrgyzstan';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>${title}</title>
+  <style>
+    body { margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    table { border-collapse: collapse; }
+    img { border: 0; display: block; }
+    @media only screen and (max-width: 620px) {
+      .email-card { border-radius: 0 !important; }
+      .email-body { padding: 20px !important; }
+      .email-header { padding: 32px 20px !important; }
+      .summary-table td { display: block !important; border-right: none !important; border-bottom: 1px solid #e5e7eb !important; }
+    }
+  </style>
+</head>
+<body>
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f4f6;min-height:100vh;">
+    <tr>
+      <td align="center" style="padding: 24px 12px;">
+        <!-- Card -->
+        <table class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:820px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,0.12);">
+          <!-- Header -->
+          <tr>
+            <td class="email-header" align="center" style="background: linear-gradient(135deg, ${headerColor} 0%, #312E81 100%); padding:48px 24px;">
+              <h1 style="color:#ffffff;margin:0;font-size:28px;font-weight:900;letter-spacing:-0.01em;text-shadow: 0 2px 4px rgba(0,0,0,0.15);">${headerBrandName}</h1>
+              <p style="color:#dbeafe;margin:8px 0 0 0;font-size:15px;font-weight:600;letter-spacing:0.02em;">${headerLocation}</p>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td class="email-body" style="padding:40px 48px;">
+              <h2 style="color:#111827;margin:0 0 24px 0;font-size:22px;font-weight:800;text-align:left;">${title}</h2>
+              <div style="color:#4b5563;font-size:15px;line-height:1.7;">
+                ${content}
+              </div>
+              <hr style="border:none;border-top:1px solid #e5e7eb;margin:40px 0;">
+              <div style="text-align:left;">
+                <p style="font-size:13px;color:#6b7280;margin:0;">Best regards,</p>
+                <p style="font-size:16px;font-weight:800;color:${headerColor};margin:4px 0 0 0;">${platformName} Team</p>
+              </div>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:24px;background:#111827;">
+              <p style="margin:4px 0;font-size:12px;color:#ffffff;">© ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
+              <p style="margin:4px 0;font-size:11px;color:#ffffff;">This is an automated notification from your account.</p>
+              <p style="margin:8px 0 0 0;font-size:12px;"><a href="${process.env.FRONTEND_URL}" style="color:#818CF8;text-decoration:none;font-weight:700;">Visit our website</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+};
+
+/**
  * Send OTP email to user
  * @param {string} email - Recipient email
  * @param {string} otp - 6-digit OTP code
@@ -34,65 +131,32 @@ transporter.verify((error, success) => {
  */
 const sendOTPEmail = async (email, otp, expiryMinutes = 5) => {
   try {
-    const platformSetting = await Setting.findOne({ key: 'platform_name' });
-    const platformName = platformSetting?.value || 'Britannica';
+    const { platformName, logo } = await getPlatformSettings();
+    const subject = 'Verify Your Email - Student Registration';
+
+    const content = `
+      <p>Hello,</p>
+      <p>Thank you for starting your registration with <strong>${platformName}</strong>. To verify your email address, please use the OTP code below:</p>
+      <div style="background-color: #f3f4f6; padding: 30px; text-align: center; margin: 30px 0; border-radius: 12px; border: 2px dashed #4f46e5;">
+        <h1 style="margin: 0; font-size: 42px; letter-spacing: 12px; color: #4f46e5;">${otp}</h1>
+      </div>
+      <div style="background-color: #fffbeb; border: 1px solid #fde68a; padding: 15px; border-radius: 8px; margin: 20px 0;">
+        <p style="margin: 0; font-size: 13px; color: #92400e;"><strong>⏰ Important:</strong> This code will expire in <strong>${expiryMinutes} minutes</strong>.</p>
+      </div>
+      <p><strong>Security Tips:</strong></p>
+      <ul style="color: #6b7280; font-size: 14px;">
+        <li>Never share this code with anyone</li>
+        <li>We will never ask for your OTP via phone or email</li>
+      </ul>
+    `;
+
+    const html = getEmailLayout(content, platformName, 'Email Verification', logo);
 
     const mailOptions = {
       from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: email,
-      subject: 'Verify Your Email - Student Registration',
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-            .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
-            .otp-box { background: white; border: 2px dashed #667eea; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0; }
-            .otp-code { font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #667eea; }
-            .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
-            .warning { background: #fff3cd; border-left: 4px solid #ffc107; padding: 10px; margin: 15px 0; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <h1>Email Verification</h1>
-              <p>Complete your student registration</p>
-            </div>
-            <div class="content">
-              <p>Hello,</p>
-              <p>Thank you for starting your registration with ${platformName}. To verify your email address, please use the OTP code below:</p>
-              
-              <div class="otp-box">
-                <div class="otp-code">${otp}</div>
-              </div>
-              
-              <div class="warning">
-                <strong>⏰ Important:</strong> This code will expire in <strong>${expiryMinutes} minutes</strong>.
-              </div>
-              
-              <p><strong>Security Tips:</strong></p>
-              <ul>
-                <li>Never share this code with anyone</li>
-                <li>We will never ask for your OTP via phone or email</li>
-                <li>If you didn't request this code, please ignore this email</li>
-              </ul>
-              
-              <p>If you have any questions, please contact our support team.</p>
-              
-              <p>Best regards,<br><strong>${platformName} Team</strong></p>
-            </div>
-            <div class="footer">
-              <p>This is an automated email. Please do not reply to this message.</p>
-              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
-            </div>
-          </div>
-        </body>
-        </html>
-      `
+      subject,
+      html
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -110,57 +174,32 @@ const sendOTPEmail = async (email, otp, expiryMinutes = 5) => {
  */
 const sendWelcomeEmail = async (student) => {
   try {
-    const platformSetting = await Setting.findOne({ key: 'platform_name' });
-    const platformName = platformSetting?.value || 'Britannica';
+    const { platformName, logo } = await getPlatformSettings();
+    const subject = `Welcome to ${platformName} - Registration Complete`;
+
+    const content = `
+      <p>Dear ${student.firstName} ${student.lastName},</p>
+      <p>Congratulations! Your registration has been successfully completed. Your journey with <strong>${platformName}</strong> begins here.</p>
+      
+      <div style="background-color: #f0fdf4; padding: 20px; border-radius: 12px; margin: 20px 0; border: 1px solid #dcfce7;">
+        <h3 style="color: #166534; margin-top: 0;">Next Steps:</h3>
+        <ol style="color: #166534; margin-bottom: 0;">
+          <li>Our team will review your application details.</li>
+          <li>You'll receive status updates via email at <strong>${student.email}</strong>.</li>
+          <li>Our counselor will contact you within 24-48 hours.</li>
+        </ol>
+      </div>
+      
+      <p>Thank you for choosing us for your educational journey.</p>
+    `;
+
+    const html = getEmailLayout(content, platformName, 'Registration Successful!', logo);
 
     const mailOptions = {
       from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: student.email,
-      subject: `Welcome to ${platformName} - Registration Complete`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-            .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
-            .success-icon { font-size: 48px; }
-            .next-steps { background: white; padding: 20px; border-radius: 8px; margin: 20px 0; }
-            .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <div class="success-icon">🎉</div>
-              <h1>Welcome to ${platformName}!</h1>
-            </div>
-            <div class="content">
-              <p>Dear ${student.firstName} ${student.lastName},</p>
-              <p>Congratulations! Your registration has been successfully completed.</p>
-              
-              <div class="next-steps">
-                <h3>Next Steps:</h3>
-                <ol>
-                  <li>Our team will review your application</li>
-                  <li>You'll receive updates via email at <strong>${student.email}</strong></li>
-                  <li>Our counselor will contact you within 24-48 hours</li>
-                </ol>
-              </div>
-              
-              <p>Thank you for choosing ${platformName} for your educational journey.</p>
-              
-              <p>Best regards,<br><strong>${platformName} Team</strong></p>
-            </div>
-            <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
-            </div>
-          </div>
-        </body>
-        </html>
-      `
+      subject,
+      html
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -180,53 +219,28 @@ const sendWelcomeEmail = async (student) => {
  */
 const sendAgentStaffInvitationEmail = async (email, agentName, inviteLink) => {
   try {
-    const platformSetting = await Setting.findOne({ key: 'platform_name' });
-    const platformName = platformSetting?.value || 'Britannica';
+    const { platformName, logo } = await getPlatformSettings();
+    const subject = `You have been invited by ${agentName}`;
 
+    const content = `
+      <p>Hello,</p>
+      <p>You have been invited by <strong>${agentName}</strong> to join their team on <strong>${platformName}</strong> as Agent Staff.</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${inviteLink}" 
+           style="background-color: #10b981; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2);">
+          Accept Invitation
+        </a>
+      </div>
+      <p><strong>Security Note:</strong> This invitation link will expire in 48 hours. If you weren't expecting this invitation, you can safely ignore this email.</p>
+    `;
+
+    const html = getEmailLayout(content, platformName, 'Agent Staff Invitation', logo);
+    
     const mailOptions = {
       from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: email,
-      subject: `You have been invited by ${agentName}`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: linear-gradient(135deg, #10b981 0%, #047857 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-            .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
-            .btn { display: inline-block; padding: 12px 24px; background-color: #10b981; color: white !important; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 20px 0; }
-            .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <h1>Agent Staff Invitation</h1>
-            </div>
-            <div class="content">
-              <p>Hello,</p>
-              <p>You have been invited by <strong>${agentName}</strong> to join their team on ${platformName} as Agent Agent Staff.</p>
-              
-              <div style="text-align: center;">
-                <a href="${inviteLink}" class="btn">Accept Invitation</a>
-              </div>
-              
-              <p>If the button doesn't work, copy and paste this link into your browser:</p>
-              <p style="word-break: break-all; font-size: 14px; color: #666;">${inviteLink}</p>
-              
-              <p><strong>Security Note:</strong> This invitation link will expire in 48 hours. If you weren't expecting this invitation, you can safely ignore this email.</p>
-              
-              <p>Best regards,<br><strong>${platformName} Team</strong></p>
-            </div>
-            <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
-            </div>
-          </div>
-        </body>
-        </html>
-      `
+      subject,
+      html
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -245,50 +259,28 @@ const sendAgentStaffInvitationEmail = async (email, agentName, inviteLink) => {
  */
 const sendAgentStaffWelcomeEmail = async (email, loginUrl) => {
   try {
-    const platformSetting = await Setting.findOne({ key: 'platform_name' });
-    const platformName = platformSetting?.value || 'Britannica';
+    const { platformName, logo } = await getPlatformSettings();
+    const subject = `Welcome to ${platformName} - Agent Staff Account Activated`;
+
+    const content = `
+      <p>Hello,</p>
+      <p>Your staff account has been successfully <strong>set up and activated</strong>.</p>
+      <p>You can now log in to the portal using your email address and the password you just created.</p>
+      <div style="text-align: center; margin: 35px 0;">
+        <a href="${loginUrl}" 
+           style="background-color: #10b981; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2);">
+          Login to Portal
+        </a>
+      </div>
+    `;
+
+    const html = getEmailLayout(content, platformName, 'Welcome Aboard!', logo);
 
     const mailOptions = {
       from: `"${process.env.EMAIL_FROM_NAME || platformName}" <${process.env.EMAIL_FROM}>`,
       to: email,
-      subject: `Welcome to ${platformName} - Agent Staff Account Activated`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: linear-gradient(135deg, #10b981 0%, #047857 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-            .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
-            .btn { display: inline-block; padding: 12px 24px; background-color: #10b981; color: white !important; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 20px 0; }
-            .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <h1>Welcome Aboard!</h1>
-            </div>
-            <div class="content">
-              <p>Hello,</p>
-              <p>Your staff account has been successfully set up and activated.</p>
-              
-              <p>You can now log in to the portal using your email address and the password you just created.</p>
-              
-              <div style="text-align: center;">
-                <a href="${loginUrl}" class="btn">Login to Portal</a>
-              </div>
-              
-              <p>Best regards,<br><strong>${platformName} Team</strong></p>
-            </div>
-            <div class="footer">
-              <p>&copy; ${new Date().getFullYear()} ${platformName}. All rights reserved.</p>
-            </div>
-          </div>
-        </body>
-        </html>
-      `
+      subject,
+      html
     };
 
     const info = await transporter.sendMail(mailOptions);

@@ -6,6 +6,7 @@ import { logout } from "../../store/slices/authSlice";
 import { authService } from "../../services/authService";
 import { ROLES } from '../../utils/constants';
 import notificationService from '../../services/notificationService';
+import { formatRelativeTime } from '../../utils/helpers';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +30,7 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   const canViewNotifications = useMemo(() => (
-    [ROLES.ADMIN, ROLES.SUPER_ADMIN, ROLES.COUNSELLOR].includes(user?.role)
+    [ROLES.ADMIN, ROLES.SUPER_ADMIN, ROLES.COUNSELLOR, ROLES.AGENT, ROLES.AGENT_STAFF].includes(user?.role)
   ), [user?.role]);
 
   const fetchNotifications = useCallback(async () => {
@@ -108,6 +109,10 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
       notification?.metadata?.agentApplicationId
     ) {
       return '/agent-application';
+    }
+
+    if (notification?.type === 'student_registration' || notification?.metadata?.studentId) {
+      return `/students/${notification.metadata.studentId}`;
     }
 
     return null;
@@ -241,7 +246,10 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
                           {notification.isRead && <span className="mt-1.5 h-2 w-2 bg-transparent rounded-full shrink-0" />}
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-gray-800 truncate">{notification.title}</p>
-                            <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{notification.message}</p>
+                            <p className="text-[11px] text-gray-600 mt-0.5 line-clamp-2 leading-relaxed">{notification.message}</p>
+                            <p className="text-[10px] text-gray-400 font-medium mt-1">
+                              {formatRelativeTime(notification.createdAt)}
+                            </p>
                           </div>
                           <button
                             type="button"
