@@ -101,8 +101,20 @@ const StudentForm = () => {
     overall_score: '',
     // Background
     visa_refusal: '',
-    study_permit: '',
     background_details: '',
+    qualifications: [
+      { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+      { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+    ],
+    // NEET Dedicated Fields
+    neet_year: '',
+    neet_marks: '',
+    neet_rank: '',
+    // Transfer Student Fields
+    transfer_program: '',
+    transfer_year: '',
+    transfer_grade: '',
+    transfer_country: '',
   });
 
   // Fetch data if in edit mode
@@ -176,9 +188,22 @@ const StudentForm = () => {
           speaking_score: student.speakingScore || student.speaking_score || '',
           overall_score: student.overallScore || student.overall_score || '',
           // Background
-          visa_refusal: student.visaRefusal || student.visa_refusal || '',
-          study_permit: student.studyPermit || student.study_permit || '',
-          background_details: student.backgroundDetails || student.background_details || '',
+          visa_refusal: student.visa_refusal || student.visaRefusal || '',
+          background_details: student.background_details || student.backgroundDetails || '',
+          // Qualifications array
+          qualifications: student.qualifications || [
+            { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+            { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+          ],
+          // NEET
+          neet_year: student.neet_year || student.neetYear || '',
+          neet_marks: student.neet_marks || student.neetMarks || '',
+          neet_rank: student.neet_rank || student.neetRank || '',
+          // Transfer
+          transfer_program: student.transfer_program || student.transferProgram || '',
+          transfer_year: student.transfer_year || student.transferYear || '',
+          transfer_grade: student.transfer_grade || student.transferGrade || '',
+          transfer_country: student.transfer_country || student.transferCountry || '',
         };
         setFormData(fetchedData);
       }
@@ -258,9 +283,6 @@ const StudentForm = () => {
       case 'visa_refusal':
         error = validateRequired(value, 'Visa refusal status');
         break;
-      case 'study_permit':
-        error = validateRequired(value, 'Study permit status');
-        break;
       // Step 3: Test Scores Validation
       case 'exam_type':
         error = validateRequired(value, 'Exam type');
@@ -329,6 +351,28 @@ const StudentForm = () => {
     }));
   };
 
+  const handleQualificationChange = (index, field, value) => {
+    // Validation Logic
+    if (field === 'board') {
+      if (value !== "" && !/^[a-zA-Z\s.]*$/.test(value)) return;
+    }
+    if (field === 'year') {
+      if (value !== "" && (!/^\d*$/.test(value) || value.length > 4)) return;
+      if (value.length >= 1 && value[0] !== '2') return;
+      if (value.length >= 2 && value[1] !== '0') return;
+    }
+    if (['physics', 'chemistry', 'biology', 'percentile'].includes(field)) {
+      if (value !== "" && !/^\d*\.?\d*$/.test(value)) return;
+    }
+    if (field === 'score') {
+      if (value !== "" && !/^[\d/]*\.?[\d/]*$/.test(value)) return;
+    }
+
+    const updatedQuals = [...formData.qualifications];
+    updatedQuals[index][field] = value;
+    setFormData({ ...formData, qualifications: updatedQuals });
+  };
+
   const validateStep = (step) => {
     const newErrors = {};
     const stepFields = isRelaxed
@@ -348,8 +392,8 @@ const StudentForm = () => {
         : {
           1: ['firstName', 'lastName', 'email', 'mobile', 'dob'],
           2: ['education_country', 'highest_level', 'grading_scheme', 'grade_average'],
-          3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score'],
-          4: ['visa_refusal', 'study_permit']
+          3: ['exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score', 'visa_refusal'],
+          4: []
         };
 
     const fieldsToCheck = stepFields[step] || [];
@@ -373,7 +417,7 @@ const StudentForm = () => {
 
   const handleNext = async () => {
     if (validateStep(currentStep)) {
-      if (currentStep < 5) {
+      if (currentStep < 4) {
         setCurrentStep(currentStep + 1);
         window.scrollTo(0, 0);
       }
@@ -394,11 +438,10 @@ const StudentForm = () => {
       return;
     }
 
-    // New Logic: If creating student, we only create at Step 5 (shouldNavigate=true)
-    // If shouldNavigate is false (Step 4 "Save & Next"), we just proceed to step 5 without API call
+    // Create mode: move from Step 3 Background to Step 4 Documents without API call
     if (!isEditMode && !shouldNavigate) {
-      if (validateStep(4)) {
-        setCurrentStep(5);
+      if (validateStep(3)) {
+        setCurrentStep(4);
         window.scrollTo(0, 0);
         return;
       } else {
@@ -445,9 +488,19 @@ const StudentForm = () => {
         writingScore: formData.writing_score,
         speakingScore: formData.speaking_score,
         overallScore: formData.overall_score,
+        // Backend expects qualifications
+        qualifications: formData.qualifications,
+        // NEET
+        neetYear: formData.neet_year,
+        neetMarks: formData.neet_marks,
+        neetRank: formData.neet_rank,
+        // Transfer
+        transferProgram: formData.transfer_program,
+        transferYear: formData.transfer_year,
+        transferGrade: formData.transfer_grade,
+        transferCountry: formData.transfer_country,
         // Background
         visaRefusal: formData.visa_refusal,
-        studyPermit: formData.study_permit,
         backgroundDetails: formData.background_details,
       };
 
@@ -495,9 +548,8 @@ const StudentForm = () => {
   const steps = [
     { number: 1, title: 'Personal Info', ref: generalRef },
     { number: 2, title: 'Education', ref: educationRef },
-    { number: 3, title: 'Test Scores', ref: testScoresRef },
-    { number: 4, title: 'Background', ref: backgroundRef },
-    { number: 5, title: 'Documents', ref: null },
+    { number: 3, title: 'Test & Background', ref: testScoresRef },
+    { number: 4, title: 'Documents', ref: null },
   ];
 
   if (loading) {
@@ -523,7 +575,7 @@ const StudentForm = () => {
         <h1 className="text-3xl font-bold text-gray-900">
           {isEditMode ? 'Edit Student Details' : 'Create New Student'}
         </h1>
-        <p className="text-gray-600 text-sm mt-1 font-medium italic">Step {currentStep} of 5 - {steps[currentStep - 1].title}</p>
+        <p className="text-gray-600 text-sm mt-1 font-medium italic">Step {currentStep} of 4 - {steps[currentStep - 1].title}</p>
       </div>
 
       {/* Progress Steps */}
@@ -817,7 +869,7 @@ const StudentForm = () => {
             <div className="mb-6">
               <h3 className="text-2xl font-semibold text-indigo-700">🎓 Education History</h3>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Country of Education</label>
                 <SearchableSelect
@@ -828,21 +880,6 @@ const StudentForm = () => {
                   className={errors.education_country ? 'border-red-500 rounded-lg' : ''}
                 />
                 {errors.education_country && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.education_country}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Highest Level of Education</label>
-                <select
-                  name="highest_level"
-                  value={formData.highest_level}
-                  onChange={handleChange}
-                  className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.highest_level ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
-                >
-                  <option value="">Select level</option>
-                  <option>Under-Graduate</option>
-                  <option>Post-Graduate</option>
-                  <option>Diploma</option>
-                </select>
-                {errors.highest_level && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.highest_level}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Grading Scheme</label>
@@ -859,17 +896,214 @@ const StudentForm = () => {
                 </select>
                 {errors.grading_scheme && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.grading_scheme}</p>}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Grade Average/Score</label>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Grade Average/Score (Overall)</label>
                 <input
                   type="text"
                   name="grade_average"
-                  placeholder="e.g., 85%, 8.5 CGPA"
+                  placeholder="e.g., 85% or 8.5 CGPA"
                   value={formData.grade_average}
                   onChange={handleChange}
                   className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.grade_average ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                 />
                 {errors.grade_average && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.grade_average}</p>}
+              </div>
+            </div>
+
+            {/* Professional Qualifications Table */}
+            <div className="mt-8">
+              <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-indigo-600 pl-3">
+                Educational Qualifications
+              </h4>
+              
+              <div className="overflow-hidden border border-gray-300 rounded-lg bg-white shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left border-collapse">
+                    <thead className="bg-gray-50 border-b border-gray-300">
+                      <tr className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                        <th className="px-6 py-4 border-r border-gray-300">Qualification</th>
+                        <th className="px-6 py-4 min-w-[250px] border-r border-gray-300">Board / University Name</th>
+                        <th className="px-4 py-4 text-center border-r border-gray-300">Year Of Passing</th>
+                        <th className="px-3 py-4 text-center border-r border-gray-300">Phy Marks</th>
+                        <th className="px-3 py-4 text-center border-r border-gray-300">Chem Marks</th>
+                        <th className="px-3 py-4 text-center border-r border-gray-300">Bio Marks</th>
+                        <th className="px-4 py-4 text-center border-r border-gray-300">%tile</th>
+                        <th className="px-6 py-4 min-w-[150px]">Score / Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200">
+                      {formData.qualifications.map((row, index) => (
+                        <tr key={index} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 font-semibold text-gray-800 bg-gray-50/50 border-r border-gray-300">
+                            {row.qualification}
+                          </td>
+                          <td className="px-4 py-4 border-r border-gray-300">
+                            <input
+                              type="text"
+                              value={row.board}
+                              onChange={(e) => handleQualificationChange(index, 'board', e.target.value)}
+                              className="w-full bg-white border border-gray-300 focus:border-indigo-500 rounded px-3 py-2 outline-none text-sm transition placeholder:text-gray-400"
+                              placeholder="e.g., CBSE"
+                            />
+                          </td>
+                          <td className="px-3 py-4 text-center border-r border-gray-300">
+                            <input
+                              type="text"
+                              value={row.year}
+                              onChange={(e) => handleQualificationChange(index, 'year', e.target.value)}
+                              className="w-20 mx-auto bg-white border border-gray-300 focus:border-indigo-500 rounded px-2 py-2 text-center outline-none text-sm transition"
+                              placeholder="YYYY"
+                            />
+                          </td>
+                          <td className="px-2 py-4 text-center border-r border-gray-300">
+                            <input
+                              type="text"
+                              value={row.physics}
+                              onChange={(e) => handleQualificationChange(index, 'physics', e.target.value)}
+                              className="w-14 mx-auto bg-white border border-gray-300 focus:border-indigo-500 rounded px-2 py-2 text-center outline-none text-sm transition font-medium"
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className="px-2 py-4 text-center border-r border-gray-300">
+                            <input
+                              type="text"
+                              value={row.chemistry}
+                              onChange={(e) => handleQualificationChange(index, 'chemistry', e.target.value)}
+                              className="w-14 mx-auto bg-white border border-gray-300 focus:border-indigo-500 rounded px-2 py-2 text-center outline-none text-sm transition font-medium"
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className="px-2 py-4 text-center border-r border-gray-300">
+                            <input
+                              type="text"
+                              value={row.biology}
+                              onChange={(e) => handleQualificationChange(index, 'biology', e.target.value)}
+                              className="w-14 mx-auto bg-white border border-gray-300 focus:border-indigo-500 rounded px-2 py-2 text-center outline-none text-sm transition font-medium"
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className="px-3 py-4 text-center border-r border-gray-300">
+                            <input
+                              type="text"
+                              value={row.percentile}
+                              onChange={(e) => handleQualificationChange(index, 'percentile', e.target.value)}
+                              className="w-16 mx-auto bg-white border border-gray-300 focus:border-indigo-500 rounded px-2 py-2 text-center outline-none text-sm transition font-bold text-indigo-600"
+                              placeholder="0.0"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
+                            <input
+                              type="text"
+                              value={row.score}
+                              onChange={(e) => handleQualificationChange(index, 'score', e.target.value)}
+                              className="w-full bg-white border border-gray-300 focus:border-indigo-500 rounded px-3 py-2 outline-none text-sm transition font-black text-gray-700"
+                              placeholder="450/600"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* NEET Dedicated Section */}
+            <div className="mt-8">
+              <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-orange-500 pl-3">
+                NEET Exam Information
+              </h4>
+              <div className="bg-white border border-gray-300 rounded-lg p-6 shadow-sm mb-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">NEET Year of Passing</label>
+                    <input
+                      type="text"
+                      name="neet_year"
+                      placeholder="YYYY"
+                      value={formData.neet_year || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-orange-500 rounded px-3 py-2 outline-none text-sm transition font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Total Marks Obtained</label>
+                    <input
+                      type="text"
+                      name="neet_marks"
+                      placeholder=""
+                      value={formData.neet_marks || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-orange-500 rounded px-3 py-2 outline-none text-sm transition font-black text-orange-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Category Rank</label>
+                    <input
+                      type="text"
+                      name="neet_rank"
+                      placeholder="e.g., 12500"
+                      value={formData.neet_rank || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-orange-500 rounded px-3 py-2 outline-none text-sm transition font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Transfer Student Dedicated Section */}
+            <div className="mt-8">
+              <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-l-4 border-indigo-600 pl-3">
+                For Transfer Student (Previous Studies)
+              </h4>
+              <div className="bg-white border border-gray-300 rounded-lg p-6 shadow-sm mb-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Program Name</label>
+                    <input
+                      type="text"
+                      name="transfer_program"
+                      placeholder="e.g. MBBS (Year 1/2)"
+                      value={formData.transfer_program || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded px-3 py-2 outline-none text-sm transition font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Year / Semester</label>
+                    <input
+                      type="text"
+                      name="transfer_year"
+                      placeholder="e.g. 2nd Year / 4th Sem"
+                      value={formData.transfer_year || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded px-3 py-2 outline-none text-sm transition font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Grade / CGPA</label>
+                    <input
+                      type="text"
+                      name="transfer_grade"
+                      placeholder="e.g. 75% or 3.8 GPA"
+                      value={formData.transfer_grade || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded px-3 py-2 outline-none text-sm transition font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Country</label>
+                    <input
+                      type="text"
+                      name="transfer_country"
+                      placeholder="Enter Country"
+                      value={formData.transfer_country || ''}
+                      onChange={handleChange}
+                      className="w-full bg-white border border-gray-200 focus:border-indigo-500 rounded px-3 py-2 outline-none text-sm transition font-bold"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -970,13 +1204,8 @@ const StudentForm = () => {
                 </div>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Step 4: Background */}
-        {currentStep === 4 && (
-          <div ref={backgroundRef}>
-            <h3 className="text-2xl font-semibold text-indigo-700 mb-6">📝 Background</h3>
+            <div ref={backgroundRef}>
+            <h3 className="text-2xl font-semibold text-indigo-700 mb-6 mt-[40px]">📝 Background</h3>
             <div className="space-y-6">
               <div>
                 <label className="block font-medium text-gray-700 mb-2">Visa Refusal History?</label>
@@ -993,20 +1222,6 @@ const StudentForm = () => {
                 {errors.visa_refusal && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.visa_refusal}</p>}
               </div>
               <div>
-                <label className="block font-medium text-gray-700 mb-2">Valid Study Permit?</label>
-                <select
-                  name="study_permit"
-                  value={formData.study_permit}
-                  onChange={handleChange}
-                  className={`w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition ${errors.study_permit ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
-                >
-                  <option value="">Select</option>
-                  <option value="YES">Yes</option>
-                  <option value="NO">No</option>
-                </select>
-                {errors.study_permit && <p className="text-red-500 text-[10px] mt-1 font-bold italic uppercase">{errors.study_permit}</p>}
-              </div>
-              <div>
                 <label className="block font-medium text-gray-700 mb-2">Additional Details</label>
                 <textarea
                   name="background_details"
@@ -1019,10 +1234,12 @@ const StudentForm = () => {
               </div>
             </div>
           </div>
+          </div>
+          
         )}
 
-        {/* Step 5: Document Upload */}
-        {currentStep === 5 && (
+        {/* Step 4: Document Upload */}
+        {currentStep === 4 && (
           <div>
             <div className="mb-6">
               <h3 className="text-2xl font-semibold text-indigo-700">📂 Document Upload</h3>
@@ -1061,7 +1278,7 @@ const StudentForm = () => {
             )}
 
             <div className="mt-8 pt-8 border-t flex justify-between">
-              {/* Previous Button for Step 5 */}
+              {/* Previous Button for Documents Step */}
               <button
                 onClick={handlePrevious}
                 className="px-6 py-3 bg-gray-300 text-gray-700 hover:bg-gray-400 rounded-lg font-medium transition-all"
@@ -1081,8 +1298,8 @@ const StudentForm = () => {
           </div>
         )}
 
-        {/* Navigation for Steps 1-4 */}
-        {currentStep < 5 && (
+        {/* Navigation for Steps 1-3 */}
+        {currentStep < 4 && (
           <div className="flex flex-col-reverse md:flex-row justify-between gap-4 mt-8 pt-6 border-t">
             <button
               onClick={handlePrevious}
@@ -1096,12 +1313,12 @@ const StudentForm = () => {
             </button>
             <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
               {/* Removed Save Progress Button */}
-              {currentStep < 5 ? (
+              {currentStep < 4 ? (
                 <button
-                  onClick={currentStep === 4 ? () => handleFinalSubmit(false) : handleNext}
+                  onClick={currentStep === 3 ? () => handleFinalSubmit(false) : handleNext}
                   className="px-6 py-3 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg font-medium transition-all flex items-center gap-2 shadow-lg cursor-pointer"
                 >
-                  {currentStep === 4 ? (isSubmitting ? 'Saving...' : 'Next') : 'Save & Next'}
+                  {currentStep === 3 ? (isSubmitting ? 'Saving...' : 'Next') : 'Save & Next'}
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight size={18} />}
                 </button>
               ) : null}

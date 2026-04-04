@@ -195,6 +195,18 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     highestLevel: "",
     gradingScheme: "",
     gradeAverage: "",
+    // NEET & Transfer
+    neet_year: "",
+    neet_marks: "",
+    neet_rank: "",
+    transfer_program: "",
+    transfer_year: "",
+    transfer_grade: "",
+    transfer_country: "",
+    qualifications: [
+      { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+      { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+    ],
     // Test Scores
     examType: "",
     examDate: "",
@@ -224,6 +236,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     currentStep: 1,
     isCompleted: false,
     isDraft: true,
+    lastSavedStep: 0,
   });
 
   const isAdmin = [ROLES.ADMIN, ROLES.SUPER_ADMIN].includes(user?.role);
@@ -362,6 +375,15 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
         highestLevel: editData.highestLevel,
         gradingScheme: editData.gradingScheme,
         gradeAverage: editData.gradeAverage,
+        // NEET & Transfer
+        neetYear: editData.neet_year,
+        neetMarks: editData.neet_marks,
+        neetRank: editData.neet_rank,
+        transferProgram: editData.transfer_program,
+        transferYear: editData.transfer_year,
+        transferGrade: editData.transfer_grade,
+        transferCountry: editData.transfer_country,
+        qualifications: editData.qualifications,
         // Test Scores
         examType: editData.examType,
         examDate: editData.examDate,
@@ -480,6 +502,20 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           highestLevel: studentInfo.highestLevel || "",
           gradingScheme: studentInfo.gradingScheme || "",
           gradeAverage: studentInfo.gradeAverage || "",
+          // NEET
+          neet_year: studentInfo.neetYear || studentInfo.neet_year || "",
+          neet_marks: studentInfo.neetMarks || studentInfo.neet_marks || "",
+          neet_rank: studentInfo.neetRank || studentInfo.neet_rank || "",
+          // Transfer
+          transfer_program: studentInfo.transferProgram || studentInfo.transfer_program || "",
+          transfer_year: studentInfo.transferYear || studentInfo.transferYearSemester || studentInfo.transfer_year || "",
+          transfer_grade: studentInfo.transferGrade || studentInfo.transfer_grade || "",
+          transfer_country: studentInfo.transferCountry || studentInfo.transfer_country || "",
+          // Qualifications
+          qualifications: studentInfo.qualifications || [
+            { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+            { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '' },
+          ],
           // Test Scores
           examType: studentInfo.examType || "",
           examDate: studentInfo.examDate || "",
@@ -1155,19 +1191,12 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
                 <div className="bg-gray-50 px-4 sm:px-8 py-4 border-b border-gray-100">
                   <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                    <GraduationCap className="text-blue-600 w-5 h-5" /> Academic Summary
+                    <GraduationCap className="text-blue-600 w-5 h-5" /> Academic & Education Details
                   </h3>
                 </div>
-                <div className="p-4 sm:p-8">
+                <div className="p-4 sm:p-8 space-y-10">
+                  {/* Summary Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <EditableField
-                      label="Academic Level"
-                      value={isEditing ? editData.academicLevel : studentData.academicLevel}
-                      onChange={(val) => setEditData({ ...editData, academicLevel: val })}
-                      isEditing={isEditing}
-                      type="select"
-                      options={["High School", "Undergraduate", "Postgraduate", "Diploma", "Certificate"]}
-                    />
                     <EditableField
                       label="Education Country"
                       value={isEditing ? editData.educationCountry : studentData.educationCountry}
@@ -1175,12 +1204,6 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       isEditing={isEditing}
                       type="select"
                       options={countries.map(c => c.name)}
-                    />
-                    <EditableField
-                      label="Highest Education"
-                      value={isEditing ? editData.highestLevel : studentData.highestLevel}
-                      onChange={(val) => setEditData({ ...editData, highestLevel: val })}
-                      isEditing={isEditing}
                     />
                     <EditableField
                       label="Grading Scheme"
@@ -1197,6 +1220,179 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       isEditing={isEditing}
                       validationType="decimal"
                     />
+                  </div>
+
+                  {/* Qualifications Table */}
+                  <div className="border-t border-gray-100 pt-8">
+                    <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-6 flex items-center gap-2">
+                       <div className="w-1.5 h-4 bg-blue-600 rounded-full"></div> Educational Qualifications
+                    </h4>
+                    <div className="overflow-x-auto rounded-xl border border-gray-200">
+                      <table className="w-full text-sm text-left border-collapse min-w-[1000px]">
+                        <thead className="bg-gray-50 border-b border-gray-200">
+                          <tr className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                            <th className="px-6 py-4">Qualification</th>
+                            <th className="px-6 py-4 w-[100px]">Board</th>
+                            <th className="px-4 py-4 text-center">Year Of Passing</th>
+                            <th className="px-3 py-4 text-center">Phy Marks</th>
+                            <th className="px-3 py-4 text-center">Chem Marks</th>
+                            <th className="px-3 py-4 text-center">Bio Marks</th>
+                            <th className="px-3 py-4 text-center">%tile</th>
+                            <th className="px-6 py-4 text-center">Score / Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {(isEditing ? editData.qualifications : studentData.qualifications)?.map((row, idx) => (
+                            <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                              <td className="px-6 py-4 font-bold text-gray-900 bg-gray-50/30">{row.qualification}</td>
+                              <td className="px-3 py-3 w-[100px]">
+                                {isEditing ? (
+                                  <input 
+                                    className="w-full bg-white border border-blue-200 rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-blue-500 text-xs font-semibold"
+                                    value={row.board || ""} 
+                                    placeholder="e.g., CBSE"
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      if (val !== "" && !/^[a-zA-Z\s.]*$/.test(val)) return;
+                                      const newQuals = [...editData.qualifications];
+                                      newQuals[idx] = { ...newQuals[idx], board: val };
+                                      setEditData({ ...editData, qualifications: newQuals });
+                                    }}
+                                  />
+                                ) : (row.board || "-")}
+                              </td>
+                              <td className="px-3 py-3 text-center">
+                                {isEditing ? (
+                                  <input 
+                                    className="w-full bg-white border border-blue-200 rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-blue-500 text-xs font-semibold text-center"
+                                    value={row.year || ""} 
+                                    placeholder="YYYY"
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      if (val !== "" && (!/^\d*$/.test(val) || val.length > 4)) return;
+                                      if (val.length >= 1 && val[0] !== '2') return;
+                                      if (val.length >= 2 && val[1] !== '0') return;
+                                      
+                                      const newQuals = [...editData.qualifications];
+                                      newQuals[idx] = { ...newQuals[idx], year: val };
+                                      setEditData({ ...editData, qualifications: newQuals });
+                                    }}
+                                  />
+                                ) : (row.year || "-")}
+                              </td>
+                              <td className="px-2 py-3 text-center">
+                                {isEditing ? (
+                                  <input className="w-full bg-white border border-blue-200 rounded-lg px-1 py-2 text-center text-xs font-semibold" value={row.physics || ""} placeholder="0" onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val !== "" && !/^\d*\.?\d*$/.test(val)) return;
+                                    const n = [...editData.qualifications]; n[idx] = { ...n[idx], physics: val }; setEditData({ ...editData, qualifications: n });
+                                  }} />
+                                ) : (row.physics || "-")}
+                              </td>
+                              <td className="px-2 py-3 text-center">
+                                {isEditing ? (
+                                  <input className="w-full bg-white border border-blue-200 rounded-lg px-1 py-2 text-center text-xs font-semibold" value={row.chemistry || ""} placeholder="0" onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val !== "" && !/^\d*\.?\d*$/.test(val)) return;
+                                    const n = [...editData.qualifications]; n[idx] = { ...n[idx], chemistry: val }; setEditData({ ...editData, qualifications: n });
+                                  }} />
+                                ) : (row.chemistry || "-")}
+                              </td>
+                              <td className="px-2 py-3 text-center">
+                                {isEditing ? (
+                                  <input className="w-full bg-white border border-blue-200 rounded-lg px-1 py-2 text-center text-xs font-semibold" value={row.biology || ""} placeholder="0" onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val !== "" && !/^\d*\.?\d*$/.test(val)) return;
+                                    const n = [...editData.qualifications]; n[idx] = { ...n[idx], biology: val }; setEditData({ ...editData, qualifications: n });
+                                  }} />
+                                ) : (row.biology || "-")}
+                              </td>
+                              <td className="px-2 py-3 text-center">
+                                {isEditing ? (
+                                  <input className="w-full bg-white border border-blue-200 rounded-lg px-1 py-2 text-center text-xs font-semibold" value={row.percentile || ""} placeholder="0.0" onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val !== "" && !/^\d*\.?\d*$/.test(val)) return;
+                                    const n = [...editData.qualifications]; n[idx] = { ...n[idx], percentile: val }; setEditData({ ...editData, qualifications: n });
+                                  }} />
+                                ) : (row.percentile || "-")}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                {isEditing ? (
+                                  <input className="w-full bg-white border border-blue-200 rounded-lg px-2 py-2 text-center text-xs font-black text-blue-600" value={row.score || ""} placeholder="450/600" onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val !== "" && !/^[\d/]*\.?[\d/]*$/.test(val)) return;
+                                    const n = [...editData.qualifications]; n[idx] = { ...n[idx], score: val }; setEditData({ ...editData, qualifications: n });
+                                  }} />
+                                ) : <span className="font-bold text-gray-900">{row.score || "-"}</span>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* NEET & Transfer Detail Sections */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6">
+                    {/* NEET Section */}
+                    <div className="bg-gray-50/50 border border-gray-200 rounded-2xl p-6 relative group transition-all hover:border-blue-300">
+                       <h4 className="text-xs font-bold text-gray-900 uppercase tracking-widest mb-6 flex items-center gap-2">
+                         NEET Exam Information
+                       </h4>
+                       <div className="grid grid-cols-3 gap-4 relative z-10">
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Passing Year</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-bold text-gray-900 focus:ring-1 focus:ring-blue-500 outline-none" value={editData.neet_year || ""} onChange={(e) => setEditData({...editData, neet_year: e.target.value})} />
+                            ) : <p className="text-sm font-bold text-gray-900">{studentData.neet_year || "N/A"}</p>}
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Total Marks</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-black text-blue-600 focus:ring-1 focus:ring-blue-500 outline-none" value={editData.neet_marks || ""} onChange={(e) => setEditData({...editData, neet_marks: e.target.value})} />
+                            ) : <p className="text-sm font-black text-blue-600 font-mono">{studentData.neet_marks || "N/A"}</p>}
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Category Rank</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-bold text-gray-900 focus:ring-1 focus:ring-blue-500 outline-none" value={editData.neet_rank || ""} onChange={(e) => setEditData({...editData, neet_rank: e.target.value})} />
+                            ) : <p className="text-sm font-bold text-gray-900">{studentData.neet_rank || "N/A"}</p>}
+                          </div>
+                       </div>
+                    </div>
+
+                    {/* Transfer Section */}
+                    <div className="bg-gray-50/50 border border-gray-200 rounded-2xl p-6 relative group transition-all hover:border-blue-300">
+                       <h4 className="text-xs font-bold text-gray-900 uppercase tracking-widest mb-6 flex items-center gap-2">
+                         Transfer Student Info
+                       </h4>
+                       <div className="grid grid-cols-2 gap-x-6 gap-y-4 relative z-10">
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Previous Program</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-bold focus:ring-1 focus:ring-blue-500 outline-none" value={editData.transfer_program || ""} onChange={(e) => setEditData({...editData, transfer_program: e.target.value})} />
+                            ) : <p className="text-sm font-bold text-gray-900">{studentData.transfer_program || "N/A"}</p>}
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Year / Semester</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-bold focus:ring-1 focus:ring-blue-500 outline-none" value={editData.transfer_year || ""} onChange={(e) => setEditData({...editData, transfer_year: e.target.value})} />
+                            ) : <p className="text-sm font-bold text-gray-900">{studentData.transfer_year || "N/A"}</p>}
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Current Grade</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-black text-blue-600 focus:ring-1 focus:ring-blue-500 outline-none" value={editData.transfer_grade || ""} onChange={(e) => setEditData({...editData, transfer_grade: e.target.value})} />
+                            ) : <p className="text-sm font-black text-blue-600 font-mono">{studentData.transfer_grade || "N/A"}</p>}
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">Current Country</p>
+                            {isEditing ? (
+                              <input className="w-full bg-white border border-gray-300 rounded-lg px-2 py-2 text-sm font-bold focus:ring-1 focus:ring-blue-500 outline-none" value={editData.transfer_country || ""} onChange={(e) => setEditData({...editData, transfer_country: e.target.value})} />
+                            ) : <p className="text-sm font-bold text-gray-900">{studentData.transfer_country || "N/A"}</p>}
+                          </div>
+                       </div>
+                    </div>
                   </div>
                 </div>
               </div>

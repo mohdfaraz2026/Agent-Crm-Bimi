@@ -153,8 +153,31 @@ const studentSchema = new mongoose.Schema({
 
   // Background
   visaRefusal: String,
+  visa_refusal: String, // Alias for frontend compatibility
   studyPermit: String,
   backgroundDetails: String,
+  background_details: String, // Alias for frontend compatibility
+  
+  // NEET Details
+  neet_year: String,
+  neet_marks: String,
+  neet_rank: String,
+  neetYear: String,
+  neetMarks: String,
+  neetRank: String,
+
+  // Transfer Student Details
+  transfer_program: String,
+  transfer_year: String,
+  transfer_grade: String,
+  transfer_country: String,
+  transferProgram: String,
+  transferYearSemester: String,
+  transferGrade: String,
+  transferCountry: String,
+
+  // Academic Qualifications (10th/12th details)
+  qualifications: [mongoose.Schema.Types.Mixed],
 
   // Agent reference
   agentId: {

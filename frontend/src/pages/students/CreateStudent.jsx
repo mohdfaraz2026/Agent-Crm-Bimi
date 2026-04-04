@@ -49,6 +49,12 @@ const CreateStudent = () => {
         highest_level: '',
         grading_scheme: '',
         grade_average: '',
+        qualifications: [
+            { qualification: '10th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '', overallResult: '' },
+            { qualification: '12th', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '', overallResult: '' },
+            { qualification: 'NEET', board: 'NEET', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '', overallResult: '' },
+            { qualification: 'Other', board: '', year: '', physics: '', chemistry: '', biology: '', score: '', percentile: '', overallResult: '' },
+        ],
         // Test Scores
         exam_type: '',
         exam_date: '',
@@ -87,6 +93,12 @@ const CreateStudent = () => {
         }
 
         setFormData({ ...formData, [name]: value });
+    };
+
+    const handleQualificationChange = (index, field, value) => {
+        const updatedQualifications = [...formData.qualifications];
+        updatedQualifications[index][field] = value;
+        setFormData({ ...formData, qualifications: updatedQualifications });
     };
 
     const handleSaveStep = async () => {
@@ -598,7 +610,7 @@ const CreateStudent = () => {
                             <h3 className="text-2xl font-semibold text-indigo-700">🎓 Education History</h3>
                             <p className="text-gray-500 text-sm mt-1">Provide the student's education details</p>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                             {/* Education Country */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -616,24 +628,6 @@ const CreateStudent = () => {
                                             {country.name}
                                         </option>
                                     ))}
-                                </select>
-                            </div>
-
-                            {/* Highest Level */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Highest Level of Education
-                                </label>
-                                <select
-                                    name="highest_level"
-                                    value={formData.highest_level}
-                                    onChange={handleChange}
-                                    className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
-                                >
-                                    <option value="">Select level</option>
-                                    <option>Under-Graduate</option>
-                                    <option>Post-Graduate</option>
-                                    <option>Diploma</option>
                                 </select>
                             </div>
 
@@ -656,18 +650,135 @@ const CreateStudent = () => {
                             </div>
 
                             {/* Grade Average */}
-                            <div>
+                            <div className="md:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Grade Average/Score
+                                    Grade Average/Score (Overall)
                                 </label>
                                 <input
-                                    type="number"
+                                    type="text"
                                     name="grade_average"
-                                    placeholder="e.g., 85%, 8.5 CGPA"
+                                    placeholder="e.g., 85% or 8.5 CGPA"
                                     value={formData.grade_average}
                                     onChange={handleChange}
                                     className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 outline-none transition"
                                 />
+                            </div>
+                        </div>
+
+                        {/* Qualifications Entry Table */}
+                        <div className="mt-8">
+                            <div className="flex items-center gap-2 mb-4">
+                                <div className="w-1.5 h-6 bg-indigo-600 rounded-full"></div>
+                                <h4 className="font-bold text-gray-800 tracking-tight">Academic History Table</h4>
+                            </div>
+                            
+                            <div className="overflow-hidden border border-gray-200 rounded-2xl shadow-sm bg-white">
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="bg-gray-50 border-b border-gray-200">
+                                            <tr className="text-[11px] font-black text-gray-400 uppercase tracking-widest">
+                                                <th className="px-6 py-4 border-r">Qualification</th>
+                                                <th className="px-4 py-4 min-w-[150px]">Board / Exam Name</th>
+                                                <th className="px-4 py-4 text-center">Year</th>
+                                                <th className="px-2 py-4 text-center">Physics</th>
+                                                <th className="px-2 py-4 text-center">Chem</th>
+                                                <th className="px-2 py-4 text-center">Bio</th>
+                                                <th className="px-4 py-4 min-w-[120px]">Score/Total</th>
+                                                <th className="px-2 py-4 text-center">%tile</th>
+                                                <th className="px-4 py-4 min-w-[150px]">Final Result</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100">
+                                            {formData.qualifications.map((row, index) => (
+                                                <tr key={index} className="hover:bg-indigo-50/20 transition-colors">
+                                                    <td className="px-6 py-4 font-bold text-gray-900 bg-gray-50/30 border-r">
+                                                        {row.qualification}
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <input
+                                                            type="text"
+                                                            value={row.board}
+                                                            onChange={(e) => handleQualificationChange(index, 'board', e.target.value)}
+                                                            className="w-full bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1.5 transition outline-none text-xs"
+                                                            placeholder="State Board / CBSE"
+                                                        />
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <input
+                                                            type="text"
+                                                            value={row.year}
+                                                            onChange={(e) => handleQualificationChange(index, 'year', e.target.value)}
+                                                            className="w-16 bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-1 py-1.5 transition text-center outline-none text-xs"
+                                                            placeholder="2023"
+                                                        />
+                                                    </td>
+                                                    <td className="px-2 py-3">
+                                                        {(row.qualification !== 'Other') ? (
+                                                            <input
+                                                                type="text"
+                                                                value={row.physics}
+                                                                onChange={(e) => handleQualificationChange(index, 'physics', e.target.value)}
+                                                                className="w-12 bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-1 py-1.5 transition text-center outline-none text-xs"
+                                                                placeholder="–"
+                                                            />
+                                                        ) : <div className="text-gray-300 text-center select-none">—</div>}
+                                                    </td>
+                                                    <td className="px-2 py-3">
+                                                        {(row.qualification !== 'Other') ? (
+                                                            <input
+                                                                type="text"
+                                                                value={row.chemistry}
+                                                                onChange={(e) => handleQualificationChange(index, 'chemistry', e.target.value)}
+                                                                className="w-12 bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-1 py-1.5 transition text-center outline-none text-xs"
+                                                                placeholder="–"
+                                                            />
+                                                        ) : <div className="text-gray-300 text-center select-none">—</div>}
+                                                    </td>
+                                                    <td className="px-2 py-3">
+                                                        {(row.qualification !== 'Other') ? (
+                                                            <input
+                                                                type="text"
+                                                                value={row.biology}
+                                                                onChange={(e) => handleQualificationChange(index, 'biology', e.target.value)}
+                                                                className="w-12 bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-1 py-1.5 transition text-center outline-none text-xs"
+                                                                placeholder="–"
+                                                            />
+                                                        ) : <div className="text-gray-300 text-center select-none">—</div>}
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <input
+                                                            type="text"
+                                                            value={row.score}
+                                                            onChange={(e) => handleQualificationChange(index, 'score', e.target.value)}
+                                                            className="w-full bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1.5 transition outline-none text-xs"
+                                                            placeholder={row.qualification === 'NEET' ? "650/720" : "Score"}
+                                                        />
+                                                    </td>
+                                                    <td className="px-2 py-3">
+                                                        {row.qualification !== 'Other' ? (
+                                                            <input
+                                                                type="text"
+                                                                value={row.percentile}
+                                                                onChange={(e) => handleQualificationChange(index, 'percentile', e.target.value)}
+                                                                className="w-12 bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-1 py-1.5 transition text-center outline-none text-xs text-indigo-700 font-bold"
+                                                                placeholder="%"
+                                                            />
+                                                        ) : <div className="text-gray-300 text-center select-none">—</div>}
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <input
+                                                            type="text"
+                                                            value={row.overallResult}
+                                                            onChange={(e) => handleQualificationChange(index, 'overallResult', e.target.value)}
+                                                            className="w-full bg-indigo-50/30 border border-transparent focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1.5 transition outline-none text-xs font-medium"
+                                                            placeholder="Pass / Fail / Awaited"
+                                                        />
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
