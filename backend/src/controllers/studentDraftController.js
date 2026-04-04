@@ -3,6 +3,7 @@ const { generateTempStudentId } = require('../utils/generateTempId');
 const { generateStudentCode } = require('../utils/studentCodeGenerator');
 const Agent = require('../models/Agent');
 const AgentStaff = require('../models/AgentStaff');
+const Counsellor = require('../models/Counsellor');
 const AuditService = require('../services/auditService');
 const crypto = require('crypto');
 const emailService = require('../services/emailService');
@@ -128,6 +129,14 @@ exports.createDraft = async (req, res) => {
                         student.addedBy = staffDoc._id;
                         student.addedByRole = 'AGENT_STAFF';
                         student.addedByModel = 'AgentStaff';
+                    } else {
+                        const counsellorDoc = await Counsellor.findOne({ uniqueId: student.referredBy }).select('_id').lean();
+                        if (counsellorDoc) {
+                            student.counsellorId = counsellorDoc._id;
+                            student.addedBy = counsellorDoc._id;
+                            student.addedByRole = 'COUNSELLOR';
+                            student.addedByModel = 'Counsellor';
+                        }
                     }
                 }
             }
@@ -184,6 +193,15 @@ exports.createDraft = async (req, res) => {
                         student.addedBy = staffDoc._id;
                         student.addedByRole = 'AGENT_STAFF';
                         student.addedByModel = 'AgentStaff';
+                    } else {
+                        // Try Counsellor
+                        const counsellorDoc = await Counsellor.findOne({ uniqueId: student.referredBy }).select('_id').lean();
+                        if (counsellorDoc) {
+                            student.counsellorId = counsellorDoc._id;
+                            student.addedBy = counsellorDoc._id;
+                            student.addedByRole = 'COUNSELLOR';
+                            student.addedByModel = 'Counsellor';
+                        }
                     }
                 }
             }
@@ -215,12 +233,23 @@ exports.createDraft = async (req, res) => {
 
             await student.save();
 
-            // Send welcome email with password setup link
+            // Send welcome email and admin notifications (background)
             try {
-                await emailService.sendStudentWelcomeEmail(student, setupToken);
-            } catch (emailError) {
-                console.error('Failed to send welcome email in createDraft:', emailError);
-                // Don't fail the registration if email fails, but log it
+                emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => console.error('Background Welcome Email Error:', err));
+                
+                // Trigger internal admin/agent notifications
+                if (student.referredBy) {
+                    (async () => {
+                        try {
+                            const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
+                            await resolveReferrerAndNotify(student);
+                        } catch (err) {
+                            console.error('Background Notification Error:', err);
+                        }
+                    })();
+                }
+            } catch (error) {
+                console.error('Email trigger error:', error);
             }
         }
 
@@ -477,9 +506,24 @@ exports.completeDraft = async (req, res) => {
             `Student registration completed for ${student.firstName} ${student.lastName} (${student.email})`
         );
 
-        // Send welcome email with password setup link
-        const emailService = require('../services/emailService');
-        await emailService.sendStudentWelcomeEmail(student, setupToken);
+        // Send welcome email and admin notifications (background)
+        try {
+            emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => console.error('Background Welcome Email Error:', err));
+            
+            // Trigger internal admin/agent notifications
+            if (student.referredBy) {
+                (async () => {
+                    try {
+                        const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
+                        await resolveReferrerAndNotify(student);
+                    } catch (err) {
+                        console.error('Background Notification Error:', err);
+                    }
+                })();
+            }
+        } catch (error) {
+            console.error('Email trigger error:', error);
+        }
 
         res.status(200).json({
             success: true,

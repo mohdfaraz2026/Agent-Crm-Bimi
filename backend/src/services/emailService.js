@@ -1553,6 +1553,119 @@ class EmailService {
     const html = this.getEmailLayout(content, platformName, 'New Team Registration', logo);
     return this.sendEmail(agent.email, subject, html);
   }
+
+  /**
+   * Send notification to Admin (and Agent if referred by staff) when a new student registers
+   */
+  async sendStudentRegistrationNotification(student, referrer = null, parentAgent = null) {
+    try {
+      const { platformName, logo } = await this.getPlatformSettings();
+      const studentName = `${student.firstName || ''} ${student.lastName || ''}`.trim() || 'New Student';
+      
+      // Determine base recipients (Active Admins & Super Admins)
+      const adminEmails = new Set();
+      const User = require('../models/User');
+      
+      const authorizedUsers = await User.find({ 
+        role: { $in: ['ADMIN', 'SUPER_ADMIN'] },
+        status: 'active',
+        isDeleted: { $ne: true }
+      }).select('email').lean();
+      
+      authorizedUsers.forEach(u => {
+        if (u.email) adminEmails.add(u.email);
+      });
+
+      // Simple safeguard: If no admins found, log warning
+      if (adminEmails.size === 0) {
+        logger.warn('No active Admin/SuperAdmin found for student registration notification');
+      }
+
+      const referrerName = referrer ? (referrer.fullName || `${referrer.firstName || ''} ${referrer.lastName || ''}`.trim() || referrer.name || 'Referrer') : 'Direct/Unknown';
+      const referrerDetails = referrer ? `${referrerName} (${referrer.uniqueId || 'N/A'})` : 'N/A';
+      const subject = `New Student Registration - ${studentName} | ${platformName}`;
+
+      // 1. Send to Admins individualized by role
+      for (const adminUser of authorizedUsers) {
+        if (!adminUser.email) continue;
+        
+        const roleName = adminUser.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin';
+        
+        const adminContent = `
+          <p>Hello <strong>${roleName}</strong>,</p>
+          <p>A new student has successfully registered on <strong>${platformName}</strong>.</p>
+          
+          <div style="background-color: #f9fafb; padding: 24px; border-radius: 12px; margin: 24px 0; border: 1px solid #e5e7eb;">
+            <h3 style="margin: 0 0 16px 0; color: #111827; font-size: 16px;">Student Registration Details:</h3>
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280; width: 120px;"><strong>Name:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${studentName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Email:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${student.email}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Referrer:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${referrerDetails}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Registered At:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+              </tr>
+            </table>
+          </div>
+          
+          <p>Please log in to the admin panel to view the complete profile and applications for this student.</p>
+        `;
+
+        const adminHtml = this.getEmailLayout(adminContent, platformName, 'New Student Registered', logo);
+        
+        this.sendEmail(adminUser.email, subject, adminHtml).catch(err => 
+          logger.error(`Failed to send student registration notification to ${adminUser.email}`, { error: err.message })
+        );
+      }
+
+      // 2. If referred by Agent Staff, also send to Parent Agent
+      if (parentAgent && parentAgent.email) {
+        // Customize content slightly for Agent
+        const agentContent = `
+          <p>Dear <strong>${parentAgent.firstName || 'Partner'}</strong>,</p>
+          <p>A new student has registered using a referral link from your team on <strong>${platformName}</strong>.</p>
+          
+          <div style="background-color: #f9fafb; padding: 24px; border-radius: 12px; margin: 24px 0; border: 1px solid #e5e7eb;">
+            <h3 style="margin: 0 0 16px 0; color: #111827; font-size: 16px;">Student Details:</h3>
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280; width: 120px;"><strong>Name:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${studentName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Email:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${student.email}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Referred By:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${referrerName} (Your Team)</td>
+              </tr>
+            </table>
+          </div>
+          
+          <p>The student is now visible in your dashboard under the "Students" section.</p>
+        `;
+        const agentHtml = this.getEmailLayout(agentContent, platformName, 'New Student Registration Notification', logo);
+        this.sendEmail(parentAgent.email, subject, agentHtml).catch(err => 
+          logger.error('Failed to send student registration notification to agent', { error: err.message })
+        );
+      }
+
+      return { success: true };
+    } catch (error) {
+      logger.error('Error in sendStudentRegistrationNotification', { error: error.message });
+      throw error;
+    }
+  }
 }
 
 module.exports = new EmailService();

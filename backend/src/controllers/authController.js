@@ -647,7 +647,6 @@ class AuthController {
         lastName: name?.split(' ').slice(1).join(' ') || '',
         email: email.toLowerCase(),
         phone,
-        agentId: agent_id || null,
         dateOfBirth: date_of_birth,
         nationality,
         passportNumber: passport_number,
@@ -658,8 +657,61 @@ class AuthController {
         isPasswordSet: false
       });
 
-      // Send welcome email with setup link
-      await emailService.sendStudentWelcomeEmail(student, setupToken);
+      // Set referredBy if agent_id looks like a uniqueId (from referral link)
+      if (agent_id && typeof agent_id === 'string' && agent_id.length > 3) {
+        student.referredBy = agent_id;
+        
+        // Resolve agentId/staff/counsellor for the record
+        const Agent = require('../models/Agent');
+        const AgentStaff = require('../models/AgentStaff');
+        const Counsellor = require('../models/Counsellor');
+        
+        const agentDoc = await Agent.findOne({ uniqueId: agent_id }).select('_id').lean();
+        if (agentDoc) {
+          student.agentId = agentDoc._id;
+          student.addedBy = agentDoc._id;
+          student.addedByRole = 'AGENT';
+          student.addedByModel = 'Agent';
+        } else {
+          const staffDoc = await AgentStaff.findOne({ uniqueId: agent_id }).select('agent_id _id').lean();
+          if (staffDoc) {
+            student.agentId = staffDoc.agent_id;
+            student.addedBy = staffDoc._id;
+            student.addedByRole = 'AGENT_STAFF';
+            student.addedByModel = 'AgentStaff';
+          } else {
+            const counsellorDoc = await Counsellor.findOne({ uniqueId: agent_id }).select('_id').lean();
+            if (counsellorDoc) {
+              student.counsellorId = counsellorDoc._id;
+              student.addedBy = counsellorDoc._id;
+              student.addedByRole = 'COUNSELLOR';
+              student.addedByModel = 'Counsellor';
+            }
+          }
+        }
+        await student.save();
+      }
+
+      // Send welcome email and admin notifications (background)
+      try {
+        emailService.sendStudentWelcomeEmail(student, setupToken).catch(err => 
+          logger.error('Background Welcome Email Error', { error: err.message })
+        );
+        
+        // Trigger internal admin/agent notifications
+        if (student.referredBy) {
+          (async () => {
+            try {
+              const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
+              await resolveReferrerAndNotify(student);
+            } catch (err) {
+              logger.error('Background Notification Error', { error: err.message });
+            }
+          })();
+        }
+      } catch (error) {
+        logger.error('Email trigger error', { error: error.message });
+      }
 
       // Log audit
       await AuditService.logCreate(null, 'Student', student._id, {
