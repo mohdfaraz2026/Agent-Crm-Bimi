@@ -67,9 +67,9 @@ class AuthorizationLetterController {
             const normalizedTemplate = normalizeAuthorizationLetterTemplate(
                 typeof template.toObject === 'function' ? template.toObject() : template
             );
-            const agentDisplayName = agent.fullName || `${agent.firstName} ${agent.lastName}`;
+            const agentDisplayName = (agent.fullName || `${agent.firstName || ''} ${agent.lastName || ''}`).trim() || 'Agent';
             const upperAgentName = escapeAuthorizationLetterText(agentDisplayName).toUpperCase();
-            const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || 'N/A').toUpperCase();
+            const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || agentDisplayName).toUpperCase();
             const upperLocation = escapeAuthorizationLetterText(agent.city || agent.location || 'N/A').toUpperCase();
             const upperAgentId = escapeAuthorizationLetterText(agent.uniqueId || agent._id.toString()).toUpperCase();
 
@@ -99,8 +99,8 @@ class AuthorizationLetterController {
             });
 
             // 5. Save PDF to storage
-            const agentName = (agent.fullName || `${agent.firstName}_${agent.lastName}`).replace(/\s+/g, '_');
-            const folderName = `${agent._id}_${agentName}`;
+            const agentFilename = (agent.fullName || `${agent.firstName || 'Agent'}_${agent.lastName || ''}`).replace(/\s+/g, '_');
+            const folderName = `${agent._id}_${agentFilename}`;
             const filename = `authorization_letter_${Date.now()}.pdf`;
             const relativePath = `uploads/documents/issued-documents/authoriztion/${folderName}/${filename}`;
             const savedPath = await pdfService.savePdfToFile(pdfBuffer, relativePath);

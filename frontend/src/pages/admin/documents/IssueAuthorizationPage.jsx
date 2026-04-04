@@ -212,7 +212,7 @@ const IssueAuthorizationPage = () => {
                             <div className="text-xs font-bold text-gray-400 uppercase tracking-tighter">ID: {agent.uniqueId} • {agent.email}</div>
                           </td>
                           <td className="px-6 py-4 font-bold text-gray-600">
-                            {agent.companyName}
+                            {agent.companyName || `${agent.firstName} ${agent.lastName}`}
                           </td>
                           <td className="px-6 py-4 text-right">
                             <button
@@ -282,7 +282,7 @@ const IssueAuthorizationPage = () => {
                     {editMode ? "Modifying Agent" : "Selected Agent"}
                   </div>
                   <div className="font-black text-indigo-900">{selectedAgent.firstName} {selectedAgent.lastName}</div>
-                  <div className="text-sm font-bold text-indigo-700">{selectedAgent.companyName}</div>
+                  <div className="text-sm font-bold text-indigo-700">{selectedAgent.companyName || `${selectedAgent.firstName} ${selectedAgent.lastName}`}</div>
                   <div className="mt-2 space-y-0.5">
                     <div className="text-xs font-bold text-indigo-500 flex items-center gap-2">
                       <FiMail size={12} /> {selectedAgent.email}
