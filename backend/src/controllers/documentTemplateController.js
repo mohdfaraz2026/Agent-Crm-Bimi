@@ -48,7 +48,9 @@ class DocumentTemplateController {
                 logo,
                 stamp,
                 fontColor,
-                layout
+                layout,
+                baseRefNo,
+                refNoLabel
             } = req.body;
 
             if (!templateName || !body) {
@@ -69,7 +71,9 @@ class DocumentTemplateController {
                     logo,
                     stamp,
                     fontColor,
-                    layout
+                    layout,
+                    baseRefNo,
+                    refNoLabel
                 },
                 { new: true, upsert: true, runValidators: true }
             );

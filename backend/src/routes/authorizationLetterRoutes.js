@@ -6,6 +6,7 @@ const { roleMiddleware, roles } = require('../middlewares/roleMiddleware');
 
 // Admin only routes
 router.post('/issue', authMiddleware, roleMiddleware(roles.ALL_ADMINS), authorizationLetterController.issueDocument);
+router.get('/next-ref-no', authMiddleware, roleMiddleware(roles.ALL_ADMINS), authorizationLetterController.getNextRefNo);
 router.get('/list', authMiddleware, roleMiddleware(roles.ALL_ADMINS), authorizationLetterController.getIssuedDocuments);
 router.delete('/:id', authMiddleware, roleMiddleware(roles.ALL_ADMINS), authorizationLetterController.deleteIssuedDocument);
 

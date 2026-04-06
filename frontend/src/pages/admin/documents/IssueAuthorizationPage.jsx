@@ -114,11 +114,14 @@ const IssueAuthorizationPage = () => {
 
       // Fetch "Authorization Letter" Template
       const templatesRes = await apiClient.get('/document-templates');
+      let foundTemplate = null;
       if (templatesRes.data.success) {
-        const authTemplate = templatesRes.data.data.find(t =>
+        foundTemplate = templatesRes.data.data.find(t =>
           t.templateName.toLowerCase().includes('authorization letter')
         );
-        if (authTemplate) setTemplate(authTemplate);
+        if (foundTemplate) {
+          setTemplate(foundTemplate);
+        }
       }
 
       // Handle direct edit mode
@@ -135,11 +138,25 @@ const IssueAuthorizationPage = () => {
           }));
           setCurrentStep(2); // Jump to step 2
         }
+      } else if (foundTemplate && !editId) {
+        // If not editing, fetch the next reference number based on the template
+        fetchNextRefNo(foundTemplate._id);
       }
     } catch (error) {
       toast.error('Failed to load initial data');
     } finally {
       setFetchingData(false);
+    }
+  };
+
+  const fetchNextRefNo = async (templateId) => {
+    try {
+      const res = await apiClient.get(`/authorization-letters/next-ref-no?templateId=${templateId}`);
+      if (res.data.success && res.data.nextRef) {
+        setFormData(prev => ({ ...prev, refNoValue: res.data.nextRef }));
+      }
+    } catch (err) {
+      console.error('Failed to fetch next reference number', err);
     }
   };
 

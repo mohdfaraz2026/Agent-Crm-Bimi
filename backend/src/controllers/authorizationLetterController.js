@@ -346,6 +346,58 @@ class AuthorizationLetterController {
     }
 
     /**
+     * Get the next available reference number for a given template
+     */
+    async getNextRefNo(req, res) {
+        try {
+            const { templateId } = req.query;
+            if (!templateId) {
+                return res.status(400).json({ success: false, message: 'Template ID is required' });
+            }
+
+            const template = await DocumentTemplate.findById(templateId);
+            if (!template) {
+                return res.status(404).json({ success: false, message: 'Template not found' });
+            }
+
+            const baseRef = template.baseRefNo || 'BIMI19-TS-101';
+            
+            // Regex to split BIMI19-TS- and 101
+            const match = baseRef.match(/^(.*?)(\d+)$/);
+            if (!match) {
+                return res.status(200).json({ success: true, nextRef: baseRef });
+            }
+
+            const prefix = match[1];
+            const baseNum = parseInt(match[2]);
+
+            // Find the highest issued number with this prefix
+            const latest = await AuthorizationLetter.findOne({
+                refNoValue: { $regex: `^${prefix.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}` }
+            }).sort({ createdAt: -1 });
+
+            if (!latest) {
+                return res.status(200).json({ success: true, nextRef: baseRef });
+            }
+
+            // Extract numeric part from issued ref (e.g., 102 from BIMI19-TS-102)
+            const latestMatch = latest.refNoValue.match(/(\d+)$/);
+            const latestNum = latestMatch ? parseInt(latestMatch[1]) : 0;
+            
+            // Suggest max of base number and latest issued + 1
+            const nextNum = Math.max(baseNum, latestNum + 1);
+            
+            res.status(200).json({ 
+                success: true, 
+                nextRef: `${prefix}${nextNum}` 
+            });
+        } catch (error) {
+            console.error('Error getting next reference number:', error);
+            res.status(500).json({ success: false, message: 'Internal Server Error' });
+        }
+    }
+
+    /**
      * Get authorization letters for the logged-in agent
      */
     async getMyDocuments(req, res) {

@@ -24,6 +24,11 @@ const documentTemplateSchema = new mongoose.Schema({
         trim: true,
         default: 'Ref. No.'
     },
+    baseRefNo: {
+        type: String,
+        trim: true,
+        default: 'BIMI19-TS-101'
+    },
     footerLeft: {
         type: String,
         trim: true
