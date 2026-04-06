@@ -24,6 +24,9 @@ const getRegistrationSourceId = async () => {
   return registrationSource._id;
 };
 
+// In-memory ticket store for one-time webmail access
+const webmailTickets = new Map();
+
 class AuthController {
   /**
    * Login (Admin/Super Admin/Student only)
@@ -1535,6 +1538,81 @@ class AuthController {
     } catch (error) {
       logger.error('Change password error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to update password', error);
+    }
+  }
+
+  /**
+   * Generate Webmail Login Ticket
+   * POST /api/auth/webmail-ticket
+   */
+  static async generateWebmailTicket(req, res) {
+    try {
+      const ticketId = crypto.randomBytes(16).toString('hex');
+      const expiry = Date.now() + 60000; // 60 seconds TTL
+
+      // Store ticket with metadata
+      webmailTickets.set(ticketId, {
+        userId: req.userId,
+        userRole: req.userRole,
+        expiry
+      });
+
+      // Cleanup expired tickets occasionally (simple leak prevention)
+      if (webmailTickets.size > 100) {
+        const now = Date.now();
+        for (const [id, data] of webmailTickets.entries()) {
+          if (data.expiry < now) webmailTickets.delete(id);
+        }
+      }
+
+      // Log audit
+      await AuditService.log({
+        userId: req.userId,
+        userRole: req.userRole,
+        action: 'WEBMAIL_ACCESS_INITIATED',
+        entityType: 'Authentication',
+        description: `${req.userRole} initiated one-click webmail login session.`
+      });
+
+      return ResponseHandler.success(res, 'Ticket generated successfully', { ticketId });
+    } catch (error) {
+      logger.error('Webmail ticket error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to generate webmail ticket');
+    }
+  }
+
+  /**
+   * Webmail Auto-login Redirection (via Ticket/URL)
+   * GET /api/auth/webmail-login/:ticketId
+   */
+  static async getWebmailLogin(req, res) {
+    try {
+      const { ticketId } = req.params;
+      const ticket = webmailTickets.get(ticketId);
+
+      // Validate ticket
+      if (!ticket) {
+        return res.status(403).send('Invalid or expired login ticket.');
+      }
+      if (ticket.expiry < Date.now()) {
+        webmailTickets.delete(ticketId);
+        return res.status(403).send('Login ticket has expired.');
+      }
+
+      // Consume ticket (one-time use)
+      webmailTickets.delete(ticketId);
+
+      const user = process.env.SMTP_USER || 'support@unibridgecrm.com';
+      const pass = process.env.SMTP_PASSWORD || 'Rohit@2026';
+      
+      // Perform direct URL-based login (Bypasses cookie checks on some cPanel setups)
+      // Note: This is less secure as credentials are in the URL, but used per USER request.
+      const loginUrl = `https://vector.herosite.pro:2096/login/?user=${encodeURIComponent(user)}&pass=${encodeURIComponent(pass)}&login_theme=cpanel&goto_uri=%2F`;
+
+      return res.redirect(loginUrl);
+    } catch (error) {
+      logger.error('Webmail login error', { error: error.message });
+      return res.status(500).send('Failed to initiate webmail session');
     }
   }
 }

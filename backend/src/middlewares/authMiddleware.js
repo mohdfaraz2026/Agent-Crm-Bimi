@@ -4,8 +4,8 @@ const { User } = require('../models');
 
 const authMiddleware = async (req, res, next) => {
   try {
-    // Get token from header
-    const token = req.header('Authorization')?.replace('Bearer ', '');
+    // Get token from header or query string (for window.open)
+    const token = req.header('Authorization')?.replace('Bearer ', '') || req.query.token;
 
     if (!token) {
       return res.status(401).json({

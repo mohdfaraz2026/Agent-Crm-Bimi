@@ -192,10 +192,35 @@ const Navbar = ({ onMenuClick, isSidebarPinned }) => {
             >
               <FiMaximize size={20} />
             </button>
-            <button className="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-xl transition-all relative" title="Messages">
-              <FiMail size={20} />
-              <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full border-2 border-white"></span>
-            </button>
+            {[ROLES.ADMIN, ROLES.SUPER_ADMIN].includes(user?.role) && (
+              <button 
+                onClick={async () => {
+                  // Open window immediately to avoid popup blocker
+                  const win = window.open('about:blank', '_blank');
+                  if (!win) {
+                    alert('Please allow popups for this site');
+                    return;
+                  }
+                  
+                  try {
+                    const res = await authService.generateWebmailTicket();
+                    if (res?.success && res.data?.ticketId) {
+                      win.location.href = `/api/auth/webmail-login/${res.data.ticketId}`;
+                    } else {
+                      win.close();
+                    }
+                  } catch (err) {
+                    win.close();
+                    console.error('Failed to generate webmail ticket', err);
+                  }
+                }}
+                className="p-2 text-gray-500 hover:text-primary-600 hover:bg-gray-100 rounded-xl transition-all relative group" 
+                title="Webmail Login"
+              >
+                <FiMail size={20} className="group-hover:scale-110 transition-transform" />
+                <span className="absolute top-2 right-2 h-2 w-2 bg-primary-500 rounded-full border-2 border-white"></span>
+              </button>
+            )}
           </div>
 
           {/* Notifications */}
