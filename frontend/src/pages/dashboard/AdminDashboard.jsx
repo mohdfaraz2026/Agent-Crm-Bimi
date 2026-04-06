@@ -19,6 +19,7 @@ import { ROLES } from "../../utils/constants";
 import Card from "../../components/common/Card";
 import Loading from "../../components/common/Loading";
 import { useToast } from "../../components/ui/toast";
+import AgentPerformance from "../../components/dashboard/AgentPerformance";
 import {
     BarChart,
     Bar,
@@ -34,6 +35,7 @@ import {
 } from "recharts";
 
 import { fetchDashboardData } from "../../store/slices/dashboardSlice";
+import dashboardService from "../../services/dashboardService";
 
 const StatCard = ({ icon: Icon, label, value, color, trend, link }) => (
     <Card className="hover:shadow-md transition-shadow">
@@ -74,7 +76,6 @@ const AdminDashboard = () => {
     );
     const { user } = useSelector((state) => state.auth);
     const toast = useToast();
-    const [activeAgentTab, setActiveAgentTab] = useState('Active');
 
     useEffect(() => {
         dispatch(fetchDashboardData());
@@ -98,14 +99,10 @@ const AdminDashboard = () => {
         color: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9]
     }));
 
-    // Categorize students by agent distribution
-    const agentCategories = {
-        Active: (safeStats.studentsByAgent || []).filter(a => a.count >= 5),
-        Moderate: (safeStats.studentsByAgent || []).filter(a => a.count >= 2 && a.count <= 4),
-        Inactive: (safeStats.studentsByAgent || []).filter(a => a.count <= 1)
-    };
-
-    const currentAgentData = agentCategories[activeAgentTab] || [];
+    // Top 30 Agents by Student Count
+    const top30Agents = [...(safeStats.studentsByAgent || [])]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 30);
 
     return (
         <div className="space-y-6">
@@ -293,6 +290,9 @@ const AdminDashboard = () => {
                 </div>
             )}
 
+            {/* Agent Performance Section */}
+            <AgentPerformance />
+
             {/* Charts */}
             <div className="grid grid-cols-1 gap-6">
                 {/* Applications Trend */}
@@ -439,46 +439,28 @@ const AdminDashboard = () => {
                 </div>
             </Card>
 
-            {/* Students by Agent Distribution - Round Chart with Categories */}
-            <Card title="Students by Agent Distribution">
-                <div className="flex flex-wrap gap-2 mb-6 p-1 bg-gray-50 border border-gray-100 rounded-xl w-fit">
-                    {[
-                        { id: 'Active', label: 'Active Agents (5+ Apps)' },
-                        { id: 'Moderate', label: 'Moderate Agents (2-4 Apps)' },
-                        { id: 'Inactive', label: 'Inactive Agents (0-1 Apps)' }
-                    ].map((tab) => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveAgentTab(tab.id)}
-                            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 ${
-                                activeAgentTab === tab.id
-                                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100'
-                                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-                            }`}
-                        >
-                            {tab.label} <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] ${activeAgentTab === tab.id ? 'bg-indigo-500 text-white' : 'bg-gray-200 text-gray-600'}`}>{agentCategories[tab.id].length}</span>
-                        </button>
-                    ))}
-                </div>
-
-                <div className="h-[600px] flex flex-col">
+            {/* Students by Agent Distribution - Circle Chart */}
+            <Card title="Top 30 Agents Distribution">
+                <div className="h-[750px] relative flex flex-col">
                     <div className="flex-1">
-                        {currentAgentData.length > 0 ? (
+                        {top30Agents.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                                 <PieChart>
                                     <Pie
-                                        data={currentAgentData}
+                                        data={top30Agents}
                                         cx="50%"
                                         cy="50%"
                                         labelLine={false}
                                         label={false}
-                                        outerRadius={150}
-                                        fill="#6366f1"
+                                        outerRadius={180}
                                         dataKey="count"
                                         nameKey="name"
                                     >
-                                        {currentAgentData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7]} />
+                                        {top30Agents.map((entry, index) => (
+                                            <Cell 
+                                                key={`cell-${index}`} 
+                                                fill={['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7]} 
+                                            />
                                         ))}
                                     </Pie>
                                     <Tooltip />
@@ -487,26 +469,29 @@ const AdminDashboard = () => {
                         ) : (
                             <div className="h-full flex items-center justify-center">
                                 <div className="text-center">
-                                    <p className="text-gray-400 font-medium">No agents found in this category</p>
+                                    <p className="text-gray-400 font-medium">No activity data found for agents</p>
                                 </div>
                             </div>
                         )}
                     </div>
-                    {/* Legend for Agent Pie Chart */}
-                    <div className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 px-4 max-h-40 overflow-y-auto pb-4">
-                        {currentAgentData.map((item, index) => (
-                            <div key={index} className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis min-w-[180px]">
+                    {/* Professional Scrollable Legend */}
+                    <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 px-6 max-h-48 overflow-y-auto pb-4 scrollbar-thin scrollbar-thumb-gray-200">
+                        {top30Agents.map((item, index) => (
+                            <div key={index} className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis min-w-[180px] p-1.5 hover:bg-gray-50 rounded-lg transition-colors">
                                 <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7] }} />
-                                <span className="text-sm font-bold text-gray-700 truncate">
-                                    {item.name}: {item.count}
+                                <span className="text-sm font-semibold text-gray-700 truncate">
+                                    {item.name}
+                                </span>
+                                <span className="text-xs font-bold text-indigo-600 ml-auto bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                                    {item.count}
                                 </span>
                             </div>
                         ))}
                     </div>
                     {/* Technical Description Label */}
-                    <div className="mt-2 pt-2 border-t border-gray-100 text-center">
+                    <div className="mt-2 pt-4 border-t border-gray-100 text-center">
                         <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
-                            Student Enrollment Volume by recruitment Partner ({activeAgentTab} category)
+                            Volumetric Distribution of Top 30 Recruitment Partners
                         </p>
                     </div>
                 </div>
