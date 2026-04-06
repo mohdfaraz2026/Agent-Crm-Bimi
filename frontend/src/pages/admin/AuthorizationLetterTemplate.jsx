@@ -52,6 +52,7 @@ const AuthorizationLetterTemplate = () => {
         footerLeft: '', footerRight: '',
         signature: '', logo: '', stamp: '',
         refNoLabel: 'Ref. No.',
+        baseRefNo: 'BIMI19-TS-101',
         fontColor: DEFAULT_TEMPLATE_FONT_COLOR,
         layout: DEFAULT_LAYOUT
     });
@@ -64,8 +65,9 @@ const AuthorizationLetterTemplate = () => {
         '{{agent_name}}': `<strong>${VARIABLE_AGENT_NAME}</strong>`,
         '{{AGENT_COMPANY}}': VARIABLE_AGENT_COMPANY,
         '{{agent_company}}': VARIABLE_AGENT_COMPANY,
-        '{{REF_NO}}': '123/XYZ/2026',
-        '{{ref_no_var}}': '123/XYZ/2026',
+        '{{REF_NO}}': form.baseRefNo || 'BIMI19-TS-101',
+        '{{ref_no_var}}': form.baseRefNo || 'BIMI19-TS-101',
+        '{{ref_no_value}}': form.baseRefNo || 'BIMI19-TS-101',
     };
 
     useEffect(() => { fetchTemplate(); }, []);
@@ -232,6 +234,24 @@ const AuthorizationLetterTemplate = () => {
                                 </div>
                                 <div className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
                                     <p className="text-xs text-gray-500">This label will appear above the Date in the issued authorization letter.</p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 flex-1">
+                                    <div className="flex-1">
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-gray-500">Initial Reference Number</p>
+                                        <input
+                                            type="text"
+                                            value={form.baseRefNo || ''}
+                                            onChange={setField('baseRefNo')}
+                                            className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm font-semibold text-gray-700 outline-none focus:border-primary-400"
+                                            placeholder="e.g. BIMI19-TS-101"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                    <p className="text-xs text-gray-500">Set the starting reference number. Future letters will auto-increment from this value (e.g. 101 → 102).</p>
                                 </div>
                             </div>
                         </div>

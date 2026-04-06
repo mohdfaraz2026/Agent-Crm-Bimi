@@ -131,6 +131,7 @@ export function normalizeAuthorizationLetterTemplate(template = {}) {
         headerRight: template.headerRight || '',
         body: template.body || '',
         refNoLabel: template.refNoLabel || 'Ref. No.',
+        baseRefNo: template.baseRefNo || 'BIMI19-TS-101',
         footerLeft: template.footerLeft || '',
         footerRight: template.footerRight || '',
         signature: template.signature || '',

@@ -18,65 +18,27 @@ class DashboardController {
       const totalStudents = await Student.countDocuments();
       const totalUniversities = await University.countDocuments({ status: 'active' });
       const totalCourses = await Course.countDocuments({ status: 'active' });
-
-      // Agent Activity Status Calculation (Last 30 days)
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-      const approvedAgents = await Agent.find({ approvalStatus: 'approved' }).select('_id');
-      const agentIds = approvedAgents.map(a => a._id);
-
-      const agentAppCounts = await Application.aggregate([
-        {
-          $match: {
-            recruitmentAgentId: { $in: agentIds },
-            createdAt: { $gte: thirtyDaysAgo }
-          }
-        },
-        { $group: { _id: '$recruitmentAgentId', count: { $sum: 1 } } }
-      ]);
-
-      const countsMap = agentAppCounts.reduce((acc, curr) => {
-        acc[curr._id.toString()] = curr.count;
-        return acc;
-      }, {});
-
-      let activeAgents = 0;
-      let moderateAgents = 0;
-      let inactiveAgents = 0;
-
-      agentIds.forEach(id => {
-        const count = countsMap[id.toString()] || 0;
-        if (count >= 5) activeAgents++;
-        else if (count >= 2) moderateAgents++;
-        else inactiveAgents++;
-      });
-
-      // Extended counts - Only for Super Admin
-      let totalAdminStaff = 0;
-      let totalAgentStaff = 0;
+      
+      // Additional stats for Super Admin
       let totalCounsellors = 0;
-      let pendingAgents = await Agent.countDocuments({ approvalStatus: 'pending' });
-      let pendingCounsellors = 0;
-
+      let totalAdminStaff = 0;
       if (isSuperAdmin) {
+        totalCounsellors = await Counsellor.countDocuments({ status: 'active' });
         totalAdminStaff = await User.countDocuments({ role: 'ADMIN' });
-        totalAgentStaff = await AgentStaff.countDocuments({ status: 'active' });
-        totalCounsellors = await Counsellor.countDocuments({ approvalStatus: 'approved' });
-        pendingCounsellors = await Counsellor.countDocuments({ approvalStatus: 'pending' });
       }
 
-      // Applications by status using aggregation
+      // Application Stages Breakdown
       const applicationsByStatusRaw = await Application.aggregate([
         { $group: { _id: '$stage', count: { $sum: 1 } } }
       ]);
 
       const applicationsByStatus = applicationsByStatusRaw.reduce((acc, item) => {
-        acc[item._id] = item.count;
+        const stage = item._id || 'Pending';
+        acc[stage] = item.count;
         return acc;
       }, {});
 
-      // State distribution
+      // Regional Distribution (States)
       const stateDistributionRaw = await Student.aggregate([
         { $group: { _id: '$state', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
@@ -87,34 +49,13 @@ class DashboardController {
         value: item.count
       }));
 
-      // Total revenue (commissions) - Super Admin only or refined? User asked for Super Admin panel parity.
-      // Let's keep revenue/payouts for Super Admin for now as they are sensitive.
-      let totalRevenue = 0;
-      let pendingPayoutsAmount = 0;
-
-      const pendingPayoutsCount = await Payout.countDocuments({ status: 'pending' });
-      const paidPayoutsCount = await Payout.countDocuments({ status: 'paid' });
-
-      if (isSuperAdmin) {
-        const revenueRaw = await Commission.aggregate([
-          { $group: { _id: null, total: { $sum: '$calculatedAmount' } } }
-        ]);
-        totalRevenue = revenueRaw.length > 0 ? revenueRaw[0].total : 0;
-
-        const pendingPayoutsRaw = await Payout.aggregate([
-          { $match: { status: 'pending' } },
-          { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-        ]);
-        pendingPayoutsAmount = pendingPayoutsRaw.length > 0 ? pendingPayoutsRaw[0].total : 0;
-      }
-
-      // Application Trend (last 6 months)
+      // Application Trend (Last 6 Months)
       const sixMonthsAgo = new Date();
       sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
       sixMonthsAgo.setDate(1);
       sixMonthsAgo.setHours(0, 0, 0, 0);
 
-      const trendResults = await Application.aggregate([
+      const trendRaw = await Application.aggregate([
         { $match: { createdAt: { $gte: sixMonthsAgo } } },
         {
           $group: {
@@ -128,7 +69,7 @@ class DashboardController {
         { $sort: { "_id.year": 1, "_id.month": 1 } }
       ]);
 
-      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "July", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const applicationTrend = [];
 
       for (let i = 0; i < 6; i++) {
@@ -136,25 +77,18 @@ class DashboardController {
         d.setMonth(d.getMonth() - (5 - i));
         const month = d.getMonth() + 1;
         const year = d.getFullYear();
-
-        const trendEntry = trendResults.find(r => r._id.month === month && r._id.year === year);
+        
+        const trendEntry = trendRaw.find(t => t._id.month === month && t._id.year === year);
         applicationTrend.push({
-          name: monthNames[month - 1],
+          name: monthNames[d.getMonth()],
           applications: trendEntry ? trendEntry.count : 0
         });
       }
 
-      // Recent applications
-      const recentApplications = await Application.find()
-        .limit(10)
-        .sort({ createdAt: -1 })
-        .populate('studentId', 'firstName lastName email')
-        .populate('recruitmentAgentId', 'firstName lastName email uniqueId')
-        .populate('recruitmentCounsellorId', 'firstName lastName email uniqueId');
-
-      // Students by Agent - Aggregation with Company Name / Full Name logic
+      // --- AGENT DISTRIBUTION LOGIC (FULL SYSTEM DATA) ---
+      // Get counts and metadata for ALL agents with students
       const studentsByAgent = await Student.aggregate([
-        { $match: { agentId: { $ne: null }, isDeleted: false } },
+        { $match: { agentId: { $ne: null }, isDeleted: { $ne: true } } },
         { $group: { _id: '$agentId', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
         {
@@ -162,63 +96,66 @@ class DashboardController {
             from: 'agents',
             localField: '_id',
             foreignField: '_id',
-            as: 'agentDetails'
+            as: 'agentInfo'
           }
         },
-        { $unwind: '$agentDetails' },
+        { $unwind: { path: '$agentInfo', preserveNullAndEmptyArrays: true } },
         {
           $project: {
-            _id: 0,
-            name: {
+            count: 1,
+            name: { 
               $cond: [
-                { $and: [{ $ne: ['$agentDetails.companyName', ''] }, { $ne: ['$agentDetails.companyName', null] }] },
-                '$agentDetails.companyName',
-                {
-                  $trim: {
-                    input: {
-                      $concat: [
-                        { $ifNull: ['$agentDetails.firstName', 'Agent'] },
-                        ' ',
-                        { $ifNull: ['$agentDetails.lastName', ''] }
-                      ]
-                    }
-                  }
-                }
+                { $and: [{ $ne: ["$agentInfo.companyName", ""] }, { $ne: ["$agentInfo.companyName", null] }] },
+                { $concat: ["$agentInfo.companyName", " (", "$agentInfo.firstName", " ", { $ifNull: ["$agentInfo.lastName", ""] }, ")"] }, 
+                { $trim: { input: { $concat: ["$agentInfo.firstName", " ", { $ifNull: ["$agentInfo.lastName", ""] }] } } }
               ]
-            },
-            count: 1
+            }
           }
         }
       ]);
 
-      // Recent activity - Super Admin only
-      let recentActivity = [];
-      if (isSuperAdmin) {
-        recentActivity = await AuditLog.find()
-          .sort({ createdAt: -1 })
-          .limit(10)
-          .populate('userId', 'firstName lastName role')
-          .populate('agentId', 'personalInfo.firstName personalInfo.lastName')
-          .populate('studentId', 'firstName lastName');
-      }
+      const activeAgentsCount = studentsByAgent.filter(a => a.count >= 5).length;
+      const moderateAgentsCount = studentsByAgent.filter(a => a.count >= 2 && a.count <= 4).length;
+      const atLeastOneStudentAgentsCount = studentsByAgent.length;
+      
+      // Zero student agents are also part of the general population
+      const approvedAgentsCount = await Agent.countDocuments({ approvalStatus: 'approved', isDeleted: { $ne: true } });
+      const zeroStudentAgentsCount = Math.max(0, approvedAgentsCount - atLeastOneStudentAgentsCount);
+      const inactiveAgentsCount = zeroStudentAgentsCount + studentsByAgent.filter(a => a.count <= 1).length;
+      // --- END FULL SYSTEM LOGIC ---
+
+      // Payout Stats
+      const pendingPayoutsCount = await Payout.countDocuments({ status: 'pending' });
+      const paidPayoutsCount = await Payout.countDocuments({ status: 'paid' });
+      
+      const pendingAgents = await Agent.countDocuments({ approvalStatus: 'pending' });
+
+      // Recent Activity
+      const recentApplications = await Application.find()
+        .limit(5)
+        .sort({ createdAt: -1 })
+        .populate('studentId', 'firstName lastName email')
+        .populate('recruitmentAgentId', 'companyName firstName lastName');
+
+      const recentActivity = await AuditLog.find()
+        .limit(10)
+        .sort({ createdAt: -1 })
+        .populate('userId', 'firstName lastName role');
 
       const stats = {
         totalApplications,
         totalAgents,
-        totalCounsellors,
         totalStudents,
+        activeAgents: activeAgentsCount,
+        moderateAgents: moderateAgentsCount,
+        inactiveAgents: inactiveAgentsCount,
+        totalUniversities,
         totalCourses,
-        activeAgents,
-        moderateAgents,
-        inactiveAgents,
+        totalCounsellors,
         totalAdminStaff,
-        totalAgentStaff,
-        totalRevenue,
-        pendingPayouts: pendingPayoutsAmount,
         pendingPayoutsCount,
         paidPayoutsCount,
         pendingAgents,
-        pendingCounsellors,
         applicationsByStatus,
         recentApplications,
         applicationTrend,
@@ -230,7 +167,231 @@ class DashboardController {
       return ResponseHandler.success(res, 'Admin dashboard stats retrieved successfully', stats);
     } catch (error) {
       logger.error('Get admin stats error', { error: error.message });
-      return ResponseHandler.serverError(res, 'Failed to get admin stats', error);
+      return ResponseHandler.serverError(res, 'Failed to get admin dashboard stats', error);
+    }
+  }
+
+  /**
+   * Helper to calculate date intervals for performance tracking
+   */
+  static getPerformanceIntervals() {
+    const now = new Date();
+    
+    // Today
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+
+    // This Week (starting Monday)
+    const thisWeekStart = new Date(now);
+    const day = thisWeekStart.getDay();
+    const diff = thisWeekStart.getDate() - day + (day === 0 ? -6 : 1); 
+    thisWeekStart.setDate(diff);
+    thisWeekStart.setHours(0, 0, 0, 0);
+
+    // Last Week
+    const lastWeekStart = new Date(thisWeekStart);
+    lastWeekStart.setDate(lastWeekStart.getDate() - 7);
+    const lastWeekEnd = new Date(thisWeekStart);
+
+    // This Month
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    // Last Month
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+
+    // This Year
+    const thisYearStart = new Date(now.getFullYear(), 0, 1);
+
+    // Last Year
+    const lastYearStart = new Date(now.getFullYear() - 1, 0, 1);
+    const lastYearEnd = new Date(now.getFullYear() - 1, 11, 31, 23, 59, 59, 999);
+
+    return {
+      todayStart, thisWeekStart, lastWeekStart, lastWeekEnd,
+      thisMonthStart, lastMonthStart, lastMonthEnd,
+      thisYearStart, lastYearStart, lastYearEnd
+    };
+  }
+
+  /**
+   * Get agent student performance
+   * GET /api/dashboard/agent-performance
+   */
+  static async getAgentPerformance(req, res) {
+    try {
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 25;
+      const skip = (page - 1) * limit;
+
+      const intervals = DashboardController.getPerformanceIntervals();
+      const { 
+        todayStart, thisWeekStart, lastWeekStart, lastWeekEnd, 
+        thisMonthStart, lastMonthStart, lastMonthEnd, 
+        thisYearStart, lastYearStart, lastYearEnd 
+      } = intervals;
+
+      // Aggregation Pipeline for Agent Table
+      const agentAggregation = [
+        { 
+          $match: { 
+            isDeleted: { $ne: true }, 
+            agentId: { $ne: null } 
+          } 
+        },
+        {
+          $group: {
+            _id: '$agentId',
+            today: { $sum: { $cond: [{ $gte: ['$createdAt', todayStart] }, 1, 0] } },
+            thisWeek: { $sum: { $cond: [{ $gte: ['$createdAt', thisWeekStart] }, 1, 0] } },
+            lastWeek: { $sum: { $cond: [{ $and: [{ $gte: ['$createdAt', lastWeekStart] }, { $lt: ['$createdAt', lastWeekEnd] }] }, 1, 0] } },
+            thisMonth: { $sum: { $cond: [{ $gte: ['$createdAt', thisMonthStart] }, 1, 0] } },
+            lastMonth: { $sum: { $cond: [{ $and: [{ $gte: ['$createdAt', lastMonthStart] }, { $lt: ['$createdAt', lastMonthEnd] }] }, 1, 0] } },
+            thisYear: { $sum: { $cond: [{ $gte: ['$createdAt', thisYearStart] }, 1, 0] } },
+            lastYear: { $sum: { $cond: [{ $and: [{ $gte: ['$createdAt', lastYearStart] }, { $lt: ['$createdAt', lastYearEnd] }] }, 1, 0] } },
+            total: { $sum: 1 }
+          }
+        },
+        {
+          $lookup: {
+            from: 'agents',
+            localField: '_id',
+            foreignField: '_id',
+            as: 'agentInfo'
+          }
+        },
+        { $unwind: { path: '$agentInfo', preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            _id: 1,
+            agentName: { $trim: { input: { $concat: ['$agentInfo.firstName', ' ', { $ifNull: ['$agentInfo.lastName', ''] }] } } },
+            companyName: { $ifNull: ['$agentInfo.companyName', 'Unknown Company'] },
+            today: 1,
+            thisWeek: 1,
+            lastWeek: 1,
+            thisMonth: 1,
+            lastMonth: 1,
+            thisYear: 1,
+            lastYear: 1,
+            total: 1
+          }
+        },
+        { $sort: { total: -1 } }
+      ];
+
+      const totalAgentsCount = await Student.aggregate([
+        { $match: { agentId: { $ne: null }, isDeleted: { $ne: true } } },
+        { $group: { _id: '$agentId' } },
+        { $count: 'count' }
+      ]);
+      const totalAgents = totalAgentsCount.length > 0 ? totalAgentsCount[0].count : 0;
+
+      const agents = await Student.aggregate([
+        ...agentAggregation,
+        { $skip: skip },
+        { $limit: limit }
+      ]);
+
+      // Summary indicators (Overall for all students)
+      const summaryAggregation = await Student.aggregate([
+        { $match: { isDeleted: { $ne: true } } },
+        {
+          $group: {
+            _id: null,
+            today: { $sum: { $cond: [{ $gte: ['$createdAt', todayStart] }, 1, 0] } },
+            thisWeek: { $sum: { $cond: [{ $gte: ['$createdAt', thisWeekStart] }, 1, 0] } },
+            lastWeek: { $sum: { $cond: [{ $and: [{ $gte: ['$createdAt', lastWeekStart] }, { $lt: ['$createdAt', lastWeekEnd] }] }, 1, 0] } },
+            thisMonth: { $sum: { $cond: [{ $gte: ['$createdAt', thisMonthStart] }, 1, 0] } },
+            lastMonth: { $sum: { $cond: [{ $and: [{ $gte: ['$createdAt', lastMonthStart] }, { $lt: ['$createdAt', lastMonthEnd] }] }, 1, 0] } },
+            thisYear: { $sum: { $cond: [{ $gte: ['$createdAt', thisYearStart] }, 1, 0] } },
+            lastYear: { $sum: { $cond: [{ $and: [{ $gte: ['$createdAt', lastYearStart] }, { $lt: ['$createdAt', lastYearEnd] }] }, 1, 0] } },
+            total: { $sum: 1 }
+          }
+        }
+      ]);
+
+      const summary = summaryAggregation.length > 0 ? summaryAggregation[0] : {
+        today: 0, thisWeek: 0, lastWeek: 0, thisMonth: 0, lastMonth: 0, thisYear: 0, lastYear: 0, total: 0
+      };
+
+      return ResponseHandler.success(res, 'Agent performance data retrieved successfully', {
+        summary,
+        agents,
+        pagination: {
+          total: totalAgents,
+          page,
+          limit,
+          totalPages: Math.ceil(totalAgents / limit)
+        }
+      });
+    } catch (error) {
+      logger.error('Get agent performance error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to get agent performance statistics', error);
+    }
+  }
+
+  /**
+   * Export all agent performance data (with optional date filtering)
+   * GET /api/dashboard/agent-performance/export
+   */
+  static async exportAgentPerformance(req, res) {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      // Base match filter
+      const matchFilter = { 
+        isDeleted: { $ne: true }, 
+        agentId: { $ne: null } 
+      };
+
+      // Add custom date range if provided
+      if (startDate || endDate) {
+        matchFilter.createdAt = {};
+        if (startDate) matchFilter.createdAt.$gte = new Date(startDate);
+        if (endDate) {
+          const end = new Date(endDate);
+          end.setHours(23, 59, 59, 999);
+          matchFilter.createdAt.$lte = end;
+        }
+      }
+
+      // Aggregation Pipeline for Export (filtered by selected range)
+      const agentAggregation = [
+        { $match: matchFilter },
+        {
+          $group: {
+            _id: '$agentId',
+            total: { $sum: 1 }
+          }
+        },
+        {
+          $lookup: {
+            from: 'agents',
+            localField: '_id',
+            foreignField: '_id',
+            as: 'agentInfo'
+          }
+        },
+        { $unwind: { path: '$agentInfo', preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            _id: 1,
+            agentName: { $trim: { input: { $concat: ['$agentInfo.firstName', ' ', { $ifNull: ['$agentInfo.lastName', ''] }] } } },
+            companyName: { $ifNull: ['$agentInfo.companyName', 'Unknown Company'] },
+            agentEmail: { $ifNull: ['$agentInfo.email', 'N/A'] },
+            agentPhone: { $ifNull: ['$agentInfo.phone', 'N/A'] },
+            total: 1
+          }
+        },
+        { $sort: { total: -1 } }
+      ];
+
+      const agents = await Student.aggregate(agentAggregation);
+
+      return ResponseHandler.success(res, 'Agent performance data exported successfully', { agents });
+    } catch (error) {
+      logger.error('Export agent performance error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to export agent performance data', error);
     }
   }
 
@@ -477,6 +638,7 @@ class DashboardController {
       return ResponseHandler.serverError(res, 'Failed to get stats', error);
     }
   }
+
   /**
    * Get student dashboard stats
    * GET /api/dashboard/student
