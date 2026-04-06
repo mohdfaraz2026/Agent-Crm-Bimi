@@ -3,6 +3,7 @@ import PageHeader from "../../../components/layout/PageHeader";
 import { FiPlus, FiFileText, FiDownload, FiTrash2, FiMail, FiSearch, FiFilter, FiEye, FiEdit, FiClock } from "react-icons/fi";
 import { documentService } from "../../../services/documentService";
 import { useToast } from "../../../components/ui/toast";
+import Pagination from "../../../components/common/Pagination";
 import { format } from "date-fns";
 import { Link } from "react-router-dom";
 import {
@@ -20,15 +21,27 @@ const AuthorizationLetters = () => {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const toast = useToast();
 
-  const fetchDocuments = async () => {
+  const fetchDocuments = async (page = 1, search = "") => {
     try {
       setLoading(true);
-      const res = await documentService.getIssuedDocuments();
+      const res = await documentService.getIssuedDocuments({ 
+        page, 
+        limit: 20, 
+        search: search.trim() 
+      });
       if (res.success) {
         setDocuments(res.data);
+        if (res.pagination) {
+          setPagination(res.pagination);
+        } else {
+          setPagination({ total: res.data.length, totalPages: 1 });
+        }
+        setCurrentPage(page);
       }
     } catch (error) {
       toast.error("Failed to fetch documents");
@@ -38,8 +51,11 @@ const AuthorizationLetters = () => {
   };
 
   useEffect(() => {
-    fetchDocuments();
-  }, []);
+    const timer = setTimeout(() => {
+      fetchDocuments(1, searchTerm);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const handleDelete = async () => {
     if (!deleteConfirm) return;
@@ -47,7 +63,7 @@ const AuthorizationLetters = () => {
       const res = await documentService.deleteIssuedDocument(deleteConfirm._id);
       if (res.success) {
         toast.success("Document deleted successfully");
-        fetchDocuments();
+        fetchDocuments(currentPage, searchTerm);
         setDeleteConfirm(null);
       }
     } catch (error) {
@@ -55,11 +71,8 @@ const AuthorizationLetters = () => {
     }
   };
 
-  const filteredDocuments = documents.filter(doc =>
-    doc.agentName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doc.companyName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doc.templateName?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // frontend search is no longer needed as we use server-side search
+  const displayDocuments = documents;
 
   const getFileUrl = (url) => {
     const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
@@ -131,11 +144,11 @@ const AuthorizationLetters = () => {
                 <tr>
                   <td colSpan="6" className="px-6 py-8 text-center text-gray-500 text-sm">Loading documents...</td>
                 </tr>
-              ) : filteredDocuments.length === 0 ? (
+              ) : documents.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="px-6 py-8 text-center text-gray-500 text-sm">No documents found</td>
                 </tr>
-              ) : filteredDocuments.map((doc) => (
+              ) : documents.map((doc) => (
                 <tr key={doc._id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-gray-900">{doc.agentName}</div>
@@ -191,6 +204,15 @@ const AuthorizationLetters = () => {
             </tbody>
           </table>
         </div>
+        {pagination.totalPages > 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.total}
+            itemsPerPage={20}
+            onPageChange={(p) => fetchDocuments(p, searchTerm)}
+          />
+        )}
       </div>
 
       {/* Delete Confirmation AlertDialog */}

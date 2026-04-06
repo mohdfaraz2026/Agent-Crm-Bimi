@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const { AgentStaff, Agent, User, Student } = require('../models');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
+const { getFrontendUrl } = require('../config/envConfig');
 const { sendAgentStaffInvitationEmail, sendAgentStaffWelcomeEmail } = require('../utils/emailService');
 const { generateStaffCode } = require('../utils/staffCodeGenerator');
 
@@ -61,7 +62,7 @@ exports.inviteAgentStaff = async (req, res) => {
         });
 
         // Send email
-        const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const frontEndUrl = getFrontendUrl();
         const inviteLink = `${frontEndUrl}/staff/accept-invitation/${rawToken}`;
 
         await sendAgentStaffInvitationEmail(staff.email, agent.companyName || agent.fullName, inviteLink);
@@ -366,7 +367,7 @@ exports.acceptInvitation = async (req, res) => {
         );
 
         // Send welcome email
-        const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const frontEndUrl = getFrontendUrl();
         const loginLink = `${frontEndUrl}/login?role=AGENT`;
         await sendAgentStaffWelcomeEmail(staff.email, loginLink);
 
@@ -477,7 +478,7 @@ exports.registerTeamFromReferral = async (req, res) => {
             invitedAt: new Date()
         });
 
-        const frontEndUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const frontEndUrl = getFrontendUrl();
         const loginLink = `${frontEndUrl}/login?role=AGENT`;
         
         // Send emails in background for near-zero registration delay

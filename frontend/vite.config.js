@@ -26,6 +26,11 @@ export default defineConfig({
       '/public': {
         target: 'http://localhost:5050',
         changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:5050',
+        ws: true,
+        changeOrigin: true,
       }
     },
   },

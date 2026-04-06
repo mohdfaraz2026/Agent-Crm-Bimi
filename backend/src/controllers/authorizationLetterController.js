@@ -227,21 +227,46 @@ class AuthorizationLetterController {
     }
 
     /**
-     * Get all issued authorization letters (with filtering)
+     * Get all issued authorization letters (with filtering and pagination)
      */
     async getIssuedDocuments(req, res) {
         try {
-            const { agentId, status } = req.query;
+            const { agentId, status, search, page, limit } = req.query;
+            const p = parseInt(page) || 1;
+            const l = parseInt(limit) || 50;
+            const skip = (p - 1) * l;
+
             const query = {};
             if (agentId) query.agentId = agentId;
             if (status) query.status = status;
+            
+            if (search) {
+                query.$or = [
+                    { agentName: { $regex: search, $options: 'i' } },
+                    { companyName: { $regex: search, $options: 'i' } },
+                    { templateName: { $regex: search, $options: 'i' } },
+                    { email: { $regex: search, $options: 'i' } }
+                ];
+            }
 
+            const total = await AuthorizationLetter.countDocuments(query);
             const letters = await AuthorizationLetter.find(query)
                 .sort({ createdAt: -1 })
                 .populate('agentId', 'uniqueId firstName lastName email phone companyName')
-                .populate('issuedBy', 'name email');
+                .populate('issuedBy', 'name email')
+                .skip(skip)
+                .limit(l);
 
-            res.status(200).json({ success: true, data: letters });
+            res.status(200).json({ 
+                success: true, 
+                data: letters,
+                pagination: {
+                    total,
+                    totalPages: Math.ceil(total / l),
+                    currentPage: p,
+                    limit: l
+                }
+            });
         } catch (error) {
             console.error('Error fetching authorization letters:', error);
             res.status(500).json({ success: false, message: 'Internal Server Error' });

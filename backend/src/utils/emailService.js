@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const { Setting } = require('../models');
+const { getFrontendUrl, getAssetBaseUrl } = require('../config/envConfig');
 
 /**
  * Email Service for sending OTP and other emails
@@ -36,7 +37,7 @@ const getPlatformSettings = async () => {
     
     let logoUrl = logoSetting?.value || null;
     if (logoUrl && !logoUrl.startsWith('http')) {
-      const imageBase = process.env.FRONTEND_URL || process.env.BACKEND_URL || 'http://localhost:5173';
+      const imageBase = getAssetBaseUrl();
       logoUrl = `${imageBase}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
     }
 

@@ -5,6 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
 const otpGenerator = require('../utils/otpGenerator');
 const emailService = require('../services/emailService');
+const { getFrontendUrl } = require('../config/envConfig');
 
 // In-memory OTP storage for simplicity in public registration
 // For production, this should ideally be in Redis or a DB collection
@@ -264,7 +265,7 @@ class InquiryController {
 
             // 6. Send "Under Review" Email
             try {
-                const trackingLink = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/application-status?token=${user.trackingToken}`;
+                const trackingLink = `${getFrontendUrl()}/application-status?token=${user.trackingToken}`;
                 if (role === 'COUNSELLOR') {
                     await emailService.sendCounsellorRegistrationEmail(user);
                 } else {

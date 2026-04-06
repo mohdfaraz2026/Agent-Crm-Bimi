@@ -92,7 +92,9 @@ const AdminChatPanel = ({ request, stages, onBack, onUpdated, onDeleted }) => {
     if (!user) return;
     
     // Auto-mark as read for admin doesn't exist yet but we listen for updates
-    const socketURL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5050';
+    const socketURL = import.meta.env.VITE_API_URL?.startsWith('http') 
+        ? import.meta.env.VITE_API_URL.replace('/api', '') 
+        : window.location.origin;
     socketRef.current = io(socketURL, { withCredentials: true });
     socketRef.current.emit('join_room', request._id);
     

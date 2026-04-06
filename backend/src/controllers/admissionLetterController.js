@@ -175,46 +175,106 @@ class AdmissionLetterController {
     }
 
     /**
-     * Get all issued admission letters
+     * Get all issued admission letters (with filtering and pagination)
      */
     async getIssuedDocuments(req, res) {
         try {
-            const { studentId, country, state, city, agent_id } = req.query;
+            const { studentId, country, state, city, agent_id, search, page, limit } = req.query;
+            const p = parseInt(page) || 1;
+            const l = parseInt(limit) || 50;
+            const skip = (p - 1) * l;
+
             const query = {};
             if (studentId) query.studentId = studentId;
 
             // Handle advanced filters by querying students first
-            if (country || state || city || agent_id) {
-                const studentQuery = {};
-                if (country) studentQuery.country = country;
-                if (state) studentQuery.state = state;
-                if (city) studentQuery.city = city;
+            if (country || state || city || agent_id || search) {
+                const studentSearchQuery = {};
+                if (country) studentSearchQuery.country = country;
+                if (state) studentSearchQuery.state = state;
+                if (city) studentSearchQuery.city = city;
                 if (agent_id) {
-                    studentQuery.$or = [
+                    studentSearchQuery.$or = [
                         { agentId: mongoose.isValidObjectId(agent_id) ? agent_id : null },
                         { referredBy: agent_id }
                     ];
                 }
 
-                const students = await Student.find(studentQuery).select('_id').lean();
+                // If searching, we check student fields too
+                if (search) {
+                    const searchRegex = { $regex: search, $options: 'i' };
+                    const searchConditions = [
+                        { firstName: searchRegex },
+                        { lastName: searchRegex },
+                        { email: searchRegex },
+                        { passportNumber: searchRegex }
+                    ];
+                    
+                    if (studentSearchQuery.$or) {
+                        studentSearchQuery.$and = [
+                            { $or: studentSearchQuery.$or },
+                            { $or: searchConditions }
+                        ];
+                        delete studentSearchQuery.$or;
+                    } else {
+                        studentSearchQuery.$or = searchConditions;
+                    }
+                }
+
+                const students = await Student.find(studentSearchQuery).select('_id').lean();
                 const studentIds = students.map(s => s._id);
                 
                 if (query.studentId) {
                     // Intersection if both are present
                     if (!studentIds.some(id => id.toString() === query.studentId.toString())) {
-                        return res.status(200).json({ success: true, data: [] });
+                        return res.status(200).json({ 
+                            success: true, 
+                            data: [],
+                            pagination: { total: 0, totalPages: 0, currentPage: p, limit: l }
+                        });
                     }
                 } else {
                     query.studentId = { $in: studentIds };
                 }
             }
 
+            // Search directly in AdmissionLetter model if search exists
+            if (search) {
+                const searchRegex = { $regex: search, $options: 'i' };
+                const letterSearchConditions = [
+                    { studentName: searchRegex },
+                    { hexNo: searchRegex },
+                    { passportNo: searchRegex },
+                    { templateName: searchRegex }
+                ];
+
+                if (query.studentId) {
+                    // We already filtered by studentId, now we need to match letter fields OR the studentId list
+                    // Since query.studentId is already $\{ $in: studentIds $\}, we just keep it as a mandatory filter
+                    query.$or = letterSearchConditions;
+                } else {
+                    query.$or = letterSearchConditions;
+                }
+            }
+
+            const total = await AdmissionLetter.countDocuments(query);
             const letters = await AdmissionLetter.find(query)
                 .sort({ createdAt: -1 })
                 .populate('studentId', 'uniqueId email phone firstName lastName')
-                .populate('issuedBy', 'name email');
+                .populate('issuedBy', 'name email')
+                .skip(skip)
+                .limit(l);
 
-            res.status(200).json({ success: true, data: letters });
+            res.status(200).json({ 
+                success: true, 
+                data: letters,
+                pagination: {
+                    total,
+                    totalPages: Math.ceil(total / l),
+                    currentPage: p,
+                    limit: l
+                }
+            });
         } catch (error) {
             console.error('Error fetching admission letters:', error);
             // Log full error for diagnosis
