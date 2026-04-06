@@ -93,13 +93,21 @@ async function processJobManually(job) {
   }
 
   // ─── Step 3: Send email ─────────────────────────────────────────────
+  // Fetch this recipient's trackingId so we can embed it in the email pixel
+  let recipientTrackingId = null;
+  try {
+    const jobDoc = await BulkAgentEmailJob.findById(emailJobId).select('recipients').lean();
+    const recipientRecord = jobDoc?.recipients?.find(r => r.email === email);
+    recipientTrackingId = recipientRecord?.trackingId || null;
+  } catch (_) {}
+
   try {
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error('Email send timed out (3 min)')), 3 * 60 * 1000)
     );
 
     await Promise.race([
-      emailService.sendBulkPartnerInvitationEmail(newAgent),
+      emailService.sendBulkPartnerInvitationEmail(newAgent, recipientTrackingId),
       timeoutPromise,
     ]);
 
@@ -118,6 +126,7 @@ async function processJobManually(job) {
       await finalizeBulkEmailJobIfDone(emailJobId);
     }
   }
+
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

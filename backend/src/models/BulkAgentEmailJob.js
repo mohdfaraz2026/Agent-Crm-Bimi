@@ -55,6 +55,7 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
       {
         email: { type: String, trim: true },
         name: { type: String, trim: true },
+        phone: { type: String, trim: true, default: null },
         status: {
           type: String,
           enum: ['pending', 'sent', 'failed', 'email_failed'],
@@ -62,6 +63,10 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
         },
         errorMessage: { type: String, trim: true, default: null },
         processedAt: { type: Date, default: null },
+        // Email open tracking
+        trackingId: { type: String, default: null },
+        isOpened: { type: Boolean, default: false },
+        openedAt: { type: Date, default: null },
       },
     ],
     // Rows that were invalid and skipped during parsing
@@ -69,6 +74,7 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
       {
         row: { type: Number },
         email: { type: String, trim: true },
+        phone: { type: String, trim: true, default: null },
         reason: { type: String, trim: true },
       },
     ],
@@ -80,6 +86,11 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
         at: { type: Date, default: Date.now },
       },
     ],
+    // Human-readable label for this import batch e.g. "Import #4 - 06 Apr 2025"
+    importLabel: {
+      type: String,
+      default: null,
+    },
     startedAt: {
       type: Date,
       default: Date.now,
@@ -98,5 +109,7 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
 
 bulkAgentEmailJobSchema.index({ createdBy: 1, createdAt: -1 });
 bulkAgentEmailJobSchema.index({ status: 1, createdAt: -1 });
+// Index for fast tracking pixel lookups
+bulkAgentEmailJobSchema.index({ 'recipients.trackingId': 1 });
 
 module.exports = mongoose.model('BulkAgentEmailJob', bulkAgentEmailJobSchema);
