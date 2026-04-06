@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const AuthController = require('../controllers/authController');
 const authMiddleware = require('../middlewares/authMiddleware');
+const { roles, roleMiddleware } = require('../middlewares/roleMiddleware');
 const { body } = require('express-validator');
 
 // Validation middleware
@@ -201,6 +202,28 @@ router.get('/me', authMiddleware, AuthController.getMe);
  * @access  Private
  */
 router.post('/logout', authMiddleware, AuthController.logout);
+
+/**
+ * @route   POST /api/auth/webmail-ticket
+ * @desc    Generate a one-time ticket for webmail login
+ * @access  Private (Admin/Super Admin only)
+ */
+router.post(
+  '/webmail-ticket',
+  authMiddleware,
+  roleMiddleware(roles.ADMIN_AND_SUPER_ADMIN),
+  AuthController.generateWebmailTicket
+);
+
+/**
+ * @route   GET /api/auth/webmail-login/:ticketId
+ * @desc    Validate ticket and auto-submit webmail login form
+ * @access  Public (Validated by Ticket)
+ */
+router.get(
+  '/webmail-login/:ticketId',
+  AuthController.getWebmailLogin
+);
 
 /**
  * @route   PUT /api/auth/change-password

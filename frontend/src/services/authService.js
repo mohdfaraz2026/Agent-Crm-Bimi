@@ -102,6 +102,12 @@ export const authService = {
     const response = await apiClient.post('/auth/student/reset-password', { token, password });
     return response.data.data || response.data;
   },
+
+  // Webmail Ticket
+  generateWebmailTicket: async () => {
+    const response = await apiClient.post('/auth/webmail-ticket');
+    return response.data;
+  },
 };
 
 export default authService;
