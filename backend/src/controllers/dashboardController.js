@@ -76,13 +76,13 @@ class DashboardController {
         return acc;
       }, {});
 
-      // Nationality distribution
-      const nationalityDistributionRaw = await Student.aggregate([
-        { $group: { _id: '$nationality', count: { $sum: 1 } } },
+      // State distribution
+      const stateDistributionRaw = await Student.aggregate([
+        { $group: { _id: '$state', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
         { $limit: 10 }
       ]);
-      const nationalityDistribution = nationalityDistributionRaw.map(item => ({
+      const stateDistribution = stateDistributionRaw.map(item => ({
         name: item._id || 'Unknown',
         value: item.count
       }));
@@ -152,6 +152,45 @@ class DashboardController {
         .populate('recruitmentAgentId', 'firstName lastName email uniqueId')
         .populate('recruitmentCounsellorId', 'firstName lastName email uniqueId');
 
+      // Students by Agent - Aggregation with Company Name / Full Name logic
+      const studentsByAgent = await Student.aggregate([
+        { $match: { agentId: { $ne: null }, isDeleted: false } },
+        { $group: { _id: '$agentId', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        {
+          $lookup: {
+            from: 'agents',
+            localField: '_id',
+            foreignField: '_id',
+            as: 'agentDetails'
+          }
+        },
+        { $unwind: '$agentDetails' },
+        {
+          $project: {
+            _id: 0,
+            name: {
+              $cond: [
+                { $and: [{ $ne: ['$agentDetails.companyName', ''] }, { $ne: ['$agentDetails.companyName', null] }] },
+                '$agentDetails.companyName',
+                {
+                  $trim: {
+                    input: {
+                      $concat: [
+                        { $ifNull: ['$agentDetails.firstName', 'Agent'] },
+                        ' ',
+                        { $ifNull: ['$agentDetails.lastName', ''] }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            count: 1
+          }
+        }
+      ]);
+
       // Recent activity - Super Admin only
       let recentActivity = [];
       if (isSuperAdmin) {
@@ -183,7 +222,8 @@ class DashboardController {
         applicationsByStatus,
         recentApplications,
         applicationTrend,
-        nationalityDistribution,
+        stateDistribution,
+        studentsByAgent,
         recentActivity,
       };
 
@@ -402,14 +442,14 @@ class DashboardController {
         ]);
       }
 
-      // Nationality distribution
-      const nationalityDistributionRaw = await Student.aggregate([
+      // State distribution
+      const stateDistributionRaw = await Student.aggregate([
         { $match: studentQuery },
-        { $group: { _id: '$nationality', count: { $sum: 1 } } },
+        { $group: { _id: '$state', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
         { $limit: 10 }
       ]);
-      const nationalityDistribution = nationalityDistributionRaw.map(item => ({
+      const stateDistribution = stateDistributionRaw.map(item => ({
         name: item._id || 'Unknown',
         value: item.count
       }));
@@ -428,7 +468,7 @@ class DashboardController {
         recentStudents,
         applicationTrend,
         staffBreakdown,
-        nationalityDistribution
+        stateDistribution
       };
 
       return ResponseHandler.success(res, 'Stats retrieved successfully', stats);

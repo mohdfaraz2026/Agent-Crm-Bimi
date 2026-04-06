@@ -284,7 +284,7 @@ const AdminDashboard = () => {
             )}
 
             {/* Charts */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6">
                 {/* Applications Trend */}
                 <Card title="Applications Trend">
                     <div className="h-80">
@@ -303,7 +303,7 @@ const AdminDashboard = () => {
 
                 {/* Application Status Distribution */}
                 <Card title="Application Stages Overview">
-                    <div className="h-80 relative flex flex-col">
+                    <div className="h-[600px] relative flex flex-col">
                         <div className="flex-1">
                             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                                 <PieChart>
@@ -312,11 +312,28 @@ const AdminDashboard = () => {
                                         cx="50%"
                                         cy="50%"
                                         labelLine={true}
-                                        label={({ name, percent }) => {
+                                        label={({ cx, cy, midAngle, outerRadius, name, percent }) => {
+                                            const RADIAN = Math.PI / 180;
+                                            const radius = outerRadius + 20;
+                                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
                                             const truncatedName = name.length > 15 ? name.substring(0, 12) + '...' : name;
-                                            return `${(percent * 100).toFixed(0)}% ${truncatedName}`;
+                                            
+                                            return (
+                                                <text
+                                                    x={x}
+                                                    y={y}
+                                                    fill="#374151"
+                                                    textAnchor={x > cx ? 'start' : 'end'}
+                                                    dominantBaseline="central"
+                                                    fontSize="12"
+                                                    fontWeight="600"
+                                                >
+                                                    {`${(percent * 100).toFixed(0)}% ${truncatedName}`}
+                                                </text>
+                                            );
                                         }}
-                                        outerRadius={65}
+                                        outerRadius={150}
                                         fill="#8884d8"
                                         dataKey="value"
                                     >
@@ -349,175 +366,114 @@ const AdminDashboard = () => {
                 </Card>
             </div>
 
-            {/* Bottom Section: Activity & Nationality */}
-            <div className={`grid grid-cols-1 ${user.role === ROLES.SUPER_ADMIN ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-6`}>
-                {/* Recent Activity (Audit Logs) - Super Admin only */}
-                {user.role === ROLES.SUPER_ADMIN && (
-                    <div className="lg:col-span-2">
-                        <Card
-                            title="Recent System Activity"
-                            headerAction={
-                                <Link to="/settings/audit-logs" className="text-primary-600 hover:underline text-sm font-medium">
-                                    View All
-                                </Link>
-                            }
-                        >
-                            <div className="overflow-x-auto">
-                                <table className="table table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th>User</th>
-                                            <th>Action</th>
-                                            <th>Date</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {safeStats.recentActivity?.length > 0 ? (
-                                            safeStats.recentActivity.map((log) => (
-                                                <tr key={log._id}>
-                                                    <td className="whitespace-nowrap">
-                                                        <div className="font-semibold">{log.userName || log.userId?.firstName || 'System'}</div>
-                                                        <div className="text-xs text-gray-500">{log.userRole || 'System'}</div>
-                                                    </td>
-                                                    <td>
-                                                        <div className="text-sm font-medium">{log.action}</div>
-                                                        <div className="text-xs text-gray-400 line-clamp-1">{log.description}</div>
-                                                    </td>
-                                                    <td className="text-xs whitespace-nowrap">
-                                                        {new Date(log.createdAt).toLocaleString(undefined, {
-                                                            month: 'short',
-                                                            day: 'numeric',
-                                                            hour: '2-digit',
-                                                            minute: '2-digit'
-                                                        })}
-                                                    </td>
-                                                </tr>
-                                            ))
-                                        ) : (
-                                            <tr>
-                                                <td colSpan="3" className="text-center py-8 text-gray-500 italic">
-                                                    No recent activity recorded
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </Card>
-                    </div>
-                )}
-
-                {/* Student Distribution (Nationality) - Round Chart */}
-                <div className={user.role === ROLES.SUPER_ADMIN ? '' : 'lg:col-span-1'}>
-                    <Card title="Student Distribution (By Nationality)">
-                        <div className="h-[400px] flex flex-col">
-                            <div className="flex-1">
-                                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                                    <PieChart>
-                                        <Pie
-                                            data={safeStats.nationalityDistribution || []}
-                                            cx="50%"
-                                            cy="50%"
-                                            labelLine={true}
-                                            label={({ name, percent }) => `${(percent * 100).toFixed(0)}% ${name}`}
-                                            outerRadius={75}
-                                            fill="#6366f1"
-                                            dataKey="value"
-                                        >
-                                            {(safeStats.nationalityDistribution || []).map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7]} />
-                                            ))}
-                                        </Pie>
-                                        <Tooltip />
-                                    </PieChart>
-                                </ResponsiveContainer>
-                            </div>
-                            {/* Legend for Nationality Pie Chart */}
-                            <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto pb-2">
-                                {(safeStats.nationalityDistribution || []).map((item, index) => (
-                                    <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
-                                        <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7] }} />
-                                        <span className="text-xs text-gray-600 truncate">
-                                            {item.name}: {item.value}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                            {/* Technical Description Label */}
-                            <div className="mt-2 pt-2 border-t border-gray-100 text-center">
-                                <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
-                                    Student Enrollment Volume by Nationality
-                                </p>
-                            </div>
-                        </div>
-                    </Card>
-                </div>
-            </div>
-
-            {/* Recent Applications */}
-            <Card
-                title="Recent Applications"
-                headerAction={
-                    <Link to="/applications" className="text-primary-600 hover:underline text-sm font-medium">
-                        View All
-                    </Link>
-                }
-            >
-                <div className="overflow-x-auto">
-                    <table className="table">
-                        <thead>
-                            <tr>
-                                <th>Student</th>
-                                <th>Course</th>
-                                <th>University</th>
-                                <th>Status</th>
-                                <th>Date</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {safeRecentApplications.length > 0 ? (
-                                safeRecentApplications.map((app) => (
-                                    <tr key={app._id}>
-                                        <td>
-                                            <div className="font-semibold">{app.studentId?.firstName} {app.studentId?.lastName}</div>
-                                            <div className="text-xs text-gray-500">{app.studentId?.email}</div>
-                                        </td>
-                                        <td>{app.programSnapshot?.programName}</td>
-                                        <td>{app.programSnapshot?.universityName}</td>
-                                        <td>
-                                            <span className={`badge ${app.stage === 'Arrival' ? 'badge-success' :
-                                                app.stage === 'Admission' ? 'badge-primary' :
-                                                    'badge-warning'
-                                                }`}>
-                                                {app.stage}
-                                            </span>
-                                        </td>
-                                        <td className="text-sm text-gray-600">
-                                            {new Date(app.createdAt).toLocaleDateString()}
-                                        </td>
-                                        <td>
-                                            <Link
-                                                to={`/applications/${app._id}`}
-                                                className="btn btn-sm btn-ghost text-primary-600 hover:bg-primary-50 px-2"
+            {/* Student Distribution (State) - Round Chart */}
+            <Card title="Student Distribution (By State)">
+                <div className="h-[600px] flex flex-col">
+                    <div className="flex-1">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                            <PieChart>
+                                <Pie
+                                    data={safeStats.stateDistribution || []}
+                                    cx="50%"
+                                    cy="50%"
+                                    labelLine={true}
+                                    label={({ cx, cy, midAngle, outerRadius, name, percent }) => {
+                                        const RADIAN = Math.PI / 180;
+                                        const radius = outerRadius + 20;
+                                        const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                                        const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                                        
+                                        return (
+                                            <text
+                                                x={x}
+                                                y={y}
+                                                fill="#374151"
+                                                textAnchor={x > cx ? 'start' : 'end'}
+                                                dominantBaseline="central"
+                                                fontSize="12"
+                                                fontWeight="600"
                                             >
-                                                View
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan="6" className="text-center py-8 text-gray-500 italic">
-                                        No recent applications found
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+                                                {`${(percent * 100).toFixed(0)}% ${name}`}
+                                            </text>
+                                        );
+                                    }}
+                                    outerRadius={150}
+                                    fill="#6366f1"
+                                    dataKey="value"
+                                >
+                                    {(safeStats.stateDistribution || []).map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7]} />
+                                    ))}
+                                </Pie>
+                                <Tooltip />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    </div>
+                    {/* Legend for State Pie Chart */}
+                    <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto pb-2">
+                        {(safeStats.stateDistribution || []).map((item, index) => (
+                            <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
+                                <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7] }} />
+                                <span className="text-xs text-gray-600 truncate">
+                                    {item.name}: {item.value}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                    {/* Technical Description Label */}
+                    <div className="mt-2 pt-2 border-t border-gray-100 text-center">
+                        <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
+                            Student Enrollment Volume by State
+                        </p>
+                    </div>
                 </div>
             </Card>
-        </div >
+
+            {/* Students by Agent Distribution - Round Chart */}
+            <Card title="Students by Agent Distribution">
+                <div className="h-[600px] flex flex-col">
+                    <div className="flex-1">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                            <PieChart>
+                                <Pie
+                                    data={safeStats.studentsByAgent || []}
+                                    cx="50%"
+                                    cy="50%"
+                                    labelLine={false}
+                                    label={false}
+                                    outerRadius={150}
+                                    fill="#6366f1"
+                                    dataKey="count"
+                                    nameKey="name"
+                                >
+                                    {(safeStats.studentsByAgent || []).map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7]} />
+                                    ))}
+                                </Pie>
+                                <Tooltip />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    </div>
+                    {/* Legend for Agent Pie Chart */}
+                    <div className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 px-4 max-h-40 overflow-y-auto pb-4">
+                        {(safeStats.studentsByAgent || []).map((item, index) => (
+                            <div key={index} className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis min-w-[180px]">
+                                <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff', '#4f46e5', '#4338ca'][index % 7] }} />
+                                <span className="text-sm font-bold text-gray-700 truncate">
+                                    {item.name}: {item.count}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                    {/* Technical Description Label */}
+                    <div className="mt-2 pt-2 border-t border-gray-100 text-center">
+                        <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
+                            Student Enrollment Volume by Recruitment Partner
+                        </p>
+                    </div>
+                </div>
+            </Card>
+        </div>
     );
 };
 

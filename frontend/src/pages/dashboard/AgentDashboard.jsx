@@ -53,7 +53,7 @@ const AgentDashboard = () => {
     recentStudents: [],
     applicationTrend: [],
     staffBreakdown: [],
-    nationalityDistribution: []
+    stateDistribution: []
   });
   const [recentBrochures, setRecentBrochures] = useState([]);
 
@@ -687,10 +687,10 @@ const AgentDashboard = () => {
         </Card>
 
         {/* Side-by-Side Pie Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {/* Application Status Distribution */}
           <Card title="Application Stages Overview">
-            <div className="h-80 relative flex flex-col">
+            <div className="h-[500px] relative flex flex-col">
               <div className="flex-1">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
@@ -699,11 +699,28 @@ const AgentDashboard = () => {
                       cx="50%"
                       cy="50%"
                       labelLine={true}
-                      label={({ name, percent }) => {
+                      label={({ cx, cy, midAngle, outerRadius, name, percent }) => {
+                        const RADIAN = Math.PI / 180;
+                        const radius = outerRadius + 20;
+                        const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                        const y = cy + radius * Math.sin(-midAngle * RADIAN);
                         const truncatedName = name.length > 15 ? name.substring(0, 12) + '...' : name;
-                        return `${(percent * 100).toFixed(0)}% ${truncatedName}`;
+                        
+                        return (
+                          <text
+                            x={x}
+                            y={y}
+                            fill="#374151"
+                            textAnchor={x > cx ? 'start' : 'end'}
+                            dominantBaseline="central"
+                            fontSize="12"
+                            fontWeight="600"
+                          >
+                            {`${(percent * 100).toFixed(0)}% ${truncatedName}`}
+                          </text>
+                        );
                       }}
-                      outerRadius={65}
+                      outerRadius={120}
                       fill="#8884d8"
                       dataKey="value"
                     >
@@ -729,33 +746,52 @@ const AgentDashboard = () => {
             </div>
           </Card>
 
-          {/* Student Distribution (Nationality) */}
-          <Card title="Student Distribution (By Nationality)">
-            <div className="h-80 flex flex-col">
+          {/* Student Distribution (State) */}
+          <Card title="Student Distribution (By State)">
+            <div className="h-[500px] flex flex-col">
               <div className="flex-1">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
-                      data={data.nationalityDistribution || []}
+                      data={data.stateDistribution || []}
                       cx="50%"
                       cy="50%"
                       labelLine={true}
-                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}% ${name}`}
-                      outerRadius={65}
+                      label={({ cx, cy, midAngle, outerRadius, name, percent }) => {
+                        const RADIAN = Math.PI / 180;
+                        const radius = outerRadius + 20;
+                        const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                        const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                        
+                        return (
+                          <text
+                            x={x}
+                            y={y}
+                            fill="#374151"
+                            textAnchor={x > cx ? 'start' : 'end'}
+                            dominantBaseline="central"
+                            fontSize="12"
+                            fontWeight="600"
+                          >
+                            {`${(percent * 100).toFixed(0)}% ${name}`}
+                          </text>
+                        );
+                      }}
+                      outerRadius={120}
                       fill="#6366f1"
                       dataKey="value"
                     >
-                      {(data.nationalityDistribution || []).map((entry, index) => (
+                      {(data.stateDistribution || []).map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9]} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                      <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              {/* Legend for Nationality Pie Chart */}
+              {/* Legend for State Pie Chart */}
               <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 max-h-24 overflow-y-auto pb-2">
-                {(data.nationalityDistribution || []).map((item, index) => (
+                {(data.stateDistribution || []).map((item, index) => (
                   <div key={index} className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
                     <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: ['#312e81', '#3730a3', '#4338ca', '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff'][index % 9] }} />
                     <span className="text-sm font-medium text-gray-700 truncate">
