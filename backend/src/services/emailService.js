@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const logger = require('../utils/logger');
 const Setting = require('../models/Setting');
+const { getFrontendUrl, getBackendUrl, getAssetBaseUrl } = require('../config/envConfig');
 
 class EmailService {
   constructor() {
@@ -180,7 +181,7 @@ class EmailService {
       
       let logoUrl = logoSetting?.value || null;
       if (logoUrl && !logoUrl.startsWith('http')) {
-        const imageBase = process.env.FRONTEND_URL || process.env.BACKEND_URL || 'http://localhost:5173';
+        const imageBase = getAssetBaseUrl();
         logoUrl = `${imageBase}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
       }
 
@@ -598,8 +599,9 @@ class EmailService {
     // Embed tracking pixel if trackingId provided (for open detection)
     let finalHtml = html;
     if (trackingId) {
-      const backendUrl = process.env.BACKEND_URL || 'http://localhost:5050';
+      const backendUrl = getBackendUrl();
       const pixelUrl = `${backendUrl}/api/track/open/${trackingId}`;
+
       finalHtml = html.replace(
         '</body>',
         `<img src="${pixelUrl}" width="1" height="1" border="0" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>`

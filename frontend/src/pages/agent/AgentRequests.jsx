@@ -162,7 +162,9 @@ const ChatPanel = ({ request, onBack, onUpdated }) => {
 
   // Handle Socket events
   useEffect(() => {
-    const socketURL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5050';
+    const socketURL = import.meta.env.VITE_API_URL?.startsWith('http') 
+        ? import.meta.env.VITE_API_URL.replace('/api', '') 
+        : window.location.origin;
     const socket = io(socketURL, { withCredentials: true });
     socketRef.current = socket;
     
@@ -536,7 +538,9 @@ const AgentRequests = () => {
   // Real-time List Listener
   useEffect(() => {
     if (!user?._id) return;
-    const socketURL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5050';
+    const socketURL = import.meta.env.VITE_API_URL?.startsWith('http') 
+        ? import.meta.env.VITE_API_URL.replace('/api', '') 
+        : window.location.origin;
     const socket = io(socketURL, { withCredentials: true });
     socket.emit('join_room', user._id);
     socket.on('request_updated', fetchRequests);

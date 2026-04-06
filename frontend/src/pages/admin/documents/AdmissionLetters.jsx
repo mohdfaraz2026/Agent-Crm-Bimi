@@ -7,6 +7,7 @@ import {
 import { documentService } from "../../../services/documentService";
 import { agentService } from "../../../services/agentService";
 import { useToast } from "../../../components/ui/toast";
+import Pagination from "../../../components/common/Pagination";
 import { format } from "date-fns";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -24,6 +25,8 @@ const AdmissionLetters = () => {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   // Filter State
@@ -87,19 +90,28 @@ const AdmissionLetters = () => {
     fetchAgents();
   }, [draftFilters.country, draftFilters.state, draftFilters.city]);
 
-  const fetchDocuments = async () => {
+  const fetchDocuments = async (page = 1) => {
     try {
       setLoading(true);
       const params = {
         agent_id: appliedFilters.agentId,
         country: appliedFilters.country,
         state: appliedFilters.state,
-        city: appliedFilters.city
+        city: appliedFilters.city,
+        search: searchTerm.trim(),
+        page,
+        limit: 20
       };
       
       const res = await documentService.getIssuedAdmissionLetters(params);
       if (res.success) {
         setDocuments(res.data);
+        if (res.pagination) {
+          setPagination(res.pagination);
+        } else {
+          setPagination({ total: res.data.length, totalPages: 1 });
+        }
+        setCurrentPage(page);
       }
     } catch (error) {
       toast.error("Failed to fetch admission letters");
@@ -109,8 +121,15 @@ const AdmissionLetters = () => {
   };
 
   useEffect(() => {
-    fetchDocuments();
+    fetchDocuments(1);
   }, [appliedFilters]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchDocuments(1);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const handleDraftFilterChange = (key, value) => {
     setDraftFilters(prev => {
@@ -139,7 +158,7 @@ const AdmissionLetters = () => {
       const res = await documentService.deleteIssuedAdmissionLetter(deleteConfirm._id);
       if (res.success) {
         toast.success("Admission letter deleted successfully");
-        fetchDocuments();
+        fetchDocuments(currentPage);
         setDeleteConfirm(null);
       }
     } catch (error) {
@@ -147,11 +166,8 @@ const AdmissionLetters = () => {
     }
   };
 
-  const filteredDocuments = documents.filter(doc =>
-    doc.studentName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doc.hexNo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doc.templateName?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // front-end filter no longer needed as we use server-side search
+  const displayDocuments = documents;
 
   const getFileUrl = (url) => {
     const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
@@ -317,11 +333,11 @@ const AdmissionLetters = () => {
                 <tr>
                   <td colSpan="8" className="px-6 py-8 text-center text-gray-500 font-medium">Loading admission letters...</td>
                 </tr>
-              ) : filteredDocuments.length === 0 ? (
+              ) : displayDocuments.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-8 text-center text-gray-500 font-medium">No admission letters found</td>
+                  <td colSpan="8" className="px-6 py-8 text-center text-gray-500 font-medium whitespace-nowrap">No admission letters found</td>
                 </tr>
-              ) : filteredDocuments.map((doc, index) => (
+              ) : displayDocuments.map((doc, index) => (
                 <tr key={doc._id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap text-gray-500">
                     {String(index + 1).padStart(2, '0')}
@@ -374,6 +390,17 @@ const AdmissionLetters = () => {
             </tbody>
           </table>
         </div>
+        {pagination.totalPages > 1 && (
+          <div className="p-4 border-t border-gray-200">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.total}
+              itemsPerPage={20}
+              onPageChange={(p) => fetchDocuments(p)}
+            />
+          </div>
+        )}
       </div>
 
       {/* Delete Confirmation AlertDialog */}

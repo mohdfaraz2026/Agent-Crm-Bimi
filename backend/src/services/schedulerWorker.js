@@ -10,6 +10,7 @@ const {
 } = require('../models');
 const crypto = require('crypto');
 const { sendCustomEmail } = require('../utils/emailService');
+const { getFrontendUrl, getBackendUrl, getAssetBaseUrl } = require('../config/envConfig');
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1']);
 const HTML_TAG_REGEX = /<\/?[a-z][\s\S]*>/i;
@@ -36,37 +37,8 @@ const toOrigin = (value = '') => {
     return parsed ? parsed.origin : '';
 };
 
-const resolveFrontendUrl = () => {
-    const configuredFrontend = trimTrailingSlashes(process.env.FRONTEND_URL || '');
-    if (configuredFrontend) return configuredFrontend;
-
-    const backendOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.BACKEND_URL || '');
-    if (backendOrigin) return backendOrigin;
-
-    return 'http://localhost:5173';
-};
-
-const resolveAssetBaseUrl = () => {
-    const explicitAssetOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '');
-    if (explicitAssetOrigin) return explicitAssetOrigin;
-
-    const backendOrigin = toOrigin(process.env.BACKEND_URL || '');
-    if (backendOrigin) return backendOrigin;
-
-    const frontendParsed = parseUrl(process.env.FRONTEND_URL || '');
-    if (frontendParsed) {
-        const cloned = new URL(frontendParsed.origin);
-
-        // Local dev convenience: frontend may run on 5173/3000 while uploads are served by backend port.
-        if (LOCAL_HOSTNAMES.has(cloned.hostname) && ['5173', '4173', '3000'].includes(cloned.port)) {
-            cloned.port = String(process.env.PORT || 5050);
-        }
-
-        return cloned.origin;
-    }
-
-    return `http://localhost:${process.env.PORT || 5050}`;
-};
+const resolveFrontendUrl = () => getFrontendUrl();
+const resolveAssetBaseUrl = () => getAssetBaseUrl();
 
 /**
  * Helper to get the full public URL of an asset
@@ -273,7 +245,7 @@ const buildPartnerEmailHtml = ({
     const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : '';
     const bodyHtml = renderEmailBodyContent(bodyText);
 
-    const backendUrl = trimTrailingSlashes(process.env.BACKEND_PUBLIC_URL || process.env.BACKEND_URL || '');
+    const backendUrl = getBackendUrl();
     const trackingPixelHtml = trackingId && backendUrl
         ? `<img src="${backendUrl}/api/track/open/${trackingId}" width="1" height="1" style="display:none !important;" alt="" />`
         : '';

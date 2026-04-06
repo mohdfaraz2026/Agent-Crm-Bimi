@@ -6,6 +6,7 @@ import ChunkManager from '../../components/email/ChunkManager';
 import AgentTable from '../../components/email/AgentTable';
 import EmailSchedulerService from '../../services/emailSchedulerService';
 import { useToast } from '../../components/ui/toast';
+import Pagination from '../../components/common/Pagination';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -35,6 +36,9 @@ const AdminEmailSender = () => {
     const [deleteConfirm, setDeleteConfirm] = useState(null);
     const [customEmailInput, setCustomEmailInput] = useState('');
     const [customEmails, setCustomEmails] = useState([]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pagination, setPagination] = useState({ totalItems: 0, totalPages: 1 });
+    const [matchedIds, setMatchedIds] = useState([]); // All IDs matching current filters across all pages
 
     const totalSelectedRecipients = selectedIds.length + customEmails.length;
 
@@ -58,12 +62,23 @@ const AdminEmailSender = () => {
 
     const getRecipientCount = (item) => getScheduleRecipients(item).length;
 
-    const performSearch = useCallback(async (searchFilters) => {
+    const performSearch = useCallback(async (searchFilters, page = 1) => {
         setLoading(true);
         try {
-            const data = await EmailSchedulerService.filterAgents(searchFilters);
+            const data = await EmailSchedulerService.filterAgents({ ...searchFilters, page, limit: 50 });
             setAgents(data.agents);
-            setSelectedIds(data.agents.map(a => a._id));
+            setMatchedIds(data.matchedIds || []);
+            setPagination({
+                totalItems: data.totalAgents || 0,
+                totalPages: data.totalPages || 1
+            });
+            setCurrentPage(page);
+            
+            // If it's a fresh search (filters changed), select all. 
+            // If it's just a page change, we keep existing selections.
+            if (page === 1) {
+                setSelectedIds(data.matchedIds || []);
+            }
             setChunks([]);
         } catch (error) {
             console.error('Search failed', error);
@@ -78,12 +93,12 @@ const AdminEmailSender = () => {
 
     const handleFilterApply = (newFilters) => {
         setFilters(newFilters);
-        performSearch(newFilters);
+        performSearch(newFilters, 1);
     };
 
     const handleFilterReset = (resetFilters = DEFAULT_FILTERS) => {
         setFilters(resetFilters);
-        performSearch(resetFilters);
+        performSearch(resetFilters, 1);
     };
 
     const handleToggleSelect = (id) => {
@@ -93,10 +108,10 @@ const AdminEmailSender = () => {
     };
 
     const handleSelectAll = () => {
-        if (selectedIds.length === agents.length) {
+        if (selectedIds.length === matchedIds.length) {
             setSelectedIds([]);
         } else {
-            setSelectedIds(agents.map(a => a._id));
+            setSelectedIds(matchedIds);
         }
     };
 
@@ -1083,12 +1098,30 @@ const AdminEmailSender = () => {
                         </div>
                     </div>
 
-                    <AgentTable 
-                        agents={agents} 
-                        selectedIds={selectedIds} 
-                        onToggleSelect={handleToggleSelect}
-                        onSelectAll={handleSelectAll}
-                    />
+                    {loading ? (
+                        <div className="py-20 text-center">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+                            <p className="mt-4 text-gray-500 font-medium tracking-wide">Fetching filtering agents...</p>
+                        </div>
+                    ) : (
+                        <>
+                            <AgentTable 
+                                agents={agents} 
+                                selectedIds={selectedIds} 
+                                onToggleSelect={handleToggleSelect}
+                                onSelectAll={handleSelectAll}
+                            />
+                            {pagination.totalPages > 1 && (
+                                <Pagination
+                                    currentPage={currentPage}
+                                    totalPages={pagination.totalPages}
+                                    totalItems={pagination.totalItems}
+                                    itemsPerPage={50}
+                                    onPageChange={(p) => performSearch(filters, p)}
+                                />
+                            )}
+                        </>
+                    )}
 
                     {totalSelectedRecipients > 0 && chunks.length === 0 && (
                         <div className="bg-gray-50 rounded-xl p-4 sm:p-6 border border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">

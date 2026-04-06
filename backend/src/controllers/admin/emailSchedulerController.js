@@ -1,6 +1,7 @@
 const { Agent, EmailSchedule, EmailHistory, AgentUniversityAssignment, Brochure, CommissionDocument, Leaflet, UniversityProgram, Setting } = require('../../models');
 const path = require('path');
 const mongoose = require('mongoose');
+const { getFrontendUrl, getAssetBaseUrl } = require('../../config/envConfig');
 const { sendCustomEmail } = require('../../utils/emailService');
 const { buildResourceCardHtml, buildPartnerEmailHtml } = require('../../services/schedulerWorker');
 const AuditService = require('../../services/auditService');
@@ -27,35 +28,18 @@ const toOrigin = (value = '') => {
     return parsed ? parsed.origin : '';
 };
 
-const resolveFrontendUrl = () => {
-    const configuredFrontend = trimTrailingSlashes(process.env.FRONTEND_URL || '');
-    if (configuredFrontend) return configuredFrontend;
-
-    const backendOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.BACKEND_URL || '');
-    if (backendOrigin) return backendOrigin;
-
-    return 'http://localhost:5173';
-};
-
-const resolveAssetBaseUrl = () => {
-    const explicitAssetOrigin = toOrigin(process.env.BACKEND_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '');
-    if (explicitAssetOrigin) return explicitAssetOrigin;
-
-    const backendOrigin = toOrigin(process.env.BACKEND_URL || '');
-    if (backendOrigin) return backendOrigin;
-
-    const frontendOrigin = toOrigin(process.env.FRONTEND_URL || '');
-    if (frontendOrigin) return frontendOrigin;
-
-    return `http://localhost:${process.env.PORT || 5050}`;
-};
+const resolveFrontendUrl = () => getFrontendUrl();
+const resolveAssetBaseUrl = () => getAssetBaseUrl();
 
 /**
- * Filter agents based on criteria
+ * Filter agents based on criteria with pagination
  */
 exports.filterAgents = async (req, res) => {
     try {
         const { alphabet, state, city, uniqueIdStart, uniqueIdEnd, country, search, source } = req.body;
+        const page = parseInt(req.body.page) || 1;
+        const limit = parseInt(req.body.limit) || 50;
+        const skip = (page - 1) * limit;
         
         let query = { 
             approvalStatus: 'approved',
@@ -98,13 +82,25 @@ exports.filterAgents = async (req, res) => {
             if (uniqueIdEnd) query.uniqueId.$lte = uniqueIdEnd;
         }
 
+        const totalAgents = await Agent.countDocuments(query);
+        
+        // Fetch all matching IDs for 'Select All' functionality
+        const allMatchedAgents = await Agent.find(query).select('_id');
+        const matchedIds = allMatchedAgents.map(a => a._id);
+
         const agents = await Agent.find(query)
             .select('firstName lastName email uniqueId state city country phone countryCode companyName company_name source')
-            .populate('source', 'name');
+            .populate('source', 'name')
+            .skip(skip)
+            .limit(limit);
         
         res.status(200).json({
             success: true,
-            count: agents.length,
+            totalAgents,
+            totalPages: Math.ceil(totalAgents / limit),
+            currentPage: page,
+            limit,
+            matchedIds,
             agents
         });
     } catch (error) {

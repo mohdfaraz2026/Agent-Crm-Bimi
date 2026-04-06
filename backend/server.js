@@ -13,6 +13,8 @@ require('dotenv').config({
   override: process.env.NODE_ENV !== 'production'
 });
 
+const { getFrontendUrl, getBackendUrl } = require('./src/config/envConfig');
+
 const connectDB = require('./src/config/database');
 const { Setting, AgentSource } = require('./src/models');
 
@@ -45,10 +47,10 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 const allowedOrigins = [
-  process.env.FRONTEND_URL,
+  getFrontendUrl(),
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  'http://localhost:3000' // Add 3000 just in case
+  'http://localhost:3000'
 ].filter(Boolean);
 const isNgrokHost = (origin) => {
   try {
@@ -398,8 +400,8 @@ const startServer = async () => {
 ║                                                   ║
 ║   Environment: ${process.env.NODE_ENV?.toUpperCase() || 'DEVELOPMENT'}                        ║
 ║   Port: ${PORT}                                      ║
-║   API: http://localhost:${PORT}/api                  ║
-║   Health: http://localhost:${PORT}/health            ║
+║   API: ${getBackendUrl()}/api                       ║
+║   Health: ${getBackendUrl()}/health                 ║
 ║   Database: MongoDB                               ║
 ║                                                   ║
 ╚═══════════════════════════════════════════════════╝
