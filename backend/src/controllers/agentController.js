@@ -67,7 +67,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false' } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
       const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
       const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
       const skip = (parsedPage - 1) * parsedLimit;
@@ -101,6 +101,16 @@ class AgentController {
       if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
       if (source && mongoose.Types.ObjectId.isValid(source)) {
         query.source = source;
+      }
+
+      // Exclusion logic for authorization letters
+      if (String(excludeIssuedAuthLetters).toLowerCase() === 'true') {
+        const issuedLetters = await AuthorizationLetter.find({ status: 'issued' }).select('agentId').lean();
+        const issuedAgentIds = issuedLetters.map(l => l.agentId);
+        
+        if (issuedAgentIds.length > 0) {
+          query._id = { $nin: issuedAgentIds };
+        }
       }
 
       // Counsellor restriction logic
