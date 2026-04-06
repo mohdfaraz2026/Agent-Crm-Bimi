@@ -52,7 +52,7 @@ import AuthorizationLetterPreview from "./pages/admin/AuthorizationLetterPreview
 
 // Agent Pages
 import AgentList from "./pages/agents/AgentList";
-import AgentEmailStatus from "./pages/agents/AgentEmailStatus";
+import BulkUploadHistory from "./pages/agents/BulkUploadHistory";
 
 import AgentDetailView from "./pages/agents/AgentDetailView";
 import Settings from './pages/admin/Settings';
@@ -472,10 +472,10 @@ function AppContent() {
           }
         />
         <Route
-          path="agents/email-status"
+          path="agents/bulk-history"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
-              <AgentEmailStatus />
+              <BulkUploadHistory />
             </ProtectedRoute>
           }
         />

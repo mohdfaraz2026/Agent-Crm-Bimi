@@ -67,7 +67,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false' } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
       const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
       const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
       const skip = (parsedPage - 1) * parsedLimit;
@@ -101,6 +101,16 @@ class AgentController {
       if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
       if (source && mongoose.Types.ObjectId.isValid(source)) {
         query.source = source;
+      }
+
+      // Exclusion logic for authorization letters
+      if (String(excludeIssuedAuthLetters).toLowerCase() === 'true') {
+        const issuedLetters = await AuthorizationLetter.find({ status: 'issued' }).select('agentId').lean();
+        const issuedAgentIds = issuedLetters.map(l => l.agentId);
+        
+        if (issuedAgentIds.length > 0) {
+          query._id = { $nin: issuedAgentIds };
+        }
       }
 
       // Counsellor restriction logic
@@ -1812,29 +1822,29 @@ class AgentController {
 
         // Only Source and Email are required
         if (!rawSource || !email) {
-          invalidRows.push({ row: rowNum, email: email || '(empty)', reason: 'Missing required fields (Source, Email Address 1)' });
+          invalidRows.push({ row: rowNum, email: email || '(empty)', phone: phone || null, reason: 'Missing required fields (Source, Email Address 1)' });
           continue;
         }
 
         if (!sourceId) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid source "${rawSource}".` });
+          invalidRows.push({ row: rowNum, email, phone: phone || null, reason: `Invalid source "${rawSource}".` });
           continue;
         }
 
         if (countryCodeRaw && !countryCode) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid Country Code "${countryCodeRaw}". Please enter a valid dialing code (example: +91 or 91).` });
+          invalidRows.push({ row: rowNum, email, phone: phone || null, reason: `Invalid Country Code "${countryCodeRaw}". Please enter a valid dialing code (example: +91 or 91).` });
           continue;
         }
 
         // Email format
         if (!emailRegex.test(email)) {
-          invalidRows.push({ row: rowNum, email, reason: `Invalid email format` });
+          invalidRows.push({ row: rowNum, email, phone: phone || null, reason: `Invalid email format` });
           continue;
         }
 
         // Duplicate within file
         if (seenEmails.has(email)) {
-          invalidRows.push({ row: rowNum, email, reason: 'Duplicate email within this file' });
+          invalidRows.push({ row: rowNum, email, phone: phone || null, reason: 'Duplicate email within this file' });
           continue;
         }
         seenEmails.add(email);
@@ -1848,6 +1858,7 @@ class AgentController {
           rowNum,
           email,
           name: `${firstName || 'N/A'} ${normalizedLastName}`.trim(),
+          phone,
           agentData: {
             firstName: firstName || 'N/A',
             lastName: normalizedLastName,
@@ -1899,12 +1910,27 @@ class AgentController {
         return ResponseHandler.badRequest(res, 'No valid rows found. All rows had validation errors.', { invalidRows });
       }
 
-      // ── 4. Create BulkAgentEmailJob in DB ────────────────────────────────
-      await BulkAgentEmailJob.deleteMany({});
+      // ── 4. Create BulkAgentEmailJob in DB (keep last 5 imports) ─────────
+      // Prune imports older than the 4 most recent so we keep max 5 total
+      const existingJobs = await BulkAgentEmailJob.find({}).sort({ createdAt: 1 }).select('_id').lean();
+      const MAX_IMPORT_HISTORY = 5;
+      if (existingJobs.length >= MAX_IMPORT_HISTORY) {
+        const toDelete = existingJobs.slice(0, existingJobs.length - (MAX_IMPORT_HISTORY - 1));
+        await BulkAgentEmailJob.deleteMany({ _id: { $in: toDelete.map(j => j._id) } });
+        logger.info(`[BulkUpload] Pruned ${toDelete.length} old import job(s) to stay within history limit`);
+      }
+
+      // Build importLabel from filename or serial number
+      const importCount = await BulkAgentEmailJob.countDocuments();
+      const originalFilename = req.file.originalname ? req.file.originalname.replace(/\.[^.]+$/, '') : '';
+      const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      const importLabel = originalFilename
+        ? `${originalFilename} — ${dateStr}`
+        : `Import #${importCount + 1} — ${dateStr}`;
 
       const emailJob = await BulkAgentEmailJob.create({
         createdBy: req.user.id,
-        totalEmails: validRows.length,
+        totalEmails: validRows.length + invalidRows.length,
         sentCount: 0,
         failedCount: 0,
         emailFailedCount: 0,
@@ -1913,13 +1939,19 @@ class AgentController {
         intervalSeconds,
         status: 'pending',
         startedAt: new Date(),
+        importLabel,
         invalidRows,
-        recipients: validRows.map(({ email, name }) => ({
+        recipients: validRows.map(({ email, name, phone }) => ({
           email,
           name,
+          phone: phone || null,
           status: 'pending',
           errorMessage: null,
           processedAt: null,
+          // Unique tracking token for email open pixel
+          trackingId: crypto.randomUUID(),
+          isOpened: false,
+          openedAt: null,
         })),
       });
 

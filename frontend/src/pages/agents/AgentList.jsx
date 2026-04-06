@@ -435,6 +435,14 @@ const AgentList = () => {
   }, [appliedFilters, isTrashView]);
 
   useEffect(() => {
+    if (location.state?.openBulkModal) {
+      setIsBulkModalOpen(true);
+      // Clean up state to prevent modal from re-opening on manual refresh or other navigations
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, navigate, location.pathname]);
+
+  useEffect(() => {
     try {
       const savedJobId = localStorage.getItem(BULK_EMAIL_PROGRESS_STORAGE_KEY);
       if (savedJobId) {
@@ -1641,18 +1649,18 @@ const AgentList = () => {
             </DialogFooter>
           </form>
 
-          {/* View Email Status link — always shown at bottom of bulk modal */}
+          {/* View Import History link — always shown at bottom of bulk modal */}
           <div className="border-t pt-3">
             <button
               type="button"
               onClick={() => {
                 closeBulkModal();
-                navigate('/agents/email-status');
+                navigate('/agents/bulk-history');
               }}
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-sm font-semibold transition-colors"
             >
               <BarChart3 size={15} />
-              View Bulk Upload Progress
+              View Import History & Open Tracking
             </button>
           </div>
         </DialogContent>

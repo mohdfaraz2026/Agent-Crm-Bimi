@@ -1,4 +1,4 @@
-const { EmailSchedule, EmailHistory } = require('../models');
+const { EmailSchedule, EmailHistory, BulkAgentEmailJob } = require('../models');
 const logger = require('../utils/logger');
 
 /**
@@ -35,6 +35,17 @@ exports.trackOpen = async (req, res) => {
                 }
             }
         ).catch(err => logger.error('Error updating EmailHistory tracking:', err));
+
+        // 3. Update BulkAgentEmailJob recipients open tracking
+        await BulkAgentEmailJob.updateOne(
+            { 'recipients.trackingId': trackingId },
+            {
+                $set: {
+                    'recipients.$.isOpened': true,
+                    'recipients.$.openedAt': new Date()
+                }
+            }
+        ).catch(err => logger.error('Error updating BulkAgentEmailJob tracking:', err));
 
         // Always return the pixel even if DB update fails or trackingId is not found
         return sendPixel(res);

@@ -548,8 +548,10 @@ class EmailService {
 
   /**
    * Send bulk partner invitation email for uploaded agents.
+   * @param {Object} agent
+   * @param {string|null} trackingId - UUID for email open pixel tracking
    */
-  async sendBulkPartnerInvitationEmail(agent) {
+  async sendBulkPartnerInvitationEmail(agent, trackingId = null) {
     const { platformName, logo } = await this.getPlatformSettings();
     const subject = 'Partnership Opportunity with Bishkek International Medical Institute (BIMI)';
     const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
@@ -592,7 +594,19 @@ class EmailService {
     `;
 
     const html = this.getEmailLayout(content, platformName, '', logo, '#2563eb');
-    return this.sendEmail(agent.email, subject, html);
+
+    // Embed tracking pixel if trackingId provided (for open detection)
+    let finalHtml = html;
+    if (trackingId) {
+      const backendUrl = process.env.BACKEND_URL || 'http://localhost:5050';
+      const pixelUrl = `${backendUrl}/api/track/open/${trackingId}`;
+      finalHtml = html.replace(
+        '</body>',
+        `<img src="${pixelUrl}" width="1" height="1" border="0" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>`
+      );
+    }
+
+    return this.sendEmail(agent.email, subject, finalHtml);
   }
 
   /**

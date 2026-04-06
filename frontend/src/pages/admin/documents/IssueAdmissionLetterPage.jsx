@@ -15,13 +15,21 @@ import { useToast } from '../../../components/ui/toast';
 
 const IssueAdmissionLetterPage = () => {
   const [students, setStudents] = useState([]);
-  const [filteredStudents, setFilteredStudents] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [template, setTemplate] = useState(null);
   const [loading, setLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(false);
+  const [currentStep, setCurrentStep] = useState(1);
+
+  // Pagination State
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
 
   // Filter State
   const [draftFilters, setDraftFilters] = useState({
@@ -91,28 +99,34 @@ const IssueAdmissionLetterPage = () => {
     fetchAgents();
   }, [draftFilters.country, draftFilters.state, draftFilters.city]);
 
-  // 3. Fetch Students (Based on APPLIED Filters or Global)
-  const fetchStudents = useCallback(async () => {
+  // 3. Fetch Students (Server-driven pagination & search)
+  const fetchStudents = useCallback(async (page = 1) => {
     try {
       setFetchingData(true);
-      const isFilterActive = !!(appliedFilters.country || appliedFilters.state || appliedFilters.city || appliedFilters.agentId);
       
       const params = {
-        limit: 1000,
+        limit: pagination.limit,
+        page: page,
         agent_id: appliedFilters.agentId,
         country: appliedFilters.country,
         state: appliedFilters.state,
         city: appliedFilters.city
       };
       
-      // Global search if no filters active
-      if (!isFilterActive && searchQuery.length > 2) {
+      // Send search query if there's meaningful input
+      if (searchQuery && searchQuery.length > 2) {
         params.search = searchQuery;
       }
 
       const res = await studentService.getStudents(params);
       if (res.success) {
         setStudents(res.data || []);
+        setPagination(prev => ({
+          ...prev,
+          page: res.pagination?.page || page,
+          total: res.pagination?.total || 0,
+          totalPages: res.pagination?.pages || Math.ceil((res.pagination?.total || 0) / prev.limit) || 0,
+        }));
       }
     } catch (error) {
       console.error(error);
@@ -120,24 +134,22 @@ const IssueAdmissionLetterPage = () => {
     } finally {
       setFetchingData(false);
     }
-  }, [appliedFilters, searchQuery, toast]);
+  }, [appliedFilters, searchQuery, pagination.limit, toast]);
 
-  // Reactive Fetching: Filters
+  // Reactive Fetching: Filters changes
   useEffect(() => {
-    fetchStudents();
+    fetchStudents(1);
   }, [appliedFilters]);
 
   // Reactive Fetching: Global Search (Debounced)
   useEffect(() => {
-    const isFilterActive = !!(appliedFilters.country || appliedFilters.state || appliedFilters.city || appliedFilters.agentId);
-    if (isFilterActive) return; // Local filtering handles search when filters are active
-
+    if (searchQuery.length > 0 && searchQuery.length <= 2) return; // Wait until 3+ chars
     const handler = setTimeout(() => {
-      fetchStudents();
+      fetchStudents(1);
     }, 400);
 
     return () => clearTimeout(handler);
-  }, [searchQuery, appliedFilters]); // Need appliedFilters to know if search should be global
+  }, [searchQuery]);
 
   // 4. Handle "Apply" and "Reset"
   const handleApplyFilters = () => {
@@ -152,68 +164,38 @@ const IssueAdmissionLetterPage = () => {
     setAppliedFilters(empty);
     setSearchQuery("");
     setSelectedStudent(null);
+    setCurrentStep(1);
     toast.info("Filters reset");
   };
 
-  // 5. Local Filtering (within fetched results)
-  useEffect(() => {
-    const query = searchQuery.toLowerCase();
-    const isFilterActive = appliedFilters.country || appliedFilters.state || appliedFilters.city || appliedFilters.agentId;
-
-    if (isFilterActive || searchQuery.length <= 2) {
-        const filtered = students.filter(student => {
-            const name = `${student.firstName} ${student.lastName}`.toLowerCase();
-            const email = (student.email || "").toLowerCase();
-            const passport = (student.passportNumber || "").toLowerCase();
-            const uniqueId = (student.uniqueId || "").toLowerCase();
-
-            return name.includes(query) ||
-                email.includes(query) ||
-                passport.includes(query) ||
-                uniqueId.includes(query);
-        });
-        setFilteredStudents(filtered);
-    } else {
-        setFilteredStudents(students);
-    }
-  }, [searchQuery, students, appliedFilters]);
-
   // 6. Fetch Template
-    useEffect(() => {
-        const fetchTemplate = async () => {
-            try {
-                // Using service for consistency and better error handling
-                const res = await documentTemplateService.getTemplates();
-                if (res.success && res.data) {
-                    console.log("Fetched templates:", res.data); // Helpful for user if they check console
-                    
-                    // Priority 1: Exact match with either common spelling
-                    let admissionTemplate = res.data.find(t => 
-                        t.templateName === 'Addmission Letter' || 
-                        t.templateName === 'Admission Letter'
-                    );
+  useEffect(() => {
+      const fetchTemplate = async () => {
+          try {
+              const res = await documentTemplateService.getTemplates();
+              if (res.success && res.data) {
+                  let admissionTemplate = res.data.find(t => 
+                      t.templateName === 'Addmission Letter' || 
+                      t.templateName === 'Admission Letter'
+                  );
 
-                    // Priority 2: Case-insensitive regex match
-                    if (!admissionTemplate) {
-                        admissionTemplate = res.data.find(t =>
-                            /admi[s]{1,2}ion[ -]?letter/i.test(t.templateName)
-                        );
-                    }
+                  if (!admissionTemplate) {
+                      admissionTemplate = res.data.find(t =>
+                          /admi[s]{1,2}ion[ -]?letter/i.test(t.templateName)
+                      );
+                  }
 
-                    if (admissionTemplate) {
-                        setTemplate(admissionTemplate);
-                        console.log("Selected template:", admissionTemplate.templateName);
-                    } else {
-                        console.warn("No matching admission letter template found in:", res.data.map(t => t.templateName));
-                    }
-                }
-            } catch (error) {
-                console.error("Failed to load template:", error);
-                toast.error("Failed to load document templates. Please refresh the page.");
-            }
-        };
-        fetchTemplate();
-    }, []);
+                  if (admissionTemplate) {
+                      setTemplate(admissionTemplate);
+                  }
+              }
+          } catch (error) {
+              console.error("Failed to load template:", error);
+              toast.error("Failed to load document templates. Please refresh the page.");
+          }
+      };
+      fetchTemplate();
+  }, []);
 
   const handleDraftFilterChange = (key, value) => {
     setDraftFilters(prev => {
@@ -253,7 +235,7 @@ const IssueAdmissionLetterPage = () => {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6 w-full">
       <PageHeader 
         breadcrumbs={[
           { label: 'Dashboard', link: '/dashboard' },
@@ -263,160 +245,162 @@ const IssueAdmissionLetterPage = () => {
         backPath="/documents/Admision-Letter"
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-800">Issue Admission Letter</h1>
-          <p className="text-[12px] sm:text-sm text-gray-500 font-medium max-w-lg">Generate and send official admission letters to students.</p>
-        </div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-800">Issue Admission Letter</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          {currentStep === 1 
+            ? "Step 1: Search and select a student." 
+            : "Step 2: Provide issuance details for the selected student."}
+        </p>
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-            <Filter size={18} className="text-blue-600" />
-            <h2 className="text-lg font-semibold text-gray-900">Advanced Filters</h2>
-        </div>
+      {currentStep === 1 && (
+        <div className="space-y-6">
+          {/* Filter Bar */}
+          <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+                <Filter size={16} className="text-gray-500" />
+                <h2 className="text-sm font-semibold text-gray-800">Advanced Filters</h2>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-3 bg-gray-50/50 rounded-lg border border-gray-100/50">
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">Country</label>
-            <select
-              value={draftFilters.country}
-              onChange={(e) => handleDraftFilterChange('country', e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
-            >
-              <option value="">All Countries</option>
-              {locations.countries.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">State</label>
-            <select
-              value={draftFilters.state}
-              onChange={(e) => handleDraftFilterChange('state', e.target.value)}
-              disabled={!draftFilters.country}
-              className="w-full px-3 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50"
-            >
-              <option value="">All States</option>
-              {locations.states.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">City</label>
-            <select
-              value={draftFilters.city}
-              onChange={(e) => handleDraftFilterChange('city', e.target.value)}
-              disabled={!draftFilters.state}
-              className="w-full px-3 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50"
-            >
-              <option value="">All Cities</option>
-              {locations.cities.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest text-nowrap">Recruitment Partner</label>
-            <select
-              value={draftFilters.agentId}
-              onChange={(e) => handleDraftFilterChange('agentId', e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
-            >
-              <option value="">All Agents</option>
-              {agents.map(a => (
-                <option key={a._id} value={a._id}>
-                    {a.companyName || `${a.firstName} ${a.lastName}`}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-white">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                <select
+                  value={draftFilters.country}
+                  onChange={(e) => handleDraftFilterChange('country', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white"
+                >
+                  <option value="">All Countries</option>
+                  {locations.countries.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">State</label>
+                <select
+                  value={draftFilters.state}
+                  onChange={(e) => handleDraftFilterChange('state', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white"
+                >
+                  <option value="">All States</option>
+                  {locations.states.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+                <select
+                  value={draftFilters.city}
+                  onChange={(e) => handleDraftFilterChange('city', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white"
+                >
+                  <option value="">All Cities</option>
+                  {locations.cities.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1 text-nowrap">Recruitment Partner</label>
+                <select
+                  value={draftFilters.agentId}
+                  onChange={(e) => handleDraftFilterChange('agentId', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white"
+                >
+                  <option value="">All Agents</option>
+                  {agents.map(a => (
+                    <option key={a._id} value={a._id}>
+                        {a.companyName || `${a.firstName} ${a.lastName}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-2">
-          <button
-            onClick={handleResetFilters}
-            className="w-full sm:w-auto px-4 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-lg transition-all text-xs flex items-center justify-center gap-2"
-          >
-            <X size={14} />
-            Reset Filters
-          </button>
-          <button
-            onClick={handleApplyFilters}
-            className="w-full sm:w-auto px-8 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-100"
-          >
-            <Check size={14} />
-            Apply Filters
-          </button>
-        </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 pt-2">
+              <button
+                onClick={handleResetFilters}
+                className="w-full sm:w-auto px-4 py-2 border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors text-sm flex items-center justify-center gap-2"
+              >
+                <X size={14} />
+                Reset
+              </button>
+              <button
+                onClick={handleApplyFilters}
+                className="w-full sm:w-auto px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors text-sm flex items-center justify-center gap-2"
+              >
+                <Check size={14} />
+                Apply
+              </button>
+            </div>
 
-        <div className="relative group">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input
+                type="text"
+                placeholder="Search students by name, email, passport or unique ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="block w-full pl-9 pr-32 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <div className="absolute inset-y-0 right-0 pr-3 hidden sm:flex items-center pointer-events-none">
+                <span className="text-xs font-medium text-gray-400 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded">
+                   {Boolean(appliedFilters.country || appliedFilters.agentId) ? 'Scoped Search \u2714' : 'Global Search'}
+                </span>
+              </div>
+            </div>
           </div>
-          <input
-            type="text"
-            placeholder="Search students by name, email, passport or unique ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="block w-full pl-11 pr-32 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all shadow-sm"
-          />
-          <div className="absolute inset-y-0 right-0 pr-4 hidden sm:flex items-center pointer-events-none">
-            <span className="text-[10px] font-bold text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded-lg uppercase tracking-tight bg-white">
-              {Boolean(appliedFilters.country || appliedFilters.agentId) ? 'Scoped Search' : 'Global Search'}
-            </span>
-          </div>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Student List */}
-        <div className="lg:col-span-2 order-1 lg:order-1">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden h-full min-h-[400px] lg:min-h-[600px] flex flex-col">
-            <div className="flex-1 overflow-x-auto overflow-y-auto">
-              <table className="w-full min-w-[700px] divide-y divide-gray-200">
-                <thead className="bg-gray-50 sticky top-0 z-10">
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 md:px-6 py-3 text-left text-[11px] font-bold text-gray-400 uppercase tracking-widest">Student Details</th>
-                    <th className="px-6 py-3 text-left text-[11px] font-bold text-gray-400 uppercase tracking-widest">Email</th>
-                    <th className="px-6 py-3 text-left text-[11px] font-bold text-gray-400 uppercase tracking-widest">Phone</th>
-                    <th className="px-4 md:px-6 py-3 text-right text-[11px] font-bold text-gray-400 uppercase tracking-widest">Action</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[30%]">Student Details</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[30%]">Contact</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[25%]">Recruitment Partner</th>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">Action</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-white divide-y divide-gray-200 text-sm">
                   {fetchingData && students.length === 0 ? (
                     <tr>
-                      <td colSpan="4" className="px-6 py-12 text-center text-gray-400 font-medium animate-pulse uppercase text-[10px] tracking-widest font-bold">Loading students...</td>
+                      <td colSpan="4" className="px-6 py-12 text-center text-gray-500 font-medium">Loading students...</td>
                     </tr>
-                  ) : filteredStudents.length === 0 ? (
+                  ) : students.length === 0 ? (
                     <tr>
-                      <td colSpan="4" className="px-6 py-12 text-center text-gray-400 font-medium uppercase text-[10px] tracking-widest font-bold">No students found</td>
+                      <td colSpan="4" className="px-6 py-12 text-center text-gray-500 font-medium">No students found</td>
                     </tr>
-                  ) : filteredStudents.map(student => (
+                  ) : students.map(student => (
                     <tr
                       key={student._id}
-                      className={`hover:bg-gray-50 transition-colors cursor-pointer group ${selectedStudent?._id === student._id ? 'bg-blue-50/50' : ''}`}
-                      onClick={() => setSelectedStudent(student)}
+                      className="hover:bg-gray-50 transition-colors"
                     >
-                      <td className="px-4 md:px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                            <div>
-                                <div className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-0.5">
-                                    {student.uniqueId}
-                                </div>
-                                <div className="text-[14px] font-bold text-gray-900 flex items-center gap-2 leading-tight">
-                                    {student.firstName} {student.lastName}
-                                    {selectedStudent?._id === student._id && <Check size={14} className="text-blue-600 shrink-0" />}
-                                </div>
-                            </div>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">{student.firstName} {student.lastName}</div>
+                        <div className="text-xs text-gray-500">ID: {student.uniqueId}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-700 break-all">{student.email}</div>
+                        <div className="text-xs text-gray-500">{student.phone || 'N/A'}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">
+                          {student.referredByName && student.referredByName !== student.referredBy ? (
+                             <span>{student.referredByName}</span>
+                          ) : student.addedByName ? (
+                             <span>{student.addedByName}</span>
+                          ) : (
+                             <span className="text-gray-400">Direct</span>
+                          )}
                         </div>
+                        {student.referrerUniqueId && student.referrerUniqueId !== 'N/A' && (
+                            <div className="text-xs text-gray-500">Ref: {student.referrerUniqueId}</div>
+                        )}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-[14px] font-medium text-gray-600">
-                        {student.email}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-[14px] font-medium text-gray-600">
-                        {student.phone || 'N/A'}
-                      </td>
-                      <td className="px-4 md:px-6 py-4 text-right whitespace-nowrap">
-                        <button className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${selectedStudent?._id === student._id ? 'bg-blue-600 text-white shadow-md shadow-blue-100' : 'bg-gray-100 text-gray-600 group-hover:bg-blue-50 group-hover:text-blue-600'}`}>
-                          {selectedStudent?._id === student._id ? 'Selected' : 'Select'}
+                      <td className="px-6 py-4 text-center whitespace-nowrap">
+                        <button 
+                          onClick={() => { setSelectedStudent(student); setCurrentStep(2); }}
+                          className="px-4 py-1.5 rounded-lg text-sm font-medium transition-colors bg-blue-50 text-blue-600 hover:bg-blue-100"
+                        >
+                          Select
                         </button>
                       </td>
                     </tr>
@@ -424,53 +408,110 @@ const IssueAdmissionLetterPage = () => {
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Controls */}
+            {pagination.totalPages > 1 && (
+              <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="text-sm text-gray-700 text-center sm:text-left">
+                    Showing <span className="font-medium">{((pagination.page - 1) * pagination.limit) + 1}</span> to <span className="font-medium">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of <span className="font-medium">{pagination.total}</span> results
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-1.5 md:space-x-2">
+                    <button
+                      onClick={() => fetchStudents(pagination.page - 1)}
+                      disabled={pagination.page <= 1}
+                      className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page <= 1 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}
+                    >
+                      Previous
+                    </button>
+                    
+                    {(() => {
+                      const pages = [];
+                      const { totalPages, page: currentPage } = pagination;
+                      
+                      if (totalPages > 0) {
+                        pages.push(
+                          <button key={1} onClick={() => fetchStudents(1)} className={`px-3 py-1 border rounded text-sm ${currentPage === 1 ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'}`}>1</button>
+                        );
+                      }
+                      if (currentPage > 3) {
+                        pages.push(<span key="el1" className="px-2 py-1 text-gray-500">...</span>);
+                      }
+                      for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                        pages.push(
+                          <button key={i} onClick={() => fetchStudents(i)} className={`px-3 py-1 border rounded text-sm ${currentPage === i ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'}`}>{i}</button>
+                        );
+                      }
+                      if (currentPage < totalPages - 2) {
+                        pages.push(<span key="el2" className="px-2 py-1 text-gray-500">...</span>);
+                      }
+                      if (totalPages > 1) {
+                        pages.push(
+                          <button key={totalPages} onClick={() => fetchStudents(totalPages)} className={`px-3 py-1 border rounded text-sm ${currentPage === totalPages ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'}`}>{totalPages}</button>
+                        );
+                      }
+                      return pages;
+                    })()}
+
+                    <button
+                      onClick={() => fetchStudents(pagination.page + 1)}
+                      disabled={pagination.page >= pagination.totalPages}
+                      className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page >= pagination.totalPages ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
+      )}
 
-        {/* Right Column: Issuance Form */}
-        <div className="order-2 lg:order-2">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 md:p-6 lg:sticky lg:top-6">
-            <div className="flex items-center gap-2 mb-6 pb-4 border-b border-gray-50">
-                <FileText size={20} className="text-blue-600" />
+      {currentStep === 2 && (
+        <div className="w-full">
+           <button 
+             onClick={() => setCurrentStep(1)}
+             className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-blue-600 transition-colors"
+           >
+             <ArrowLeft size={16} /> Back to Student Selection
+           </button>
+
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 md:p-6 w-full">
+            <div className="flex items-center gap-2 mb-6 pb-4 border-b border-gray-200">
+                <FileText size={18} className="text-gray-500" />
                 <h2 className="text-lg font-bold text-gray-800">Issuance Details</h2>
             </div>
 
-            {!selectedStudent ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center opacity-50">
-                <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mb-3">
-                    <ArrowLeft size={20} className="text-gray-400" />
-                </div>
-                <p className="text-sm font-semibold text-gray-500 px-4">Select a student from the list to start issuance.</p>
-              </div>
-            ) : (
+            {selectedStudent && (
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Selected Student Summary */}
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200/50">
-                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-2 tracking-widest">Target Student</div>
-                    <div className="text-base font-bold text-gray-900">{selectedStudent.firstName} {selectedStudent.lastName}</div>
+                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Selected Student:</div>
+                    <div className="text-lg font-bold text-gray-900">{selectedStudent.firstName} {selectedStudent.lastName}</div>
                     <div className="mt-2 space-y-1">
-                        <div className="flex items-center gap-1.5 text-[14px] text-gray-500 font-medium">
-                            <Mail size={12} /> {selectedStudent.email}
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600 flex-wrap">
+                            <Mail size={14} className="text-gray-400 shrink-0" /> <span className="break-all">{selectedStudent.email}</span>
                         </div>
                         {selectedStudent.passportNumber && (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-                                <Shield size={12} /> {selectedStudent.passportNumber}
+                            <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                                <Shield size={14} className="text-gray-400 shrink-0" /> {selectedStudent.passportNumber}
                             </div>
                         )}
                     </div>
                 </div>
 
                 {/* Form Fields */}
-                <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">Reference Number (REF_NO)</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Reference Number <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <Hash className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                             <input
                             type="text"
                             required
-                            placeholder="e.g., REF-2024-001"
-                            className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-bold"
+                            placeholder="e.g. REF-2024-001"
+                            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                             value={formData.hexNo}
                             onChange={(e) => setFormData({ ...formData, hexNo: e.target.value })}
                             />
@@ -478,13 +519,13 @@ const IssueAdmissionLetterPage = () => {
                     </div>
 
                     <div>
-                        <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">Issue Date (TO_DATE)</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Issue Date <span className="text-red-500">*</span></label>
                         <div className="relative">
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                             <input
                             type="date"
                             required
-                            className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-bold"
+                            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                             value={formData.date}
                             onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                             />
@@ -493,46 +534,50 @@ const IssueAdmissionLetterPage = () => {
                 </div>
 
                 {/* Action Options */}
-                <div className="space-y-2 pt-2">
-                    <label className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:bg-gray-50 transition-all cursor-pointer group">
-                        <input
-                            type="checkbox"
-                            className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
-                            checked={formData.issueDocument}
-                            onChange={(e) => setFormData({ ...formData, issueDocument: e.target.checked })}
-                        />
-                        <div className="flex flex-col">
-                            <span className="text-[14px] font-bold text-gray-900 group-hover:text-blue-600 transition-colors">Generate & Issue</span>
-                            <span className="text-[11px] text-gray-400 font-medium">Save to student documents</span>
-                        </div>
-                    </label>
+                <div className="space-y-3 pt-2">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <div className="flex items-center h-5">
+                      <input
+                          type="checkbox"
+                          className="w-4 h-4 border-gray-300 rounded text-blue-600 focus:ring-blue-500 mt-0.5 cursor-pointer"
+                          checked={formData.issueDocument}
+                          onChange={(e) => setFormData({ ...formData, issueDocument: e.target.checked })}
+                      />
+                    </div>
+                    <div>
+                      <div className="text-sm font-medium text-gray-900">Generate & Issue Document</div>
+                      <div className="text-sm text-gray-500 mt-0.5">Save a formal admission letter to the student's documents.</div>
+                    </div>
+                  </label>
 
-                    <label className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:bg-gray-50 transition-all cursor-pointer group">
-                        <input
-                            type="checkbox"
-                            className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 font-bold cursor-pointer"
-                            checked={formData.sendInMail}
-                            onChange={(e) => setFormData({ ...formData, sendInMail: e.target.checked })}
-                        />
-                        <div className="flex flex-col">
-                            <span className="text-[14px] font-bold text-gray-900 group-hover:text-blue-600 transition-colors">Send via Email</span>
-                            <span className="text-[11px] text-gray-400 font-medium">Notification to student with attachment</span>
-                        </div>
-                    </label>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                      <div className="flex items-center h-5">
+                          <input
+                              type="checkbox"
+                              className="w-4 h-4 border-gray-300 rounded text-blue-600 focus:ring-blue-500 mt-0.5 cursor-pointer"
+                              checked={formData.sendInMail}
+                              onChange={(e) => setFormData({ ...formData, sendInMail: e.target.checked })}
+                          />
+                      </div>
+                      <div>
+                          <div className="text-sm font-medium text-gray-900">Send via Email</div>
+                          <div className="text-sm text-gray-500 mt-0.5">Automatically emails the generated PDF to the student's primary email.</div>
+                      </div>
+                  </label>
                 </div>
 
-                <div className="pt-4">
+                <div className="pt-4 border-t border-gray-200">
                     <button
                         type="submit"
                         disabled={loading || !template}
-                        className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-100 disabled:text-gray-400 text-white font-bold rounded-xl transition duration-200 cursor-pointer shadow-lg shadow-blue-100 uppercase text-xs tracking-widest"
+                        className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white px-6 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
                     >
-                        {loading ? <RefreshCw className="animate-spin" size={16} /> : <Check size={16} />}
+                        {loading ? <RefreshCw className="animate-spin" size={14} /> : <Check size={14} />}
                         <span>{loading ? 'Processing...' : 'Issue Document'}</span>
                     </button>
                     {!template && !fetchingData && (
-                        <p className="text-[10px] text-red-500 font-bold text-center mt-3 uppercase tracking-tighter">
-                            Template not found. Please contact support.
+                        <p className="text-sm font-medium text-red-500 mt-2">
+                            Cannot issue: Admission Letter template is missing from settings.
                         </p>
                     )}
                 </div>
@@ -540,7 +585,7 @@ const IssueAdmissionLetterPage = () => {
             )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
