@@ -15,6 +15,12 @@ const PendingStudents = () => {
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [pagination, setPagination] = useState({
+        page: 1,
+        limit: 10,
+        totalItems: 0,
+        totalPages: 0,
+    });
     const { user } = useSelector(state => state.auth);
 
     useEffect(() => {
@@ -30,13 +36,37 @@ const PendingStudents = () => {
         }
     }, [studentIdParam, navigate]);
 
-    const fetchPendingStudents = async () => {
+    const fetchPendingStudents = async (page = pagination.page, limit = pagination.limit) => {
         try {
             setLoading(true);
             const queryParams = new URLSearchParams(location.search);
             const mine = queryParams.get('mine');
-            const response = await applicationService.getPendingStudents({ mine: mine || undefined });
-            setStudents(response.data || []);
+            
+            const params = {
+                page,
+                limit,
+                mine: mine || undefined,
+                search: searchTerm
+            };
+
+            const response = await applicationService.getPendingStudents(params);
+            
+            if (response.data && response.pagination) {
+                setStudents(response.data || []);
+                setPagination({
+                    page: response.pagination.page,
+                    limit: response.pagination.limit,
+                    totalItems: response.pagination.total,
+                    totalPages: response.pagination.totalPages,
+                });
+            } else {
+                setStudents(response.data || []);
+                setPagination(prev => ({
+                    ...prev,
+                    totalItems: response.data?.length || 0,
+                    totalPages: 1
+                }));
+            }
         } catch (error) {
             console.error('Error fetching pending students:', error);
             showError("Failed to load eligible students");
@@ -45,11 +75,21 @@ const PendingStudents = () => {
         }
     };
 
-    const filteredStudents = students.filter(student =>
-        (student.firstName + ' ' + student.lastName).toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.passportNumber?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const handlePageChange = (newPage) => {
+        if (newPage >= 1 && newPage <= pagination.totalPages) {
+            fetchPendingStudents(newPage, pagination.limit);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+
+    const handleLimitChange = (newLimit) => {
+        const limit = parseInt(newLimit);
+        setPagination(prev => ({ ...prev, limit, page: 1 }));
+        fetchPendingStudents(1, limit);
+    };
+
+    // Server-side filtering is now used, so we use 'students' directly
+    const displayedStudents = students;
 
     if (loading) {
         return (
@@ -99,7 +139,25 @@ const PendingStudents = () => {
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                            onKeyDown={(e) => e.key === 'Enter' && fetchPendingStudents(1, pagination.limit)}
                         />
+                        {searchTerm && (
+                            <button
+                                onClick={() => { setSearchTerm(''); fetchPendingStudents(1, pagination.limit); }}
+                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex gap-2">
+                        <button
+                            onClick={() => fetchPendingStudents(1, pagination.limit)}
+                            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all flex items-center gap-2 cursor-pointer shadow-sm"
+                        >
+                            <Search size={16} />
+                            Search
+                        </button>
                     </div>
                 </div>
             </div>
@@ -122,11 +180,11 @@ const PendingStudents = () => {
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
-                            {filteredStudents.length > 0 ? (
-                                filteredStudents.map((student, index) => (
+                            {displayedStudents.length > 0 ? (
+                                displayedStudents.map((student, index) => (
                                     <tr key={student._id || student.id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            #{index + 1}
+                                            #{(pagination.page - 1) * pagination.limit + index + 1}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="text-sm font-medium text-gray-900">
@@ -216,6 +274,116 @@ const PendingStudents = () => {
                             )}
                         </tbody>
                     </table>
+                </div>
+
+                {/* Pagination Area */}
+                <div className="bg-gray-50 px-4 py-4 border-t border-gray-200 sm:px-6 rounded-b-xl">
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div className="flex flex-col sm:flex-row items-center gap-4 order-2 sm:order-1">
+                            <div className="text-sm text-gray-600 font-medium whitespace-nowrap">
+                                Showing <span className="text-gray-900 font-bold">{pagination.totalItems === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(pagination.page * pagination.limit, pagination.totalItems)}</span> of <span className="text-gray-900 font-bold">{pagination.totalItems}</span> students
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Per Page:</span>
+                                <select
+                                    value={pagination.limit}
+                                    onChange={(e) => handleLimitChange(e.target.value)}
+                                    className="bg-white border border-gray-200 rounded-lg text-xs font-bold py-1 px-2.5 outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer shadow-sm text-gray-700"
+                                >
+                                    <option value={10}>10</option>
+                                    <option value={25}>25</option>
+                                    <option value={50}>50</option>
+                                    <option value={100}>100</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2 order-1 sm:order-2">
+                            <button
+                                onClick={() => handlePageChange(pagination.page - 1)}
+                                disabled={pagination.page === 1}
+                                className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === 1
+                                    ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                                    : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
+                                    }`}
+                            >
+                                Previous
+                            </button>
+
+                            <div className="flex items-center gap-1.5">
+                                {(() => {
+                                    const pages = [];
+                                    const totalPages = pagination.totalPages;
+                                    const currentPage = pagination.page;
+
+                                    if (totalPages > 0) {
+                                        pages.push(
+                                            <button
+                                                key={1}
+                                                onClick={() => handlePageChange(1)}
+                                                className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === 1
+                                                    ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                    }`}
+                                            >
+                                                1
+                                            </button>
+                                        );
+                                    }
+
+                                    if (currentPage > 3) {
+                                        pages.push(<span key="dots-1" className="px-1 text-gray-400 font-bold">...</span>);
+                                    }
+
+                                    for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                                        pages.push(
+                                            <button
+                                                key={i}
+                                                onClick={() => handlePageChange(i)}
+                                                className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === i
+                                                    ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                    }`}
+                                            >
+                                                {i}
+                                            </button>
+                                        );
+                                    }
+
+                                    if (currentPage < totalPages - 2) {
+                                        pages.push(<span key="dots-2" className="px-1 text-gray-400 font-bold">...</span>);
+                                    }
+
+                                    if (totalPages > 1) {
+                                        pages.push(
+                                            <button
+                                                key={totalPages}
+                                                onClick={() => handlePageChange(totalPages)}
+                                                className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === totalPages
+                                                    ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                    }`}
+                                            >
+                                                {totalPages}
+                                            </button>
+                                        );
+                                    }
+
+                                    return pages;
+                                })()}
+                            </div>
+
+                            <button
+                                onClick={() => handlePageChange(pagination.page + 1)}
+                                disabled={pagination.page === pagination.totalPages}
+                                className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === pagination.totalPages
+                                    ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                                    : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
+                                    }`}
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

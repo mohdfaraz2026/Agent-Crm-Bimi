@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink, RotateCcw } from 'lucide-react';
+import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink, RotateCcw, Users, Loader2 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -182,6 +182,11 @@ const StudentList = () => {
     const [filterStatus, setFilterStatus] = useState('All');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [filterCountry, setFilterCountry] = useState('All');
+    const [filterState, setFilterState] = useState('All');
+    const [filterCity, setFilterCity] = useState('All');
+    const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+    const [locationsLoading, setLocationsLoading] = useState(false);
     const [showAddModal, setShowAddModal] = useState(false);
     const [showLinkDialog, setShowLinkDialog] = useState(false);
     const [generatedLink, setGeneratedLink] = useState('');
@@ -193,7 +198,7 @@ const StudentList = () => {
     const [permanentDeleteConfirm, setPermanentDeleteConfirm] = useState(null);
     const [pagination, setPagination] = useState({
         page: 1,
-        limit: 10,
+        limit: 25,
         totalItems: 0,
         totalPages: 0,
     });
@@ -213,6 +218,28 @@ const StudentList = () => {
         }
     }, [deleteError]);
 
+    // Fetch unique locations for filters
+    useEffect(() => {
+        const fetchLocations = async () => {
+            try {
+                setLocationsLoading(true);
+                const res = await studentService.getUniqueLocations({
+                    country: filterCountry !== 'All' ? filterCountry : undefined,
+                    state: filterState !== 'All' ? filterState : undefined,
+                    onlyDeleted: isTrashView
+                });
+                if (res.success) {
+                    setLocations(res.data);
+                }
+            } catch (error) {
+                console.error('Error fetching locations:', error);
+            } finally {
+                setLocationsLoading(false);
+            }
+        };
+        fetchLocations();
+    }, [filterCountry, filterState, isTrashView]);
+
     const fetchStudentsData = async () => {
         try {
             dispatch(setLoading(true));
@@ -225,6 +252,9 @@ const StudentList = () => {
                 status: filterStatus,
                 startDate,
                 endDate,
+                country: filterCountry !== 'All' ? filterCountry : undefined,
+                state: filterState !== 'All' ? filterState : undefined,
+                city: filterCity !== 'All' ? filterCity : undefined,
                 mine: mine || undefined
             });
 
@@ -236,16 +266,16 @@ const StudentList = () => {
                 students: response.data || [],
                 pagination: {
                     page: response.pagination?.page || 1,
-                    limit: response.pagination?.limit || 10,
-                    total: response.pagination?.totalItems || 0
+                    limit: response.pagination?.limit || 25,
+                    total: response.pagination?.totalItems || response.pagination?.total || 0
                 }
             }));
 
             setPagination({
                 page: response.pagination?.page || 1,
-                limit: response.pagination?.limit || 10,
-                totalItems: response.pagination?.totalItems || 0,
-                totalPages: response.pagination?.totalPages || 0,
+                limit: response.pagination?.limit || 25,
+                totalItems: response.pagination?.totalItems || response.pagination?.total || 0,
+                totalPages: response.pagination?.pages || response.pagination?.totalPages || 0,
             });
         } catch (err) {
             console.error('Error fetching students:', err);
@@ -271,12 +301,23 @@ const StudentList = () => {
         fetchStudentsData();
     };
 
+    const handlePageChange = (newPage) => {
+        setPagination(prev => ({ ...prev, page: newPage }));
+    };
+
+    const handleLimitChange = (newLimit) => {
+        setPagination(prev => ({ ...prev, limit: parseInt(newLimit), page: 1 }));
+    };
+
     const clearFilters = () => {
         setSearchTerm('');
         setFilterRole('All');
         setFilterStatus('All');
         setStartDate('');
         setEndDate('');
+        setFilterCountry('All');
+        setFilterState('All');
+        setFilterCity('All');
         setPagination(prev => ({ ...prev, page: 1 }));
         // Using a slight delay to ensure state updates before fetch, or pass values directly
         setTimeout(() => fetchStudentsData(), 0);
@@ -485,7 +526,8 @@ const StudentList = () => {
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6">
                 <div className="flex flex-col gap-4">
                     {/* Top Row: 3 filters max */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Row 1: 4 filters */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         {/* Search Bar */}
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" size={18} />
@@ -515,7 +557,7 @@ const StudentList = () => {
                         </div>
 
                         {/* Referrer Role Filter */}
-                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) ? (
                             <div className="relative">
                                 <select
                                     value={filterRole}
@@ -534,66 +576,138 @@ const StudentList = () => {
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                                 </div>
                             </div>
+                        ) : (
+                            <div className="relative">
+                                <select
+                                    disabled
+                                    className="w-full px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm cursor-not-allowed appearance-none opacity-60 text-gray-500"
+                                >
+                                    <option>{user?.role?.charAt(0) + user?.role?.slice(1).toLowerCase()} Access</option>
+                                </select>
+                            </div>
                         )}
+
+                        {/* Country Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterCountry}
+                                onChange={(e) => {
+                                    setFilterCountry(e.target.value);
+                                    setFilterState('All');
+                                    setFilterCity('All');
+                                }}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">Country: All</option>
+                                {locations.countries.map(c => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                {locationsLoading ? (
+                                    <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                                )}
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Bottom Row: Dates and Buttons */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                        {/* From Date */}
-                        <div className="md:col-span-3">
-                            <div className="relative">
-                                <input
-                                    type="date"
-                                    placeholder="From Date"
-                                    value={startDate}
-                                    onChange={(e) => setStartDate(e.target.value)}
-                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
-                                />
+                    {/* Row 2: State, City, From, To */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                        {/* State Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterState}
+                                onChange={(e) => {
+                                    setFilterState(e.target.value);
+                                    setFilterCity('All');
+                                }}
+                                disabled={filterCountry === 'All'}
+                                className={`w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none ${filterCountry === 'All' ? 'bg-gray-100 opacity-60' : 'bg-gray-50'}`}
+                            >
+                                <option value="All">{filterCountry === 'All' ? 'Select Country First' : 'State: All'}</option>
+                                {locations.states.map(s => (
+                                    <option key={s} value={s}>{s}</option>
+                                ))}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                             </div>
+                        </div>
+
+                        {/* City Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterCity}
+                                onChange={(e) => setFilterCity(e.target.value)}
+                                disabled={filterState === 'All'}
+                                className={`w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none ${filterState === 'All' ? 'bg-gray-100 opacity-60' : 'bg-gray-50'}`}
+                            >
+                                <option value="All">{filterState === 'All' ? 'Select State First' : 'City: All'}</option>
+                                {locations.cities.map(c => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+
+                        {/* From Date */}
+                        <div className="relative">
+                            <input
+                                type="date"
+                                placeholder="From Date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
+                            />
                         </div>
 
                         {/* To Date */}
-                        <div className="md:col-span-3">
-                            <div className="relative">
-                                <input
-                                    type="date"
-                                    placeholder="To Date"
-                                    value={endDate}
-                                    onChange={(e) => setEndDate(e.target.value)}
-                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
-                                />
-                            </div>
+                        <div className="relative">
+                            <input
+                                type="date"
+                                placeholder="To Date"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
+                            />
                         </div>
+                    </div>
 
-                        {/* Buttons Row */}
-                        <div className="md:col-span-6 flex justify-end gap-3">
-                            <button
-                                onClick={handleApplyFilters}
-                                className="px-6 py-2 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-all text-sm shadow-sm flex items-center gap-2 cursor-pointer"
-                            >
-                                <Search size={16} />
-                                Apply
-                            </button>
-                            <button
-                                onClick={clearFilters}
-                                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-all text-sm cursor-pointer bg-white"
-                            >
-                                Clear
-                            </button>
-                        </div>
+                    {/* Row 3: Buttons */}
+                    <div className="flex justify-end gap-3 mt-2">
+                        <button
+                            onClick={handleApplyFilters}
+                            className="px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all text-sm shadow-lg shadow-blue-100 flex items-center gap-2 cursor-pointer"
+                        >
+                            <Search size={16} />
+                            Search Students
+                        </button>
+                        <button
+                            onClick={clearFilters}
+                            className="px-8 py-2.5 border border-gray-300 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-all text-sm cursor-pointer bg-white"
+                        >
+                            Reset
+                        </button>
                     </div>
                 </div>
 
                 {/* Filter Summary Badge */}
-                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm) && (
+                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm || filterCountry !== 'All' || filterState !== 'All' || filterCity !== 'All') && (
                     <div className="mt-6 flex items-center gap-2">
                         <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Active:</span>
                         <div className="flex flex-wrap gap-2">
-                            {searchTerm && <span className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-bold uppercase">Search: {searchTerm}</span>}
-                            {filterStatus !== 'All' && <span className="px-3 py-1 bg-purple-50 text-purple-600 rounded-full text-[10px] font-bold uppercase">Status: {filterStatus}</span>}
-                            {filterRole !== 'All' && <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-bold uppercase">Role: {filterRole}</span>}
-                            {startDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase">From: {startDate}</span>}
-                            {endDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase">To: {endDate}</span>}
+                            {searchTerm && <span className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Search: {searchTerm}</span>}
+                            {filterStatus !== 'All' && <span className="px-3 py-1 bg-purple-50 text-purple-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Status: {filterStatus}</span>}
+                            {filterRole !== 'All' && <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Role: {filterRole}</span>}
+                            {filterCountry !== 'All' && <span className="px-3 py-1 bg-amber-50 text-amber-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Country: {filterCountry}</span>}
+                            {filterState !== 'All' && <span className="px-3 py-1 bg-orange-50 text-orange-600 rounded-full text-[10px] font-bold uppercase tracking-tight">State: {filterState}</span>}
+                            {filterCity !== 'All' && <span className="px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-bold uppercase tracking-tight">City: {filterCity}</span>}
+                            {startDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase tracking-tight">From: {startDate}</span>}
+                            {endDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase tracking-tight">To: {endDate}</span>}
                         </div>
                     </div>
                 )}
@@ -693,32 +807,11 @@ const StudentList = () => {
                 )
             }
 
-            {/* Empty State */}
-            {
-                !loading && !error && filteredStudents.length === 0 && (
-                    <div className="bg-white rounded-2xl shadow-md p-12 text-center">
-                        <div className="text-gray-400 text-6xl mb-4">📚</div>
-                        <h3 className="text-xl font-semibold text-gray-700 mb-2">No Students Found</h3>
-                        <p className="text-gray-500 mb-6">
-                            {searchTerm
-                                ? 'Try adjusting your search'
-                                : (isTrashView ? 'No deleted students found.' : 'Get started by adding your first student')}
-                        </p>
-                        {!searchTerm && !isTrashView && (
-                            <button
-                                onClick={() => setShowAddModal(true)}
-                                className="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 cursor-pointer"
-                            >
-                                Add First Student
-                            </button>
-                        )}
-                    </div>
-                )
-            }
 
-            {/* Students Table */}
+
+            {/* Students Table or Empty State */}
             {
-                !loading && !error && filteredStudents.length > 0 && (
+                !loading && !error && (filteredStudents.length > 0 ? (
                     <div className="bg-white rounded-lg shadow overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="min-w-full divide-y divide-gray-200">
@@ -999,24 +1092,109 @@ const StudentList = () => {
                             </table>
                         </div>
 
-                        {/* Pagination */}
-                        <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
-                            <div className="flex items-center justify-between">
-                                <div className="text-sm text-gray-700">
-                                    Showing <span className="font-medium">{filteredStudents.length}</span> of <span className="font-medium">{students.length}</span> students
+                        {/* Pagination Area */}
+                        <div className="bg-gray-50 px-4 py-4 border-t border-gray-200 sm:px-6 rounded-b-xl">
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div className="flex flex-col sm:flex-row items-center gap-4 order-2 sm:order-1">
+                                    <div className="text-sm text-gray-600 font-medium whitespace-nowrap">
+                                        Showing <span className="text-gray-900 font-bold">{pagination.totalItems === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(pagination.page * pagination.limit, pagination.totalItems)}</span> of <span className="text-gray-900 font-bold">{pagination.totalItems}</span> students
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Per Page:</span>
+                                        <select
+                                            value={pagination.limit}
+                                            onChange={(e) => handleLimitChange(e.target.value)}
+                                            className="bg-white border border-gray-200 rounded-lg text-xs font-bold py-1 px-2.5 outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer shadow-sm text-gray-700"
+                                        >
+                                            <option value={10}>10</option>
+                                            <option value={25}>25</option>
+                                            <option value={50}>50</option>
+                                            <option value={100}>100</option>
+                                        </select>
+                                    </div>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex items-center gap-2 order-1 sm:order-2">
                                     <button
-                                        className="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                        onClick={() => handlePageChange(pagination.page - 1)}
                                         disabled={pagination.page === 1}
-                                        onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                                        className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === 1
+                                            ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                                            : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
+                                            }`}
                                     >
                                         Previous
                                     </button>
+
+                                    <div className="flex items-center gap-1.5">
+                                        {(() => {
+                                            const pages = [];
+                                            const totalPages = pagination.totalPages;
+                                            const currentPage = pagination.page;
+
+                                            if (totalPages > 0) {
+                                                pages.push(
+                                                    <button
+                                                        key={1}
+                                                        onClick={() => handlePageChange(1)}
+                                                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === 1
+                                                            ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                            : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                            }`}
+                                                    >
+                                                        1
+                                                    </button>
+                                                );
+                                            }
+
+                                            if (currentPage > 3) {
+                                                pages.push(<span key="dots-1" className="px-1 text-gray-400 font-bold">...</span>);
+                                            }
+
+                                            for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                                                pages.push(
+                                                    <button
+                                                        key={i}
+                                                        onClick={() => handlePageChange(i)}
+                                                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === i
+                                                            ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                            : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                            }`}
+                                                    >
+                                                        {i}
+                                                    </button>
+                                                );
+                                            }
+
+                                            if (currentPage < totalPages - 2) {
+                                                pages.push(<span key="dots-2" className="px-1 text-gray-400 font-bold">...</span>);
+                                            }
+
+                                            if (totalPages > 1) {
+                                                pages.push(
+                                                    <button
+                                                        key={totalPages}
+                                                        onClick={() => handlePageChange(totalPages)}
+                                                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === totalPages
+                                                            ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                            : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                            }`}
+                                                    >
+                                                        {totalPages}
+                                                    </button>
+                                                );
+                                            }
+
+                                            return pages;
+                                        })()}
+                                    </div>
+
                                     <button
-                                        className="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                        disabled={pagination.page >= pagination.totalPages}
-                                        onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+                                        onClick={() => handlePageChange(pagination.page + 1)}
+                                        disabled={pagination.page === pagination.totalPages}
+                                        className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === pagination.totalPages
+                                            ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                                            : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
+                                            }`}
                                     >
                                         Next
                                     </button>
@@ -1024,7 +1202,53 @@ const StudentList = () => {
                             </div>
                         </div>
                     </div>
-                )
+                ) : (
+                    <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-16 text-center shadow-sm">
+                        <div className="mx-auto w-24 h-24 bg-slate-50 rounded-3xl flex items-center justify-center mb-6 relative">
+                            <Users size={48} className="text-slate-300" />
+                            {searchTerm && (
+                                <div className="absolute -bottom-1 -right-1 p-2 bg-indigo-50 text-indigo-600 rounded-2xl border-2 border-white shadow-sm">
+                                    <Search size={16} />
+                                </div>
+                            )}
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-800 mb-2">
+                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate
+                                ? "No matching students found"
+                                : isTrashView 
+                                    ? "Your trash is empty"
+                                    : "No students registered yet"}
+                        </h3>
+                        <p className="text-slate-500 max-w-sm mx-auto mb-8 font-medium">
+                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate
+                                ? "Try adjusting your filters or search terms to find what you're looking for."
+                                : isTrashView
+                                    ? "Removed students will appear here for 30 days before being permanently deleted."
+                                    : "Students added manually or via registration links will appear in this list."}
+                        </p>
+                        <div className="flex items-center justify-center gap-4">
+                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate ? (
+                                <button
+                                    onClick={clearFilters}
+                                    className="px-6 py-3 bg-indigo-50 text-indigo-700 rounded-2xl font-bold hover:bg-indigo-100 transition-all flex items-center gap-2 cursor-pointer"
+                                >
+                                    <RotateCcw size={18} />
+                                    Reset Filters
+                                </button>
+                            ) : (
+                                !isTrashView && (
+                                    <button
+                                        onClick={() => setShowAddModal(true)}
+                                        className="px-6 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 shadow-lg shadow-indigo-100 transition-all flex items-center gap-2 cursor-pointer"
+                                    >
+                                        <Plus size={18} />
+                                        Add your first student
+                                    </button>
+                                )
+                            )}
+                        </div>
+                    </div>
+                ))
             }
 
             {/* Contact Action AlertDialog */}

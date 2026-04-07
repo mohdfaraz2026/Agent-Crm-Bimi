@@ -12,6 +12,11 @@ export const studentService = {
     return response.data;
   },
 
+  getUniqueLocations: async (params = {}) => {
+    const response = await apiClient.get('/students/locations/unique', { params });
+    return response.data;
+  },
+
   // Get student by ID
   getStudentById: async (id) => {
     const response = await apiClient.get(`/students/${id}`);

@@ -67,7 +67,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, authLetterStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
       const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
       const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
       const skip = (parsedPage - 1) * parsedLimit;
@@ -80,6 +80,7 @@ class AgentController {
         return '';
       })();
       const shouldFilterByActivity = Boolean(normalizedActivityStatus);
+      const shouldFilterByAuthLetter = authLetterStatus === 'issued' || authLetterStatus === 'not_issued';
 
       if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
         return ResponseHandler.forbidden(res, 'Only super admin can access agent trash');
@@ -264,14 +265,24 @@ class AgentController {
         });
       };
 
-      if (shouldFilterByActivity) {
+      if (shouldFilterByActivity || shouldFilterByAuthLetter) {
         const allAgentsForFilter = await Agent.find(query)
           .select('-password')
           .populate('source', 'name')
           .sort({ createdAt: -1 });
 
-        const allAgentsWithActivity = await enrichAgents(allAgentsForFilter);
-        const filteredAgents = allAgentsWithActivity.filter((agent) => agent.activityStatus === normalizedActivityStatus);
+        const allAgentsEnriched = await enrichAgents(allAgentsForFilter);
+        let filteredAgents = allAgentsEnriched;
+
+        if (shouldFilterByActivity) {
+          filteredAgents = filteredAgents.filter((agent) => agent.activityStatus === normalizedActivityStatus);
+        }
+
+        if (shouldFilterByAuthLetter) {
+          const targetStatus = authLetterStatus === 'issued';
+          filteredAgents = filteredAgents.filter((agent) => !!agent.hasAuthorizationLetter === targetStatus);
+        }
+
         const paginatedAgents = filteredAgents.slice(skip, skip + parsedLimit);
 
         return ResponseHandler.paginated(res, 'Agents retrieved successfully', paginatedAgents, {

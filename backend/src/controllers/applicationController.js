@@ -177,8 +177,45 @@ const ACTIVE_APPLICATION_MATCH = { isDeleted: { $ne: true } };
 class ApplicationController {
   static async getPendingStudents(req, res) {
     try {
+      const { 
+        page = 1, 
+        limit = 10, 
+        search, 
+        role, 
+        startDate, 
+        endDate 
+      } = req.query;
+      const skip = (parseInt(page) - 1) * parseInt(limit);
       const matchQuery = {};
 
+      if (search) {
+        const s = search.trim();
+        matchQuery.$or = [
+          { firstName: { $regex: s, $options: 'i' } },
+          { lastName: { $regex: s, $options: 'i' } },
+          { email: { $regex: s, $options: 'i' } },
+          { phone: { $regex: s, $options: 'i' } },
+          { uniqueId: { $regex: s, $options: 'i' } }
+        ];
+      }
+
+      if (role && role !== 'All') {
+        const studentController = require('./studentController');
+        // This is complex because role is based on referrer which is resolved later
+        // For now, let's keep it simple or implement a lookup
+      }
+
+      if (startDate || endDate) {
+        matchQuery.createdAt = {};
+        if (startDate) matchQuery.createdAt.$gte = new Date(startDate);
+        if (endDate) {
+          const eDate = new Date(endDate);
+          eDate.setHours(23, 59, 59, 999);
+          matchQuery.createdAt.$lte = eDate;
+        }
+      }
+
+      const permissionMatch = {};
       if (req.userRole === 'AGENT') {
         const agentIdString = req.userId.toString();
         const agentId = new mongoose.Types.ObjectId(agentIdString);
@@ -187,25 +224,25 @@ class ApplicationController {
         const agentDoc = await Agent.findById(agentIdString).select('uniqueId').lean();
         const agentUniqueId = agentDoc?.uniqueId;
 
-        matchQuery.$or = [
+        permissionMatch.$or = [
           { agentId: agentId },
           { referredBy: agentIdString }
         ];
 
         if (agentUniqueId) {
-          matchQuery.$or.push({ referredBy: agentUniqueId });
+          permissionMatch.$or.push({ referredBy: agentUniqueId });
         }
       } else if (req.userRole === 'AGENT_STAFF') {
         const staffUniqueId = req.user.uniqueId;
         const staffId = req.userId.toString();
 
-        matchQuery.$or = [
+        permissionMatch.$or = [
           { addedBy: new mongoose.Types.ObjectId(staffId) },
           { referredBy: staffId }
         ];
 
         if (staffUniqueId) {
-          matchQuery.$or.push({ referredBy: staffUniqueId });
+          permissionMatch.$or.push({ referredBy: staffUniqueId });
         }
       } else if (req.userRole === 'COUNSELLOR') {
         const counsellorIdString = req.userId.toString();
@@ -215,23 +252,38 @@ class ApplicationController {
         const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
         const counsellorUniqueId = counsellorDoc?.uniqueId;
 
-        matchQuery.$or = [
+        permissionMatch.$or = [
           { counsellorId: counsellorId },
           { addedBy: counsellorId },
           { referredBy: counsellorIdString }
         ];
 
         if (counsellorUniqueId) {
-          matchQuery.$or.push({ referredBy: counsellorUniqueId });
+          permissionMatch.$or.push({ referredBy: counsellorUniqueId });
         }
+      }
+
+      // Combine matchQuery (search/date) and permissionMatch using $and
+      const finalMatch = { isCompleted: true };
+      const andConditions = [];
+
+      if (Object.keys(matchQuery).length > 0) {
+        // If matchQuery has filters ($or for search or createdAt for dates), add them
+        if (matchQuery.$or) andConditions.push({ $or: matchQuery.$or });
+        if (matchQuery.createdAt) finalMatch.createdAt = matchQuery.createdAt;
+      }
+
+      if (Object.keys(permissionMatch).length > 0) {
+        andConditions.push(permissionMatch);
+      }
+
+      if (andConditions.length > 0) {
+        finalMatch.$and = andConditions;
       }
 
       const students = await Student.aggregate([
         {
-          $match: {
-            ...matchQuery,
-            isCompleted: true
-          }
+          $match: finalMatch
         },
         {
           $lookup: {
@@ -255,9 +307,36 @@ class ApplicationController {
         },
         // Only show students who haven't applied yet
         { $match: { isApplied: false } },
-        { $sort: { createdAt: -1 } },
-        { $project: { password: 0, apps: 0 } }
+        { $project: { password: 0, apps: 0 } },
+        { $skip: skip },
+        { $limit: parseInt(limit) }
       ]);
+
+      // Count total matching students for pagination metadata
+      const totalStudentsCount = await Student.countDocuments(finalMatch);
+
+      const pendingStudentsCount = await Student.aggregate([
+        { $match: finalMatch },
+        {
+          $lookup: {
+            from: 'applications',
+            let: { studentId: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ['$studentId', '$$studentId'] },
+                  ...ACTIVE_APPLICATION_MATCH
+                }
+              }
+            ],
+            as: 'apps'
+          }
+        },
+        { $match: { 'apps.0': { $exists: false } } },
+        { $count: "count" }
+      ]);
+
+      const totalItems = pendingStudentsCount[0]?.count || 0;
 
       // Resolve referrer names and roles using helper
       const referrerIds = students.map(s => s.referredBy).filter(Boolean);
@@ -295,7 +374,11 @@ class ApplicationController {
         };
       });
 
-      return ResponseHandler.success(res, 'Pending students retrieved successfully', formattedStudents);
+      return ResponseHandler.paginated(res, 'Pending students retrieved successfully', formattedStudents, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalItems: totalItems
+      });
     } catch (error) {
       logger.error('Get Pending Students Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to fetch pending students', error);
@@ -308,9 +391,40 @@ class ApplicationController {
    */
   static async getAppliedStudents(req, res) {
     try {
+      const { 
+        page = 1, 
+        limit = 10, 
+        search, 
+        role, 
+        startDate, 
+        endDate 
+      } = req.query;
+      const skip = (parseInt(page) - 1) * parseInt(limit);
       const matchQuery = {};
 
+      if (search) {
+        const s = search.trim();
+        matchQuery.$or = [
+          { firstName: { $regex: s, $options: 'i' } },
+          { lastName: { $regex: s, $options: 'i' } },
+          { email: { $regex: s, $options: 'i' } },
+          { phone: { $regex: s, $options: 'i' } },
+          { uniqueId: { $regex: s, $options: 'i' } }
+        ];
+      }
+
+      if (startDate || endDate) {
+        matchQuery.createdAt = {};
+        if (startDate) matchQuery.createdAt.$gte = new Date(startDate);
+        if (endDate) {
+          const eDate = new Date(endDate);
+          eDate.setHours(23, 59, 59, 999);
+          matchQuery.createdAt.$lte = eDate;
+        }
+      }
+
       // If Agent or Staff, only show their students (created directly OR referred)
+      const permissionMatch = {};
       if (req.userRole === 'AGENT') {
         const agentIdString = req.userId.toString();
         const agentId = new mongoose.Types.ObjectId(agentIdString);
@@ -319,25 +433,25 @@ class ApplicationController {
         const agentDoc = await Agent.findById(agentIdString).select('uniqueId').lean();
         const agentUniqueId = agentDoc?.uniqueId;
 
-        matchQuery.$or = [
+        permissionMatch.$or = [
           { agentId: agentId },
           { referredBy: agentIdString }
         ];
 
         if (agentUniqueId) {
-          matchQuery.$or.push({ referredBy: agentUniqueId });
+          permissionMatch.$or.push({ referredBy: agentUniqueId });
         }
       } else if (req.userRole === 'AGENT_STAFF') {
         const staffUniqueId = req.user.uniqueId;
         const staffId = req.userId.toString();
 
-        matchQuery.$or = [
+        permissionMatch.$or = [
           { addedBy: new mongoose.Types.ObjectId(staffId) },
           { referredBy: staffId }
         ];
 
         if (staffUniqueId) {
-          matchQuery.$or.push({ referredBy: staffUniqueId });
+          permissionMatch.$or.push({ referredBy: staffUniqueId });
         }
       } else if (req.userRole === 'COUNSELLOR') {
         const counsellorIdString = req.userId.toString();
@@ -347,19 +461,36 @@ class ApplicationController {
         const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
         const counsellorUniqueId = counsellorDoc?.uniqueId;
 
-        matchQuery.$or = [
+        permissionMatch.$or = [
           { counsellorId: counsellorId },
           { addedBy: counsellorId },
           { referredBy: counsellorIdString }
         ];
 
         if (counsellorUniqueId) {
-          matchQuery.$or.push({ referredBy: counsellorUniqueId });
+          permissionMatch.$or.push({ referredBy: counsellorUniqueId });
         }
       }
 
+      // Combine matchQuery (search/date) and permissionMatch using $and
+      const finalMatch = { isCompleted: true };
+      const andConditions = [];
+
+      if (Object.keys(matchQuery).length > 0) {
+        if (matchQuery.$or) andConditions.push({ $or: matchQuery.$or });
+        if (matchQuery.createdAt) finalMatch.createdAt = matchQuery.createdAt;
+      }
+
+      if (Object.keys(permissionMatch).length > 0) {
+        andConditions.push(permissionMatch);
+      }
+
+      if (andConditions.length > 0) {
+        finalMatch.$and = andConditions;
+      }
+
       const students = await Student.aggregate([
-        { $match: matchQuery },
+        { $match: finalMatch },
         {
           $lookup: {
             from: 'applications',
@@ -376,9 +507,34 @@ class ApplicationController {
           }
         },
         { $match: { 'applications.0': { $exists: true } } },
-        { $sort: { createdAt: -1 } },
-        { $project: { password: 0 } }
+        { $project: { password: 0 } },
+        { $skip: skip },
+        { $limit: parseInt(limit) }
       ]);
+
+      // Count total matching students for pagination metadata
+      const totalAppliedCount = await Student.aggregate([
+        { $match: finalMatch },
+        {
+          $lookup: {
+            from: 'applications',
+            let: { studentId: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ['$studentId', '$$studentId'] },
+                  ...ACTIVE_APPLICATION_MATCH
+                }
+              }
+            ],
+            as: 'apps'
+          }
+        },
+        { $match: { 'apps.0': { $exists: true } } },
+        { $count: "count" }
+      ]);
+
+      const totalCount = totalAppliedCount[0]?.count || 0;
 
       // Resolve referrer names and roles using helper
       const referrerIds = students.map(s => s.referredBy).filter(Boolean);
@@ -417,7 +573,11 @@ class ApplicationController {
         };
       });
 
-      return ResponseHandler.success(res, 'Applied students retrieved successfully', formattedStudents);
+      return ResponseHandler.paginated(res, 'Applied students retrieved successfully', formattedStudents, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalItems: totalCount
+      });
     } catch (error) {
       logger.error('Get Applied Students Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to fetch applied students', error);

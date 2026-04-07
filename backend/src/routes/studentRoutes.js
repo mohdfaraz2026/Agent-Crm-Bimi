@@ -19,6 +19,7 @@ const validateRequest = (req, res, next) => {
 const documentUpload = require('../middlewares/documentUploadMiddleware');
 
 router.get('/', authMiddleware, StudentController.getAllStudents);
+router.get('/locations/unique', authMiddleware, StudentController.getUniqueLocations);
 router.get(
   '/trash',
   authMiddleware,

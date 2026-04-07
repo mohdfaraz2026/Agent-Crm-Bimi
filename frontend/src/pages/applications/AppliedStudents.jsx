@@ -31,20 +31,41 @@ const AppliedStudents = () => {
         fetchAppliedStudents();
     }, [location.search]);
 
-    const fetchAppliedStudents = async () => {
+    const fetchAppliedStudents = async (page = pagination.page, limit = pagination.limit) => {
         try {
             setLoading(true);
             const queryParams = new URLSearchParams(location.search);
             const mine = queryParams.get('mine');
 
-            const response = await applicationService.getAppliedStudents({ mine: mine || undefined });
-            setStudents(response.data || []);
-            setPagination({
-                page: 1,
-                limit: response.data?.length || 10,
-                totalItems: response.data?.length || 0,
-                totalPages: 1,
-            });
+            const params = {
+                page,
+                limit,
+                mine: mine || undefined,
+                search: searchTerm,
+                role: filterRole,
+                startDate,
+                endDate
+            };
+
+            const response = await applicationService.getAppliedStudents(params);
+            
+            // Handle the standardized paginated response format
+            if (response.data && response.pagination) {
+                setStudents(response.data || []);
+                setPagination({
+                    page: response.pagination.page,
+                    limit: response.pagination.limit,
+                    totalItems: response.pagination.total,
+                    totalPages: response.pagination.totalPages,
+                });
+            } else {
+                setStudents(response.data || []);
+                setPagination(prev => ({
+                    ...prev,
+                    totalItems: response.data?.length || 0,
+                    totalPages: 1
+                }));
+            }
         } catch (err) {
             console.error('Error fetching applied students:', err);
             toast.error(err.response?.data?.message || 'Failed to fetch applied students');
@@ -53,40 +74,21 @@ const AppliedStudents = () => {
         }
     };
 
-    // Filter students based on search term and filters
-    const filteredStudents = students.filter(student => {
-        let matchesSearch = true;
-        let matchesRole = true;
-        let matchesDate = true;
-
-        if (searchTerm) {
-            const search = searchTerm.toLowerCase();
-            matchesSearch = (
-                student.firstName?.toLowerCase().includes(search) ||
-                student.lastName?.toLowerCase().includes(search) ||
-                student.email?.toLowerCase().includes(search) ||
-                student.phone?.toLowerCase().includes(search) ||
-                student.nationality?.toLowerCase().includes(search) ||
-                student.uniqueId?.toLowerCase().includes(search) ||
-                student.studentId?.toLowerCase().includes(search)
-            );
+    const handlePageChange = (newPage) => {
+        if (newPage >= 1 && newPage <= pagination.totalPages) {
+            fetchAppliedStudents(newPage, pagination.limit);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+    };
 
-        if (filterRole !== 'All') {
-            matchesRole = student.referredByRole === filterRole;
-        }
+    const handleLimitChange = (newLimit) => {
+        const limit = parseInt(newLimit);
+        setPagination(prev => ({ ...prev, limit, page: 1 }));
+        fetchAppliedStudents(1, limit);
+    };
 
-        if (startDate && endDate) {
-            const studentDate = new Date(student.createdAt);
-            const start = new Date(startDate);
-            start.setHours(0, 0, 0, 0);
-            const end = new Date(endDate);
-            end.setHours(23, 59, 59, 999);
-            matchesDate = studentDate >= start && studentDate <= end;
-        }
-
-        return matchesSearch && matchesRole && matchesDate;
-    });
+    // Server-side filtering is now used, so we use 'students' directly
+    const displayedStudents = students;
 
     const resetFilters = () => {
         setSearchTerm('');
@@ -205,10 +207,11 @@ const AppliedStudents = () => {
                     </div>
                 </div>
 
-                {/* Results Count */}
-                <div className="mt-4 text-sm text-gray-600">
-                    Showing <span className="font-semibold text-indigo-600">{filteredStudents.length}</span> of{' '}
-                    <span className="font-semibold text-indigo-600">{students.length}</span> students
+                {/* Results Count and Dropdown */}
+                <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="text-sm text-gray-600">
+                        Showing <span className="font-bold text-gray-900">{pagination.totalItems === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}</span> to <span className="font-bold text-gray-900">{Math.min(pagination.page * pagination.limit, pagination.totalItems)}</span> of <span className="font-bold text-gray-900">{pagination.totalItems}</span> students
+                    </div>
                 </div>
             </div>
 
@@ -220,7 +223,7 @@ const AppliedStudents = () => {
             )}
 
             {/* Empty State */}
-            {!loading && filteredStudents.length === 0 && (
+            {!loading && displayedStudents.length === 0 && (
                 <div className="bg-white rounded-2xl shadow-md p-12 text-center border border-gray-300">
                     <div className="text-gray-400 mb-4">
                         <svg className="mx-auto h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -235,7 +238,7 @@ const AppliedStudents = () => {
             )}
 
             {/* Table */}
-            {!loading && filteredStudents.length > 0 && (
+            {!loading && displayedStudents.length > 0 && (
                 <div className="bg-white rounded-lg shadow overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="min-w-full divide-y divide-gray-200">
@@ -254,7 +257,7 @@ const AppliedStudents = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredStudents.map((student, index) => (
+                                {displayedStudents.map((student, index) => (
                                     <tr key={student._id || student.id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             #{(pagination.page - 1) * pagination.limit + index + 1}
@@ -352,14 +355,112 @@ const AppliedStudents = () => {
                         </table>
                     </div>
 
-                    {/* Pagination */}
-                    <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
-                        <div className="flex items-center justify-between">
-                            <div className="text-sm text-gray-700">
-                                Showing <span className="font-medium">{filteredStudents.length}</span> of <span className="font-medium">{students.length}</span> students
+                    {/* Pagination Area */}
+                    <div className="bg-gray-50 px-4 py-4 border-t border-gray-200 sm:px-6 rounded-b-xl">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div className="flex flex-col sm:flex-row items-center gap-4 order-2 sm:order-1">
+                                <div className="text-sm text-gray-600 font-medium whitespace-nowrap">
+                                    Showing <span className="text-gray-900 font-bold">{pagination.totalItems === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}</span> to <span className="text-gray-900 font-bold">{Math.min(pagination.page * pagination.limit, pagination.totalItems)}</span> of <span className="text-gray-900 font-bold">{pagination.totalItems}</span> students
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Per Page:</span>
+                                    <select
+                                        value={pagination.limit}
+                                        onChange={(e) => handleLimitChange(e.target.value)}
+                                        className="bg-white border border-gray-200 rounded-lg text-xs font-bold py-1 px-2.5 outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer shadow-sm text-gray-700"
+                                    >
+                                        <option value={10}>10</option>
+                                        <option value={25}>25</option>
+                                        <option value={50}>50</option>
+                                        <option value={100}>100</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div className="flex gap-2">
-                                {/* Add pagination controls here if implemented in state */}
+                            <div className="flex items-center gap-2 order-1 sm:order-2">
+                                <button
+                                    onClick={() => handlePageChange(pagination.page - 1)}
+                                    disabled={pagination.page === 1}
+                                    className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === 1
+                                        ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                                        : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
+                                        }`}
+                                >
+                                    Previous
+                                </button>
+
+                                <div className="flex items-center gap-1.5">
+                                    {(() => {
+                                        const pages = [];
+                                        const totalPages = pagination.totalPages;
+                                        const currentPage = pagination.page;
+
+                                        if (totalPages > 0) {
+                                            pages.push(
+                                                <button
+                                                    key={1}
+                                                    onClick={() => handlePageChange(1)}
+                                                    className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === 1
+                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                        }`}
+                                                >
+                                                    1
+                                                </button>
+                                            );
+                                        }
+
+                                        if (currentPage > 3) {
+                                            pages.push(<span key="dots-1" className="px-1 text-gray-400 font-bold">...</span>);
+                                        }
+
+                                        for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                                            pages.push(
+                                                <button
+                                                    key={i}
+                                                    onClick={() => handlePageChange(i)}
+                                                    className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === i
+                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                        }`}
+                                                >
+                                                    {i}
+                                                </button>
+                                            );
+                                        }
+
+                                        if (currentPage < totalPages - 2) {
+                                            pages.push(<span key="dots-2" className="px-1 text-gray-400 font-bold">...</span>);
+                                        }
+
+                                        if (totalPages > 1) {
+                                            pages.push(
+                                                <button
+                                                    key={totalPages}
+                                                    onClick={() => handlePageChange(totalPages)}
+                                                    className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === totalPages
+                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                                                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                                        }`}
+                                                >
+                                                    {totalPages}
+                                                </button>
+                                            );
+                                        }
+
+                                        return pages;
+                                    })()}
+                                </div>
+
+                                <button
+                                    onClick={() => handlePageChange(pagination.page + 1)}
+                                    disabled={pagination.page === pagination.totalPages}
+                                    className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === pagination.totalPages
+                                        ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                                        : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
+                                        }`}
+                                >
+                                    Next
+                                </button>
                             </div>
                         </div>
                     </div>

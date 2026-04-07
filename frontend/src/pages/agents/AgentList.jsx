@@ -263,7 +263,8 @@ const AgentList = () => {
     country: '',
     state: '',
     city: '',
-    activityStatus: ''
+    activityStatus: '',
+    authLetterStatus: ''
   });
   const [appliedFilters, setAppliedFilters] = useState({
     source: '',
@@ -272,7 +273,8 @@ const AgentList = () => {
     country: '',
     state: '',
     city: '',
-    activityStatus: ''
+    activityStatus: '',
+    authLetterStatus: ''
   });
   const [agentSources, setAgentSources] = useState([]);
   const [expandedRows, setExpandedRows] = useState(new Set());
@@ -330,7 +332,7 @@ const AgentList = () => {
   useEffect(() => {
     if (isTrashView || !location.search) return;
     const query = new URLSearchParams(location.search);
-    const hasFilterQuery = ['source', 'search', 'status', 'country', 'state', 'city', 'activityStatus'].some((key) => query.has(key));
+    const hasFilterQuery = ['source', 'search', 'status', 'country', 'state', 'city', 'activityStatus', 'authLetterStatus'].some((key) => query.has(key));
     if (!hasFilterQuery) return;
 
     const nextFilters = {
@@ -341,6 +343,7 @@ const AgentList = () => {
       state: query.get('state') || '',
       city: query.get('city') || '',
       activityStatus: normalizeActivityStatusFilter(query.get('activityStatus')),
+      authLetterStatus: query.get('authLetterStatus') || '',
     };
 
     setFilterInputs(nextFilters);
@@ -366,12 +369,12 @@ const AgentList = () => {
     });
   };
 
-  const fetchAgents = async (page = 1) => {
+  const fetchAgents = async (page = 1, limit = pagination.limit) => {
     try {
       setLoading(true);
       const params = {
         page,
-        limit: pagination.limit,
+        limit,
         source: appliedFilters.source,
         search: appliedFilters.search,
         country: appliedFilters.country,
@@ -379,6 +382,7 @@ const AgentList = () => {
         city: appliedFilters.city,
         status: appliedFilters.status === 'all' ? '' : appliedFilters.status,
         activityStatus: appliedFilters.activityStatus,
+        authLetterStatus: appliedFilters.authLetterStatus,
       };
       const data = isTrashView
         ? await agentService.getTrashAgents(params)
@@ -387,6 +391,7 @@ const AgentList = () => {
       setPagination({
         ...pagination,
         page: data.pagination?.page || page,
+        limit: data.pagination?.limit || limit,
         total: data.pagination?.total || 0,
         totalPages: data.pagination?.totalPages || 0,
       });
@@ -425,7 +430,7 @@ const AgentList = () => {
   };
 
   const handleResetFilter = () => {
-    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '' };
+    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '', authLetterStatus: '' };
     setFilterInputs(emptyFilters);
     setAppliedFilters(emptyFilters);
   };
@@ -467,7 +472,14 @@ const AgentList = () => {
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= pagination.totalPages) {
       fetchAgents(newPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  const handleLimitChange = (newLimit) => {
+    const limit = parseInt(newLimit);
+    setPagination(prev => ({ ...prev, limit, page: 1 }));
+    fetchAgents(1, limit);
   };
 
   const openAddModal = () => {
@@ -740,7 +752,7 @@ const AgentList = () => {
           <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
             <select
@@ -829,7 +841,20 @@ const AgentList = () => {
             </select>
           </div>
 
-          <div className="md:col-span-2 xl:col-span-6">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Auth Letter</label>
+            <select
+              value={filterInputs.authLetterStatus}
+              onChange={(e) => setFilterInputs({ ...filterInputs, authLetterStatus: e.target.value })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            >
+              <option value="">All</option>
+              <option value="issued">Issued</option>
+              <option value="not_issued">Not Issued</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2 lg:col-span-4">
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Search</label>
             <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -1195,106 +1220,115 @@ const AgentList = () => {
 
         <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-700">
-              Showing{' '}
-              <span className="font-medium">
-                {pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
-              </span>{' '}
-              to{' '}
-              <span className="font-medium">
-                {Math.min(pagination.page * pagination.limit, pagination.total)}
-              </span>{' '}
-              of{' '}
-              <span className="font-medium">{pagination.total}</span>{' '}
-              results
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <div className="text-sm text-gray-700 whitespace-nowrap">
+                Showing{' '}
+                <span className="font-bold text-gray-900">
+                  {pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
+                </span>{' '}
+                to{' '}
+                <span className="font-bold text-gray-900">
+                  {Math.min(pagination.page * pagination.limit, pagination.total)}
+                </span>{' '}
+                of{' '}
+                <span className="font-bold text-gray-900">{pagination.total}</span>{' '}
+                results
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Per Page:</span>
+                <select
+                  value={pagination.limit}
+                  onChange={(e) => handleLimitChange(e.target.value)}
+                  className="bg-white border border-gray-200 rounded-lg text-xs font-bold py-1 px-2.5 outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer shadow-sm text-gray-700"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
             </div>
             <div className="flex space-x-2">
               <button
                 onClick={() => handlePageChange(pagination.page - 1)}
                 disabled={pagination.page === 1}
-                className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === 1
-                  ? 'opacity-50 cursor-not-allowed'
-                  : 'hover:bg-gray-50 cursor-pointer'
+                className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === 1
+                  ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
                   }`}
               >
                 Previous
               </button>
 
-              {(() => {
-                const pages = [];
-                const totalPages = pagination.totalPages;
-                const currentPage = pagination.page;
+              <div className="flex items-center gap-1.5">
+                {(() => {
+                  const pages = [];
+                  const totalPages = pagination.totalPages;
+                  const currentPage = pagination.page;
 
-                if (totalPages > 0) {
-                  pages.push(
-                    <button
-                      key={1}
-                      onClick={() => handlePageChange(1)}
-                      className={`px-3 py-1 border rounded text-sm ${currentPage === 1
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
-                        }`}
-                    >
-                      1
-                    </button>
-                  );
-                }
+                  if (totalPages > 0) {
+                    pages.push(
+                      <button
+                        key={1}
+                        onClick={() => handlePageChange(1)}
+                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === 1
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                          }`}
+                      >
+                        1
+                      </button>
+                    );
+                  }
 
-                if (currentPage > 3) {
-                  pages.push(
-                    <span key="ellipsis-1" className="px-2 py-1 text-gray-500">
-                      ...
-                    </span>
-                  );
-                }
+                  if (currentPage > 3) {
+                    pages.push(<span key="dots-1" className="px-1 text-gray-400 font-bold">...</span>);
+                  }
 
-                for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
-                  pages.push(
-                    <button
-                      key={i}
-                      onClick={() => handlePageChange(i)}
-                      className={`px-3 py-1 border rounded text-sm ${currentPage === i
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
-                        }`}
-                    >
-                      {i}
-                    </button>
-                  );
-                }
+                  for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                    pages.push(
+                      <button
+                        key={i}
+                        onClick={() => handlePageChange(i)}
+                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === i
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                          }`}
+                      >
+                        {i}
+                      </button>
+                    );
+                  }
 
-                if (currentPage < totalPages - 2) {
-                  pages.push(
-                    <span key="ellipsis-2" className="px-2 py-1 text-gray-500">
-                      ...
-                    </span>
-                  );
-                }
+                  if (currentPage < totalPages - 2) {
+                    pages.push(<span key="dots-2" className="px-1 text-gray-400 font-bold">...</span>);
+                  }
 
-                if (totalPages > 1) {
-                  pages.push(
-                    <button
-                      key={totalPages}
-                      onClick={() => handlePageChange(totalPages)}
-                      className={`px-3 py-1 border rounded text-sm ${currentPage === totalPages
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
-                        }`}
-                    >
-                      {totalPages}
-                    </button>
-                  );
-                }
+                  if (totalPages > 1) {
+                    pages.push(
+                      <button
+                        key={totalPages}
+                        onClick={() => handlePageChange(totalPages)}
+                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === totalPages
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                          }`}
+                      >
+                        {totalPages}
+                      </button>
+                    );
+                  }
 
-                return pages;
-              })()}
+                  return pages;
+                })()}
+              </div>
 
               <button
                 onClick={() => handlePageChange(pagination.page + 1)}
                 disabled={pagination.page === pagination.totalPages}
-                className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === pagination.totalPages
-                  ? 'opacity-50 cursor-not-allowed'
-                  : 'hover:bg-gray-50 cursor-pointer'
+                className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === pagination.totalPages
+                  ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
                   }`}
               >
                 Next

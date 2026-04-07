@@ -253,9 +253,9 @@ class StudentController {
       }
 
       // Additional filters for location and recruitment partner
-      if (country) query.country = country;
-      if (state) query.state = state;
-      if (city) query.city = city;
+      if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
+      if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
+      if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
 
       if (agent_id) {
         const agentFilter = {
@@ -1798,6 +1798,78 @@ class StudentController {
       }
       console.error('Bulk upload student docs error:', error);
       return res.status(500).json({ success: false, message: 'Failed to upload documents', error: error.message });
+    }
+  }
+  /**
+   * Get unique countries, states, and cities of students
+   * GET /api/students/locations/unique
+   */
+  static async getUniqueLocations(req, res) {
+    try {
+      const { country, state, onlyDeleted = 'false' } = req.query;
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Only super admin can access student trash locations' });
+      }
+
+      const baseQuery = { isDeleted: isTrashView ? true : { $ne: true } };
+
+      // Role based filtering for unique locations (Consistent with getAllStudents)
+      if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+        const agentIdString = req.userRole === 'AGENT' ? req.userId.toString() : req.user?.agent_id?.toString();
+
+        if (req.userRole === 'AGENT_STAFF') {
+          const staffUniqueId = req.user.uniqueId;
+          const staffId = req.userId.toString();
+          baseQuery.$or = [
+            { addedBy: new mongoose.Types.ObjectId(staffId) },
+            { referredBy: staffId }
+          ];
+          if (staffUniqueId) baseQuery.$or.push({ referredBy: staffUniqueId });
+        } else {
+          baseQuery.$or = [{ referredBy: agentIdString }];
+          if (mongoose.isValidObjectId(agentIdString)) {
+            baseQuery.$or.push({ agentId: new mongoose.Types.ObjectId(agentIdString) });
+          }
+          const agentDoc = await Agent.findById(mongoose.isValidObjectId(agentIdString) ? agentIdString : null).select('uniqueId').lean();
+          if (agentDoc && agentDoc.uniqueId) baseQuery.$or.push({ referredBy: agentDoc.uniqueId });
+        }
+      } else if (req.userRole === 'COUNSELLOR') {
+        const counsellorIdString = req.userId.toString();
+        baseQuery.$or = [{ referredBy: counsellorIdString }];
+        if (mongoose.isValidObjectId(counsellorIdString)) {
+          const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
+          baseQuery.$or.push({ counsellorId: counsellorObjectId });
+          baseQuery.$or.push({ addedBy: counsellorObjectId });
+        }
+        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
+        if (counsellorDoc && counsellorDoc.uniqueId) baseQuery.$or.push({ referredBy: counsellorDoc.uniqueId });
+      }
+
+      const stateQuery = { ...baseQuery };
+      if (country) stateQuery.country = { $regex: new RegExp(`^${country}$`, 'i') };
+
+      const cityQuery = { ...stateQuery };
+      if (state) cityQuery.state = { $regex: new RegExp(`^${state}$`, 'i') };
+
+      const [countries, states, cities] = await Promise.all([
+        Student.distinct('country', baseQuery),
+        Student.distinct('state', stateQuery),
+        Student.distinct('city', cityQuery)
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          countries: countries.filter(Boolean).sort(),
+          states: states.filter(Boolean).sort(),
+          cities: cities.filter(Boolean).sort()
+        }
+      });
+    } catch (error) {
+      console.error('Get unique student locations error:', error);
+      return res.status(500).json({ success: false, message: 'Failed to fetch unique locations' });
     }
   }
 }
