@@ -159,6 +159,22 @@ export const studentService = {
     });
     return response.data;
   },
+
+  // Bulk Update Data
+  getBulkUniqueValues: async (field) => {
+    const response = await apiClient.get('/students/bulk/unique-values', { params: { field } });
+    return response.data;
+  },
+
+  getBulkUpdateCount: async (field, values) => {
+    const response = await apiClient.get('/students/bulk/update-count', { params: { field, values } });
+    return response.data;
+  },
+
+  bulkUpdateStudentData: async (data) => {
+    const response = await apiClient.post('/students/bulk/update-data', data);
+    return response.data;
+  },
 };
 
 export default studentService;

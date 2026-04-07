@@ -115,6 +115,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/agents/bulk-update", label: "Update Data" },
               { path: "/agents/trash", label: "Trash" },
             ],
           },
@@ -163,6 +164,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/students", label: "Students List" },
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
+              { path: "/students/bulk-update", label: "Update Data" },
               { path: "/students/trash", label: "Trash" },
             ],
           },
@@ -312,6 +314,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/agents/bulk-update", label: "Update Data" },
             ],
           },
           {
@@ -342,6 +345,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/students", label: "Students List" },
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
+              { path: "/students/bulk-update", label: "Update Data" },
             ],
           },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },

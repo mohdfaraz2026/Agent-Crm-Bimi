@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, CheckCircle, XCircle, Search, Filter } from 'lucide-react';
+import { Eye, CheckCircle, XCircle, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import agentService from '../../services/agentService';
 import {
@@ -22,6 +22,7 @@ const ApplicationList = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmAction, setConfirmAction] = useState({ id: null, type: null, isOpen: false });
+  const [expandedRows, setExpandedRows] = useState(new Set());
 
   useEffect(() => {
     fetchApplications();
@@ -55,7 +56,7 @@ const ApplicationList = () => {
         success("Agent application rejected");
       }
       fetchApplications(); // Refresh list
-    } catch (err) {
+    } catch {
       showError(`Failed to ${type} agent`);
     } finally {
       setConfirmAction({ id: null, type: null, isOpen: false });
@@ -64,6 +65,15 @@ const ApplicationList = () => {
 
   const openConfirm = (id, type) => {
     setConfirmAction({ id, type, isOpen: true });
+  };
+
+  const toggleRow = (rowId) => {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
   };
 
   const filteredApplications = applications.filter(app =>
@@ -117,63 +127,90 @@ const ApplicationList = () => {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
+                  <th className="px-4 py-3 text-center w-10"></th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applicant</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Company</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Applied</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredApplications.map((app) => (
-                  <tr key={app._id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
-                          {app.firstName?.[0] || 'A'}
+                  <React.Fragment key={app._id}>
+                    <tr className={`hover:bg-gray-50 transition-colors ${expandedRows.has(app._id) ? 'bg-blue-50/20' : ''}`}>
+                      <td className="px-4 py-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleRow(app._id)}
+                          className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-blue-600 transition-all cursor-pointer"
+                          aria-label={expandedRows.has(app._id) ? 'Collapse row' : 'Expand row'}
+                        >
+                          {expandedRows.has(app._id) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                        </button>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
+                            {app.firstName?.[0] || 'A'}
+                          </div>
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900">{app.firstName} {app.lastName}</div>
+                            <div className="text-sm text-gray-500">{app.email}</div>
+                          </div>
                         </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{app.firstName} {app.lastName}</div>
-                          <div className="text-sm text-gray-500">{app.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{app.companyName}</div>
-                      <div className="text-sm text-gray-500">{app.city}, {app.country}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(app.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <Badge color="yellow">Pending Review</Badge>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex justify-end space-x-3">
-                        <button
-                          onClick={() => navigate(`/agents/view/${app._id}`)}
-                          className="text-blue-600 hover:text-blue-900"
-                          title="View Details"
-                        >
-                          <Eye className="w-5 h-5" />
-                        </button>
-                        <button
-                          onClick={() => openConfirm(app._id, 'approve')}
-                          className="text-green-600 hover:text-green-900"
-                          title="Approve"
-                        >
-                          <CheckCircle className="w-5 h-5" />
-                        </button>
-                        <button
-                          onClick={() => openConfirm(app._id, 'reject')}
-                          className="text-red-600 hover:text-red-900"
-                          title="Reject"
-                        >
-                          <XCircle className="w-5 h-5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{app.companyName}</div>
+                        <div className="text-sm text-gray-500">{app.city}, {app.country}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge color="yellow">Pending Review</Badge>
+                      </td>
+                    </tr>
+                    {expandedRows.has(app._id) && (
+                      <tr className="bg-slate-50/60 border-t border-slate-100">
+                        <td colSpan="4" className="px-4 sm:px-6 py-5">
+                          <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Date Applied</p>
+                                <p className="text-sm font-semibold text-gray-800">{new Date(app.createdAt).toLocaleDateString()}</p>
+                              </div>
+                              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Email</p>
+                                <p className="text-sm font-semibold text-gray-800">{app.email || 'N/A'}</p>
+                              </div>
+                            </div>
+                            <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                              <button
+                                onClick={() => navigate(`/agents/view/${app._id}`)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 text-xs font-semibold transition-colors"
+                                title="View Details"
+                              >
+                                <Eye className="w-4 h-4" />
+                                View
+                              </button>
+                              <button
+                                onClick={() => openConfirm(app._id, 'approve')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors"
+                                title="Approve"
+                              >
+                                <CheckCircle className="w-4 h-4" />
+                                Approve
+                              </button>
+                              <button
+                                onClick={() => openConfirm(app._id, 'reject')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50 text-xs font-semibold transition-colors"
+                                title="Reject"
+                              >
+                                <XCircle className="w-4 h-4" />
+                                Reject
+                              </button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>

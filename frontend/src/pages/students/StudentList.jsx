@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink, RotateCcw, Users, Loader2 } from 'lucide-react';
+import { Search, X, Plus, Copy, Check, PlusCircle, Eye, Pencil, Trash2, AlertTriangle, Mail, Phone, MessageSquare, Smartphone, ExternalLink, RotateCcw, Users, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -202,6 +202,7 @@ const StudentList = () => {
         totalItems: 0,
         totalPages: 0,
     });
+    const [expandedRows, setExpandedRows] = useState(new Set());
 
     // Fetch students on component mount or when pagination/location changes
     useEffect(() => {
@@ -226,6 +227,7 @@ const StudentList = () => {
                 const res = await studentService.getUniqueLocations({
                     country: filterCountry !== 'All' ? filterCountry : undefined,
                     state: filterState !== 'All' ? filterState : undefined,
+                    city: filterCity !== 'All' ? filterCity : undefined,
                     onlyDeleted: isTrashView
                 });
                 if (res.success) {
@@ -238,7 +240,7 @@ const StudentList = () => {
             }
         };
         fetchLocations();
-    }, [filterCountry, filterState, isTrashView]);
+    }, [filterCountry, filterState, filterCity, isTrashView]);
 
     const fetchStudentsData = async () => {
         try {
@@ -307,6 +309,18 @@ const StudentList = () => {
 
     const handleLimitChange = (newLimit) => {
         setPagination(prev => ({ ...prev, limit: parseInt(newLimit), page: 1 }));
+    };
+
+    const toggleRow = (rowId) => {
+        setExpandedRows((prev) => {
+            const next = new Set(prev);
+            if (next.has(rowId)) {
+                next.delete(rowId);
+            } else {
+                next.add(rowId);
+            }
+            return next;
+        });
     };
 
     const clearFilters = () => {
@@ -623,10 +637,9 @@ const StudentList = () => {
                                     setFilterState(e.target.value);
                                     setFilterCity('All');
                                 }}
-                                disabled={filterCountry === 'All'}
-                                className={`w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none ${filterCountry === 'All' ? 'bg-gray-100 opacity-60' : 'bg-gray-50'}`}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
                             >
-                                <option value="All">{filterCountry === 'All' ? 'Select Country First' : 'State: All'}</option>
+                                <option value="All">State: All</option>
                                 {locations.states.map(s => (
                                     <option key={s} value={s}>{s}</option>
                                 ))}
@@ -641,10 +654,9 @@ const StudentList = () => {
                             <select
                                 value={filterCity}
                                 onChange={(e) => setFilterCity(e.target.value)}
-                                disabled={filterState === 'All'}
-                                className={`w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none ${filterState === 'All' ? 'bg-gray-100 opacity-60' : 'bg-gray-50'}`}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
                             >
-                                <option value="All">{filterState === 'All' ? 'Select State First' : 'City: All'}</option>
+                                <option value="All">City: All</option>
                                 {locations.cities.map(c => (
                                     <option key={c} value={c}>{c}</option>
                                 ))}
@@ -817,163 +829,67 @@ const StudentList = () => {
                             <table className="min-w-full divide-y divide-gray-200">
                                 <thead className="bg-gray-50">
                                     <tr>
+                                        <th className="px-4 py-3 text-center w-10"></th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No.</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nationality</th>
-                                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
-                                            <>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recruitment Partner</th>
-                                            </>
-                                        )}
-                                        {isMultipleUniversityEnabled && (
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applications</th>
-                                        )}
-                                        {user?.role === ROLES.AGENT && (
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Added By</th>
-                                        )}
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Visa Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offer Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission Letter</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registered On</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody className="bg-white divide-y divide-gray-200">
                                     {filteredStudents.map((student, index) => {
                                         const rowContactLinks = buildStudentContactLinks(student);
                                         const admissionLetterPath = getAdmissionLetterPath(student);
+                                        const rowId = student._id || student.id;
                                         return (
-                                        <tr key={student._id || student.id} className="hover:bg-gray-50">
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                #{(pagination.page - 1) * pagination.limit + index + 1}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="text-sm font-medium text-gray-900">
-                                                    {student.firstName && student.lastName
-                                                        ? `${student.firstName} ${student.lastName}`
-                                                        : student.name || 'N/A'}
-                                                </div>
-                                                {student.uniqueId && (
-                                                    <Link
-                                                        to={`/students/${student._id || student.id}`}
-                                                        className="text-xs font-semibold text-indigo-600 mt-1 hover:text-indigo-900 hover:underline cursor-pointer inline-block"
+                                        <React.Fragment key={rowId}>
+                                            <tr className={`hover:bg-gray-50 transition-colors ${expandedRows.has(rowId) ? 'bg-blue-50/20' : ''}`}>
+                                                <td className="px-4 py-4 text-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleRow(rowId)}
+                                                        className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-blue-600 transition-all cursor-pointer"
+                                                        aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'}
                                                     >
-                                                        ID: {student.uniqueId}
-                                                    </Link>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div
-                                                    className="flex items-center gap-1.5 text-sm text-gray-900 hover:text-blue-600 cursor-pointer transition-colors"
-                                                    onClick={() => setContactAction({ type: 'email', student })}
-                                                >
-                                                    <Mail size={14} className="text-gray-400" />
-                                                    <span>{rowContactLinks.email}</span>
-                                                </div>
-                                                <div
-                                                    className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 cursor-pointer transition-colors"
-                                                    onClick={() => setContactAction({ type: 'phone', student })}
-                                                >
-                                                    <Phone size={14} className="text-gray-400" />
-                                                    <span>{rowContactLinks.displayPhone}</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                {student.nationality || 'N/A'}
-                                            </td>
-                                            {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
-                                                <>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        <div className="flex flex-col">
-                                                            {student.referrerUniqueId && student.referrerUniqueId !== 'N/A' && (
-                                                                student.referredByRole === 'Agent' ? (
-                                                                    <Link
-                                                                        to={`/agents/view/${student.referrerObjectId || student.referredBy}`}
-                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
-                                                                    >
-                                                                        ID: {student.referrerUniqueId}
-                                                                    </Link>
-                                                                ) : student.referredByRole === 'Counsellor' ? (
-                                                                    <Link
-                                                                        to={`/counsellors/view/${student.referrerObjectId || student.referredBy}`}
-                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
-                                                                    >
-                                                                        ID: {student.referrerUniqueId}
-                                                                    </Link>
-                                                                ) : student.referredByRole === 'Super Admin' || student.referredByRole === 'Admin' ? (
-                                                                    <Link
-                                                                        to={`/admins/view/${student.referrerObjectId || student.referredBy}`}
-                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
-                                                                    >
-                                                                        ID: {student.referrerUniqueId}
-                                                                    </Link>
-                                                                ) : (
-                                                                    <span className="text-xs font-semibold text-indigo-600 mb-1">
-                                                                        ID: {student.referrerUniqueId}
-                                                                    </span>
-                                                                )
-                                                            )}
-                                                            <span className="text-sm font-medium text-gray-900">
-                                                                {student.referredByName || 'N/A'}
-                                                            </span>
-                                                            {/* <span className="text-xs text-gray-400 font-medium">
-                                                                {student.referredByRole !== 'N/A' ? student.referredByRole : 'N/A'}
-                                                            </span> */}
-                                                            {student.referrerEmail && student.referrerEmail !== 'N/A' && (
-                                                                <span className="text-xs text-gray-500">
-                                                                    {student.referrerEmail}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </>
-                                            )}
-
-                                            {isMultipleUniversityEnabled && (
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="flex flex-col items-start gap-1.5">
-                                                        <div className="text-xs font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-md">
-                                                            {student.applicationCount || 0} Application
-                                                        </div>
-                                                        {((user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN) &&
-                                                            (student.referredByRole === 'Agent' || student.referredByRole === 'Agent Staff')) ? null : (
-                                                            <button
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    navigate(`/search-and-apply?studentId=${student._id || student.id}`);
-                                                                }}
-                                                                className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold uppercase transition-all"
-                                                                title="Apply for Program"
-                                                            >
-                                                                <PlusCircle size={14} />
-                                                                Apply
-                                                            </button>
-                                                        )}
-                                                    </div>
+                                                        {expandedRows.has(rowId) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                                                    </button>
                                                 </td>
-                                            )}
-                                            {user?.role === ROLES.AGENT && (
+                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                    #{(pagination.page - 1) * pagination.limit + index + 1}
+                                                </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    {student.addedByName === 'Self' || student.addedByName === 'Direct/Public' ? (
-                                                        <span className={`text-sm font-semibold px-2.5 py-1 rounded-full ${student.addedByName === 'Direct/Public' ? 'bg-gray-100 text-gray-600' : 'bg-green-50 text-green-600'}`}>
-                                                            {student.addedByName}
-                                                        </span>
-                                                    ) : (
-                                                        <div className="flex flex-col gap-0.5">
-                                                            <span className="text-xs font-bold text-blue-600 font-mono">
-                                                                {student.addedByDetails?.uniqueId || 'N/A'}
-                                                            </span>
-                                                            <span className="text-xs font-bold text-blue-600 text-gray-900">
-                                                                {student.addedByDetails?.name || 'N/A'}
-                                                            </span>
-                                                            <span className="text-xs font-bold text-blue-600 text-gray-500">
-                                                                {student.addedByDetails?.email || ''}
-                                                            </span>
-                                                        </div>
+                                                    <div className="text-sm font-medium text-gray-900">
+                                                        {student.firstName && student.lastName
+                                                            ? `${student.firstName} ${student.lastName}`
+                                                            : student.name || 'N/A'}
+                                                    </div>
+                                                    {student.uniqueId && (
+                                                        <Link
+                                                            to={`/students/${rowId}`}
+                                                            className="text-xs font-semibold text-indigo-600 mt-1 hover:text-indigo-900 hover:underline cursor-pointer inline-block"
+                                                        >
+                                                            ID: {student.uniqueId}
+                                                        </Link>
                                                     )}
                                                 </td>
-                                            )}
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div
+                                                        className="flex items-center gap-1.5 text-sm text-gray-900 hover:text-blue-600 cursor-pointer transition-colors"
+                                                        onClick={() => setContactAction({ type: 'email', student })}
+                                                    >
+                                                        <Mail size={14} className="text-gray-400" />
+                                                        <span>{rowContactLinks.email}</span>
+                                                    </div>
+                                                    <div
+                                                        className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 cursor-pointer transition-colors"
+                                                        onClick={() => setContactAction({ type: 'phone', student })}
+                                                    >
+                                                        <Phone size={14} className="text-gray-400" />
+                                                        <span>{rowContactLinks.displayPhone}</span>
+                                                    </div>
+                                                </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                     <div className="flex items-center gap-1.5">
                                                         <span
@@ -1021,71 +937,183 @@ const StudentList = () => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span
-                                                        className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${admissionLetterPath
-                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                            : 'bg-slate-50 text-slate-600 border-slate-200'
-                                                            }`}
-                                                    >
-                                                        {admissionLetterPath ? 'Issued' : 'Not Issued'}
-                                                    </span>
-                                                    {admissionLetterPath && (
-                                                        <a
-                                                            href={getFullUrl(admissionLetterPath)}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
-                                                            title="View Admission Letter"
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${admissionLetterPath
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                                }`}
                                                         >
-                                                            <ExternalLink size={13} />
-                                                        </a>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                {student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'N/A'}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                                <div className="flex items-center gap-3">
-                                                    <button
-                                                        onClick={() => navigate(`/students/${student._id || student.id}`)}
-                                                        className="text-green-600 hover:text-green-900 transition-colors cursor-pointer"
-                                                        title="View Details"
-                                                    >
-                                                        <Eye size={18} />
-                                                    </button>
-                                                    {isTrashView ? (
-                                                        <>
-                                                            <button
-                                                                onClick={() => setRestoreConfirm(student)}
-                                                                className="text-emerald-600 hover:text-emerald-900 transition-colors cursor-pointer"
-                                                                title="Restore"
+                                                            {admissionLetterPath ? 'Issued' : 'Not Issued'}
+                                                        </span>
+                                                        {admissionLetterPath && (
+                                                            <a
+                                                                href={getFullUrl(admissionLetterPath)}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                                                                title="View Admission Letter"
                                                             >
-                                                                <RotateCcw size={18} />
-                                                            </button>
-                                                            <button
-                                                                onClick={() => setPermanentDeleteConfirm(student)}
-                                                                className="text-red-600 hover:text-red-900 transition-colors cursor-pointer"
-                                                                title="Delete Permanently"
-                                                            >
-                                                                <Trash2 size={18} />
-                                                            </button>
-                                                        </>
-                                                    ) : (
-                                                        user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
-                                                            <button
-                                                                onClick={() => setDeleteConfirm(student)}
-                                                                className="text-red-600 hover:text-red-900 transition-colors cursor-pointer"
-                                                                title="Delete"
-                                                            >
-                                                                <Trash2 size={18} />
-                                                            </button>
-                                                        )
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
+                                                                <ExternalLink size={13} />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            {expandedRows.has(rowId) && (
+                                                <tr className="bg-slate-50/60 border-t border-slate-100">
+                                                    <td colSpan="7" className="px-4 sm:px-6 py-5">
+                                                        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+                                                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                                                                <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Nationality</p>
+                                                                    <p className="text-sm font-semibold text-gray-800">{student.nationality || 'N/A'}</p>
+                                                                </div>
+
+                                                                <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Registered On</p>
+                                                                    <p className="text-sm font-semibold text-gray-800">{student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'N/A'}</p>
+                                                                </div>
+
+                                                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                                                                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Recruitment Partner</p>
+                                                                        <div className="flex flex-col">
+                                                                            {student.referrerUniqueId && student.referrerUniqueId !== 'N/A' && (
+                                                                                student.referredByRole === 'Agent' ? (
+                                                                                    <Link
+                                                                                        to={`/agents/view/${student.referrerObjectId || student.referredBy}`}
+                                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
+                                                                                    >
+                                                                                        ID: {student.referrerUniqueId}
+                                                                                    </Link>
+                                                                                ) : student.referredByRole === 'Counsellor' ? (
+                                                                                    <Link
+                                                                                        to={`/counsellors/view/${student.referrerObjectId || student.referredBy}`}
+                                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
+                                                                                    >
+                                                                                        ID: {student.referrerUniqueId}
+                                                                                    </Link>
+                                                                                ) : student.referredByRole === 'Super Admin' || student.referredByRole === 'Admin' ? (
+                                                                                    <Link
+                                                                                        to={`/admins/view/${student.referrerObjectId || student.referredBy}`}
+                                                                                        className="text-xs font-semibold text-indigo-600 mb-1 hover:text-indigo-900 hover:underline"
+                                                                                    >
+                                                                                        ID: {student.referrerUniqueId}
+                                                                                    </Link>
+                                                                                ) : (
+                                                                                    <span className="text-xs font-semibold text-indigo-600 mb-1">
+                                                                                        ID: {student.referrerUniqueId}
+                                                                                    </span>
+                                                                                )
+                                                                            )}
+                                                                            <span className="text-sm font-semibold text-gray-900">
+                                                                                {student.referredByName || 'N/A'}
+                                                                            </span>
+                                                                            {student.referrerEmail && student.referrerEmail !== 'N/A' && (
+                                                                                <span className="text-xs text-gray-500 mt-0.5">
+                                                                                    {student.referrerEmail}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                {isMultipleUniversityEnabled && (
+                                                                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Applications</p>
+                                                                        <div className="flex flex-col items-start gap-2">
+                                                                            <span className="inline-flex text-xs font-semibold text-gray-700 bg-white border border-gray-200 px-2.5 py-1 rounded-md">
+                                                                                {student.applicationCount || 0} Application
+                                                                            </span>
+                                                                            {((user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN) &&
+                                                                                (student.referredByRole === 'Agent' || student.referredByRole === 'Agent Staff')) ? null : (
+                                                                                <button
+                                                                                    onClick={(e) => {
+                                                                                        e.stopPropagation();
+                                                                                        navigate(`/search-and-apply?studentId=${rowId}`);
+                                                                                    }}
+                                                                                    className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold transition-all"
+                                                                                    title="Apply for Program"
+                                                                                >
+                                                                                    <PlusCircle size={14} />
+                                                                                    Apply
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                {user?.role === ROLES.AGENT && (
+                                                                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Added By</p>
+                                                                        {student.addedByName === 'Self' || student.addedByName === 'Direct/Public' ? (
+                                                                            <span className={`text-sm font-semibold px-2.5 py-1 rounded-full ${student.addedByName === 'Direct/Public' ? 'bg-gray-100 text-gray-600' : 'bg-green-50 text-green-600'}`}>
+                                                                                {student.addedByName}
+                                                                            </span>
+                                                                        ) : (
+                                                                            <div className="flex flex-col gap-0.5">
+                                                                                <span className="text-xs font-bold text-blue-600 font-mono">
+                                                                                    {student.addedByDetails?.uniqueId || 'N/A'}
+                                                                                </span>
+                                                                                <span className="text-xs font-bold text-gray-900">
+                                                                                    {student.addedByDetails?.name || 'N/A'}
+                                                                                </span>
+                                                                                <span className="text-xs font-medium text-gray-500">
+                                                                                    {student.addedByDetails?.email || ''}
+                                                                                </span>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+
+                                                            <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                                                                <button
+                                                                    onClick={() => navigate(`/students/${rowId}`)}
+                                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition-colors cursor-pointer"
+                                                                    title="View Details"
+                                                                >
+                                                                    <Eye size={14} />
+                                                                    View
+                                                                </button>
+                                                                {isTrashView ? (
+                                                                    <>
+                                                                        <button
+                                                                            onClick={() => setRestoreConfirm(student)}
+                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold transition-colors cursor-pointer"
+                                                                            title="Restore"
+                                                                        >
+                                                                            <RotateCcw size={14} />
+                                                                            Restore
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => setPermanentDeleteConfirm(student)}
+                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold transition-colors cursor-pointer"
+                                                                            title="Delete Permanently"
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                            Delete Permanently
+                                                                        </button>
+                                                                    </>
+                                                                ) : (
+                                                                    user?.role !== ROLES.AGENT && user?.role !== ROLES.AGENT_STAFF && (
+                                                                        <button
+                                                                            onClick={() => setDeleteConfirm(student)}
+                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold transition-colors cursor-pointer"
+                                                                            title="Delete"
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                            Delete
+                                                                        </button>
+                                                                    )
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </React.Fragment>
                                         );
                                     })}
                                 </tbody>

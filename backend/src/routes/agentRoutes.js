@@ -110,6 +110,27 @@ router.get('/bulk/jobs/:jobId/progress', authMiddleware, roleMiddleware(roles.AL
 router.post('/bulk/jobs/:jobId/resend', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.resendFailedEmails);
 
 /**
+ * @route   GET /api/agents/bulk/unique-values
+ * @desc    Get unique values for a specific field
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/unique-values', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getBulkUniqueValues);
+
+/**
+ * @route   GET /api/agents/bulk/update-count
+ * @desc    Get count of records matching search values
+ * @access  Private (Admin, Super Admin)
+ */
+router.get('/bulk/update-count', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.getBulkUpdateCount);
+
+/**
+ * @route   POST /api/agents/bulk/update-data
+ * @desc    Bulk update agent data (Country, State, City, Source)
+ * @access  Private (Admin, Super Admin)
+ */
+router.post('/bulk/update-data', authMiddleware, roleMiddleware(roles.ALL_ADMINS), AgentController.bulkUpdateAgentData);
+
+/**
  * @route   GET /api/agents/:id
  * @desc    Get agent by ID
  * @access  Private (Admin, Super Admin, Own Agent)

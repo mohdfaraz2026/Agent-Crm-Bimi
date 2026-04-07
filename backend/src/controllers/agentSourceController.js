@@ -1,4 +1,4 @@
-const { AgentSource } = require('../models');
+const { AgentSource, Agent } = require('../models');
 const AuditService = require('../services/auditService');
 
 /**
@@ -8,10 +8,22 @@ const AuditService = require('../services/auditService');
  */
 exports.getAllAgentSources = async (req, res) => {
   try {
-    const agentSources = await AgentSource.find().sort({ order: 1, createdAt: -1 });
+    const agentSources = await AgentSource.find().sort({ order: 1, createdAt: -1 }).lean();
+
+    // Add agent count for each source
+    const sourcesWithCount = await Promise.all(
+      agentSources.map(async (source) => {
+        const count = await Agent.countDocuments({ source: source._id, isDeleted: { $ne: true } });
+        return {
+          ...source,
+          agentCount: count
+        };
+      })
+    );
+
     res.status(200).json({
       success: true,
-      data: agentSources,
+      data: sourcesWithCount,
     });
   } catch (error) {
     res.status(500).json({
@@ -144,6 +156,15 @@ exports.deleteAgentSource = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Agent source not found',
+      });
+    }
+
+    // Check if any agents are using this source
+    const agentCount = await Agent.countDocuments({ source: id, isDeleted: { $ne: true } });
+    if (agentCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete source. It is currently being used by ${agentCount} agents. Please move them using the Bulk Update tool first.`,
       });
     }
 

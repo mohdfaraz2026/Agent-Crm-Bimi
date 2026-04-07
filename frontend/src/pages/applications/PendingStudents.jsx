@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, PlusCircle, Eye, RefreshCw, Mail, GraduationCap, X, User } from 'lucide-react';
+import { Search, PlusCircle, Eye, RefreshCw, X, User, ChevronDown, ChevronUp } from 'lucide-react';
 import { useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/layout/PageHeader';
 import applicationService from '../../services/applicationService';
@@ -21,6 +21,7 @@ const PendingStudents = () => {
         totalItems: 0,
         totalPages: 0,
     });
+    const [expandedRows, setExpandedRows] = useState(new Set());
     const { user } = useSelector(state => state.auth);
 
     useEffect(() => {
@@ -86,6 +87,15 @@ const PendingStudents = () => {
         const limit = parseInt(newLimit);
         setPagination(prev => ({ ...prev, limit, page: 1 }));
         fetchPendingStudents(1, limit);
+    };
+
+    const toggleRow = (rowId) => {
+        setExpandedRows((prev) => {
+            const next = new Set(prev);
+            if (next.has(rowId)) next.delete(rowId);
+            else next.add(rowId);
+            return next;
+        });
     };
 
     // Server-side filtering is now used, so we use 'students' directly
@@ -168,100 +178,119 @@ const PendingStudents = () => {
                     <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                             <tr>
+                                <th className="px-4 py-3 text-center w-10"></th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No.</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nationality</th>
-                                {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recruitment Partner</th>
-                                )}
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registered On</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {displayedStudents.length > 0 ? (
                                 displayedStudents.map((student, index) => (
-                                    <tr key={student._id || student.id} className="hover:bg-gray-50">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            #{(pagination.page - 1) * pagination.limit + index + 1}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
-                                            <div className="text-sm font-medium text-gray-900">
-                                                {student.firstName} {student.lastName}
-                                            </div>
-                                            {student.uniqueId ? (
-                                                <Link
-                                                    to={`/students/${student._id}`}
-                                                    className="text-xs font-semibold text-blue-600 mt-1 hover:text-blue-900 hover:underline cursor-pointer inline-block"
+                                    <React.Fragment key={student._id || student.id}>
+                                        <tr className={`hover:bg-gray-50 transition-colors ${expandedRows.has(student._id || student.id) ? 'bg-blue-50/20' : ''}`}>
+                                            <td className="px-4 py-4 text-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleRow(student._id || student.id)}
+                                                    className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-blue-600 transition-all cursor-pointer"
+                                                    aria-label={expandedRows.has(student._id || student.id) ? 'Collapse row' : 'Expand row'}
                                                 >
-                                                    ID: {student.uniqueId}
-                                                </Link>
-                                            ) : (
-                                                <span className="text-[10px] text-gray-400 font-bold uppercase">
-                                                    ID: {student._id?.toString().slice(-8).toUpperCase()}
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
-                                            <div className="text-sm text-gray-900">{student.email || 'N/A'}</div>
-                                            <div className="text-xs text-gray-500">{student.phone || 'N/A'}</div>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {student.nationality || 'N/A'}
-                                        </td>
-                                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex flex-col">
-                                                    {student.referrerUniqueId && student.referrerUniqueId !== 'N/A' && (
-                                                        <Link
-                                                            to={student.referredByRole === 'Agent'
-                                                                ? `/agents/view/${student.referrerObjectId || student.referredBy}`
-                                                                : `/admins/view/${student.referrerObjectId || student.referredBy}`
-                                                            }
-                                                            className="text-xs font-semibold text-blue-600 mb-1 hover:text-blue-900 hover:underline"
-                                                        >
-                                                            ID: {student.referrerUniqueId}
-                                                        </Link>
-                                                    )}
-                                                    <span className="text-sm font-medium text-gray-900">
-                                                        {student.referredByName || 'N/A'}
-                                                    </span>
-                                                    {student.referrerEmail && student.referrerEmail !== 'N/A' && (
-                                                        <span className="text-xs text-gray-500">
-                                                            {student.referrerEmail}
-                                                        </span>
-                                                    )}
-                                                </div>
+                                                    {expandedRows.has(student._id || student.id) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                                                </button>
                                             </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                #{(pagination.page - 1) * pagination.limit + index + 1}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm font-medium text-gray-900">
+                                                    {student.firstName} {student.lastName}
+                                                </div>
+                                                {student.uniqueId ? (
+                                                    <Link
+                                                        to={`/students/${student._id}`}
+                                                        className="text-xs font-semibold text-blue-600 mt-1 hover:text-blue-900 hover:underline cursor-pointer inline-block"
+                                                    >
+                                                        ID: {student.uniqueId}
+                                                    </Link>
+                                                ) : (
+                                                    <span className="text-[10px] text-gray-400 font-bold uppercase">
+                                                        ID: {student._id?.toString().slice(-8).toUpperCase()}
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm text-gray-900">{student.email || 'N/A'}</div>
+                                                <div className="text-xs text-gray-500">{student.phone || 'N/A'}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                {student.nationality || 'N/A'}
+                                            </td>
+                                        </tr>
+                                        {expandedRows.has(student._id || student.id) && (
+                                            <tr className="bg-slate-50/60 border-t border-slate-100">
+                                                <td colSpan="5" className="px-4 sm:px-6 py-5">
+                                                    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+                                                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                                                            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Registered On</p>
+                                                                <p className="text-sm font-semibold text-gray-800">{student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'N/A'}</p>
+                                                            </div>
+                                                            {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                                                                <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Recruitment Partner</p>
+                                                                    <div className="flex flex-col">
+                                                                        {student.referrerUniqueId && student.referrerUniqueId !== 'N/A' && (
+                                                                            <Link
+                                                                                to={student.referredByRole === 'Agent'
+                                                                                    ? `/agents/view/${student.referrerObjectId || student.referredBy}`
+                                                                                    : `/admins/view/${student.referrerObjectId || student.referredBy}`
+                                                                                }
+                                                                                className="text-xs font-semibold text-blue-600 mb-1 hover:text-blue-900 hover:underline"
+                                                                            >
+                                                                                ID: {student.referrerUniqueId}
+                                                                            </Link>
+                                                                        )}
+                                                                        <span className="text-sm font-semibold text-gray-900">
+                                                                            {student.referredByName || 'N/A'}
+                                                                        </span>
+                                                                        {student.referrerEmail && student.referrerEmail !== 'N/A' && (
+                                                                            <span className="text-xs text-gray-500 mt-0.5">
+                                                                                {student.referrerEmail}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                        <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                                                            <button
+                                                                onClick={() => navigate(`/search-and-apply?studentId=${student._id}`)}
+                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 text-xs font-semibold transition-colors"
+                                                                title="Select Program"
+                                                            >
+                                                                <PlusCircle size={14} />
+                                                                Apply
+                                                            </button>
+                                                            <button
+                                                                onClick={() => navigate(`/students/${student._id}`)}
+                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-xs font-semibold transition-colors"
+                                                                title="View Details"
+                                                            >
+                                                                <Eye size={14} />
+                                                                View
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
                                         )}
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'N/A'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                            <div className="flex items-center gap-3">
-                                                <button
-                                                    onClick={() => navigate(`/search-and-apply?studentId=${student._id}`)}
-                                                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold uppercase transition-all"
-                                                    title="Select Program"
-                                                >
-                                                    <PlusCircle size={14} />
-                                                    Apply
-                                                </button>
-                                                <button
-                                                    onClick={() => navigate(`/students/${student._id}`)}
-                                                    className="text-gray-400 hover:text-blue-600 transition-colors cursor-pointer"
-                                                    title="View Details"
-                                                >
-                                                    <Eye size={18} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    </React.Fragment>
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
+                                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
                                         <div className="flex flex-col items-center">
                                             <User className="w-12 h-12 text-gray-200 mb-4" />
                                             <p className="text-lg font-bold text-gray-900">No Eligible Students Found</p>

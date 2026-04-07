@@ -1806,7 +1806,7 @@ class StudentController {
    */
   static async getUniqueLocations(req, res) {
     try {
-      const { country, state, onlyDeleted = 'false' } = req.query;
+      const { country, state, city, onlyDeleted = 'false' } = req.query;
       const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
 
       if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
@@ -1856,7 +1856,7 @@ class StudentController {
       const [countries, states, cities] = await Promise.all([
         Student.distinct('country', baseQuery),
         Student.distinct('state', stateQuery),
-        Student.distinct('city', cityQuery)
+        Student.distinct('city', { ...cityQuery, ...(city && { city }) })
       ]);
 
       return res.status(200).json({
@@ -1870,6 +1870,130 @@ class StudentController {
     } catch (error) {
       console.error('Get unique student locations error:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch unique locations' });
+    }
+  }
+
+  /**
+   * Get unique values for a field (Bulk Update Tool)
+   * GET /api/students/bulk/unique-values?field=<field>
+   */
+  static async getBulkUniqueValues(req, res) {
+    try {
+      const { field } = req.query;
+      const validFields = ['country', 'state', 'city'];
+
+      if (!field || !validFields.includes(field)) {
+        return res.status(400).json({ success: false, message: 'Invalid or missing field' });
+      }
+
+      // Ensure no caching for this administrative tool
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+      // Get every single unique value in the collection
+      const values = await Student.distinct(field);
+
+      // Keep everything that isn't null/undefined, ensuring test records show up
+      const filteredValues = values
+        .map(v => typeof v === 'string' ? v.trim() : v)
+        .filter(v => v !== null && v !== undefined)
+        .sort((a, b) => String(a).localeCompare(String(b)));
+
+      // Remove duplicates that might have been caused by extra spaces
+      const uniqueValues = [...new Set(filteredValues)];
+
+      return res.status(200).json({
+        success: true,
+        message: `Unique ${field} values retrieved`,
+        data: uniqueValues
+      });
+    } catch (error) {
+      console.error('Get bulk unique values error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to fetch unique values', error: error.message });
+    }
+  }
+
+  /**
+   * Get count of records that will be updated
+   * GET /api/students/bulk/update-count?field=<field>&values[]=<value>
+   */
+  static async getBulkUpdateCount(req, res) {
+    try {
+      const { field, values } = req.query;
+      const validFields = ['country', 'state', 'city'];
+
+      if (!field || !validFields.includes(field)) {
+        return res.status(400).json({ success: false, message: 'Invalid or missing field' });
+      }
+
+      const oldValues = Array.isArray(values) ? values : [values];
+      if (!oldValues.length) {
+        return res.status(200).json({ success: true, message: 'Matching record count', data: { count: 0 } });
+      }
+
+      const query = { [field]: { $in: oldValues } };
+      const count = await Student.countDocuments(query);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Matching record count',
+        data: { count }
+      });
+    } catch (error) {
+      console.error('Get bulk update count error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to fetch record count', error: error.message });
+    }
+  }
+
+  /**
+   * Perform bulk field update
+   * POST /api/students/bulk/update-data
+   */
+  static async bulkUpdateStudentData(req, res) {
+    try {
+      const { field, oldValues, newValue } = req.body;
+      const validFields = ['country', 'state', 'city'];
+
+      if (!field || !validFields.includes(field)) {
+        return res.status(400).json({ success: false, message: 'Invalid or missing field' });
+      }
+
+      if (!Array.isArray(oldValues) || !oldValues.length) {
+        return res.status(400).json({ success: false, message: 'Old values list is required' });
+      }
+
+      if (!newValue || typeof newValue !== 'string') {
+        return res.status(400).json({ success: false, message: 'New value string is required' });
+      }
+
+      const status = await Student.updateMany(
+        { [field]: { $in: oldValues } },
+        { $set: { [field]: newValue.trim() } }
+      );
+
+      // Add audit log
+      const auditData = {
+        action: 'BULK_UPDATE_STUDENT_DATA',
+        entityType: 'Student',
+        description: `Bulk updated ${field} from [${oldValues.join(', ')}] to "${newValue}" for ${status.modifiedCount} students.`,
+        oldValues: { [field]: oldValues },
+        newValues: { [field]: newValue }
+      };
+
+      // Populate actor data from authenticated user
+      if (req.user) {
+        AuditService._populateActorData(auditData, req.user);
+      }
+
+      await AuditService.log(auditData);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Bulk update successful',
+        data: { modifiedCount: status.modifiedCount }
+      });
+    } catch (error) {
+      console.error('Bulk update student data error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to perform bulk update', error: error.message });
     }
   }
 }

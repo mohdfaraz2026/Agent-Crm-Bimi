@@ -59,6 +59,7 @@ import Settings from './pages/admin/Settings';
 import MailSignatures from './pages/admin/MailSignatures';
 import PendingAgents from "./pages/agents/PendingAgents";
 import AdminCreateAgent from "./pages/agents/AdminCreateAgent";
+import AgentDataUpdate from "./pages/agents/AgentDataUpdate";
 import AgentBrochures from "./pages/agent/AgentBrochures";
 import AgentStaffList from "./pages/agent/AgentStaffList";
 import AgentMyEvents from "./pages/agent/MyEvents";
@@ -83,6 +84,7 @@ import CreateStudent from "./pages/students/CreateStudent";
 import StudentForm from "./pages/students/StudentForm";
 import StudentDetails from "./pages/students/StudentDetails";
 import StudentMyEvents from "./pages/students/MyEvents";
+import StudentDataUpdate from "./pages/students/StudentDataUpdate";
 
 // Public Pages
 import StudentTestForm from "./pages/students/StudentTestForm";
@@ -480,6 +482,14 @@ function AppContent() {
           }
         />
         <Route
+          path="agents/bulk-update"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <AgentDataUpdate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="agents/:id"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
@@ -699,6 +709,14 @@ function AppContent() {
           element={
             <ProtectedRoute>
               <StudentDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="students/bulk-update"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <StudentDataUpdate />
             </ProtectedRoute>
           }
         />
