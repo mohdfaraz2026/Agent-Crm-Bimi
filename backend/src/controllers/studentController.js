@@ -253,9 +253,9 @@ class StudentController {
       }
 
       // Additional filters for location and recruitment partner
-      if (country) query.country = country;
-      if (state) query.state = state;
-      if (city) query.city = city;
+      if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
+      if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
+      if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
 
       if (agent_id) {
         const agentFilter = {
@@ -1798,6 +1798,202 @@ class StudentController {
       }
       console.error('Bulk upload student docs error:', error);
       return res.status(500).json({ success: false, message: 'Failed to upload documents', error: error.message });
+    }
+  }
+  /**
+   * Get unique countries, states, and cities of students
+   * GET /api/students/locations/unique
+   */
+  static async getUniqueLocations(req, res) {
+    try {
+      const { country, state, city, onlyDeleted = 'false' } = req.query;
+      const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
+
+      if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
+        return res.status(403).json({ success: false, message: 'Only super admin can access student trash locations' });
+      }
+
+      const baseQuery = { isDeleted: isTrashView ? true : { $ne: true } };
+
+      // Role based filtering for unique locations (Consistent with getAllStudents)
+      if (req.userRole === 'AGENT' || req.userRole === 'AGENT_STAFF') {
+        const agentIdString = req.userRole === 'AGENT' ? req.userId.toString() : req.user?.agent_id?.toString();
+
+        if (req.userRole === 'AGENT_STAFF') {
+          const staffUniqueId = req.user.uniqueId;
+          const staffId = req.userId.toString();
+          baseQuery.$or = [
+            { addedBy: new mongoose.Types.ObjectId(staffId) },
+            { referredBy: staffId }
+          ];
+          if (staffUniqueId) baseQuery.$or.push({ referredBy: staffUniqueId });
+        } else {
+          baseQuery.$or = [{ referredBy: agentIdString }];
+          if (mongoose.isValidObjectId(agentIdString)) {
+            baseQuery.$or.push({ agentId: new mongoose.Types.ObjectId(agentIdString) });
+          }
+          const agentDoc = await Agent.findById(mongoose.isValidObjectId(agentIdString) ? agentIdString : null).select('uniqueId').lean();
+          if (agentDoc && agentDoc.uniqueId) baseQuery.$or.push({ referredBy: agentDoc.uniqueId });
+        }
+      } else if (req.userRole === 'COUNSELLOR') {
+        const counsellorIdString = req.userId.toString();
+        baseQuery.$or = [{ referredBy: counsellorIdString }];
+        if (mongoose.isValidObjectId(counsellorIdString)) {
+          const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
+          baseQuery.$or.push({ counsellorId: counsellorObjectId });
+          baseQuery.$or.push({ addedBy: counsellorObjectId });
+        }
+        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
+        if (counsellorDoc && counsellorDoc.uniqueId) baseQuery.$or.push({ referredBy: counsellorDoc.uniqueId });
+      }
+
+      const stateQuery = { ...baseQuery };
+      if (country) stateQuery.country = { $regex: new RegExp(`^${country}$`, 'i') };
+
+      const cityQuery = { ...stateQuery };
+      if (state) cityQuery.state = { $regex: new RegExp(`^${state}$`, 'i') };
+
+      const [countries, states, cities] = await Promise.all([
+        Student.distinct('country', baseQuery),
+        Student.distinct('state', stateQuery),
+        Student.distinct('city', { ...cityQuery, ...(city && { city }) })
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          countries: countries.filter(Boolean).sort(),
+          states: states.filter(Boolean).sort(),
+          cities: cities.filter(Boolean).sort()
+        }
+      });
+    } catch (error) {
+      console.error('Get unique student locations error:', error);
+      return res.status(500).json({ success: false, message: 'Failed to fetch unique locations' });
+    }
+  }
+
+  /**
+   * Get unique values for a field (Bulk Update Tool)
+   * GET /api/students/bulk/unique-values?field=<field>
+   */
+  static async getBulkUniqueValues(req, res) {
+    try {
+      const { field } = req.query;
+      const validFields = ['country', 'state', 'city'];
+
+      if (!field || !validFields.includes(field)) {
+        return res.status(400).json({ success: false, message: 'Invalid or missing field' });
+      }
+
+      // Ensure no caching for this administrative tool
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+      // Get every single unique value in the collection
+      const values = await Student.distinct(field);
+
+      // Keep everything that isn't null/undefined, ensuring test records show up
+      const filteredValues = values
+        .map(v => typeof v === 'string' ? v.trim() : v)
+        .filter(v => v !== null && v !== undefined)
+        .sort((a, b) => String(a).localeCompare(String(b)));
+
+      // Remove duplicates that might have been caused by extra spaces
+      const uniqueValues = [...new Set(filteredValues)];
+
+      return res.status(200).json({
+        success: true,
+        message: `Unique ${field} values retrieved`,
+        data: uniqueValues
+      });
+    } catch (error) {
+      console.error('Get bulk unique values error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to fetch unique values', error: error.message });
+    }
+  }
+
+  /**
+   * Get count of records that will be updated
+   * GET /api/students/bulk/update-count?field=<field>&values[]=<value>
+   */
+  static async getBulkUpdateCount(req, res) {
+    try {
+      const { field, values } = req.query;
+      const validFields = ['country', 'state', 'city'];
+
+      if (!field || !validFields.includes(field)) {
+        return res.status(400).json({ success: false, message: 'Invalid or missing field' });
+      }
+
+      const oldValues = Array.isArray(values) ? values : [values];
+      if (!oldValues.length) {
+        return res.status(200).json({ success: true, message: 'Matching record count', data: { count: 0 } });
+      }
+
+      const query = { [field]: { $in: oldValues } };
+      const count = await Student.countDocuments(query);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Matching record count',
+        data: { count }
+      });
+    } catch (error) {
+      console.error('Get bulk update count error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to fetch record count', error: error.message });
+    }
+  }
+
+  /**
+   * Perform bulk field update
+   * POST /api/students/bulk/update-data
+   */
+  static async bulkUpdateStudentData(req, res) {
+    try {
+      const { field, oldValues, newValue } = req.body;
+      const validFields = ['country', 'state', 'city'];
+
+      if (!field || !validFields.includes(field)) {
+        return res.status(400).json({ success: false, message: 'Invalid or missing field' });
+      }
+
+      if (!Array.isArray(oldValues) || !oldValues.length) {
+        return res.status(400).json({ success: false, message: 'Old values list is required' });
+      }
+
+      if (!newValue || typeof newValue !== 'string') {
+        return res.status(400).json({ success: false, message: 'New value string is required' });
+      }
+
+      const status = await Student.updateMany(
+        { [field]: { $in: oldValues } },
+        { $set: { [field]: newValue.trim() } }
+      );
+
+      // Add audit log
+      const auditData = {
+        action: 'BULK_UPDATE_STUDENT_DATA',
+        entityType: 'Student',
+        description: `Bulk updated ${field} from [${oldValues.join(', ')}] to "${newValue}" for ${status.modifiedCount} students.`,
+        oldValues: { [field]: oldValues },
+        newValues: { [field]: newValue }
+      };
+
+      // Populate actor data from authenticated user
+      if (req.user) {
+        AuditService._populateActorData(auditData, req.user);
+      }
+
+      await AuditService.log(auditData);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Bulk update successful',
+        data: { modifiedCount: status.modifiedCount }
+      });
+    } catch (error) {
+      console.error('Bulk update student data error', { error: error.message });
+      return res.status(500).json({ success: false, message: 'Failed to perform bulk update', error: error.message });
     }
   }
 }

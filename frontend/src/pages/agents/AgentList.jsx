@@ -263,7 +263,8 @@ const AgentList = () => {
     country: '',
     state: '',
     city: '',
-    activityStatus: ''
+    activityStatus: '',
+    authLetterStatus: ''
   });
   const [appliedFilters, setAppliedFilters] = useState({
     source: '',
@@ -272,9 +273,9 @@ const AgentList = () => {
     country: '',
     state: '',
     city: '',
-    activityStatus: ''
+    activityStatus: '',
+    authLetterStatus: ''
   });
-  const [agentSources, setAgentSources] = useState([]);
   const [expandedRows, setExpandedRows] = useState(new Set());
 
   const toggleRow = (id) => {
@@ -287,25 +288,10 @@ const AgentList = () => {
     setExpandedRows(newExpanded);
   };
 
-  const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+  const [locations, setLocations] = useState({ countries: [], states: [], cities: [], sources: [] });
 
-  useEffect(() => {
-    const fetchAgentSources = async () => {
-      try {
-        const res = await agentSourceService.getAllAgentSources();
-        if (res?.success) {
-          setAgentSources(res.data || []);
-        } else {
-          setAgentSources([]);
-        }
-      } catch (err) {
-        console.error('Failed to fetch agent sources', err);
-        setAgentSources([]);
-      }
-    };
-
-    fetchAgentSources();
-  }, []);
+  // Unified location fetching already includes sources now.
+  // Re-run whenever relevant location data changes.
 
   useEffect(() => {
     const fetchLocations = async () => {
@@ -315,6 +301,7 @@ const AgentList = () => {
           status: filterInputs.status === 'all' ? '' : filterInputs.status,
           country: filterInputs.country,
           state: filterInputs.state,
+          city: filterInputs.city,
           ...(isTrashView && { onlyDeleted: 'true' })
         });
         if (res?.success) {
@@ -325,12 +312,12 @@ const AgentList = () => {
       }
     };
     fetchLocations();
-  }, [filterInputs.source, filterInputs.status, filterInputs.country, filterInputs.state, isTrashView]);
+  }, [filterInputs.source, filterInputs.status, filterInputs.country, filterInputs.state, filterInputs.city, isTrashView]);
 
   useEffect(() => {
     if (isTrashView || !location.search) return;
     const query = new URLSearchParams(location.search);
-    const hasFilterQuery = ['source', 'search', 'status', 'country', 'state', 'city', 'activityStatus'].some((key) => query.has(key));
+    const hasFilterQuery = ['source', 'search', 'status', 'country', 'state', 'city', 'activityStatus', 'authLetterStatus'].some((key) => query.has(key));
     if (!hasFilterQuery) return;
 
     const nextFilters = {
@@ -341,6 +328,7 @@ const AgentList = () => {
       state: query.get('state') || '',
       city: query.get('city') || '',
       activityStatus: normalizeActivityStatusFilter(query.get('activityStatus')),
+      authLetterStatus: query.get('authLetterStatus') || '',
     };
 
     setFilterInputs(nextFilters);
@@ -366,12 +354,12 @@ const AgentList = () => {
     });
   };
 
-  const fetchAgents = async (page = 1) => {
+  const fetchAgents = async (page = 1, limit = pagination.limit) => {
     try {
       setLoading(true);
       const params = {
         page,
-        limit: pagination.limit,
+        limit,
         source: appliedFilters.source,
         search: appliedFilters.search,
         country: appliedFilters.country,
@@ -379,6 +367,7 @@ const AgentList = () => {
         city: appliedFilters.city,
         status: appliedFilters.status === 'all' ? '' : appliedFilters.status,
         activityStatus: appliedFilters.activityStatus,
+        authLetterStatus: appliedFilters.authLetterStatus,
       };
       const data = isTrashView
         ? await agentService.getTrashAgents(params)
@@ -387,6 +376,7 @@ const AgentList = () => {
       setPagination({
         ...pagination,
         page: data.pagination?.page || page,
+        limit: data.pagination?.limit || limit,
         total: data.pagination?.total || 0,
         totalPages: data.pagination?.totalPages || 0,
       });
@@ -425,7 +415,7 @@ const AgentList = () => {
   };
 
   const handleResetFilter = () => {
-    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '' };
+    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '', authLetterStatus: '' };
     setFilterInputs(emptyFilters);
     setAppliedFilters(emptyFilters);
   };
@@ -467,7 +457,14 @@ const AgentList = () => {
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= pagination.totalPages) {
       fetchAgents(newPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  const handleLimitChange = (newLimit) => {
+    const limit = parseInt(newLimit);
+    setPagination(prev => ({ ...prev, limit, page: 1 }));
+    fetchAgents(1, limit);
   };
 
   const openAddModal = () => {
@@ -740,7 +737,7 @@ const AgentList = () => {
           <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Source</label>
             <select
@@ -755,9 +752,9 @@ const AgentList = () => {
               className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
             >
               <option value="">All Sources</option>
-              {agentSources.map((source) => (
-                <option key={source._id} value={source._id}>
-                  {source.name}
+              {locations.sources.map((src) => (
+                <option key={src} value={src}>
+                  {src}
                 </option>
               ))}
             </select>
@@ -794,7 +791,6 @@ const AgentList = () => {
             <select
               value={filterInputs.state}
               onChange={handleStateChange}
-              disabled={!filterInputs.country}
               className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <option value="">All States</option>
@@ -807,7 +803,6 @@ const AgentList = () => {
             <select
               value={filterInputs.city}
               onChange={(e) => setFilterInputs({ ...filterInputs, city: e.target.value })}
-              disabled={!filterInputs.state}
               className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <option value="">All Cities</option>
@@ -829,7 +824,20 @@ const AgentList = () => {
             </select>
           </div>
 
-          <div className="md:col-span-2 xl:col-span-6">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Auth Letter</label>
+            <select
+              value={filterInputs.authLetterStatus}
+              onChange={(e) => setFilterInputs({ ...filterInputs, authLetterStatus: e.target.value })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            >
+              <option value="">All</option>
+              <option value="issued">Issued</option>
+              <option value="not_issued">Not Issued</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2 lg:col-span-4">
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Search</label>
             <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -1054,35 +1062,39 @@ const AgentList = () => {
                     </td>
                   </tr>
 
-                  {/* Expanded Mobile Row Details */}
+                  {/* Expanded Row Details */}
                   {expandedRows.has(agent._id) && (
                     <tr className="2xl:hidden bg-slate-50/50 border-t border-slate-100/60">
-                      <td colSpan="10" className="px-8 py-6 animate-in fade-in slide-in-from-top-1 duration-300">
-                        <div className="flex flex-wrap items-center gap-y-6">
-                          
-                          {/* Contact Details (Hidden on sm+) */}
-                          <div className="sm:hidden flex flex-col gap-1.5 min-w-[150px]">
-                            <span className="text-[10px] font-black text-gray-900 uppercase tracking-widest flex items-center gap-1.5">
-                              <Phone size={10} className="text-gray-400" /> Get in Touch
-                            </span>
-                            <div className="space-y-1">
-                              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer hover:text-blue-600" onClick={() => setContactAction({ type: 'email', agent })}>
-                                <Mail size={12} className="text-slate-400" /> {agent.email}
-                              </div>
-                              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer hover:text-blue-600" onClick={() => setContactAction({ type: 'phone', agent })}>
-                                <Phone size={12} className="text-slate-400" /> {rowContactLinks.displayPhone || 'N/A'}
+                      <td colSpan="10" className="px-4 sm:px-6 py-5">
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+                          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 sm:hidden">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Contact</p>
+                              <div className="space-y-1.5">
+                                <button
+                                  onClick={() => setContactAction({ type: 'email', agent })}
+                                  className="w-full text-left text-xs font-semibold text-slate-700 hover:text-blue-600 cursor-pointer"
+                                >
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Mail size={12} className="text-slate-400" />
+                                    {agent.email || 'N/A'}
+                                  </span>
+                                </button>
+                                <button
+                                  onClick={() => setContactAction({ type: 'phone', agent })}
+                                  className="w-full text-left text-xs font-semibold text-slate-700 hover:text-blue-600 cursor-pointer"
+                                >
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Phone size={12} className="text-slate-400" />
+                                    {rowContactLinks.displayPhone || 'N/A'}
+                                  </span>
+                                </button>
                               </div>
                             </div>
-                          </div>
-                          <div className="w-[1px] h-10 bg-slate-200 mx-8 sm:hidden"></div>
 
-                          {/* Permissions & Activity (Hidden at 2xl) */}
-                          <div className="2xl:hidden flex flex-wrap items-center gap-x-12 gap-y-6">
                             {!isCounsellor && !isTrashView && (
-                              <div className="flex flex-col gap-2 min-w-[140px]">
-                                <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
-                                  <Lock size={14} className="text-gray-400" /> Security Access
-                                </span>
+                              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Security Access</p>
                                 <button
                                   onClick={() => setPermissionConfirm({
                                     id: agent._id,
@@ -1090,80 +1102,90 @@ const AgentList = () => {
                                     firstName: agent.firstName,
                                     lastName: agent.lastName
                                   })}
-                                  className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all shadow-sm ${agent.canLogin === false 
-                                    ? 'bg-red-600 text-white hover:bg-red-700 shadow-red-100' 
-                                    : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-100'}`}
+                                  className={`inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors ${agent.canLogin === false
+                                    ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
                                 >
                                   {agent.canLogin === false ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
                                   {agent.canLogin === false ? 'Enable Access' : 'Disable Access'}
                                 </button>
                               </div>
                             )}
-                            <div className="w-[1px] h-10 bg-slate-200 2xl:hidden hidden sm:block"></div>
-                            
-                            <div className="flex flex-col gap-2 min-w-[120px]">
-                              <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
-                                <BarChart3 size={14} className="text-gray-400" /> Status
-                              </span>
-                              <span className={`w-full text-center px-4 py-2 text-[10px] font-black rounded-lg border ${agent.activityStatus === 'Active' ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : agent.activityStatus === 'Moderate' ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+
+                            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Status</p>
+                              <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full border ${agent.activityStatus === 'Active'
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                                : agent.activityStatus === 'Moderate'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-100'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                                 {agent.activityStatus || 'Inactive'}
                               </span>
                             </div>
-                          </div>
-                          <div className="w-[1px] h-10 bg-slate-200 mx-8 xl:hidden hidden sm:block"></div>
 
-                          {/* Source Detail (Hidden at xl) */}
-                          <div className="xl:hidden flex flex-col gap-1.5 min-w-[120px]">
-                            <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
-                              <Globe size={14} className="text-gray-400" /> Origin
-                            </span>
-                            <span className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                              {agent?.source?.name || 'Manual Registration'}
-                            </span>
-                          </div>
-                          <div className="w-[1px] h-10 bg-slate-200 mx-8 md:hidden"></div>
+                            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 xl:hidden">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Origin</p>
+                              <p className="text-sm font-semibold text-slate-700">{agent?.source?.name || 'Manual Registration'}</p>
+                            </div>
 
-                          {/* Authorization Letter (Hidden at md) */}
-                          <div className="md:hidden flex flex-col gap-1.5 min-w-[120px]">
-                            <span className="text-xs font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
-                              <Shield size={14} className="text-gray-400" /> Document
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <span className={`text-xs font-bold ${hasAuthorizationLetter ? 'text-blue-600' : 'text-slate-400'}`}>
-                                {hasAuthorizationLetter ? 'Letter Issued' : 'No Letter'}
-                              </span>
-                              {hasAuthorizationLetter && (
-                                <a href={getFullUrl(authorizationLetterPath)} target="_blank" rel="noopener noreferrer" className="p-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors">
-                                  <ExternalLink size={12} />
-                                </a>
-                              )}
+                            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 md:hidden">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Authorization Letter</p>
+                              <div className="flex items-center gap-2">
+                                <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-md border ${hasAuthorizationLetter
+                                  ? 'bg-blue-50 text-blue-700 border-blue-100'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                                  {hasAuthorizationLetter ? 'Issued' : 'Not Issued'}
+                                </span>
+                                {hasAuthorizationLetter && (
+                                  <a
+                                    href={getFullUrl(authorizationLetterPath)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="p-1 rounded-md text-blue-600 hover:text-blue-800 hover:bg-blue-100 transition-colors"
+                                  >
+                                    <ExternalLink size={12} />
+                                  </a>
+                                )}
+                              </div>
                             </div>
                           </div>
 
-                          {/* Quick Actions */}
-                          <div className="flex items-center gap-3 ml-auto">
+                          <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
                             <button
                               onClick={() => navigate(`/agents/view/${agent._id}`)}
-                              className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-bold text-xs hover:bg-blue-700 transition-all shadow-md shadow-blue-100 flex items-center gap-2"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 text-xs font-semibold transition-colors"
                             >
-                              <ExternalLink size={14} /> Full Profile
+                              <ExternalLink size={14} />
+                              Full Profile
                             </button>
-                            
+
                             {isTrashView ? (
-                              <div className="flex items-center gap-2 ml-2">
-                                <button onClick={() => setRestoreConfirm(agent)} className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg font-bold text-xs hover:bg-emerald-700 shadow-md shadow-emerald-100 transition-all">Restore Member</button>
-                                <button onClick={() => setDeleteConfirm(agent)} className="px-6 py-2.5 bg-red-50 text-red-600 border border-red-100 rounded-lg font-bold text-xs hover:bg-red-100 transition-all">Delete Permanently</button>
-                              </div>
+                              <>
+                                <button
+                                  onClick={() => setRestoreConfirm(agent)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition-colors"
+                                >
+                                  <RotateCcw size={14} />
+                                  Restore
+                                </button>
+                                <button
+                                  onClick={() => setDeleteConfirm(agent)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold transition-colors"
+                                >
+                                  <AlertTriangle size={14} />
+                                  Delete Permanently
+                                </button>
+                              </>
                             ) : (
-                              <button 
-                                onClick={() => setDeleteConfirm(agent)} 
-                                className="px-6 py-2.5 bg-red-600 text-white rounded-lg font-bold text-xs hover:bg-red-700 shadow-md shadow-red-100 transition-all flex items-center gap-2"
+                              <button
+                                onClick={() => setDeleteConfirm(agent)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50 text-xs font-semibold transition-colors"
                               >
-                                <AlertTriangle size={14} /> Remove Agent
+                                <AlertTriangle size={14} />
+                                Remove Agent
                               </button>
                             )}
                           </div>
-
                         </div>
                       </td>
                     </tr>
@@ -1195,106 +1217,115 @@ const AgentList = () => {
 
         <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 sm:px-6">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-700">
-              Showing{' '}
-              <span className="font-medium">
-                {pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
-              </span>{' '}
-              to{' '}
-              <span className="font-medium">
-                {Math.min(pagination.page * pagination.limit, pagination.total)}
-              </span>{' '}
-              of{' '}
-              <span className="font-medium">{pagination.total}</span>{' '}
-              results
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <div className="text-sm text-gray-700 whitespace-nowrap">
+                Showing{' '}
+                <span className="font-bold text-gray-900">
+                  {pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
+                </span>{' '}
+                to{' '}
+                <span className="font-bold text-gray-900">
+                  {Math.min(pagination.page * pagination.limit, pagination.total)}
+                </span>{' '}
+                of{' '}
+                <span className="font-bold text-gray-900">{pagination.total}</span>{' '}
+                results
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Per Page:</span>
+                <select
+                  value={pagination.limit}
+                  onChange={(e) => handleLimitChange(e.target.value)}
+                  className="bg-white border border-gray-200 rounded-lg text-xs font-bold py-1 px-2.5 outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer shadow-sm text-gray-700"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
             </div>
             <div className="flex space-x-2">
               <button
                 onClick={() => handlePageChange(pagination.page - 1)}
                 disabled={pagination.page === 1}
-                className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === 1
-                  ? 'opacity-50 cursor-not-allowed'
-                  : 'hover:bg-gray-50 cursor-pointer'
+                className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === 1
+                  ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
                   }`}
               >
                 Previous
               </button>
 
-              {(() => {
-                const pages = [];
-                const totalPages = pagination.totalPages;
-                const currentPage = pagination.page;
+              <div className="flex items-center gap-1.5">
+                {(() => {
+                  const pages = [];
+                  const totalPages = pagination.totalPages;
+                  const currentPage = pagination.page;
 
-                if (totalPages > 0) {
-                  pages.push(
-                    <button
-                      key={1}
-                      onClick={() => handlePageChange(1)}
-                      className={`px-3 py-1 border rounded text-sm ${currentPage === 1
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
-                        }`}
-                    >
-                      1
-                    </button>
-                  );
-                }
+                  if (totalPages > 0) {
+                    pages.push(
+                      <button
+                        key={1}
+                        onClick={() => handlePageChange(1)}
+                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === 1
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                          }`}
+                      >
+                        1
+                      </button>
+                    );
+                  }
 
-                if (currentPage > 3) {
-                  pages.push(
-                    <span key="ellipsis-1" className="px-2 py-1 text-gray-500">
-                      ...
-                    </span>
-                  );
-                }
+                  if (currentPage > 3) {
+                    pages.push(<span key="dots-1" className="px-1 text-gray-400 font-bold">...</span>);
+                  }
 
-                for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
-                  pages.push(
-                    <button
-                      key={i}
-                      onClick={() => handlePageChange(i)}
-                      className={`px-3 py-1 border rounded text-sm ${currentPage === i
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
-                        }`}
-                    >
-                      {i}
-                    </button>
-                  );
-                }
+                  for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                    pages.push(
+                      <button
+                        key={i}
+                        onClick={() => handlePageChange(i)}
+                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === i
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                          }`}
+                      >
+                        {i}
+                      </button>
+                    );
+                  }
 
-                if (currentPage < totalPages - 2) {
-                  pages.push(
-                    <span key="ellipsis-2" className="px-2 py-1 text-gray-500">
-                      ...
-                    </span>
-                  );
-                }
+                  if (currentPage < totalPages - 2) {
+                    pages.push(<span key="dots-2" className="px-1 text-gray-400 font-bold">...</span>);
+                  }
 
-                if (totalPages > 1) {
-                  pages.push(
-                    <button
-                      key={totalPages}
-                      onClick={() => handlePageChange(totalPages)}
-                      className={`px-3 py-1 border rounded text-sm ${currentPage === totalPages
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
-                        }`}
-                    >
-                      {totalPages}
-                    </button>
-                  );
-                }
+                  if (totalPages > 1) {
+                    pages.push(
+                      <button
+                        key={totalPages}
+                        onClick={() => handlePageChange(totalPages)}
+                        className={`w-9 h-9 border rounded-xl text-sm font-bold transition-all ${currentPage === totalPages
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-100'
+                          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer'
+                          }`}
+                      >
+                        {totalPages}
+                      </button>
+                    );
+                  }
 
-                return pages;
-              })()}
+                  return pages;
+                })()}
+              </div>
 
               <button
                 onClick={() => handlePageChange(pagination.page + 1)}
                 disabled={pagination.page === pagination.totalPages}
-                className={`px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 ${pagination.page === pagination.totalPages
-                  ? 'opacity-50 cursor-not-allowed'
-                  : 'hover:bg-gray-50 cursor-pointer'
+                className={`px-4 py-2 border border-gray-300 rounded-xl text-sm font-bold transition-all ${pagination.page === pagination.totalPages
+                  ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-200'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 cursor-pointer shadow-sm'
                   }`}
               >
                 Next

@@ -67,7 +67,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, authLetterStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
       const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
       const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
       const skip = (parsedPage - 1) * parsedLimit;
@@ -80,6 +80,7 @@ class AgentController {
         return '';
       })();
       const shouldFilterByActivity = Boolean(normalizedActivityStatus);
+      const shouldFilterByAuthLetter = authLetterStatus === 'issued' || authLetterStatus === 'not_issued';
 
       if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
         return ResponseHandler.forbidden(res, 'Only super admin can access agent trash');
@@ -99,8 +100,31 @@ class AgentController {
       if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
       if (state) query.state = { $regex: new RegExp(`^${state}$`, 'i') };
       if (city) query.city = { $regex: new RegExp(`^${city}$`, 'i') };
-      if (source && mongoose.Types.ObjectId.isValid(source)) {
-        query.source = source;
+      if (source) {
+        // Safe Source Filtering: Resolve name to IDs to avoid CastError on ObjectId field
+        const matchingSourceDocs = await AgentSource.find({ 
+          $or: [
+            { name: { $regex: new RegExp(`^${source}$`, 'i') } },
+            ...(mongoose.Types.ObjectId.isValid(source) ? [{ _id: source }] : [])
+          ]
+        }).select('_id').lean();
+        
+        const sourceIds = matchingSourceDocs.map(doc => doc._id);
+        
+        // If it's a literal string that doesn't exist in AgentSource yet, 
+        // we still want to match agents that have this literal string (if any exist)
+        // BUT Mongoose will throw if we put a string in an ObjectId field query.
+        // So we only query by IDs that actually exist in AgentSource.
+        if (sourceIds.length > 0) {
+          query.source = { $in: sourceIds };
+        } else if (!mongoose.Types.ObjectId.isValid(source)) {
+          // If no matching ID but it's a string, we can only match if we bypass Mongoose 
+          // or if the field was defined as Mixed (which it isn't).
+          // For now, we'll just search by the IDs we found.
+          query.source = null; // No match possible for this string as an ObjectId
+        } else {
+          query.source = source;
+        }
       }
 
       // Exclusion logic for authorization letters
@@ -264,14 +288,24 @@ class AgentController {
         });
       };
 
-      if (shouldFilterByActivity) {
+      if (shouldFilterByActivity || shouldFilterByAuthLetter) {
         const allAgentsForFilter = await Agent.find(query)
           .select('-password')
           .populate('source', 'name')
           .sort({ createdAt: -1 });
 
-        const allAgentsWithActivity = await enrichAgents(allAgentsForFilter);
-        const filteredAgents = allAgentsWithActivity.filter((agent) => agent.activityStatus === normalizedActivityStatus);
+        const allAgentsEnriched = await enrichAgents(allAgentsForFilter);
+        let filteredAgents = allAgentsEnriched;
+
+        if (shouldFilterByActivity) {
+          filteredAgents = filteredAgents.filter((agent) => agent.activityStatus === normalizedActivityStatus);
+        }
+
+        if (shouldFilterByAuthLetter) {
+          const targetStatus = authLetterStatus === 'issued';
+          filteredAgents = filteredAgents.filter((agent) => !!agent.hasAuthorizationLetter === targetStatus);
+        }
+
         const paginatedAgents = filteredAgents.slice(skip, skip + parsedLimit);
 
         return ResponseHandler.paginated(res, 'Agents retrieved successfully', paginatedAgents, {
@@ -2150,7 +2184,7 @@ class AgentController {
    */
   static async getUniqueLocations(req, res) {
     try {
-      const { country, state, source, status, onlyDeleted = 'false' } = req.query;
+      const { country, state, city, source, status, onlyDeleted = 'false' } = req.query;
       const isTrashView = String(onlyDeleted).toLowerCase() === 'true';
 
       if (isTrashView && req.userRole !== 'SUPER_ADMIN') {
@@ -2206,24 +2240,237 @@ class AgentController {
           cityQuery.state = state;
       }
 
-      const [countries, states, cities] = await Promise.all([
+      const [countries, states, cities, rawSources] = await Promise.all([
         Agent.distinct('country', baseQuery),
         Agent.distinct('state', stateQuery),
-        Agent.distinct('city', cityQuery)
+        Agent.distinct('city', { ...cityQuery, ...(city && { city }) }),
+        Agent.distinct('source', baseQuery)
       ]);
+
+      // Resolve sources (similar to bulk update logic)
+      const sourceIds = [];
+      const literalStrings = [];
+      rawSources.forEach(val => {
+        if (mongoose.Types.ObjectId.isValid(val)) {
+          sourceIds.push(val);
+        } else if (val) {
+          literalStrings.push(val);
+        }
+      });
+
+      const sourceDocs = await AgentSource.find({ _id: { $in: sourceIds } }).select('name').lean();
+      const resolvedNames = sourceDocs.map(s => s.name);
+      const allUniqueSources = [...new Set([...resolvedNames, ...literalStrings])].filter(Boolean).sort();
 
       return res.status(200).json({
         success: true,
         data: {
           countries: countries.filter(Boolean).sort(),
           states: states.filter(Boolean).sort(),
-          cities: cities.filter(Boolean).sort()
+          cities: cities.filter(Boolean).sort(),
+          sources: allUniqueSources
         }
       });
     } catch (error) {
       logger.error('Get unique locations error', { error: error.message });
       // Fallback if ResponseHandler isn't available or doesn't support this
       return res.status(500).json({ success: false, message: 'Failed to fetch unique locations' });
+    }
+  }
+
+  /**
+   * Get unique values for a field (Bulk Update Tool)
+   * GET /api/agents/bulk/unique-values?field=<field>
+   */
+  static async getBulkUniqueValues(req, res) {
+    try {
+      const { field } = req.query;
+      const validFields = ['country', 'state', 'city', 'source'];
+      
+      if (!field || !validFields.includes(field)) {
+        return ResponseHandler.badRequest(res, 'Invalid or missing field');
+      }
+
+      // Ensure no caching for this administrative tool
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+      if (field === 'source') {
+        // Get all distinct values from Agent.source (could be IDs or strings)
+        const distinctSources = await Agent.distinct('source');
+        
+        // Segregate ObjectIds from strings
+        const sourceIds = [];
+        const literalStrings = [];
+        
+        distinctSources.forEach(val => {
+          if (mongoose.Types.ObjectId.isValid(val)) {
+            sourceIds.push(val);
+          } else if (val) {
+            literalStrings.push(val);
+          }
+        });
+
+        // Fetch names for the ObjectIds
+        const sourceDocs = await AgentSource.find({ _id: { $in: sourceIds } }).select('name').lean();
+        const resolvedNames = sourceDocs.map(s => s.name);
+        
+        // Combine names from IDs and the literal strings found in Agent.source
+        const allUniqueSources = [...new Set([...resolvedNames, ...literalStrings])].filter(Boolean).sort();
+        
+        return ResponseHandler.success(res, 'Unique sources retrieved', allUniqueSources);
+      }
+
+      // Get every single unique value in the collection
+      const values = await Agent.distinct(field);
+      
+      // Keep everything that isn't null/undefined, ensuring test records show up
+      const filteredValues = values
+        .map(v => typeof v === 'string' ? v.trim() : v)
+        .filter(v => v !== null && v !== undefined)
+        .sort((a, b) => String(a).localeCompare(String(b)));
+      
+      // Remove duplicates that might have been caused by extra spaces
+      const uniqueValues = [...new Set(filteredValues)];
+      
+      return ResponseHandler.success(res, `Unique ${field} values retrieved`, uniqueValues);
+    } catch (error) {
+      logger.error('Get bulk unique values error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to fetch unique values', error);
+    }
+  }
+
+  /**
+   * Get count of records that will be updated
+   * GET /api/agents/bulk/update-count?field=<field>&values[]=<value>
+   */
+  static async getBulkUpdateCount(req, res) {
+    try {
+      const { field, values } = req.query;
+      const validFields = ['country', 'state', 'city', 'source'];
+      
+      if (!field || !validFields.includes(field)) {
+        return ResponseHandler.badRequest(res, 'Invalid or missing field');
+      }
+
+      const oldValues = Array.isArray(values) ? values : [values];
+      if (!oldValues.length) {
+        return ResponseHandler.success(res, 'Matching record count', { count: 0 });
+      }
+
+      let query = {};
+      
+      if (field === 'source') {
+        // Resolve all possible IDs for these source names
+        const matchingSources = await AgentSource.find({ 
+          $or: [
+            { name: { $in: oldValues } },
+            { _id: { $in: oldValues.filter(v => mongoose.Types.ObjectId.isValid(v)) } }
+          ]
+        }).select('_id').lean();
+        const sourceIds = matchingSources.map(s => s._id);
+        
+        query.source = { $in: sourceIds };
+      } else {
+        query[field] = { $in: oldValues };
+      }
+
+      const count = await Agent.countDocuments(query);
+      return ResponseHandler.success(res, 'Matching record count', { count });
+    } catch (error) {
+      logger.error('Get bulk update count error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to fetch record count', error);
+    }
+  }
+
+  /**
+   * Perform bulk field update
+   * POST /api/agents/bulk/update-data
+   */
+  static async bulkUpdateAgentData(req, res) {
+    try {
+      const { field, oldValues, newValue } = req.body;
+      const validFields = ['country', 'state', 'city', 'source'];
+      
+      if (!field || !validFields.includes(field)) {
+        return ResponseHandler.badRequest(res, 'Invalid or missing field');
+      }
+
+      if (!Array.isArray(oldValues) || !oldValues.length) {
+        return ResponseHandler.badRequest(res, 'Old values list is required');
+      }
+
+      if (!newValue || typeof newValue !== 'string') {
+        return ResponseHandler.badRequest(res, 'New value string is required');
+      }
+
+      let status;
+      if (field === 'source') {
+        // 1. Resolve target source (create if not exists)
+        const targetName = String(newValue || '').trim();
+        let targetSource = await AgentSource.findOne({ name: new RegExp(`^${targetName}$`, 'i') });
+        if (!targetSource) {
+          targetSource = await AgentSource.create({ name: targetName });
+        }
+
+        // 2. Resolve all possible IDs for the old source values
+        const oldSources = await AgentSource.find({ 
+          $or: [
+            { name: { $in: oldValues } },
+            { _id: { $in: oldValues.filter(v => mongoose.Types.ObjectId.isValid(v)) } }
+          ]
+        }).select('_id').lean();
+        const oldSourceIds = oldSources.map(s => s._id);
+
+        // 3. Update using ONLY valid IDs to avoid CastError
+        status = await Agent.updateMany(
+          { source: { $in: oldSourceIds } },
+          { $set: { source: targetSource._id } }
+        );
+
+        // 4. Cleanup old source records if they are now empty
+        if (oldSourceIds.length > 0) {
+          for (const oldId of oldSourceIds) {
+            // Skip if the old ID is the same as the target ID (shouldn't happen with proper frontend filtering, but safe to check)
+            if (oldId.toString() === targetSource._id.toString()) {
+              continue;
+            }
+            
+            const stillUsed = await Agent.countDocuments({ source: oldId });
+            if (stillUsed === 0) {
+              await AgentSource.findByIdAndDelete(oldId);
+            }
+          }
+        }
+      } else {
+        status = await Agent.updateMany(
+          { [field]: { $in: oldValues } },
+          { $set: { [field]: newValue.trim() } }
+        );
+      }
+
+      // Add audit log
+      const auditData = {
+        action: 'BULK_UPDATE_AGENT_DATA',
+        entityType: 'Agent',
+        description: `Bulk updated ${field} from [${oldValues.join(', ')}] to "${newValue}" for ${status.modifiedCount} agents.`,
+        oldValues: { [field]: oldValues },
+        newValues: { [field]: newValue }
+      };
+      
+      // Populate actor data from authenticated user
+      if (req.user) {
+        AuditService._populateActorData(auditData, req.user);
+      }
+      
+      await AuditService.log(auditData);
+
+      return ResponseHandler.success(res, 'Bulk update successful', {
+        modifiedCount: status.modifiedCount
+      });
+    } catch (error) {
+      console.error('Bulk update agent data error details:', error);
+      logger.error('Bulk update agent data error', { error: error.message, stack: error.stack });
+      return ResponseHandler.serverError(res, 'Failed to perform bulk update', error);
     }
   }
 }

@@ -19,6 +19,7 @@ const validateRequest = (req, res, next) => {
 const documentUpload = require('../middlewares/documentUploadMiddleware');
 
 router.get('/', authMiddleware, StudentController.getAllStudents);
+router.get('/locations/unique', authMiddleware, StudentController.getUniqueLocations);
 router.get(
   '/trash',
   authMiddleware,
@@ -35,6 +36,26 @@ router.get('/me', authMiddleware, StudentController.getMyProfile);
 
 // Update current student's own profile
 router.put('/me', authMiddleware, StudentController.updateMyProfile);
+
+// Bulk Update Data (Admin/Super Admin only) - Must be before /:id route
+router.get(
+  '/bulk/unique-values',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.getBulkUniqueValues
+);
+router.get(
+  '/bulk/update-count',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.getBulkUpdateCount
+);
+router.post(
+  '/bulk/update-data',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.bulkUpdateStudentData
+);
 
 router.get('/:id', authMiddleware, StudentController.getStudentById);
 

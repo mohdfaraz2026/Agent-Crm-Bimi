@@ -165,6 +165,24 @@ export const agentService = {
     const response = await apiClient.post(`/agents/bulk/jobs/${jobId}/resend`, data);
     return response.data;
   },
+
+  // Get bulk unique values for a field
+  getBulkUniqueValues: async (field) => {
+    const response = await apiClient.get('/agents/bulk/unique-values', { params: { field } });
+    return response.data;
+  },
+
+  // Get count of records that will be updated
+  getBulkUpdateCount: async (field, values) => {
+    const response = await apiClient.get('/agents/bulk/update-count', { params: { field, values } });
+    return response.data;
+  },
+
+  // Perform bulk field update
+  bulkUpdateAgentData: async (data) => {
+    const response = await apiClient.post('/agents/bulk/update-data', data);
+    return response.data;
+  },
 };
 
 export default agentService;

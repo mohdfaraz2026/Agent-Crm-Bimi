@@ -156,7 +156,10 @@ const AgentSourceManagement = () => {
         <div className="lg:col-span-8">
           <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Agent Sources ({agentSources.length})</span>
+              <div className="flex items-center gap-6">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Agent Sources ({agentSources.length})</span>
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Agents</span>
+              </div>
               <span className="text-xs text-gray-400">Drag to reorder</span>
             </div>
 
@@ -181,8 +184,12 @@ const AgentSourceManagement = () => {
                         {index + 1}
                       </div>
 
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-0 flex items-center justify-between pr-4">
                         <span className="font-semibold text-gray-800 text-sm">{source.name}</span>
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 rounded-full">
+                          <FiUsers size={12} className="text-gray-500" />
+                          <span className="text-xs font-bold text-gray-600">{source.agentCount || 0}</span>
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
