@@ -17,6 +17,25 @@ import {
   AlertDialogTitle,
 } from "../../../components/ui/alert-dialog";
 
+const cleanNamePart = (value) => {
+  const normalized = String(value || '').trim();
+  return normalized.toLowerCase() === 'n/a' ? '' : normalized;
+};
+
+const getDisplayName = (doc) => {
+  const fullName = cleanNamePart(doc?.agentName);
+  if (fullName) {
+    return fullName
+      .replace(/\s+N\/A$/i, '')
+      .replace(/^N\/A\s+/i, '')
+      .trim();
+  }
+
+  const firstName = cleanNamePart(doc?.agentId?.firstName);
+  const lastName = cleanNamePart(doc?.agentId?.lastName);
+  return `${firstName} ${lastName}`.trim() || 'Agent';
+};
+
 const AuthorizationLetters = () => {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +62,7 @@ const AuthorizationLetters = () => {
         }
         setCurrentPage(page);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch documents");
     } finally {
       setLoading(false);
@@ -66,7 +85,7 @@ const AuthorizationLetters = () => {
         fetchDocuments(currentPage, searchTerm);
         setDeleteConfirm(null);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete document");
     }
   };
@@ -144,14 +163,14 @@ const AuthorizationLetters = () => {
                 <tr>
                   <td colSpan="6" className="px-6 py-8 text-center text-gray-500 text-sm">Loading documents...</td>
                 </tr>
-              ) : documents.length === 0 ? (
+              ) : displayDocuments.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="px-6 py-8 text-center text-gray-500 text-sm">No documents found</td>
                 </tr>
-              ) : documents.map((doc) => (
+              ) : displayDocuments.map((doc) => (
                 <tr key={doc._id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium text-gray-900">{doc.agentName}</div>
+                    <div className="text-sm font-medium text-gray-900">{getDisplayName(doc)}</div>
                     <div className="text-sm text-gray-500">{doc.agentId?.uniqueId || 'N/A'}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
@@ -221,7 +240,7 @@ const AuthorizationLetters = () => {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-lg font-bold text-gray-900">Confirm Deletion</AlertDialogTitle>
             <AlertDialogDescription className="text-sm text-gray-500 mt-2">
-              Are you sure you want to delete the authorization letter issued to <strong>{deleteConfirm?.agentName}</strong>? This action cannot be undone.
+              Are you sure you want to delete the authorization letter issued to <strong>{getDisplayName(deleteConfirm)}</strong>? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4 gap-2">

@@ -9,6 +9,26 @@ import { agentSourceService } from '../../../services/agentSourceService';
 import apiClient from '../../../services/apiClient';
 import { useToast } from '../../../components/ui/toast';
 
+const cleanNamePart = (value) => {
+  const normalized = String(value || '').trim();
+  return normalized.toLowerCase() === 'n/a' ? '' : normalized;
+};
+
+const getAgentDisplayName = (agent) => {
+  if (!agent) return 'Agent';
+  const fullName = cleanNamePart(agent.fullName);
+  if (fullName) {
+    return fullName
+      .replace(/\s+N\/A$/i, '')
+      .replace(/^N\/A\s+/i, '')
+      .trim();
+  }
+
+  const firstName = cleanNamePart(agent.firstName);
+  const lastName = cleanNamePart(agent.lastName);
+  return `${firstName} ${lastName}`.trim() || 'Agent';
+};
+
 const IssueAuthorizationPage = () => {
   const [agents, setAgents] = useState([]);
   const [issuedAgentIds, setIssuedAgentIds] = useState(new Set());
@@ -142,7 +162,7 @@ const IssueAuthorizationPage = () => {
         // If not editing, fetch the next reference number based on the template
         fetchNextRefNo(foundTemplate._id);
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to load initial data');
     } finally {
       setFetchingData(false);
@@ -404,7 +424,7 @@ const IssueAuthorizationPage = () => {
                         className={`transition-colors ${hasIssued && !editMode ? 'bg-gray-50' : 'hover:bg-gray-50'}`}
                       >
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{agent.firstName} {agent.lastName}</div>
+                          <div className="text-sm font-medium text-gray-900">{getAgentDisplayName(agent)}</div>
                           <div className="text-sm text-gray-500">ID: {agent.uniqueId}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -520,8 +540,8 @@ const IssueAuthorizationPage = () => {
                 <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                   {editMode ? "Modifying for Agent:" : "Selected Agent:"}
                 </div>
-                <div className="text-lg font-bold text-gray-900">{selectedAgent?.firstName} {selectedAgent?.lastName}</div>
-                <div className="text-sm font-medium text-blue-600 mt-0.5">{selectedAgent?.companyName || `${selectedAgent?.firstName} ${selectedAgent?.lastName}`}</div>
+                <div className="text-lg font-bold text-gray-900">{getAgentDisplayName(selectedAgent)}</div>
+                <div className="text-sm font-medium text-blue-600 mt-0.5">{selectedAgent?.companyName || getAgentDisplayName(selectedAgent)}</div>
                 <div className="mt-3 flex flex-col sm:flex-row flex-wrap gap-4 text-sm text-gray-600">
                   <div className="flex items-center gap-1.5 break-all">
                     <FiMail className="text-gray-400 shrink-0" /> 
