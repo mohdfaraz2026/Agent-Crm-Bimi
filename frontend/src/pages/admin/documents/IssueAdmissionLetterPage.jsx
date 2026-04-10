@@ -52,12 +52,15 @@ const IssueAdmissionLetterPage = () => {
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
     hexNo: "",
+    refNoLabel: "",
     issueDocument: true,
     sendInMail: false
   });
 
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const editId = new URLSearchParams(location.search).get('edit');
 
   // 1. Fetch Locations (Cascading) - Stays reactive to draft for selection
   useEffect(() => {
@@ -168,13 +171,15 @@ const IssueAdmissionLetterPage = () => {
     toast.info("Filters reset");
   };
 
-  // 6. Fetch Template
+  // 6. Fetch Template & Handle Edit Mode
   useEffect(() => {
-      const fetchTemplate = async () => {
+      const initPage = async () => {
           try {
+              // 1. Fetch Template
               const res = await documentTemplateService.getTemplates();
+              let admissionTemplate = null;
               if (res.success && res.data) {
-                  let admissionTemplate = res.data.find(t => 
+                  admissionTemplate = res.data.find(t => 
                       t.templateName === 'Addmission Letter' || 
                       t.templateName === 'Admission Letter'
                   );
@@ -187,14 +192,55 @@ const IssueAdmissionLetterPage = () => {
 
                   if (admissionTemplate) {
                       setTemplate(admissionTemplate);
+                      setFormData(prev => ({
+                        ...prev,
+                        refNoLabel: admissionTemplate.refNoLabel || admissionTemplate.layout?.topContent?.refLabel || ""
+                      }));
                   }
               }
+
+              // 2. Check for Edit Mode
+              const queryParams = new URLSearchParams(window.location.search);
+              const editId = queryParams.get('edit');
+
+              if (editId) {
+                try {
+                  setLoading(true);
+                  const docRes = await documentService.getIssuedAdmissionLetterById(editId);
+                  if (docRes.success && docRes.data) {
+                    const doc = docRes.data;
+                    setSelectedStudent(doc.studentId);
+                    setFormData(prev => ({
+                      ...prev,
+                      date: new Date(doc.date).toISOString().split('T')[0],
+                      hexNo: doc.hexNo,
+                      refNoLabel: doc.refNoLabel || prev.refNoLabel
+                    }));
+                    setCurrentStep(2);
+                  }
+                } catch (err) {
+                  console.error("Failed to fetch document for edit", err);
+                  toast.error("Failed to load existing document details");
+                } finally {
+                  setLoading(false);
+                }
+              } else if (admissionTemplate) {
+                // 3. Fetch next hexNo for NEW issuance
+                try {
+                  const nextRes = await apiClient.get(`/admission-letters/next-ref-no?templateId=${admissionTemplate._id}`);
+                  if (nextRes.data.success) {
+                    setFormData(prev => ({ ...prev, hexNo: nextRes.data.nextRef }));
+                  }
+                } catch (err) {
+                  console.error("Failed to fetch next ref no", err);
+                }
+              }
           } catch (error) {
-              console.error("Failed to load template:", error);
+              console.error("Failed to load templates:", error);
               toast.error("Failed to load document templates. Please refresh the page.");
           }
       };
-      fetchTemplate();
+      initPage();
   }, []);
 
   const handleDraftFilterChange = (key, value) => {
@@ -219,6 +265,7 @@ const IssueAdmissionLetterPage = () => {
       setLoading(true);
       const res = await documentService.issueAdmissionLetter({
         ...formData,
+        id: editId,
         studentId: selectedStudent._id,
         templateId: template._id
       });
@@ -504,18 +551,30 @@ const IssueAdmissionLetterPage = () => {
                 {/* Form Fields */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Reference Number <span className="text-red-500">*</span></label>
-                        <div className="relative">
-                            <Hash className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-                            <input
-                            type="text"
-                            required
-                            placeholder="e.g. REF-2024-001"
-                            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                            value={formData.hexNo}
-                            onChange={(e) => setFormData({ ...formData, hexNo: e.target.value })}
-                            />
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Reference Number <span className="text-red-500">*</span>
+                        </label>
+                        <div className="flex items-center gap-0 w-full">
+                            {formData.refNoLabel && (
+                                <div className="px-3 py-2 bg-gray-100 border border-gray-300 border-r-0 rounded-l-lg text-sm text-gray-500 font-bold whitespace-nowrap">
+                                    {formData.refNoLabel}
+                                </div>
+                            )}
+                            <div className="relative flex-1">
+                                <Hash className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                                <input
+                                    type="text"
+                                    required
+                                    placeholder="e.g. BIMI-101"
+                                    className={`w-full pl-9 pr-3 py-2 border border-gray-300 ${formData.refNoLabel ? 'rounded-r-lg' : 'rounded-lg'} focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-bold`}
+                                    value={formData.hexNo}
+                                    onChange={(e) => setFormData({ ...formData, hexNo: e.target.value })}
+                                />
+                            </div>
                         </div>
+                        <p className="text-[10px] text-gray-400 mt-1 italic">
+                            Label and number are fetched from template and sequential logic.
+                        </p>
                     </div>
 
                     <div>

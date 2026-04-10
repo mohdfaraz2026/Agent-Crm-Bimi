@@ -16,6 +16,10 @@ const admissionLetterSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    refNoLabel: {
+        type: String,
+        trim: true
+    },
     templateId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'DocumentTemplate',

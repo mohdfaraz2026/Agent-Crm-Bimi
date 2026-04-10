@@ -69,15 +69,17 @@ const AddmissionLetterTemplate = () => {
         footerLeft: DEFAULT_FOOTER_LEFT, footerRight: DEFAULT_FOOTER_RIGHT,
         signature: '', logo: '', stamp: '',
         fontColor: DEFAULT_ADDMISSION_FONT_COLOR,
-        layout: DEFAULT_ADDMISSION_LAYOUT
+        layout: DEFAULT_ADDMISSION_LAYOUT,
+        refNoLabel: '',
+        baseRefNo: 'BIMI19-TS-101'
     });
 
     const toast = useToast();
     const previewVariables = {
-        '{{REF_NO}}': '[REF_NO]',
-        '{{ref_no}}': '[REF_NO]',
-        '{{HEX_NO}}': '[REF_NO]',
-        '{{hex_no}}': '[REF_NO]',
+        '{{REF_NO}}': form.baseRefNo || '[REF_NO]',
+        '{{ref_no}}': form.baseRefNo || '[REF_NO]',
+        '{{HEX_NO}}': form.baseRefNo || '[REF_NO]',
+        '{{hex_no}}': form.baseRefNo || '[REF_NO]',
         '{{TO_DATE}}': '[TO_DATE]',
         '{{to_date}}': '[TO_DATE]',
         '{{STUDENT_NAME}}': '<strong>[STUDENT_NAME]</strong>',
@@ -137,6 +139,8 @@ const AddmissionLetterTemplate = () => {
                             ...(res.data.layout?.topContent || {}),
                         },
                     },
+                    refNoLabel: res.data.refNoLabel || res.data.layout?.topContent?.refLabel || '',
+                    baseRefNo: res.data.baseRefNo || 'BIMI19-TS-101'
                 });
             }
         } catch (e) {
@@ -375,35 +379,59 @@ const AddmissionLetterTemplate = () => {
                                     <NumInput label="marginTop" value={L.contactStyle?.marginTop ?? 4} onChange={v => setLayout('contactStyle', 'marginTop', v)} />
                                     <NumInput label="marginBottom" value={L.contactStyle?.marginBottom ?? 0} onChange={v => setLayout('contactStyle', 'marginBottom', v)} />
                                 </CssToggleInline>
-                            </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1">
+                                        <label className="block text-[11px] font-bold text-gray-500 uppercase text-nowrap">Ref Label</label>
+                                        <input
+                                            value={form.refNoLabel}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setForm(prev => ({
+                                                    ...prev,
+                                                    refNoLabel: val,
+                                                    layout: {
+                                                        ...prev.layout,
+                                                        topContent: {
+                                                            ...prev.layout.topContent,
+                                                            refLabel: val
+                                                        }
+                                                    }
+                                                }));
+                                            }}
+                                            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
+                                            placeholder="e.g. Исх. №"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="block text-[11px] font-bold text-gray-500 uppercase text-nowrap">Hex. No. (Base)</label>
+                                        <input
+                                            value={form.baseRefNo}
+                                            onChange={setField('baseRefNo')}
+                                            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
+                                            placeholder="e.g. 101"
+                                        />
+                                    </div>
+                                </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div className="space-y-1">
-                                    <label className="block text-[11px] font-bold text-gray-500 uppercase">Ref Label</label>
-                                    <input
-                                        value={L.topContent?.refLabel || ''}
-                                        onChange={setTopContentField('refLabel')}
-                                        className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
-                                        placeholder="e.g. Исх. №"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="block text-[11px] font-bold text-gray-500 uppercase">Date Prefix</label>
-                                    <input
-                                        value={L.topContent?.issuedOnLabel || ''}
-                                        onChange={setTopContentField('issuedOnLabel')}
-                                        className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
-                                        placeholder="e.g. от"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="block text-[11px] font-bold text-gray-500 uppercase">Date Suffix</label>
-                                    <input
-                                        value={L.topContent?.issuedOnSuffix || ''}
-                                        onChange={setTopContentField('issuedOnSuffix')}
-                                        className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
-                                        placeholder="e.g. г."
-                                    />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1">
+                                        <label className="block text-[11px] font-bold text-gray-500 uppercase text-nowrap">Date Prefix</label>
+                                        <input
+                                            value={L.topContent?.issuedOnLabel || ''}
+                                            onChange={setTopContentField('issuedOnLabel')}
+                                            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
+                                            placeholder="e.g. от"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="block text-[11px] font-bold text-gray-500 uppercase text-nowrap">Date Suffix</label>
+                                        <input
+                                            value={L.topContent?.issuedOnSuffix || ''}
+                                            onChange={setTopContentField('issuedOnSuffix')}
+                                            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm text-gray-800 placeholder:text-gray-300 focus:border-primary-400 focus:bg-white transition-colors font-bold"
+                                            placeholder="e.g. г."
+                                        />
+                                    </div>
                                 </div>
                             </div>
                             <CssToggleInline label="metaStyle" open={openCss==='metaStyle'} onToggle={() => setOpenCss(v => v==='metaStyle'?null:'metaStyle')}>
