@@ -31,7 +31,7 @@ class AdmissionLetterController {
      */
     async issueDocument(req, res) {
         try {
-            const { studentId, templateId, date, hexNo, issueDocument, sendInMail } = req.body;
+            const { id, studentId, templateId, date, hexNo, refNoLabel, issueDocument, sendInMail } = req.body;
 
             if (!studentId || !templateId || !date || !hexNo) {
                 return res.status(400).json({ success: false, message: 'Missing required fields' });
@@ -58,7 +58,10 @@ class AdmissionLetterController {
             const studentDob = student.dateOfBirth ? moment(student.dateOfBirth).format('DD/MM/YYYY') : 'N/A';
             const studentName = `${student.firstName} ${student.lastName}`.toUpperCase();
 
+            const effectiveRefLabel = refNoLabel || template.refNoLabel || '';
             const variables = {
+                '{{REF_NO_LABEL}}': effectiveRefLabel,
+                '{{ref_no_label}}': effectiveRefLabel,
                 '{{REF_NO}}': hexNo,
                 '{{ref_no}}': hexNo,
                 '{{HEX_NO}}': hexNo,
@@ -78,7 +81,11 @@ class AdmissionLetterController {
                 typeof template.toObject === 'function' ? template.toObject() : template
             );
 
-            const fullHTML = buildAddmissionLetterHtml(normalizedTemplate, variables);
+            const fullHTML = buildAddmissionLetterHtml(normalizedTemplate, variables, {
+                topContent: {
+                    refLabel: effectiveRefLabel
+                }
+            });
 
             // 4. Generate PDF
             const pdfBuffer = await pdfService.generatePdf(fullHTML, {
@@ -94,6 +101,18 @@ class AdmissionLetterController {
             const relativePath = `uploads/documents/issued-documents/admission/${folderName}/${filename}`;
             const savedPath = await pdfService.savePdfToFile(pdfBuffer, relativePath);
 
+            // Handle Re-issuance (Delete old file if exists)
+            let admissionLetter;
+            if (id) {
+                admissionLetter = await AdmissionLetter.findById(id);
+                if (admissionLetter && admissionLetter.documentUrl) {
+                    const oldPath = path.join(process.cwd(), admissionLetter.documentUrl);
+                    if (fs.existsSync(oldPath)) {
+                        fs.unlinkSync(oldPath);
+                    }
+                }
+            }
+
             // Update student profile with the new document
             if (issueDocument !== false) {
                 if (!student.documents || typeof student.documents.set !== 'function') {
@@ -104,20 +123,32 @@ class AdmissionLetterController {
                 await student.save();
             }
 
-            // 6. Save Record to DB
-            const admissionLetter = new AdmissionLetter({
-                studentId: student._id,
-                studentName: `${student.firstName} ${student.lastName}`,
-                passportNo: student.passportNumber,
-                dob: student.dateOfBirth,
-                hexNo,
-                templateId: template._id,
-                templateName: template.templateName,
-                documentUrl: savedPath,
-                date: new Date(date),
-                issuedBy: req.user?._id,
-                mailStatus: sendInMail ? 'pending' : 'n/a'
-            });
+            // 6. Save/Update Record to DB
+            if (id && admissionLetter) {
+                admissionLetter.hexNo = hexNo;
+                admissionLetter.refNoLabel = effectiveRefLabel;
+                admissionLetter.documentUrl = savedPath;
+                admissionLetter.date = new Date(date);
+                admissionLetter.issuedBy = req.user?._id;
+                admissionLetter.mailStatus = sendInMail ? 'pending' : 'n/a';
+            } else {
+                admissionLetter = new AdmissionLetter({
+                    studentId: student._id,
+                    studentName: `${student.firstName} ${student.lastName}`,
+                    passportNo: student.passportNumber,
+                    dob: student.dateOfBirth,
+                    hexNo,
+                    refNoLabel: effectiveRefLabel,
+                    templateId: template._id,
+                    templateName: template.templateName,
+                    documentUrl: savedPath,
+                    date: new Date(date),
+                    issuedBy: req.user?._id,
+                    mailStatus: sendInMail ? 'pending' : 'n/a'
+                });
+            }
+            
+            await admissionLetter.save();
 
             // 7. Send Email if requested
             if (sendInMail) {
@@ -284,6 +315,23 @@ class AdmissionLetterController {
     }
 
     /**
+     * Get a single admission letter by ID
+     */
+    async getIssuedDocumentById(req, res) {
+        try {
+            const { id } = req.params;
+            const letter = await AdmissionLetter.findById(id).populate('studentId');
+            if (!letter) {
+                return res.status(404).json({ success: false, message: 'Admission letter not found' });
+            }
+            res.status(200).json({ success: true, data: letter });
+        } catch (error) {
+            console.error('Error fetching admission letter:', error);
+            res.status(500).json({ success: false, message: 'Internal Server Error' });
+        }
+    }
+
+    /**
      * Delete an admission letter
      */
     async deleteIssuedDocument(req, res) {
@@ -316,6 +364,59 @@ class AdmissionLetterController {
             res.status(200).json({ success: true, message: 'Admission letter deleted successfully' });
         } catch (error) {
             console.error('Error deleting admission letter:', error);
+            res.status(500).json({ success: false, message: 'Internal Server Error' });
+        }
+    }
+    /**
+     * Get the next available reference number for a given template
+     */
+    async getNextRefNo(req, res) {
+        try {
+            const { templateId } = req.query;
+            if (!templateId) {
+                return res.status(400).json({ success: false, message: 'Template ID is required' });
+            }
+
+            const template = await DocumentTemplate.findById(templateId);
+            if (!template) {
+                return res.status(404).json({ success: false, message: 'Template not found' });
+            }
+
+            const baseRef = template.baseRefNo || 'BIMI19-TS-101';
+            
+            // Regex to split BIMI19-TS- and 101
+            const match = baseRef.match(/^(.*?)(\d+)$/);
+            if (!match) {
+                return res.status(200).json({ success: true, nextRef: baseRef });
+            }
+
+            const prefix = match[1];
+            const baseNum = parseInt(match[2]);
+
+            // Find the highest issued number with this prefix in AdmissionLetter model
+            // Escape prefix for regex
+            const escapedPrefix = prefix.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+            const latest = await AdmissionLetter.findOne({
+                hexNo: { $regex: `^${escapedPrefix}\\d+$` }
+            }).sort({ createdAt: -1 });
+
+            if (!latest) {
+                return res.status(200).json({ success: true, nextRef: baseRef });
+            }
+
+            // Extract numeric part from issued ref (e.g., 102 from BIMI19-TS-102)
+            const latestMatch = latest.hexNo.match(/(\d+)$/);
+            const latestNum = latestMatch ? parseInt(latestMatch[1]) : 0;
+            
+            // Suggest max of base number and latest issued + 1
+            const nextNum = Math.max(baseNum, latestNum + 1);
+            
+            res.status(200).json({ 
+                success: true, 
+                nextRef: `${prefix}${nextNum}` 
+            });
+        } catch (error) {
+            console.error('Error getting next reference number:', error);
             res.status(500).json({ success: false, message: 'Internal Server Error' });
         }
     }

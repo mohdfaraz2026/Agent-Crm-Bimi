@@ -73,12 +73,21 @@ export const documentService = {
         }
     },
 
-    /**
-     * Delete an issued admission letter
-     */
     deleteIssuedAdmissionLetter: async (id) => {
         try {
             const response = await apiClient.delete(`/admission-letters/${id}`);
+            return response.data;
+        } catch (error) {
+            throw error.response?.data || error;
+        }
+    },
+
+    /**
+     * Get a single admission letter by ID
+     */
+    getIssuedAdmissionLetterById: async (id) => {
+        try {
+            const response = await apiClient.get(`/admission-letters/${id}`);
             return response.data;
         } catch (error) {
             throw error.response?.data || error;

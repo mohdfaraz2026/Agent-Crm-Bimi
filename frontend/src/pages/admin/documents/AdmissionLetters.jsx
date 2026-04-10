@@ -376,6 +376,13 @@ const AdmissionLetters = () => {
                         >
                             <Eye size={16} />
                         </a>
+                        <Link
+                            to={`/documents/Admision-Letter/issue?edit=${doc._id}`}
+                            className="text-yellow-600 hover:text-yellow-800"
+                            title="Edit / Re-issue"
+                        >
+                            <Edit size={16} />
+                        </Link>
                         <button
                             onClick={() => setDeleteConfirm(doc)}
                             className="text-red-600 hover:text-red-800"
