@@ -6,7 +6,7 @@ import {
     User, Building, Mail, Phone, Globe, MapPin,
     TrendingUp, Award, FileText, CheckCircle, XCircle, Shield,
     Clock, ExternalLink, CheckCircle2, UserCircle2, Loader2, AlertCircle, ChevronLeft,
-    Edit2, Save, X
+    Edit2, Save, X, Key, Eye, EyeOff
 } from 'lucide-react';
 import { validateFullAgent } from '../../utils/validation/agent/agentEditValidation';
 import PageHeader from '../../components/layout/PageHeader';
@@ -25,7 +25,9 @@ import {
 import { useToast } from '../../components/ui/toast';
 import AgentDocumentUpload from '../../components/agents/AgentDocumentUpload';
 
-const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [] }) => {
+const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [], placeholder, autoComplete = "off" }) => {
+    const [showPassword, setShowPassword] = useState(false);
+
     const content = isEditing ? (
         type === 'select' ? (
             <select
@@ -44,20 +46,33 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
                 onChange={(e) => onChange(name, e.target.value)}
                 rows={4}
                 className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 resize-none"
+                placeholder={placeholder || `Enter ${label}...`}
             />
         ) : (
-            <input
-                type={type}
-                name={name}
-                value={value || ''}
-                onChange={(e) => onChange(name, e.target.value)}
-                className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
-                placeholder={`Enter ${label}...`}
-            />
+            <div className="relative">
+                <input
+                    type={type === 'password' ? (showPassword ? 'text' : 'password') : type}
+                    name={name}
+                    value={value || ''}
+                    onChange={(e) => onChange(name, e.target.value)}
+                    className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                    placeholder={placeholder || `Enter ${label}...`}
+                    autoComplete={autoComplete}
+                />
+                {type === 'password' && (
+                    <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors"
+                    >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                )}
+            </div>
         )
     ) : (
         <div className={`bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center ${mono ? 'font-mono' : ''} ${type === 'textarea' ? 'min-h-[80px] items-start whitespace-pre-wrap' : ''}`}>
-            {value || <span className="text-gray-400 italic">Not Provided</span>}
+            {type === 'password' ? '••••••••' : (value || <span className="text-gray-400 italic">Not Provided</span>)}
         </div>
     );
 
@@ -174,6 +189,7 @@ const AgentDetailView = () => {
     const [editData, setEditData] = useState(null);
     const [saveLoading, setSaveLoading] = useState(false);
     const [countries, setCountries] = useState([]);
+    const [showPasswordField, setShowPasswordField] = useState(false);
 
     const sectionRefs = {
         overview: useRef(null),
@@ -212,7 +228,8 @@ const AgentDetailView = () => {
                 ...agentData,
                 countryCode: agentData.countryCode || '+91',
                 alternateCountryCode: agentData.alternateCountryCode || '+91',
-                alternateCountryCode2: agentData.alternateCountryCode2 || '+91'
+                alternateCountryCode2: agentData.alternateCountryCode2 || '+91',
+                newPassword: ''
             });
         } catch (err) {
             console.error(err);
@@ -261,9 +278,11 @@ const AgentDetailView = () => {
             ...agent,
             countryCode: agent?.countryCode || '+91',
             alternateCountryCode: agent?.alternateCountryCode || '+91',
-            alternateCountryCode2: agent?.alternateCountryCode2 || '+91'
+            alternateCountryCode2: agent?.alternateCountryCode2 || '+91',
+            newPassword: ''
         });
         setIsEditing(false);
+        setShowPasswordField(false);
     };
 
     const handleAction = async () => {
@@ -767,6 +786,49 @@ const AgentDetailView = () => {
                                     type="select"
                                     options={['1-2 years', '3-5 years', '6-10 years', '11-15 years', '15+ years']}
                                 />
+                                {user?.role === 'SUPER_ADMIN' && isEditing && (
+                                    <div className="md:col-span-2 mt-6 pt-6 border-t border-gray-100">
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+                                                <Shield className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-xs font-black text-gray-900 uppercase tracking-widest">Account Security</h4>
+                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tight">Super Admin Controls</p>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            {!showPasswordField ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPasswordField(true)}
+                                                    className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold hover:bg-blue-100 transition-all border border-blue-200 w-fit"
+                                                >
+                                                    <Key className="w-3.5 h-3.5" />
+                                                    Reset Agent Password
+                                                </button>
+                                            ) : (
+                                                <>
+                                                    <DataField 
+                                                        label="Update Agent Password" 
+                                                        value={editData.newPassword} 
+                                                        name="newPassword" 
+                                                        isEditing={isEditing} 
+                                                        onChange={handleEditChange} 
+                                                        type="password"
+                                                        placeholder="Enter new password to reset..."
+                                                        autoComplete="new-password"
+                                                    />
+                                                    <div className="flex items-end pb-2">
+                                                        <p className="text-[11px] text-gray-500 font-medium leading-relaxed">
+                                                            <span className="text-blue-600 font-bold">Note:</span> Leave blank to keep current password. Password updates only apply when saving the profile.
+                                                        </p>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
