@@ -9,6 +9,20 @@ const { pathToFileURL } = require('url');
 
 let authorizationLetterRendererPromise;
 
+const cleanNamePart = (value) => {
+    const normalized = String(value || '').trim();
+    return normalized.toLowerCase() === 'n/a' ? '' : normalized;
+};
+
+const getAgentDisplayName = (agent) => {
+    const fullName = cleanNamePart(agent.fullName);
+    if (fullName) return fullName;
+
+    const firstName = cleanNamePart(agent.firstName);
+    const lastName = cleanNamePart(agent.lastName);
+    return `${firstName} ${lastName}`.trim();
+};
+
 const getAuthorizationLetterRenderer = () => {
     if (!authorizationLetterRendererPromise) {
         const rendererPath = pathToFileURL(
@@ -67,7 +81,7 @@ class AuthorizationLetterController {
             const normalizedTemplate = normalizeAuthorizationLetterTemplate(
                 typeof template.toObject === 'function' ? template.toObject() : template
             );
-            const agentDisplayName = (agent.fullName || `${agent.firstName || ''} ${agent.lastName || ''}`).trim() || 'Agent';
+            const agentDisplayName = getAgentDisplayName(agent) || 'Agent';
             const upperAgentName = escapeAuthorizationLetterText(agentDisplayName).toUpperCase();
             const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || agentDisplayName).toUpperCase();
             const upperLocation = escapeAuthorizationLetterText(agent.city || agent.location || 'N/A').toUpperCase();
@@ -102,7 +116,8 @@ class AuthorizationLetterController {
             });
 
             // 5. Save PDF to storage
-            const agentFilename = (agent.fullName || `${agent.firstName || 'Agent'}_${agent.lastName || ''}`).replace(/\s+/g, '_');
+            const filenameAgentName = getAgentDisplayName(agent) || 'Agent';
+            const agentFilename = filenameAgentName.replace(/\s+/g, '_');
             const folderName = `${agent._id}_${agentFilename}`;
             const filename = `authorization_letter_${Date.now()}.pdf`;
             const relativePath = `uploads/documents/issued-documents/authoriztion/${folderName}/${filename}`;
@@ -140,7 +155,7 @@ class AuthorizationLetterController {
                 }
 
                 authorizationLetter.agentId = agent._id;
-                authorizationLetter.agentName = agent.fullName || `${agent.firstName} ${agent.lastName}`;
+                authorizationLetter.agentName = getAgentDisplayName(agent) || 'Agent';
                 authorizationLetter.companyName = agent.companyName;
                 authorizationLetter.location = agent.city || agent.location;
                 authorizationLetter.contact = agent.phone;
@@ -157,7 +172,7 @@ class AuthorizationLetterController {
             } else {
                 authorizationLetter = new AuthorizationLetter({
                     agentId: agent._id,
-                    agentName: agent.fullName || `${agent.firstName} ${agent.lastName}`,
+                    agentName: getAgentDisplayName(agent) || 'Agent',
                     companyName: agent.companyName,
                     location: agent.city || agent.location,
                     contact: agent.phone,
