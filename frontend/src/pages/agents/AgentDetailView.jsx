@@ -6,7 +6,7 @@ import {
     User, Building, Mail, Phone, Globe, MapPin,
     TrendingUp, Award, FileText, CheckCircle, XCircle, Shield,
     Clock, ExternalLink, CheckCircle2, UserCircle2, Loader2, AlertCircle, ChevronLeft,
-    Edit2, Save, X, Key, Eye, EyeOff
+    Edit2, Save, X, KeyRound, Eye, EyeOff
 } from 'lucide-react';
 import { validateFullAgent } from '../../utils/validation/agent/agentEditValidation';
 import PageHeader from '../../components/layout/PageHeader';
@@ -189,7 +189,12 @@ const AgentDetailView = () => {
     const [editData, setEditData] = useState(null);
     const [saveLoading, setSaveLoading] = useState(false);
     const [countries, setCountries] = useState([]);
-    const [showPasswordField, setShowPasswordField] = useState(false);
+    
+    // Reset Password State
+    const [showResetPassword, setShowResetPassword] = useState(false);
+    const [newPassword, setNewPassword] = useState('');
+    const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
     const sectionRefs = {
         overview: useRef(null),
@@ -278,11 +283,29 @@ const AgentDetailView = () => {
             ...agent,
             countryCode: agent?.countryCode || '+91',
             alternateCountryCode: agent?.alternateCountryCode || '+91',
-            alternateCountryCode2: agent?.alternateCountryCode2 || '+91',
-            newPassword: ''
+            alternateCountryCode2: agent?.alternateCountryCode2 || '+91'
         });
         setIsEditing(false);
-        setShowPasswordField(false);
+    };
+
+    const handleResetPassword = async () => {
+        if (!newPassword.trim()) {
+            toast.error('Please enter a new password');
+            return;
+        }
+
+        try {
+            setResetPasswordLoading(true);
+            await agentService.updateAgent(id, { newPassword });
+            success('Password updated successfully!');
+            setShowResetPassword(false);
+            setNewPassword('');
+        } catch (err) {
+            console.error(err);
+            toast.error(err.response?.data?.message || 'Failed to update password');
+        } finally {
+            setResetPasswordLoading(false);
+        }
     };
 
     const handleAction = async () => {
@@ -700,10 +723,57 @@ const AgentDetailView = () => {
                                                 <Shield className="w-4 h-4 text-blue-600" />
                                                 Administrative Controls
                                             </h4>
-                                            <span className={`px-3 py-1 rounded-full text-[10px] font-black border uppercase tracking-widest ${getStatusColor(agent.approvalStatus || 'pending')}`}>
-                                                {agent.approvalStatus || 'PENDING'}
-                                            </span>
+                                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                                <button
+                                                    onClick={() => setShowResetPassword(!showResetPassword)}
+                                                    className={`w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-sm ${showResetPassword
+                                                        ? 'bg-red-50 text-red-600 border border-red-100 hover:bg-red-100'
+                                                        : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100 active:scale-95'
+                                                        }`}
+                                                >
+                                                    <KeyRound className="w-4 h-4" />
+                                                    {showResetPassword ? 'Cancel Reset' : 'Reset Password'}
+                                                </button>
+                                                <span className={`w-full sm:w-auto px-4 py-2 rounded-xl text-[10px] font-black border uppercase tracking-widest flex items-center justify-center whitespace-nowrap ${getStatusColor(agent.approvalStatus || 'pending')}`}>
+                                                    {agent.approvalStatus || 'PENDING'}
+                                                </span>
+                                            </div>
                                         </div>
+
+                                        {showResetPassword && (
+                                            <div className="mb-6 p-4 bg-white rounded-xl border border-blue-100 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+                                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 block ml-1">
+                                                    New Password
+                                                </label>
+                                                <div className="flex flex-col sm:flex-row gap-3">
+                                                    <div className="relative flex-1">
+                                                        <input
+                                                            type={showPassword ? "text" : "password"}
+                                                            value={newPassword}
+                                                            onChange={(e) => setNewPassword(e.target.value)}
+                                                            autoComplete="new-password"
+                                                            className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 pr-10"
+                                                            placeholder="Enter new password..."
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowPassword(!showPassword)}
+                                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                                        >
+                                                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                        </button>
+                                                    </div>
+                                                    <button
+                                                        onClick={handleResetPassword}
+                                                        disabled={resetPasswordLoading}
+                                                        className="px-6 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 shadow-lg shadow-blue-100 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                                                    >
+                                                        {resetPasswordLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                                                        Update Password
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {agent.approvalStatus === 'pending' && (
                                             <div className="flex flex-col sm:flex-row gap-3">
@@ -786,49 +856,6 @@ const AgentDetailView = () => {
                                     type="select"
                                     options={['1-2 years', '3-5 years', '6-10 years', '11-15 years', '15+ years']}
                                 />
-                                {user?.role === 'SUPER_ADMIN' && isEditing && (
-                                    <div className="md:col-span-2 mt-6 pt-6 border-t border-gray-100">
-                                        <div className="flex items-center gap-2 mb-4">
-                                            <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
-                                                <Shield className="w-4 h-4" />
-                                            </div>
-                                            <div>
-                                                <h4 className="text-xs font-black text-gray-900 uppercase tracking-widest">Account Security</h4>
-                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tight">Super Admin Controls</p>
-                                            </div>
-                                        </div>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            {!showPasswordField ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowPasswordField(true)}
-                                                    className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold hover:bg-blue-100 transition-all border border-blue-200 w-fit"
-                                                >
-                                                    <Key className="w-3.5 h-3.5" />
-                                                    Reset Agent Password
-                                                </button>
-                                            ) : (
-                                                <>
-                                                    <DataField 
-                                                        label="Update Agent Password" 
-                                                        value={editData.newPassword} 
-                                                        name="newPassword" 
-                                                        isEditing={isEditing} 
-                                                        onChange={handleEditChange} 
-                                                        type="password"
-                                                        placeholder="Enter new password to reset..."
-                                                        autoComplete="new-password"
-                                                    />
-                                                    <div className="flex items-end pb-2">
-                                                        <p className="text-[11px] text-gray-500 font-medium leading-relaxed">
-                                                            <span className="text-blue-600 font-bold">Note:</span> Leave blank to keep current password. Password updates only apply when saving the profile.
-                                                        </p>
-                                                    </div>
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
                             </div>
                         </div>
 

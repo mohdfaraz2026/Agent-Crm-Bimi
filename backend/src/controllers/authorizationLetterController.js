@@ -1,39 +1,8 @@
 const { AuthorizationLetter, Agent, DocumentTemplate } = require('../models');
+const authLetterService = require('../services/authLetterService');
 const AuditService = require('../services/auditService');
-const pdfService = require('../services/pdfService');
-const emailService = require('../services/emailService');
 const path = require('path');
 const fs = require('fs');
-const moment = require('moment');
-const { pathToFileURL } = require('url');
-
-let authorizationLetterRendererPromise;
-
-const cleanNamePart = (value) => {
-    const normalized = String(value || '').trim();
-    return normalized.toLowerCase() === 'n/a' ? '' : normalized;
-};
-
-const getAgentDisplayName = (agent) => {
-    const fullName = cleanNamePart(agent.fullName);
-    if (fullName) return fullName;
-
-    const firstName = cleanNamePart(agent.firstName);
-    const lastName = cleanNamePart(agent.lastName);
-    return `${firstName} ${lastName}`.trim();
-};
-
-const getAuthorizationLetterRenderer = () => {
-    if (!authorizationLetterRendererPromise) {
-        const rendererPath = pathToFileURL(
-            path.resolve(__dirname, '../../../frontend/src/utils/authorizationLetterRenderer.js')
-        ).href;
-
-        authorizationLetterRendererPromise = import(rendererPath);
-    }
-
-    return authorizationLetterRendererPromise;
-};
 
 /**
  * Controller for handling Authorization Letter Issuance
@@ -50,196 +19,32 @@ class AuthorizationLetterController {
                 return res.status(400).json({ success: false, message: 'Missing required fields' });
             }
 
-            // 1. Fetch Agent and Template
-            const agent = await Agent.findById(agentId);
-            if (!agent) {
-                return res.status(404).json({ success: false, message: 'Agent not found' });
-            }
-
-            const template = await DocumentTemplate.findById(templateId);
-            if (!template) {
-                return res.status(404).json({ success: false, message: 'Template not found' });
-            }
-
-            // 2. Prepare Variables
-            const formattedDate = moment(date).format('DD/MM/YYYY');
-            const {
-                buildAuthorizationLetterHtml,
-                escapeAuthorizationLetterText,
-                normalizeAuthorizationLetterTemplate,
-            } = await getAuthorizationLetterRenderer();
-
-            const framePath = path.resolve(__dirname, '../../public/docs/auth-letter/frame.png');
-            let frameSrc = null;
-            if (fs.existsSync(framePath)) {
-                const frameBuffer = fs.readFileSync(framePath);
-                frameSrc = `data:image/png;base64,${frameBuffer.toString('base64')}`;
-            } else {
-                console.warn('Authorization letter frame not found at:', framePath);
-            }
-
-            const normalizedTemplate = normalizeAuthorizationLetterTemplate(
-                typeof template.toObject === 'function' ? template.toObject() : template
-            );
-            const agentDisplayName = getAgentDisplayName(agent) || 'Agent';
-            const upperAgentName = escapeAuthorizationLetterText(agentDisplayName).toUpperCase();
-            const upperCompanyName = escapeAuthorizationLetterText(agent.companyName || agentDisplayName).toUpperCase();
-            const upperLocation = escapeAuthorizationLetterText(agent.city || agent.location || 'N/A').toUpperCase();
-            const upperAgentId = escapeAuthorizationLetterText(agent.uniqueId || agent._id.toString()).toUpperCase();
-
-            const variables = {
-                '{{AGENT_NAME}}': `<strong>${upperAgentName}</strong>`,
-                '{{agent_name}}': `<strong>${upperAgentName}</strong>`,
-                '{{AGENT_COMPANY}}': upperCompanyName,
-                '{{agent_company}}': upperCompanyName,
-                '{{COMPANY_NAME}}': upperCompanyName,
-                '{{company_name}}': upperCompanyName,
-                '{{LOCATION}}': upperLocation,
-                '{{location}}': upperLocation,
-                '{{DATE}}': formattedDate,
-                '{{date}}': formattedDate,
-                '{{AGENT_ID}}': upperAgentId,
-                '{{agent_id}}': upperAgentId,
-                '{{REF_NO}}': refNoValue || '',
-                '{{ref_no_var}}': refNoValue || '',
-                '{{ref_no_value}}': refNoValue || '',
-            };
-
-            // 3. Generate HTML using the same renderer as the builder and preview pages
-            const fullHTML = buildAuthorizationLetterHtml(normalizedTemplate, variables, { frameSrc });
-
-            // 4. Generate PDF with zero margins to allow frame to reach edges
-            const pdfBuffer = await pdfService.generatePdf(fullHTML, {
-                margin: { top: 0, right: 0, bottom: 0, left: 0 },
-                printBackground: true,
-                preferCSSPageSize: true,
+            const authorizationLetter = await authLetterService.issueLetter({
+                agentId,
+                templateId,
+                id,
+                date,
+                refNoValue,
+                issueDocument,
+                sendInMail,
+                actor: req.user,
+                req
             });
 
-            // 5. Save PDF to storage
-            const filenameAgentName = getAgentDisplayName(agent) || 'Agent';
-            const agentFilename = filenameAgentName.replace(/\s+/g, '_');
-            const folderName = `${agent._id}_${agentFilename}`;
-            const filename = `authorization_letter_${Date.now()}.pdf`;
-            const relativePath = `uploads/documents/issued-documents/authoriztion/${folderName}/${filename}`;
-            const savedPath = await pdfService.savePdfToFile(pdfBuffer, relativePath);
-
-            // Optionally attach issued letter into agent profile documents map
-            // so profile-level document checks can treat it as an issued authorization letter.
-            if (issueDocument !== false) {
-                if (!agent.documents || typeof agent.documents.set !== 'function') {
-                    agent.documents = new Map(Object.entries(agent.documents || {}));
-                }
-                agent.documents.set('authorization_letter', savedPath);
-                agent.markModified('documents');
-                await agent.save();
-            }
-
-            // 6. Save Record to DB (Update if ID exists, else create new)
-            let authorizationLetter;
-            if (id) {
-                authorizationLetter = await AuthorizationLetter.findById(id);
-                if (!authorizationLetter) {
-                    return res.status(404).json({ success: false, message: 'Existing authorization letter not found.' });
-                }
-
-                // Delete old file if updating
-                if (authorizationLetter.documentUrl) {
-                    const oldPath = path.join(process.cwd(), authorizationLetter.documentUrl);
-                    if (fs.existsSync(oldPath)) {
-                        try {
-                            fs.unlinkSync(oldPath);
-                        } catch (err) {
-                            console.warn('Failed to delete old authorization letter file:', err);
-                        }
-                    }
-                }
-
-                authorizationLetter.agentId = agent._id;
-                authorizationLetter.agentName = getAgentDisplayName(agent) || 'Agent';
-                authorizationLetter.companyName = agent.companyName;
-                authorizationLetter.location = agent.city || agent.location;
-                authorizationLetter.contact = agent.phone;
-                authorizationLetter.email = agent.email;
-                authorizationLetter.templateId = template._id;
-                authorizationLetter.templateName = template.templateName;
-                authorizationLetter.documentUrl = savedPath;
-                authorizationLetter.date = new Date(date);
-                authorizationLetter.refNoLabel = template.refNoLabel || 'Ref. No.';
-                authorizationLetter.refNoValue = refNoValue;
-                authorizationLetter.issuedBy = req.user?._id;
-                authorizationLetter.mailStatus = sendInMail ? 'pending' : (authorizationLetter.mailStatus || 'n/a');
-                authorizationLetter.status = 'issued';
-            } else {
-                authorizationLetter = new AuthorizationLetter({
-                    agentId: agent._id,
-                    agentName: getAgentDisplayName(agent) || 'Agent',
-                    companyName: agent.companyName,
-                    location: agent.city || agent.location,
-                    contact: agent.phone,
-                    email: agent.email,
-                    templateId: template._id,
-                    templateName: template.templateName,
-                    documentUrl: savedPath,
-                    date: new Date(date),
-                    refNoLabel: template.refNoLabel || 'Ref. No.',
-                    refNoValue: refNoValue,
-                    issuedBy: req.user?._id,
-                    mailStatus: sendInMail ? 'pending' : 'n/a'
-                });
-            }
-
-            await authorizationLetter.save();
-
-            // 7. Log audit
-            const auditMsg = id 
-                ? `Authorization letter re-issued to agent ${authorizationLetter.agentName} (${agent.uniqueId})`
-                : `Authorization letter issued to agent ${authorizationLetter.agentName} (${agent.uniqueId})`;
-
-            await AuditService.logCreate(
-                req.user,
-                'AuthorizationLetter',
-                authorizationLetter._id,
-                {
-                    agentName: authorizationLetter.agentName,
-                    templateName: authorizationLetter.templateName,
-                    date: authorizationLetter.date,
-                    isReissue: !!id
-                },
-                req,
-                `${auditMsg} using template '${authorizationLetter.templateName}' by ${req.user.name || req.user.email}`
-            );
-
-            // 7. Send Response Immediately
             res.status(201).json({
                 success: true,
-                message: 'Authorization letter issued successfully. Email will be sent in the background.',
+                message: 'Authorization letter issued successfully. Email processing handled in background.',
                 data: authorizationLetter
             });
-
-            // 8. Send Email in Background if requested
-            if (sendInMail) {
-                // Background execution
-                (async () => {
-                    try {
-                        await emailService.sendAuthorizationLetterEmail(agent, pdfBuffer);
-                        
-                        authorizationLetter.mailStatus = 'sent';
-                        await authorizationLetter.save();
-                    } catch (emailError) {
-                        console.error('Failed to send background email:', emailError);
-                        authorizationLetter.mailStatus = 'failed';
-                        await authorizationLetter.save();
-                    }
-                })();
-            }
 
         } catch (error) {
             console.error('Error issuing authorization letter:', error);
             if (!res.headersSent) {
-                res.status(500).json({ success: false, message: 'Internal Server Error' });
+                res.status(500).json({ success: false, message: error.message || 'Internal Server Error' });
             }
         }
     }
+
 
     /**
      * Get all issued authorization letters (with filtering and pagination)

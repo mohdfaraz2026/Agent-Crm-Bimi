@@ -356,6 +356,10 @@ const startServer = async () => {
     const { startBulkUploadWorker, stopBulkUploadWorker } = require('./src/services/bulkUploadWorker');
     startBulkUploadWorker();
 
+    // Start Auth Letter Reissue Worker (BullMQ)
+    const { startAuthLetterWorker, stopAuthLetterWorker } = require('./src/services/authLetterWorker');
+    startAuthLetterWorker();
+
     // Start server setup
     const http = require('http');
     const { Server } = require('socket.io');
@@ -452,9 +456,11 @@ const startServer = async () => {
             // 2. Stop workers
             const { stopScheduler } = require('./src/services/schedulerWorker');
             const { stopBulkUploadWorker } = require('./src/services/bulkUploadWorker');
+            const { stopAuthLetterWorker } = require('./src/services/authLetterWorker');
             
             stopScheduler();
             await stopBulkUploadWorker();
+            await stopAuthLetterWorker();
 
             // 3. Close DB connection
             const mongoose = require('mongoose');
