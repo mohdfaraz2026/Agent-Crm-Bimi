@@ -4,6 +4,7 @@ const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
 const { addBulkAgentJob } = require('../services/bulkUploadQueue');
+const { addAuthLetterReissueJob } = require('../services/authLetterQueue');
 const { isRedisAvailable } = require('../services/redisClient');
 const logger = require('../utils/logger');
 const { AGENT_APPROVAL_STATUS } = require('../utils/constants');
@@ -686,10 +687,20 @@ class AgentController {
       }
 
       Object.assign(agent, updates);
-      if (!String(agent.lastName || '').trim()) {
-        agent.lastName = 'N/A';
-      }
       await agent.save();
+
+      // Trigger auto-reissue of authorization letter if any system-issued letter exists
+      const hasSystemIssuedLetter = await AuthorizationLetter.exists({ 
+        agentId: agent._id, 
+        status: 'issued' 
+      });
+
+      if (hasSystemIssuedLetter) {
+        logger.info(`[AgentController] Queueing auto-reissue for agent ${agent.uniqueId}`);
+        addAuthLetterReissueJob(agent._id).catch(err => {
+          logger.error(`[AgentController] Failed to queue auto-reissue: ${err.message}`);
+        });
+      }
 
       // Log audit
       await AuditService.logUpdate(
@@ -1834,7 +1845,7 @@ class AgentController {
         const rawSource = String(row['Source *'] || row['Source'] || row['source'] || '').trim();
         const firstName = String(row['First Name *'] || row['First Name'] || row['firstName'] || '').trim();
         const lastName  = String(row['Last Name *']  || row['Last Name']  || row['lastName']  || '').trim();
-        const normalizedLastName = lastName || 'N/A';
+        const normalizedLastName = lastName || '';
         const email     = String(row['Email Address 1 *'] || row['Email Address *'] || row['Email Address 1'] || row['Email Address'] || row['Email'] || row['email'] || '').trim().toLowerCase();
         const email2    = String(row['Email Address 2'] || row['Email 2'] || row['email2'] || row['email_2'] || '').trim().toLowerCase();
         const email3    = String(row['Email Address 3'] || row['Email 3'] || row['email3'] || row['email_3'] || '').trim().toLowerCase();
@@ -1895,16 +1906,16 @@ class AgentController {
         validRows.push({
           rowNum,
           email,
-          name: `${firstName || 'N/A'} ${normalizedLastName}`.trim(),
+          name: `${firstName || ''} ${normalizedLastName}`.trim(),
           phone,
           agentData: {
-            firstName: firstName || 'N/A',
+            firstName: firstName || '',
             lastName: normalizedLastName,
             email,
             email2,
             email3,
             countryCode,
-            phone: phone || 'N/A',
+            phone: phone || '',
             alternateCountryCode,
             alternatePhone,
             alternateCountryCode2,
@@ -1912,7 +1923,7 @@ class AgentController {
             designation: String(row['Designation'] || '').trim(),
             experience: String(row['Years of Experience'] || '').trim(),
             qualification: String(row['Highest Qualification'] || '').trim(),
-            companyName: companyName || 'N/A',
+            companyName: companyName || '',
             companyType: String(row['Company Type'] || '').trim(),
             registrationNumber: String(row['Registration Number'] || '').trim(),
             establishedYear: parseNum(row['Year Established']),
