@@ -661,10 +661,10 @@ class AgentController {
         }
       });
 
-      // Handle password update separately (Super Admin only)
+      // Handle password update separately (Admin/Super Admin only)
       if (req.body.newPassword && req.body.newPassword.trim()) {
-        if (req.userRole !== 'SUPER_ADMIN') {
-          return ResponseHandler.forbidden(res, 'Only Super Admin can update agent password');
+        if (req.userRole !== 'SUPER_ADMIN' && req.userRole !== 'ADMIN') {
+          return ResponseHandler.forbidden(res, 'Only Admin or Super Admin can update agent password');
         }
 
         // Validate password strength
