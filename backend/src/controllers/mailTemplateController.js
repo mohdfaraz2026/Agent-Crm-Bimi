@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { MailTemplate, UniversityProgram, EduProgram, CustomUniversity, CustomProgram } = require('../models');
 const AuditService = require('../services/auditService');
 const ResponseHandler = require('../utils/responseHandler');
@@ -95,7 +96,8 @@ class MailTemplateController {
                     } else if (tpl.universityId.startsWith('vapi_')) {
                         item.universityId = { _id: tpl.universityId, name: 'Virtual University' };
                     } else {
-                        const uni = await UniversityProgram.findById(tpl.universityId);
+                        const isValidId = mongoose.Types.ObjectId.isValid(tpl.universityId);
+                        const uni = isValidId ? await UniversityProgram.findById(tpl.universityId) : null;
                         item.universityId = uni ? { _id: tpl.universityId, name: uni.name } : { _id: tpl.universityId, name: 'Unknown University' };
                     }
                 }
@@ -109,7 +111,8 @@ class MailTemplateController {
                     } else if (tpl.programId.startsWith('vprog_')) {
                         item.programId = { _id: tpl.programId, name: 'Virtual Program' };
                     } else {
-                        const prog = await EduProgram.findById(tpl.programId);
+                        const isValidId = mongoose.Types.ObjectId.isValid(tpl.programId);
+                        const prog = isValidId ? await EduProgram.findById(tpl.programId) : null;
                         item.programId = prog ? { _id: tpl.programId, name: prog.name } : { _id: tpl.programId, name: 'Unknown Program' };
                     }
                 }
@@ -142,7 +145,8 @@ class MailTemplateController {
                 } else if (template.universityId.startsWith('vapi_')) {
                     template.universityId = { _id: template.universityId, name: 'Virtual University' };
                 } else {
-                    const uni = await UniversityProgram.findById(template.universityId);
+                    const isValidId = mongoose.Types.ObjectId.isValid(template.universityId);
+                    const uni = isValidId ? await UniversityProgram.findById(template.universityId) : null;
                     template.universityId = uni ? { _id: template.universityId, name: uni.name } : { _id: template.universityId, name: 'Unknown University' };
                 }
             }
@@ -156,7 +160,8 @@ class MailTemplateController {
                 } else if (template.programId.startsWith('vprog_')) {
                     template.programId = { _id: template.programId, name: 'Virtual Program' };
                 } else {
-                    const prog = await EduProgram.findById(template.programId);
+                    const isValidId = mongoose.Types.ObjectId.isValid(template.programId);
+                    const prog = isValidId ? await EduProgram.findById(template.programId) : null;
                     template.programId = prog ? { _id: template.programId, name: prog.name } : { _id: template.programId, name: 'Unknown Program' };
                 }
             }

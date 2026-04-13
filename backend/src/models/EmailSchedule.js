@@ -64,6 +64,10 @@ const emailScheduleSchema = new mongoose.Schema({
         type: Number,
         default: 0 // 0 means no repeat
     },
+    emailInterval: {
+        type: Number,
+        default: 0 // delay in seconds between individual emails
+    },
     status: {
         type: String,
         enum: ['pending', 'processing', 'sent', 'failed', 'paused'],

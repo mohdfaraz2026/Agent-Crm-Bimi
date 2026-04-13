@@ -2,7 +2,7 @@ import React from 'react';
 import { User, Mail, MapPin, Hash, CheckSquare, Square } from 'lucide-react';
 
 const AgentTable = ({ agents, selectedIds, onToggleSelect, onSelectAll }) => {
-    const isAllSelected = agents.length > 0 && selectedIds.length === agents.length;
+    const isAllSelected = agents.length > 0 && agents.every(agent => selectedIds.includes(agent._id));
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-6">
