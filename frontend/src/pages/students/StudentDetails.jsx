@@ -19,9 +19,10 @@ import agentService from '../../services/agentService';
 import apiClient from '../../services/apiClient';
 import { REQUIRED_STUDENT_DOCUMENTS, ROLES } from '../../utils/constants';
 import StudentDocumentUpload from '../../components/students/StudentDocumentUpload';
+import IssueAdmissionModal from '../../components/students/IssueAdmissionModal';
 import ProgramDetailsModal from '../../components/students/ProgramDetailsModal';
 import PageHeader from '../../components/layout/PageHeader';
-import { AlertCircle, Shield, ExternalLink, Download, Trash2, Loader2, Save, PlusCircle, CheckCircle2 as CheckCircle } from 'lucide-react';
+import { AlertCircle, Shield, ExternalLink, Download, Trash2, Loader2, Save, PlusCircle, Clock, CheckCircle2 as CheckCircle } from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
 import { validateStudentEdit } from '../../utils/validation/student/studentValidation';
 
@@ -269,6 +270,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
   const [countries, setCountries] = useState([]);
   const isManualScroll = useRef(false);
   const scrollTimeout = useRef(null);
+  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
 
   const normalizeDateForInput = (value) => {
     if (!value) return "";
@@ -1572,11 +1574,118 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                   )}
                 </div>
                 <div className="p-4 sm:p-8">
+                  {/* Official Documents Status (Admission, Offer, Visa) */}
+                  <div className="mb-10 pb-8 border-b border-gray-100">
+                    <h4 className="text-gray-900 font-bold mb-6 flex items-center gap-2">
+                      <Shield className="text-blue-600 w-5 h-5" /> Official Documents Status
+                    </h4>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {/* 1. Admission Letter */}
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                          Admission Letter
+                        </label>
+                        {studentData.documents?.admission_letter ? (
+                          <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
+                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
+                              Issued
+                            </span>
+                            <a
+                              href={getFullUrl(typeof studentData.documents.admission_letter === 'object' ? studentData.documents.admission_letter.documentUrl : studentData.documents.admission_letter)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                            >
+                              View Letter <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        ) : (
+                          (isAdmin) && (
+                            <div className="bg-gray-50 border border-gray-200 rounded-xl flex flex-col sm:flex-row sm:items-stretch justify-between w-full sm:min-h-[46px] overflow-hidden">
+                              <div className="px-4 py-3 sm:py-2.5 flex items-center">
+                                <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
+                                  Not Issued
+                                </span>
+                              </div>
+                              <button
+                                onClick={() => setIsIssueModalOpen(true)}
+                                className="px-6 py-3 sm:py-0 bg-blue-600 text-white hover:bg-blue-700 transition-all flex items-center justify-center gap-2 group border-t sm:border-t-0 sm:border-l border-blue-700"
+                              >
+                                <Shield className="w-4 h-4 text-blue-100 group-hover:scale-110 transition-transform" />
+                                <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-center">Issue Letter</span>
+                              </button>
+                            </div>
+                          )
+                        )}
+                      </div>
+
+                      {/* 2. Offer Letter (Display Only - for future modal) */}
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                          Offer Letter
+                        </label>
+                        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
+                          {studentData.documents?.offer_letter ? (
+                            <>
+                              <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
+                                Uploaded
+                              </span>
+                              <a
+                                href={getFullUrl(typeof studentData.documents.offer_letter === 'object' ? studentData.documents.offer_letter.documentUrl : studentData.documents.offer_letter)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                              >
+                                View <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </>
+                          ) : (
+                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 3. Visa Letter (Display Only - for future modal) */}
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                          Visa Letter
+                        </label>
+                        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
+                          {studentData.documents?.visa_letter ? (
+                            <>
+                              <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
+                                Uploaded
+                              </span>
+                              <a
+                                href={getFullUrl(typeof studentData.documents.visa_letter === 'object' ? studentData.documents.visa_letter.documentUrl : studentData.documents.visa_letter)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                              >
+                                View <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </>
+                          ) : (
+                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <StudentDocumentUpload
                     student={{ ...studentData, id, _id: id }}
                     onUploadSuccess={fetchStudentData}
                     isAdmin={isAdmin && !forceReadOnly}
                     isStudent={isStudent && !forceReadOnly}
+                    showManualAdmission={false}
+                    showManualOffer={true}
+                    showManualVisa={true}
                   />
                 </div>
               </div>
@@ -1638,6 +1747,13 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <IssueAdmissionModal
+        student={studentData}
+        isOpen={isIssueModalOpen}
+        onClose={() => setIsIssueModalOpen(false)}
+        onSuccess={fetchStudentData}
+      />
     </>
   );
 };

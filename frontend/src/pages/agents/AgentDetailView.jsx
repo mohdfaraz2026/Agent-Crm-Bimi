@@ -26,9 +26,7 @@ import { useToast } from '../../components/ui/toast';
 import AgentDocumentUpload from '../../components/agents/AgentDocumentUpload';
 import IssueAuthorizationModal from '../../components/agents/IssueAuthorizationModal';
 
-const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [], placeholder, autoComplete = "off" }) => {
-    const [showPassword, setShowPassword] = useState(false);
-
+const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [] }) => {
     const content = isEditing ? (
         type === 'select' ? (
             <select
@@ -47,33 +45,20 @@ const DataField = ({ label, value, name, isEditing, onChange, type = "text", ico
                 onChange={(e) => onChange(name, e.target.value)}
                 rows={4}
                 className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 resize-none"
-                placeholder={placeholder || `Enter ${label}...`}
             />
         ) : (
-            <div className="relative">
-                <input
-                    type={type === 'password' ? (showPassword ? 'text' : 'password') : type}
-                    name={name}
-                    value={value || ''}
-                    onChange={(e) => onChange(name, e.target.value)}
-                    className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
-                    placeholder={placeholder || `Enter ${label}...`}
-                    autoComplete={autoComplete}
-                />
-                {type === 'password' && (
-                    <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors"
-                    >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                )}
-            </div>
+            <input
+                type={type}
+                name={name}
+                value={value || ''}
+                onChange={(e) => onChange(name, e.target.value)}
+                className="w-full bg-white border border-blue-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                placeholder={`Enter ${label}...`}
+            />
         )
     ) : (
         <div className={`bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center ${mono ? 'font-mono' : ''} ${type === 'textarea' ? 'min-h-[80px] items-start whitespace-pre-wrap' : ''}`}>
-            {type === 'password' ? '••••••••' : (value || <span className="text-gray-400 italic">Not Provided</span>)}
+            {value || <span className="text-gray-400 italic">Not Provided</span>}
         </div>
     );
 
@@ -184,19 +169,19 @@ const AgentDetailView = () => {
     const [error, setError] = useState(null);
     const [activeSection, setActiveSection] = useState('overview');
     const [confirmAction, setConfirmAction] = useState({ type: null, isOpen: false });
-    const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
 
     // Inline Edit State
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState(null);
     const [saveLoading, setSaveLoading] = useState(false);
     const [countries, setCountries] = useState([]);
-    
+
     // Reset Password State
     const [showResetPassword, setShowResetPassword] = useState(false);
     const [newPassword, setNewPassword] = useState('');
     const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
 
     const sectionRefs = {
         overview: useRef(null),
@@ -235,8 +220,7 @@ const AgentDetailView = () => {
                 ...agentData,
                 countryCode: agentData.countryCode || '+91',
                 alternateCountryCode: agentData.alternateCountryCode || '+91',
-                alternateCountryCode2: agentData.alternateCountryCode2 || '+91',
-                newPassword: ''
+                alternateCountryCode2: agentData.alternateCountryCode2 || '+91'
             });
         } catch (err) {
             console.error(err);
@@ -290,6 +274,25 @@ const AgentDetailView = () => {
         setIsEditing(false);
     };
 
+    const handleAction = async () => {
+        try {
+            if (confirmAction.type === 'approve') {
+                await agentService.approveAgent(id);
+                success('Agent approved successfully!');
+                fetchAgentDetails();
+            } else if (confirmAction.type === 'reject') {
+                await agentService.rejectAgent(id);
+                success('Agent application declined.');
+                fetchAgentDetails();
+            }
+        } catch (error) {
+            console.error(error);
+            showError('Failed to process request');
+        } finally {
+            setConfirmAction({ type: null, isOpen: false, data: null });
+        }
+    };
+
     const handleResetPassword = async () => {
         if (!newPassword.trim()) {
             toast.error('Please enter a new password');
@@ -307,25 +310,6 @@ const AgentDetailView = () => {
             toast.error(err.response?.data?.message || 'Failed to update password');
         } finally {
             setResetPasswordLoading(false);
-        }
-    };
-
-    const handleAction = async () => {
-        try {
-            if (confirmAction.type === 'approve') {
-                await agentService.approveAgent(id);
-                success('Agent approved successfully!');
-                fetchAgentDetails();
-            } else if (confirmAction.type === 'reject') {
-                await agentService.rejectAgent(id);
-                success('Agent application declined.');
-                fetchAgentDetails();
-            }
-        } catch (error) {
-            console.error(error);
-            showError('Failed to process request');
-        } finally {
-            setConfirmAction({ type: null, isOpen: false, data: null });
         }
     };
 
@@ -397,15 +381,15 @@ const AgentDetailView = () => {
     useEffect(() => {
         if (agent) {
             const requiredDocs = ['idProof', 'companyLicence', 'agentPhoto', 'companyPhoto', 'identityDocument', 'companyRegistration', 'resume'];
-            
+
             const docs = agent.documents || {};
             const uploadedKeys = typeof docs.get === 'function'
                 ? Array.from(docs.keys())
                 : Object.keys(docs);
-                
+
             const normalizeDocKey = (str) => String(str).toLowerCase().replace(/[^a-z0-9]+/g, '');
             const normalizedUploadedKeys = uploadedKeys.map(k => normalizeDocKey(k));
-            
+
             const missing = requiredDocs.filter(doc => !normalizedUploadedKeys.includes(normalizeDocKey(doc)));
             setMissingDocs(missing);
         }
@@ -729,8 +713,8 @@ const AgentDetailView = () => {
                                                 <button
                                                     onClick={() => setShowResetPassword(!showResetPassword)}
                                                     className={`w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-sm ${showResetPassword
-                                                        ? 'bg-red-50 text-red-600 border border-red-100 hover:bg-red-100'
-                                                        : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100 active:scale-95'
+                                                            ? 'bg-red-50 text-red-600 border border-red-100 hover:bg-red-100'
+                                                            : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100 active:scale-95'
                                                         }`}
                                                 >
                                                     <KeyRound className="w-4 h-4" />
@@ -1070,7 +1054,7 @@ const AgentDetailView = () => {
                                     agent={agent}
                                     onUploadSuccess={() => fetchAgentDetails()}
                                     isAdmin={true}
-                                    showManualAuth={false}
+                                    showManualAuth={true}
                                 />
                             </div>
                         </div>
