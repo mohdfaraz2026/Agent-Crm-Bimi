@@ -351,6 +351,20 @@ class AdmissionLetterController {
 
             await AdmissionLetter.findByIdAndDelete(id);
 
+            // Sync with Student profile: Remove from student.documents if it exists
+            if (letter.studentId) {
+                try {
+                    const student = await Student.findById(letter.studentId);
+                    if (student && student.documents) {
+                        student.documents.delete('admission_letter');
+                        student.markModified('documents');
+                        await student.save();
+                    }
+                } catch (syncErr) {
+                    console.error('Error syncing document deletion with student profile:', syncErr);
+                }
+            }
+
             // Log audit event
             await AuditService.logDelete(
                 req.user,
