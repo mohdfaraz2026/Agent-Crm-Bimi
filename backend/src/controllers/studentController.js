@@ -1,4 +1,5 @@
 const Student = require('../models/Student');
+const AdmissionLetter = require('../models/AdmissionLetter');
 const Agent = require('../models/Agent');
 const Counsellor = require('../models/Counsellor');
 const User = require('../models/User');
@@ -1634,9 +1635,19 @@ class StudentController {
 
       const filePath = student.documents.get(documentName);
       try {
-        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        const absolutePath = path.join(process.cwd(), filePath);
+        if (fs.existsSync(absolutePath)) fs.unlinkSync(absolutePath);
       } catch (err) {
         console.error('File delete error:', err);
+      }
+
+      // If document is admission_letter, also remove from AdmissionLetter records
+      if (documentName === 'admission_letter') {
+        try {
+          await AdmissionLetter.deleteMany({ studentId: id });
+        } catch (err) {
+          console.error('Error deleting AdmissionLetter records:', err);
+        }
       }
 
       student.documents.delete(documentName);
@@ -1684,9 +1695,19 @@ class StudentController {
 
       const filePath = student.documents.get(documentName);
       try {
-        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        const absolutePath = path.join(process.cwd(), filePath);
+        if (fs.existsSync(absolutePath)) fs.unlinkSync(absolutePath);
       } catch (err) {
         console.error('File delete error:', err);
+      }
+
+      // If document is admission_letter, also remove from AdmissionLetter records
+      if (documentName === 'admission_letter') {
+        try {
+          await AdmissionLetter.deleteMany({ studentId: studentId });
+        } catch (err) {
+          console.error('Error deleting AdmissionLetter records:', err);
+        }
       }
 
       student.documents.delete(documentName);

@@ -75,6 +75,7 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
         if (!student || !template) return;
 
         try {
+            setLoading(true);
             const payload = {
                 ...formData,
                 studentId: student._id || student.id,
