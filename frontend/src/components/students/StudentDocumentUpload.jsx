@@ -15,7 +15,18 @@ import studentService from '../../services/studentService';
 import { REQUIRED_STUDENT_DOCUMENTS } from '../../utils/constants';
 
 
-const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isStudent = false, isManualMode = false, pendingDocs = [], setPendingDocs }) => {
+const StudentDocumentUpload = ({ 
+    student, 
+    onUploadSuccess, 
+    isAdmin = false, 
+    isStudent = false, 
+    isManualMode = false, 
+    pendingDocs = [], 
+    setPendingDocs,
+    showManualAdmission = true,
+    showManualOffer = true,
+    showManualVisa = true
+}) => {
     const toast = useToast();
     const [uploadingDoc, setUploadingDoc] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState(null); // Key of doc to delete
@@ -415,8 +426,11 @@ const StudentDocumentUpload = ({ student, onUploadSuccess, isAdmin = false, isSt
             {missingDocs.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
                     {missingDocs.map((doc) => {
-                        // Admission Letter should ONLY be seen/uploaded by staff (Admin, Agent, etc.)
-                        // Students should not see the uploader for Admission Letter
+                        // Hide Admission/Offer/Visa uploaders if the manual props are set to false
+                        if (doc.key === 'admission_letter' && !showManualAdmission) return null;
+                        if (doc.key === 'offer_letter' && !showManualOffer) return null;
+                        if (doc.key === 'visa_letter' && !showManualVisa) return null;
+
                         if (isStudent && (doc.key === 'admission_letter' || doc.key === 'visa_letter')) {
                            return null;
                         }
