@@ -75,12 +75,18 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
         if (!student || !template) return;
 
         try {
-            setLoading(true);
-            const res = await documentService.issueAdmissionLetter({
+            const payload = {
                 ...formData,
                 studentId: student._id || student.id,
                 templateId: template._id
-            });
+            };
+
+            if (!payload.studentId || !payload.templateId || !payload.hexNo || !payload.date) {
+                toast.error("Missing required information for issuance");
+                return;
+            }
+
+            const res = await documentService.issueAdmissionLetter(payload);
 
             if (res.success) {
                 toast.success("Admission Letter generated successfully!");

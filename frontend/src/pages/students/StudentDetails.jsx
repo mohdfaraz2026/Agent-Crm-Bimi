@@ -465,6 +465,8 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
 
       if (studentInfo) {
         setStudentData({
+          _id: studentInfo._id,
+          id: studentInfo.id || studentInfo._id,
           firstName: studentInfo.firstName || "",
           lastName: studentInfo.lastName || "",
           email: studentInfo.email || "",
