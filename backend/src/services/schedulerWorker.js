@@ -14,6 +14,7 @@ const { getFrontendUrl, getBackendUrl, getAssetBaseUrl } = require('../config/en
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1']);
 const HTML_TAG_REGEX = /<\/?[a-z][\s\S]*>/i;
+const delay = ms => new Promise(res => setTimeout(res, ms));
 
 const trimTrailingSlashes = (value = '') => String(value || '').trim().replace(/\/+$/, '');
 
@@ -238,11 +239,8 @@ const buildPartnerEmailHtml = ({
     trackingId = null
 }) => {
     const platformNameUpper = platformName.toUpperCase();
-    const isBimiBrand = /bimi/i.test(platformName || '');
-    const headerBrandName = isBimiBrand
-        ? 'Bishkek International Medical Institute (BIMI)'
-        : platformName;
-    const headerLocation = isBimiBrand ? 'Bishkek, Kyrgyzstan' : '';
+    const headerBrandName = platformName;
+    const headerLocation = '';
     const bodyHtml = renderEmailBodyContent(bodyText);
 
     const backendUrl = getBackendUrl();
@@ -519,6 +517,15 @@ const processSchedule = async (schedule) => {
                         timestamp: new Date().toISOString()
                     });
                 }
+                
+                // Add interval delay between individual emails (if specified)
+                if (schedule.emailInterval > 0) {
+                    const isLastRecipient = recipient === recipientQueue[recipientQueue.length - 1];
+                    if (!isLastRecipient) {
+                        console.log(`[SchedulerWorker] Waiting ${schedule.emailInterval}s before next email...`);
+                        await delay(schedule.emailInterval * 1000);
+                    }
+                }
             } catch (err) {
                 console.error(`[SchedulerWorker] ERROR processing recipient for schedule ${schedule._id}:`, err.message);
                 errorCount++;
@@ -565,6 +572,7 @@ const processSchedule = async (schedule) => {
                     customAttachments: schedule.customAttachments,
                     mailSignature: schedule.mailSignature?._id || schedule.mailSignature,
                     groupId: schedule.groupId || schedule._id,
+                    emailInterval: schedule.emailInterval || 0,
                     status: 'pending'
                 });
 

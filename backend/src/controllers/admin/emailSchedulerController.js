@@ -159,6 +159,7 @@ exports.scheduleEmails = async (req, res) => {
             emailSubject, 
             emailBody,
             repeatDays,
+            emailInterval,
             customAttachments
         } = req.body;
 
@@ -215,6 +216,7 @@ exports.scheduleEmails = async (req, res) => {
                     emailBody,
                     customAttachments: customAttachments || [],
                     repeatDays: repeatDays || 0,
+                    emailInterval: emailInterval || 0,
                     status: 'pending'
                 });
                 
@@ -275,7 +277,8 @@ exports.scheduleSingleEmail = async (req, res) => {
             includeCommission,
             mailSignature,
             emailSubject,
-            emailBody
+            emailBody,
+            emailInterval
         } = req.body;
 
         const now = new Date();
@@ -294,6 +297,7 @@ exports.scheduleSingleEmail = async (req, res) => {
             emailSubject,
             emailBody,
             repeatDays: 0, // Single emails usually don't repeat, but good to set
+            emailInterval: emailInterval || 0,
             status: 'pending'
         });
 

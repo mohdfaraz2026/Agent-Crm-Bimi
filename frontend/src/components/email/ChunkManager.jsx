@@ -26,6 +26,7 @@ import {
 const ChunkManager = ({ chunks, onSchedule, loading }) => {
     const [chunkSettings, setChunkSettings] = useState([]);
     const [intervalMinutes, setIntervalMinutes] = useState(5);
+    const [emailInterval, setEmailInterval] = useState(0); // in seconds
     const [startTime, setStartTime] = useState('');
     const [validationAlert, setValidationAlert] = useState(null);
     const [pickerModal, setPickerModal] = useState({ open: false, index: null, date: '', hours: '', minutes: '', ampm: '' });
@@ -249,6 +250,7 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             chunks: selectedToSchedule,
             ...globalSettings,
             repeatDays: parseInt(globalSettings.repeatDays) || 0,
+            emailInterval: parseInt(emailInterval) || 0,
             emailBody: globalSettings.emailBody || defaultTemplate
         });
     };
@@ -293,6 +295,35 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
                     >
                         Apply Timeline
                     </button>
+                </div>
+
+                {/* Individual Email Interval */}
+                <div className="mt-6 pt-6 border-t border-gray-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center space-x-3">
+                            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
+                                <Timer className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <h3 className="text-sm font-bold text-gray-900 leading-tight">Individual Email Delay</h3>
+                                <p className="text-[10px] text-gray-400 font-medium">Wait time between each email within a group to improve deliverability.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center space-x-3 w-full sm:w-auto bg-gray-50 p-2 rounded-xl border border-gray-100">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase ml-2">Delay (Sec)</span>
+                            <input 
+                                type="number" 
+                                value={emailInterval}
+                                onChange={(e) => setEmailInterval(e.target.value)}
+                                min="0"
+                                className="w-20 sm:w-24 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                            />
+                            <div className="flex flex-col text-[10px] font-black uppercase text-amber-600 px-2 border-l border-amber-100">
+                                <span>Throttle</span>
+                                <span>Active</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
