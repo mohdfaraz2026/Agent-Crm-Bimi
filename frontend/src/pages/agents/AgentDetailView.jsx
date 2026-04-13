@@ -24,6 +24,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { useToast } from '../../components/ui/toast';
 import AgentDocumentUpload from '../../components/agents/AgentDocumentUpload';
+import IssueAuthorizationModal from '../../components/agents/IssueAuthorizationModal';
 
 const DataField = ({ label, value, name, isEditing, onChange, type = "text", icon: Icon, mono = false, options = [], placeholder, autoComplete = "off" }) => {
     const [showPassword, setShowPassword] = useState(false);
@@ -183,6 +184,7 @@ const AgentDetailView = () => {
     const [error, setError] = useState(null);
     const [activeSection, setActiveSection] = useState('overview');
     const [confirmAction, setConfirmAction] = useState({ type: null, isOpen: false });
+    const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
 
     // Inline Edit State
     const [isEditing, setIsEditing] = useState(false);
@@ -819,14 +821,11 @@ const AgentDetailView = () => {
                                     <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
                                         Authorization Letter
                                     </label>
-                                    <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                        <span className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border ${hasAuthorizationLetter
-                                            ? 'bg-blue-50 text-blue-700 border-blue-100'
-                                            : 'bg-gray-50 text-gray-600 border-gray-100'
-                                            }`}>
-                                            {hasAuthorizationLetter ? 'Issued' : 'Not Issued'}
-                                        </span>
-                                        {hasAuthorizationLetter && (
+                                    {hasAuthorizationLetter ? (
+                                        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
+                                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
+                                                Issued
+                                            </span>
                                             <a
                                                 href={getFullUrl(authorizationLetterPath)}
                                                 target="_blank"
@@ -835,8 +834,25 @@ const AgentDetailView = () => {
                                             >
                                                 View Letter <ExternalLink className="w-3.5 h-3.5" />
                                             </a>
-                                        )}
-                                    </div>
+                                        </div>
+                                    ) : (
+                                        (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
+                                            <div className="bg-gray-50 border border-gray-200 rounded-xl flex flex-col sm:flex-row sm:items-stretch justify-between w-full sm:min-h-[46px] overflow-hidden">
+                                                <div className="px-4 py-3 sm:py-2.5 flex items-center">
+                                                    <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
+                                                        Not Issued
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    onClick={() => setIsIssueModalOpen(true)}
+                                                    className="px-6 py-3 sm:py-0 bg-blue-600 text-white hover:bg-blue-700 transition-all flex items-center justify-center gap-2 group border-t sm:border-t-0 sm:border-l border-blue-700"
+                                                >
+                                                    <Shield className="w-4 h-4 text-blue-100 group-hover:scale-110 transition-transform" />
+                                                    <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-center">Issue Authorization Letter</span>
+                                                </button>
+                                            </div>
+                                        )
+                                    )}
                                 </div>
                                 <DataField label="First Name" value={editData.firstName} name="firstName" isEditing={isEditing} onChange={handleEditChange} />
                                 <DataField label="Last Name" value={editData.lastName} name="lastName" isEditing={isEditing} onChange={handleEditChange} />
@@ -1054,6 +1070,7 @@ const AgentDetailView = () => {
                                     agent={agent}
                                     onUploadSuccess={() => fetchAgentDetails()}
                                     isAdmin={true}
+                                    showManualAuth={false}
                                 />
                             </div>
                         </div>
@@ -1107,6 +1124,12 @@ const AgentDetailView = () => {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            <IssueAuthorizationModal
+                agent={agent}
+                isOpen={isIssueModalOpen}
+                onClose={() => setIsIssueModalOpen(false)}
+                onSuccess={() => fetchAgentDetails()}
+            />
         </div>
     );
 };

@@ -16,7 +16,7 @@ import agentService from '../../services/agentService';
 import { documentService } from '../../services/documentService';
 import { REQUIRED_AGENT_DOCUMENTS } from '../../utils/constants';
 
-const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
+const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false, showManualAuth = true }) => {
     const toast = useToast();
     const [uploadingDoc, setUploadingDoc] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -224,7 +224,7 @@ const AgentDocumentUpload = ({ agent, onUploadSuccess, isAdmin = false }) => {
         <div className="space-y-6">
 
             {/* 1. Manual Authorization Letter */}
-            {shouldShowManualAuthorizationField && (
+            {shouldShowManualAuthorizationField && showManualAuth && (
                 <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
                     <h4 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
                         <Shield className="w-4 h-4 text-indigo-600" />
