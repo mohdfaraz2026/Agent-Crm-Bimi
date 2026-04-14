@@ -145,6 +145,7 @@ const documentTemplateRoutes = require('./src/routes/documentTemplateRoutes');
 const eventRoutes = require('./src/routes/eventRoutes');
 const admissionLetterRoutes = require('./src/routes/admissionLetterRoutes');
 const trackingRoutes = require('./src/routes/trackingRoutes');
+const seoRoutes = require('./src/routes/seoRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
 // Public referral validation endpoint (no auth required)
@@ -200,6 +201,7 @@ app.use('/api/terms', require('./src/routes/termRoutes'));
 app.use('/api/events', eventRoutes);
 app.use('/api/crequests', require('./src/routes/crequestRoutes'));
 app.use('/api/notifications', require('./src/routes/notificationRoutes'));
+app.use('/api/seo', seoRoutes);
 
 
 // Serve static files

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, PlusCircle, Eye, RefreshCw, X, User, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, PlusCircle, Eye, RefreshCw, X, User, ChevronDown, ChevronUp, Filter, RotateCcw, Calendar } from 'lucide-react';
 import { useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/layout/PageHeader';
 import applicationService from '../../services/applicationService';
+import studentService from '../../services/studentService';
 import { useToast } from '../../components/ui/toast';
 import { ROLES } from '../../utils/constants';
 import { useSelector } from 'react-redux';
@@ -23,9 +24,39 @@ const PendingStudents = () => {
     });
     const [expandedRows, setExpandedRows] = useState(new Set());
     const { user } = useSelector(state => state.auth);
+    const [filterRole, setFilterRole] = useState('All');
+    const [filterCountry, setFilterCountry] = useState('All');
+    const [filterState, setFilterState] = useState('All');
+    const [filterCity, setFilterCity] = useState('All');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
+    const [locationsLoading, setLocationsLoading] = useState(false);
+
+    // Fetch unique locations for filters
+    useEffect(() => {
+        const fetchLocations = async () => {
+            try {
+                setLocationsLoading(true);
+                const res = await studentService.getUniqueLocations({
+                    country: filterCountry !== 'All' ? filterCountry : undefined,
+                    state: filterState !== 'All' ? filterState : undefined,
+                    city: filterCity !== 'All' ? filterCity : undefined
+                });
+                if (res.success) {
+                    setLocations(res.data);
+                }
+            } catch (error) {
+                console.error('Error fetching locations:', error);
+            } finally {
+                setLocationsLoading(false);
+            }
+        };
+        fetchLocations();
+    }, [filterCountry, filterState, filterCity]);
 
     useEffect(() => {
-        fetchPendingStudents();
+        fetchPendingStudents(1);
     }, [location.search]);
 
     // Auto-navigate to program selection if studentId is in URL (for adding multiple applications)
@@ -37,7 +68,7 @@ const PendingStudents = () => {
         }
     }, [studentIdParam, navigate]);
 
-    const fetchPendingStudents = async (page = pagination.page, limit = pagination.limit) => {
+    const fetchPendingStudents = async (page = pagination.page, limit = pagination.limit, overrides = {}) => {
         try {
             setLoading(true);
             const queryParams = new URLSearchParams(location.search);
@@ -47,7 +78,13 @@ const PendingStudents = () => {
                 page,
                 limit,
                 mine: mine || undefined,
-                search: searchTerm
+                search: overrides.search !== undefined ? overrides.search : searchTerm,
+                role: (overrides.role !== undefined ? overrides.role : filterRole) !== 'All' ? (overrides.role || filterRole) : undefined,
+                country: (overrides.country !== undefined ? overrides.country : filterCountry) !== 'All' ? (overrides.country || filterCountry) : undefined,
+                state: (overrides.state !== undefined ? overrides.state : filterState) !== 'All' ? (overrides.state || filterState) : undefined,
+                city: (overrides.city !== undefined ? overrides.city : filterCity) !== 'All' ? (overrides.city || filterCity) : undefined,
+                startDate: (overrides.startDate !== undefined ? overrides.startDate : startDate) || undefined,
+                endDate: (overrides.endDate !== undefined ? overrides.endDate : endDate) || undefined
             };
 
             const response = await applicationService.getPendingStudents(params);
@@ -101,13 +138,7 @@ const PendingStudents = () => {
     // Server-side filtering is now used, so we use 'students' directly
     const displayedStudents = students;
 
-    if (loading) {
-        return (
-            <div className="flex justify-center items-center py-20">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-            </div>
-        );
-    }
+    // Loading logic moved inside the main return to keep UI stable
 
     return (
         <div className="p-6">
@@ -138,42 +169,182 @@ const PendingStudents = () => {
                 </div>
             </div>
 
-            {/* Search */}
+            {/* Filters Section */}
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6">
-                <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-                    <div className="relative flex-1 w-full md:w-auto">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" size={18} />
-                        <input
-                            type="text"
-                            placeholder="Search student by name, email or passport..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
-                            onKeyDown={(e) => e.key === 'Enter' && fetchPendingStudents(1, pagination.limit)}
-                        />
-                        {searchTerm && (
-                            <button
-                                onClick={() => { setSearchTerm(''); fetchPendingStudents(1, pagination.limit); }}
-                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                <div className="flex flex-col gap-4">
+                    {/* Row 1: Search and Locations */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        {/* Search Bar */}
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" size={18} />
+                            <input
+                                type="text"
+                                placeholder="Search by name, email, id..."
+                                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && fetchPendingStudents(1)}
+                            />
+                        </div>
+
+                        {/* Country Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterCountry}
+                                onChange={(e) => {
+                                    setFilterCountry(e.target.value);
+                                    setFilterState('All');
+                                    setFilterCity('All');
+                                }}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
                             >
-                                <X size={14} />
-                            </button>
-                        )}
+                                <option value="All">Country: All</option>
+                                {locations.countries.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <ChevronDown size={16} />
+                            </div>
+                        </div>
+
+                        {/* State Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterState}
+                                onChange={(e) => {
+                                    setFilterState(e.target.value);
+                                    setFilterCity('All');
+                                }}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">State: All</option>
+                                {locations.states.map(s => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <ChevronDown size={16} />
+                            </div>
+                        </div>
+
+                        {/* City Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterCity}
+                                onChange={(e) => setFilterCity(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">City: All</option>
+                                {locations.cities.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <ChevronDown size={16} />
+                            </div>
+                        </div>
                     </div>
-                    <div className="flex gap-2">
-                        <button
-                            onClick={() => fetchPendingStudents(1, pagination.limit)}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all flex items-center gap-2 cursor-pointer shadow-sm"
-                        >
-                            <Search size={16} />
-                            Search
-                        </button>
+
+                    {/* Row 2: Role, Dates and Reset */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                        {/* Referrer Role Filter */}
+                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) ? (
+                            <div className="relative">
+                                <select
+                                    value={filterRole}
+                                    onChange={(e) => setFilterRole(e.target.value)}
+                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                                >
+                                    <option value="All">Referrer Role: All</option>
+                                    <option value="Agent">Role: Agents</option>
+                                    <option value="Counsellor">Role: Counsellors</option>
+                                    <option value="Admin">Role: Admins</option>
+                                    <option value="Super Admin">Role: Super Admins</option>
+                                    <option value="Direct">Role: Direct</option>
+                                </select>
+                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                    <ChevronDown size={16} />
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="relative">
+                                <select disabled className="w-full px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm cursor-not-allowed appearance-none opacity-60 text-gray-500">
+                                    <option>{user?.role?.charAt(0) + user?.role?.slice(1).toLowerCase()} Access</option>
+                                </select>
+                            </div>
+                        )}
+
+                        {/* Start Date */}
+                        <div className="relative">
+                            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                                <Calendar size={16} />
+                            </div>
+                            <input
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                                placeholder="Start Date"
+                            />
+                        </div>
+
+                        {/* End Date */}
+                        <div className="relative">
+                            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                                <Calendar size={16} />
+                            </div>
+                            <input
+                                type="date"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                                placeholder="End Date"
+                            />
+                        </div>
+
+                        {/* Search and Reset Buttons */}
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => fetchPendingStudents(1)}
+                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg transition-all text-sm flex items-center justify-center gap-2 shadow-sm"
+                            >
+                                <Search size={16} />
+                                <span>Search</span>
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setSearchTerm('');
+                                    setFilterRole('All');
+                                    setFilterCountry('All');
+                                    setFilterState('All');
+                                    setFilterCity('All');
+                                    setStartDate('');
+                                    setEndDate('');
+                                    fetchPendingStudents(1, pagination.limit, {
+                                        search: '',
+                                        role: 'All',
+                                        country: 'All',
+                                        state: 'All',
+                                        city: 'All',
+                                        startDate: '',
+                                        endDate: ''
+                                    });
+                                }}
+                                className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-all text-sm flex items-center justify-center gap-2"
+                                title="Reset Filters"
+                            >
+                                <RotateCcw size={16} />
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Content Display */}
-            <div className="bg-white rounded-lg shadow border border-gray-100 overflow-hidden">
+            <div className="bg-white rounded-lg shadow border border-gray-100 overflow-hidden relative min-h-[400px]">
+                {loading && (
+                    <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] z-20 flex items-center justify-center">
+                        <div className="flex flex-col items-center gap-3">
+                            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+                            <p className="text-sm font-medium text-blue-600 animate-pulse">Updating Students...</p>
+                        </div>
+                    </div>
+                )}
                 <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">

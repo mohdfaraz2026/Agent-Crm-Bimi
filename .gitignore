@@ -13,3 +13,10 @@ reset-password/*
 email-changes/*
 autorization-changes/*
 admision-changes/*
+dlt-admission-ltr/*
+bimi-changes/*
+
+backend_applicationController.diff
+frontend_PartnerApplicationForm.diff
+frontend_PendingStudents.diff
+frontend_PublicStudentRegistration.diff
