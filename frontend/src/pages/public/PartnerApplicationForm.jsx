@@ -146,11 +146,7 @@ const PartnerApplicationForm = () => {
     const [isLoadingCountries, setIsLoadingCountries] = useState(false);
 
     const handleBack = () => {
-        if (window.history.length > 1) {
-            navigate(-1);
-        } else {
-            navigate('/');
-        }
+        window.location.href = 'https://bimi.edu.kg/';
     };
 
     const handleInputChange = (field, value) => {

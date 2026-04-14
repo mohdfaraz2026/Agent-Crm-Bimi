@@ -267,11 +267,7 @@ const PublicStudentRegistration = () => {
     };
 
     const handleBack = () => {
-        if (window.history.length > 1) {
-            navigate(-1);
-        } else {
-            navigate('/');
-        }
+        window.location.href = 'https://bimi.edu.kg/';
     };
 
     // Resume draft function
