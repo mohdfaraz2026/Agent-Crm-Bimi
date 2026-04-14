@@ -6,6 +6,7 @@ const { validateFileSizes, validateRequiredDocuments } = require('../middleware/
 
 // Public routes for partner application
 router.post('/partner-application', InquiryController.submitPartnerApplication);
+router.post('/agent-registration', InquiryController.submitPartnerApplication);
 router.post('/send-otp', InquiryController.sendVerificationOTP);
 router.post('/verify-otp', InquiryController.verifyOTP);
 

@@ -183,7 +183,10 @@ class ApplicationController {
         search, 
         role, 
         startDate, 
-        endDate 
+        endDate,
+        country,
+        state,
+        city
       } = req.query;
       const skip = (parseInt(page) - 1) * parseInt(limit);
       const matchQuery = {};
@@ -200,10 +203,39 @@ class ApplicationController {
       }
 
       if (role && role !== 'All') {
-        const studentController = require('./studentController');
-        // This is complex because role is based on referrer which is resolved later
-        // For now, let's keep it simple or implement a lookup
+        if (role === 'Direct') {
+          matchQuery.referredBy = { $in: [null, ''] };
+        } else if (role === 'Agent') {
+          const agents = await Agent.find().select('_id uniqueId').lean();
+          const targetIds = [];
+          agents.forEach(a => {
+            targetIds.push(a._id.toString());
+            if (a.uniqueId) targetIds.push(a.uniqueId);
+          });
+          matchQuery.referredBy = { $in: targetIds };
+        } else if (role === 'Admin' || role === 'Super Admin') {
+          const mRole = role === 'Super Admin' ? 'SUPER_ADMIN' : 'ADMIN';
+          const users = await User.find({ role: mRole }).select('_id uniqueId').lean();
+          const targetIds = [];
+          users.forEach(u => {
+            targetIds.push(u._id.toString());
+            if (u.uniqueId) targetIds.push(u.uniqueId);
+          });
+          matchQuery.referredBy = { $in: targetIds };
+        } else if (role === 'Counsellor') {
+          const counsellorsList = await Counsellor.find().select('_id uniqueId').lean();
+          const targetIds = [];
+          counsellorsList.forEach(c => {
+            targetIds.push(c._id.toString());
+            if (c.uniqueId) targetIds.push(c.uniqueId);
+          });
+          matchQuery.referredBy = { $in: targetIds };
+        }
       }
+
+      if (country) matchQuery.country = { $regex: new RegExp(`^${country}$`, 'i') };
+      if (state) matchQuery.state = { $regex: new RegExp(`^${state}$`, 'i') };
+      if (city) matchQuery.city = { $regex: new RegExp(`^${city}$`, 'i') };
 
       if (startDate || endDate) {
         matchQuery.createdAt = {};
@@ -220,7 +252,6 @@ class ApplicationController {
         const agentIdString = req.userId.toString();
         const agentId = new mongoose.Types.ObjectId(agentIdString);
 
-        const Agent = require('../models/Agent');
         const agentDoc = await Agent.findById(agentIdString).select('uniqueId').lean();
         const agentUniqueId = agentDoc?.uniqueId;
 
@@ -248,7 +279,6 @@ class ApplicationController {
         const counsellorIdString = req.userId.toString();
         const counsellorId = new mongoose.Types.ObjectId(counsellorIdString);
 
-        const Counsellor = require('../models/Counsellor');
         const counsellorDoc = await Counsellor.findById(counsellorIdString).select('uniqueId').lean();
         const counsellorUniqueId = counsellorDoc?.uniqueId;
 
@@ -268,9 +298,11 @@ class ApplicationController {
       const andConditions = [];
 
       if (Object.keys(matchQuery).length > 0) {
-        // If matchQuery has filters ($or for search or createdAt for dates), add them
-        if (matchQuery.$or) andConditions.push({ $or: matchQuery.$or });
-        if (matchQuery.createdAt) finalMatch.createdAt = matchQuery.createdAt;
+        // Correctly apply all filters from matchQuery to finalMatch
+        const { $or, createdAt, ...rest } = matchQuery;
+        if ($or) andConditions.push({ $or });
+        if (createdAt) finalMatch.createdAt = createdAt;
+        Object.assign(finalMatch, rest);
       }
 
       if (Object.keys(permissionMatch).length > 0) {

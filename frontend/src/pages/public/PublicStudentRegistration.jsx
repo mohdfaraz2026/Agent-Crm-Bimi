@@ -76,64 +76,64 @@ const PublicStudentRegistration = () => {
 
     const [isLoginPage, setIsLoginPage] = useState(false);
 
-    // SEO and OG Tags
-    // SEO and OG Tags
+    // SEO and OG Tags (Dynamic)
     useEffect(() => {
-        const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
-        const title = "Start Your Application | BIMI University (Kyrgyzstan) Student Registration";
-        const description = "Begin your journey to a medical degree at BIMI University (Kyrgyzstan). Our easy registration process helps you apply for medical programs in Kyrgyzstan today.";
-        const ogImage = publicOrigin + "/og-image/Student.jpg";
-        const currentUrl = publicOrigin + window.location.pathname + window.location.search;
+        const fetchSEO = async () => {
+            try {
+                const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/seo/public/student-page`);
+                const result = await response.json();
+                
+                if (result.success && result.data) {
+                    const { title, description, ogImage } = result.data;
+                    const publicOrigin = (window.location.origin || '').replace(/\/$/, '');
+                    const currentUrl = publicOrigin + window.location.pathname + window.location.search;
+                    const finalOgImage = ogImage?.startsWith('http') ? ogImage : `${publicOrigin}${ogImage}`;
 
-        // Set Title
-        document.title = title;
+                    // Set Title
+                    document.title = title;
 
-        // Helper to set or update meta tags
-        const setMetaTag = (property, content, attr = 'property') => {
-            let element = document.querySelector(`meta[${attr}="${property}"]`);
-            if (!element) {
-                element = document.createElement('meta');
-                element.setAttribute(attr, property);
-                document.head.appendChild(element);
+                    // Helper to set or update meta tags
+                    const setMetaTag = (property, content, attr = 'property') => {
+                        let element = document.querySelector(`meta[${attr}="${property}"]`);
+                        if (!element) {
+                            element = document.createElement('meta');
+                            element.setAttribute(attr, property);
+                            document.head.appendChild(element);
+                        }
+                        element.setAttribute('content', content || '');
+                    };
+
+                    setMetaTag('description', description, 'name');
+                    
+                    let canonical = document.querySelector('link[rel="canonical"]');
+                    if (!canonical) {
+                        canonical = document.createElement('link');
+                        canonical.setAttribute('rel', 'canonical');
+                        document.head.appendChild(canonical);
+                    }
+                    canonical.setAttribute('href', currentUrl);
+
+                    setMetaTag('og:title', title);
+                    setMetaTag('og:description', description);
+                    setMetaTag('og:image', finalOgImage);
+                    setMetaTag('og:image:secure_url', finalOgImage);
+                    setMetaTag('og:url', currentUrl);
+                    setMetaTag('og:type', 'website');
+                    
+                    setMetaTag('twitter:card', 'summary_large_image', 'name');
+                    setMetaTag('twitter:title', title, 'name');
+                    setMetaTag('twitter:description', description, 'name');
+                    setMetaTag('twitter:image', finalOgImage, 'name');
+                }
+            } catch (error) {
+                console.error("Failed to fetch SEO for Student Page:", error);
             }
-            element.setAttribute('content', content);
         };
 
-        // Standard SEO
-        setMetaTag('description', description, 'name');
-
-        let canonical = document.querySelector('link[rel="canonical"]');
-        if (!canonical) {
-            canonical = document.createElement('link');
-            canonical.setAttribute('rel', 'canonical');
-            document.head.appendChild(canonical);
-        }
-        canonical.setAttribute('href', currentUrl);
-
-        // Open Graph tags
-        setMetaTag('og:title', title);
-        setMetaTag('og:description', description);
-        setMetaTag('og:image', ogImage);
-        setMetaTag('og:image:secure_url', ogImage);
-        setMetaTag('og:image:type', 'image/jpeg');
-        setMetaTag('og:url', currentUrl);
-        setMetaTag('og:type', 'website');
-        setMetaTag('og:image:width', '1200');
-        setMetaTag('og:image:height', '630');
-
-        // WhatsApp / Schema.org
-        setMetaTag('image', ogImage, 'itemprop');
-        setMetaTag('thumbnailUrl', ogImage, 'itemprop');
-
-        // Twitter tags
-        setMetaTag('twitter:card', 'summary_large_image', 'name');
-        setMetaTag('twitter:url', currentUrl, 'name');
-        setMetaTag('twitter:title', title, 'name');
-        setMetaTag('twitter:description', description, 'name');
-        setMetaTag('twitter:image', ogImage, 'name');
+        fetchSEO();
 
         return () => {
-            document.title = settings?.platform_name || "BIMI University";
+            document.title = settings?.platform_name || '';
         };
     }, [settings?.platform_name]);
     const [loginData, setLoginData] = useState({ email: '', password: '', role: ROLES.STUDENT });
@@ -267,7 +267,11 @@ const PublicStudentRegistration = () => {
     };
 
     const handleBack = () => {
-        window.location.href = 'https://bimi.edu.kg/';
+        if (window.history.length > 1) {
+            navigate(-1);
+        } else {
+            navigate('/');
+        }
     };
 
     // Resume draft function
@@ -887,7 +891,7 @@ const PublicStudentRegistration = () => {
                             Student <span className="text-indigo-600">Portal</span>
                         </h1>
                         <p className="text-gray-500 text-sm font-bold tracking-widest uppercase mt-1 opacity-70 text-center">
-                            Bishkek International Medical Institute (BIMI)
+                            {settings?.platform_name || ''}
                         </p>
                     </div>
 
@@ -979,7 +983,7 @@ const PublicStudentRegistration = () => {
                                     <div className="text-center mb-8 md:mb-10">
                                         <h2 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">Student Registration</h2>
                                         <p className="text-gray-500 mt-2 text-sm sm:text-base font-medium opacity-70">
-                                            Start your application process to BIMI University today.
+                                            Start your application process to {settings?.platform_name || ''} today.
                                         </p>
                                     </div>
 
