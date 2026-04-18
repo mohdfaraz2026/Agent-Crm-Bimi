@@ -442,7 +442,7 @@ exports.getFilterStats = async (req, res) => {
         const sourceMatch = { ...baseMatch };
 
         const countryMatch = { ...baseMatch };
-        if (source) {
+        if (source && mongoose.Types.ObjectId.isValid(source)) {
             countryMatch.source = new mongoose.Types.ObjectId(source);
         }
 
@@ -499,7 +499,7 @@ exports.getFilterStats = async (req, res) => {
             { $match: alphabetMatch },
             { 
                 $project: { 
-                    firstChar: { $toUpper: { $substr: ["$firstName", 0, 1] } } 
+                    firstChar: { $toUpper: { $substrCP: [{ $ifNull: ["$firstName", ""] }, 0, 1] } } 
                 } 
             },
             { $group: { _id: "$firstChar", count: { $sum: 1 } } },
