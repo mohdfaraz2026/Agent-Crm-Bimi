@@ -57,7 +57,42 @@ const moveFileToEntityFolder = (file, entity, documentKey, subFolder = 'agents')
     return relativePath;
 };
 
+/**
+ * Save bulk upload template permanently
+ * @param {Object} file - Multer file object
+ * @returns {String} relativePath - Path to store in DB
+ */
+const saveBulkBackup = (file) => {
+    const BACKUP_BASE = 'uploads/backups/bulk_agents';
+    const targetDir = path.join(process.cwd(), BACKUP_BASE);
+
+    // Create directory if not exists
+    if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true });
+    }
+
+    // Construct unique filename with timestamp
+    const ext = path.extname(file.originalname);
+    const baseName = sanitize(path.parse(file.originalname).name);
+    const finalFilename = `${Date.now()}_${baseName}${ext}`;
+    const targetPath = path.join(targetDir, finalFilename);
+
+    // Move file
+    try {
+        fs.renameSync(file.path, targetPath);
+    } catch (err) {
+        // Fallback for cross-device link
+        fs.copyFileSync(file.path, targetPath);
+        fs.unlinkSync(file.path);
+    }
+
+    // Return normalized relative path for DB
+    const relativePath = path.join(BACKUP_BASE, finalFilename).replace(/\\/g, '/');
+    return relativePath;
+};
+
 module.exports = {
     moveFileToEntityFolder,
+    saveBulkBackup,
     sanitize
 };
