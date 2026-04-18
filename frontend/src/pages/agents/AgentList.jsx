@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import * as XLSX from 'xlsx';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { ROLES } from '../../utils/constants';
@@ -7,7 +8,7 @@ import { agentSourceService } from '../../services/agentSourceService';
 import externalSearchService from '../../services/externalSearchService';
 import { getFullUrl } from '../../utils/helpers';
 import {
-  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, ChevronDown, ChevronUp, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock, RotateCcw
+  Building, Globe, Check, Save, Loader2, Shield, Search, Star, ShieldAlert, ShieldCheck, Plus, ChevronRight, ChevronDown, ChevronUp, MapPin, Mail, Phone, Lock, Unlock, Settings, UploadCloud, Download, BarChart3, RefreshCw, ExternalLink, Filter, AlertTriangle, MessageSquare, Smartphone, Clock, RotateCcw, Users
 } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import {
@@ -247,6 +248,8 @@ const AgentList = () => {
   const [bulkProgressLoading, setBulkProgressLoading] = useState(false);
   const [bulkProgressError, setBulkProgressError] = useState('');
   const [bulkProgressData, setBulkProgressData] = useState(null);
+  const [bulkRowCount, setBulkRowCount] = useState(0);
+  const [bulkChunkCount, setBulkChunkCount] = useState(0);
 
   // Delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -574,9 +577,36 @@ const AgentList = () => {
 
   const handleBulkFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      setBulkFile(e.target.files[0]);
+      const file = e.target.files[0];
+      setBulkFile(file);
       setBulkError('');
       setBulkResult(null);
+
+      // Count rows and chunks
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const bstr = evt.target.result;
+          const wb = XLSX.read(bstr, { type: 'binary' });
+          const wsname = wb.SheetNames[0];
+          const ws = wb.Sheets[wsname];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+          
+          // Filter out rows that are completely empty (excluding the header at index 0)
+          const dataRows = rows.slice(1).filter(row => 
+            row && row.some(cell => cell !== null && cell !== undefined && String(cell).trim() !== "")
+          );
+          
+          const count = dataRows.length;
+          setBulkRowCount(count);
+          setBulkChunkCount(Math.ceil(count / 50));
+        } catch (err) {
+          console.error('Failed to parse file for row counting', err);
+          setBulkRowCount(0);
+          setBulkChunkCount(0);
+        }
+      };
+      reader.readAsBinaryString(file);
     }
   };
 
@@ -623,6 +653,8 @@ const AgentList = () => {
     setBulkIntervalSeconds(5);
     setBulkError('');
     setBulkResult(null);
+    setBulkRowCount(0);
+    setBulkChunkCount(0);
   };
 
   const openBulkProgressModal = () => {
@@ -1622,29 +1654,91 @@ const AgentList = () => {
               )}
 
               {!bulkResult && bulkFile && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Set Interval (Seconds)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                    value={bulkIntervalSeconds}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === '') {
-                        setBulkIntervalSeconds('');
-                      } else {
-                        const num = parseInt(val, 10);
-                        setBulkIntervalSeconds(isNaN(num) ? 1 : Math.max(1, num));
-                      }
-                    }}
-                  />
-                  <p className="text-xs text-slate-500 mt-2 flex items-center gap-1.5">
-                    <Clock size={12} />
-                    Default is 5 seconds. Each next email will be sent after this interval.
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50/30 border border-blue-100 rounded-2xl overflow-hidden shadow-sm">
+                  <div className="px-4 py-3 bg-white/50 border-b border-blue-50 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                      <span className="text-[11px] font-black text-blue-900 uppercase tracking-widest">File Analysis</span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-blue-600 text-white text-[9px] font-black rounded-lg uppercase tracking-tight shadow-sm shadow-blue-200">
+                      Auto-Chunking Enabled
+                    </span>
+                  </div>
+                  
+                  <div className="p-4 space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-white/80 backdrop-blur-sm p-3.5 rounded-xl border border-white flex flex-col items-center justify-center text-center shadow-sm">
+                        <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg mb-1.5">
+                          <Users size={16} />
+                        </div>
+                        <span className="text-2xl font-black text-gray-900 tracking-tighter tabular-nums">{bulkRowCount}</span>
+                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-tight">Total Records</span>
+                      </div>
+                      
+                      <div className="bg-white/80 backdrop-blur-sm p-3.5 rounded-xl border border-white flex flex-col items-center justify-center text-center shadow-sm">
+                        <div className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg mb-1.5">
+                          <BarChart3 size={16} />
+                        </div>
+                        <span className="text-2xl font-black text-gray-900 tracking-tighter tabular-nums">{bulkChunkCount}</span>
+                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-tight">Total Chunks</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-white/40 border border-white/60 rounded-xl p-3 space-y-2.5">
+                      <h5 className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-1">Sending Logic</h5>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3">
+                          <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 text-[10px] font-bold border border-blue-200">50</div>
+                          <span className="text-xs text-gray-700 font-semibold leading-none">Records per chunk</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 border border-indigo-200">
+                            <Clock size={12} />
+                          </div>
+                          <span className="text-xs text-gray-700 font-semibold leading-none">1-hour gap between chunks</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {!bulkResult && bulkFile && (
+                <div className="space-y-2.5 pt-2">
+                  <div className="flex items-center justify-between px-1">
+                    <label className="text-[11px] font-black text-gray-500 uppercase tracking-widest">
+                      Email Interval
+                    </label>
+                    <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                      Per Email
+                    </span>
+                  </div>
+                  <div className="relative flex items-center group">
+                    <Clock className="absolute left-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" size={16} />
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      className="w-full pl-12 pr-20 py-3 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 focus:bg-white transition-all outline-none text-sm font-bold placeholder:font-normal"
+                      value={bulkIntervalSeconds}
+                      placeholder="Interval in seconds"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '') {
+                          setBulkIntervalSeconds('');
+                        } else {
+                          const num = parseInt(val, 10);
+                          setBulkIntervalSeconds(isNaN(num) ? 1 : Math.max(1, num));
+                        }
+                      }}
+                    />
+                    <div className="absolute right-4 px-2 py-1 bg-gray-100 rounded-lg">
+                      <span className="text-[10px] font-black text-gray-500 uppercase tracking-tighter">Secs</span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-gray-400 font-semibold px-2 flex items-center gap-1.5 italic">
+                    <AlertTriangle size={10} className="text-amber-500" />
+                    Recommended: 5-10 seconds for high deliverability.
                   </p>
                 </div>
               )}

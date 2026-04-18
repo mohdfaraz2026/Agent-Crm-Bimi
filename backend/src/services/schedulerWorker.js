@@ -526,7 +526,7 @@ const processSchedule = async (schedule) => {
                         await delay(schedule.emailInterval * 1000);
                     }
                 }
-            } catch (err) {
+                } catch (err) {
                 console.error(`[SchedulerWorker] ERROR processing recipient for schedule ${schedule._id}:`, err.message);
                 errorCount++;
                 results.push({
@@ -535,6 +535,11 @@ const processSchedule = async (schedule) => {
                     timestamp: new Date().toISOString()
                 });
             }
+
+            // [PROGRESS SAVE] Save results after each recipient attempt to allow real-time monitoring
+            schedule.results = results;
+            schedule.errorLog = `Success: ${successCount}, Skipped: ${skipCount}, Errors: ${errorCount}`;
+            await schedule.save();
         }
 
         schedule.status = 'sent';

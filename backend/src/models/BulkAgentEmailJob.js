@@ -103,6 +103,10 @@ const bulkAgentEmailJobSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    backupFilePath: {
+      type: String,
+      default: null,
+    },
   },
   { timestamps: true }
 );

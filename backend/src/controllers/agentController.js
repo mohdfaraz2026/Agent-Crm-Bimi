@@ -1,5 +1,5 @@
 const { Agent, User, Student, Application, AuthorizationLetter, BulkAgentEmailJob, CountryDetail, AgentSource, Counsellor } = require('../models');
-const { moveFileToEntityFolder } = require('../services/storageService');
+const { moveFileToEntityFolder, saveBulkBackup } = require('../services/storageService');
 const ResponseHandler = require('../utils/responseHandler');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
@@ -2004,11 +2004,25 @@ class AgentController {
         })),
       });
 
+      // ── 4.1. Permanent Backup of original file ──────────────────────────
+      let backupFilePath = null;
+      if (req.file) {
+        try {
+          backupFilePath = saveBulkBackup(req.file);
+          await BulkAgentEmailJob.findByIdAndUpdate(emailJob._id, { backupFilePath });
+          logger.info(`[BulkUpload] Original file backed up to: ${backupFilePath}`);
+        } catch (backupErr) {
+          logger.error(`[BulkUpload] Failed to save permanent backup: ${backupErr.message}`);
+        }
+      }
+
       // ── 5. Push valid rows to BullMQ queue with interval delays ──────────
       let queueErrors = 0;
       for (let i = 0; i < validRows.length; i++) {
         const { email, name, agentData } = validRows[i];
-        const delayMs = i * intervalMs;
+        const chunkIndex = Math.floor(i / 50);
+        const chunkDelayMs = chunkIndex * 3600000; // 1 hour per chunk after the first
+        const delayMs = (i * intervalMs) + chunkDelayMs;
         try {
           await addBulkAgentJob(
             `bulk-${emailJob._id}-${email}`,

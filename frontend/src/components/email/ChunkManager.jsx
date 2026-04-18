@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
     Layers, Calendar, Clock, CheckCircle2, AlertCircle, Zap, Timer, 
-    ChevronRight, History, Search, FileText, Image, Briefcase, Plus, Trash2, ExternalLink 
+    ChevronRight, History, Search, FileText, Image, Briefcase, Plus, Trash2, ExternalLink, Info
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { toast } from 'react-hot-toast';
@@ -25,8 +25,8 @@ import {
 
 const ChunkManager = ({ chunks, onSchedule, loading }) => {
     const [chunkSettings, setChunkSettings] = useState([]);
-    const [intervalMinutes, setIntervalMinutes] = useState(5);
-    const [emailInterval, setEmailInterval] = useState(0); // in seconds
+    const [intervalMinutes, setIntervalMinutes] = useState(60); // Now used as a base for auto-gap
+    const [emailInterval, setEmailInterval] = useState(5); // Default to 5 seconds
     const [startTime, setStartTime] = useState('');
     const [validationAlert, setValidationAlert] = useState(null);
     const [pickerModal, setPickerModal] = useState({ open: false, index: null, date: '', hours: '', minutes: '', ampm: '' });
@@ -197,20 +197,27 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
             return;
         }
 
-        const selectedChunks = chunkSettings.filter(c => c.selected);
-        
         const newSettings = [...chunkSettings];
-        let selectedIndex = 0;
+        let currentGroupStartTime = new Date(start);
         
         newSettings.forEach((chunk, i) => {
             if (chunk.selected) {
-                const chunkTime = new Date(start.getTime() + selectedIndex * intervalMinutes * 60000);
-                newSettings[i].scheduledTime = chunkTime.toISOString();
-                selectedIndex++;
+                // Set the start time for the current chunk
+                newSettings[i].scheduledTime = currentGroupStartTime.toISOString();
+                
+                // Calculate when this chunk will finish
+                // Formula: (NumEmails - 1) * Interval
+                const emailsInChunk = chunk.agents.length;
+                const chunkDurationSeconds = (emailsInChunk - 1) * (parseInt(emailInterval) || 0);
+                
+                // Next chunk starts 1 hour after this chunk finishes
+                const nextChunkStart = new Date(currentGroupStartTime.getTime() + (chunkDurationSeconds * 1000) + (60 * 60 * 1000));
+                currentGroupStartTime = nextChunkStart;
             }
         });
         
         setChunkSettings(newSettings);
+        toast.success("Delivery timeline applied successfully!");
     };
 
     const handleFileAttach = (file) => {
@@ -255,73 +262,83 @@ const ChunkManager = ({ chunks, onSchedule, loading }) => {
         });
     };
 
+    const totalRecipients = chunks.reduce((acc, curr) => acc + curr.agents.length, 0);
+
     if (chunks.length === 0) return null;
 
     return (
         <div className="space-y-6">
-            {/* Simple Auto Schedule Controls */}
-            <div className="bg-white rounded-xl p-4 sm:p-6 shadow-sm border border-gray-200">
-                <div className="flex items-center space-x-2 mb-4">
-                    <Zap className="w-5 h-5 text-indigo-600" />
-                    <h2 className="text-lg font-bold text-gray-900">Auto-Scheduler</h2>
+            {/* Balanced Campaign Analysis Section */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-gray-50/50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                        <Zap className="w-5 h-5 text-indigo-600" />
+                        <h2 className="text-base font-bold text-gray-900 uppercase tracking-tight">Campaign Strategy</h2>
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                    <div className="space-y-1">
-                        <label className="text-xs font-semibold text-gray-600">Starting From</label>
-                        <input
-                            type="datetime-local"
-                            value={startTime}
-                            onChange={(e) => setStartTime(e.target.value)}
-                            min={new Date().toISOString().slice(0, 16)}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                        />
-                    </div>
-
-                    <div className="space-y-1">
-                        <label className="text-xs font-semibold text-gray-600">Interval (Mins)</label>
-                        <input
-                            type="number"
-                            value={intervalMinutes}
-                            onChange={(e) => setIntervalMinutes(e.target.value)}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                            min="1"
-                        />
-                    </div>
-
-                    <button
-                        onClick={applyAutoSchedule}
-                        className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center text-sm w-full md:w-auto"
-                    >
-                        Apply Timeline
-                    </button>
-                </div>
-
-                {/* Individual Email Interval */}
-                <div className="mt-6 pt-6 border-t border-gray-100">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center space-x-3">
-                            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
-                                <Timer className="w-4 h-4" />
+                <div className="p-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        <div className="lg:col-span-8">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+                                <div className="bg-white border border-gray-100 p-4 rounded-xl shadow-sm">
+                                    <span className="block text-[10px] font-black text-gray-400 uppercase mb-2">Recipients</span>
+                                    <span className="text-xl font-bold text-gray-900">{totalRecipients}</span>
+                                </div>
+                                <div className="bg-white border border-gray-100 p-4 rounded-xl shadow-sm">
+                                    <span className="block text-[10px] font-black text-gray-400 uppercase mb-2">Chunks</span>
+                                    <span className="text-xl font-bold text-gray-900">{chunks.length}</span>
+                                </div>
+                                <div className="bg-amber-50/30 border border-amber-100 p-4 rounded-xl shadow-sm">
+                                    <span className="block text-[10px] font-black text-amber-600 uppercase mb-2">Batch Gap</span>
+                                    <span className="text-xl font-bold text-amber-700">1 Hour</span>
+                                </div>
+                                <div className="bg-indigo-50/30 border border-indigo-100 p-4 rounded-xl shadow-sm">
+                                    <label className="block text-[10px] font-black text-indigo-600 uppercase mb-2">Email Delay</label>
+                                    <div className="flex items-center space-x-2">
+                                        <input 
+                                            type="number" 
+                                            value={emailInterval}
+                                            onChange={(e) => setEmailInterval(e.target.value)}
+                                            min="1"
+                                            className="w-14 border border-indigo-200 rounded-lg px-2 py-1 text-sm font-bold text-indigo-900 focus:ring-2 focus:ring-indigo-500 outline-none shadow-inner"
+                                        />
+                                        <span className="text-xs font-bold text-indigo-900/60 uppercase">Sec</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div>
-                                <h3 className="text-sm font-bold text-gray-900 leading-tight">Individual Email Delay</h3>
-                                <p className="text-[10px] text-gray-400 font-medium">Wait time between each email within a group to improve deliverability.</p>
+
+                            <div className="flex items-start space-x-3 bg-gray-50 p-4 rounded-xl border border-gray-200">
+                                <AlertCircle className="w-5 h-5 text-gray-400 shrink-0" />
+                                <div className="text-sm text-gray-600 font-medium">
+                                    Emails will be sent with a <span className="text-indigo-600 font-bold">{emailInterval}s delay</span>. 
+                                    A <span className="text-amber-600 font-bold">1-hour automated gap</span> will be added between chunks for better delivery success.
+                                </div>
                             </div>
                         </div>
-                        <div className="flex items-center space-x-3 w-full sm:w-auto bg-gray-50 p-2 rounded-xl border border-gray-100">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase ml-2">Delay (Sec)</span>
-                            <input 
-                                type="number" 
-                                value={emailInterval}
-                                onChange={(e) => setEmailInterval(e.target.value)}
-                                min="0"
-                                className="w-20 sm:w-24 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-                            />
-                            <div className="flex flex-col text-[10px] font-black uppercase text-amber-600 px-2 border-l border-amber-100">
-                                <span>Throttle</span>
-                                <span>Active</span>
+
+                        <div className="lg:col-span-4 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 shadow-inner space-y-5">
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-gray-500 uppercase flex items-center gap-2 tracking-widest ml-1">
+                                    <Calendar size={14} className="text-indigo-500" />
+                                    Starting Date
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    value={startTime}
+                                    onChange={(e) => setStartTime(e.target.value)}
+                                    min={new Date().toISOString().slice(0, 16)}
+                                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+                                />
                             </div>
+
+                            <button
+                                onClick={applyAutoSchedule}
+                                className="w-full bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center text-sm shadow-md shadow-indigo-100"
+                            >
+                                <History className="w-4 h-4 mr-2" />
+                                Apply Timeline
+                            </button>
                         </div>
                     </div>
                 </div>

@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UploadCloud, Mail, MailOpen, CheckCircle, XCircle, Clock,
-  ChevronDown, ChevronRight, ChevronLeft, RefreshCw, FileText, Users, AlertTriangle
+  ChevronDown, ChevronRight, ChevronLeft, RefreshCw, FileText, Users, AlertTriangle, Eye, Download
 } from 'lucide-react';
+import { getFullUrl } from '../../utils/helpers';
 import { jsPDF } from 'jspdf';
 import agentService from '../../services/agentService';
 import PageHeader from '../../components/layout/PageHeader';
@@ -69,47 +70,49 @@ const BulkUploadHistory = () => {
     if (totalItems === 0) return null;
 
     return (
-      <div className="px-4 py-3 bg-gray-50/50 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-gray-500 font-medium">Rows per page:</span>
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              const val = e.target.value === 'all' ? 'all' : parseInt(e.target.value);
-              onUpdate({ pageSize: val, currentPage: 1 });
-            }}
-            className="text-xs border border-gray-200 rounded px-2 py-1 bg-white font-bold text-gray-700 outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value={25}>25</option>
-            <option value={50}>50</option>
-            <option value={100}>100</option>
-            <option value="all">All</option>
-          </select>
-          <span className="text-xs text-gray-400">
-            Showing {isAll ? 1 : (currentPage - 1) * pageSize + 1} - {isAll ? totalItems : Math.min(currentPage * pageSize, totalItems)} of {totalItems}
+      <div className="px-3 sm:px-4 py-3 bg-gray-50/50 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Rows:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                const val = e.target.value === 'all' ? 'all' : parseInt(e.target.value);
+                onUpdate({ pageSize: val, currentPage: 1 });
+              }}
+              className="text-xs border border-gray-200 rounded px-2 py-1 bg-white font-bold text-gray-700 outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+            >
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+              <option value="all">All</option>
+            </select>
+          </div>
+          <span className="text-[10px] sm:text-xs text-gray-400 font-medium">
+            Showing {isAll ? 1 : (currentPage - 1) * pageSize + 1}-{isAll ? totalItems : Math.min(currentPage * pageSize, totalItems)} of {totalItems}
           </span>
         </div>
 
         {!isAll && totalPages > 1 && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-gray-100 sm:border-transparent">
             <button
               disabled={currentPage === 1}
               onClick={() => onUpdate({ currentPage: currentPage - 1 })}
-              className="p-1.5 rounded hover:bg-white border border-transparent hover:border-gray-200 disabled:opacity-30 transition-all text-gray-500"
+              className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 transition-all text-gray-500"
             >
               <ChevronLeft size={16} />
             </button>
             
-            <div className="flex items-center px-2">
-              <span className="text-xs font-bold text-gray-700">Page {currentPage}</span>
-              <span className="text-xs text-gray-400 mx-1">of</span>
+            <div className="flex items-center px-3 min-w-[100px] justify-center">
+              <span className="text-xs font-bold text-gray-700">{currentPage}</span>
+              <span className="text-xs text-gray-400 mx-1.5">/</span>
               <span className="text-xs font-bold text-gray-700">{totalPages}</span>
             </div>
 
             <button
               disabled={currentPage === totalPages}
               onClick={() => onUpdate({ currentPage: currentPage + 1 })}
-              className="p-1.5 rounded hover:bg-white border border-transparent hover:border-gray-200 disabled:opacity-30 transition-all text-gray-500"
+              className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 transition-all text-gray-500"
             >
               <ChevronRight size={16} />
             </button>
@@ -220,7 +223,7 @@ const BulkUploadHistory = () => {
 
     y = drawTableHeader(y, recipientHeaders);
 
-    recipients.forEach((r) => {
+    recipients.forEach((r, idx) => {
       if (y > 275) {
         doc.addPage();
         y = 20;
@@ -461,17 +464,29 @@ const BulkUploadHistory = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0" onClick={e => e.stopPropagation()}>
-                    <span className="text-xs text-gray-400">
+                  <div className="flex flex-wrap items-center gap-2 mt-2 sm:mt-0 shrink-0" onClick={e => e.stopPropagation()}>
+                    <span className="text-[10px] sm:text-xs text-gray-400 font-medium order-last sm:order-first w-full sm:w-auto text-right sm:text-left mt-1 sm:mt-0">
                       {new Date(job.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </span>
                     <button
                       onClick={() => generatePDFReport(job)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition-colors"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 text-indigo-700 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
                     >
                       <FileText size={13} />
-                      Report
+                      <span className="sm:inline">Report</span>
                     </button>
+                    {job.backupFilePath && (
+                      <a
+                        href={getFullUrl(job.backupFilePath)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-700 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                        onClick={e => e.stopPropagation()}
+                      >
+                        <Download size={13} />
+                        <span className="whitespace-nowrap">Template</span>
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -554,70 +569,183 @@ const BulkUploadHistory = () => {
                       </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div className="min-w-full">
                       {(activeTab[job._id] || 'sent') === 'skipped' ? (
                         <>
-                          {/* Skipped Rows Table */}
-                          <table className="w-full text-sm">
-                          <thead className="bg-gray-50 border-b border-gray-200">
-                            <tr>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase w-20">Row #</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Contact</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Import Time</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Reason for Skip</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-100">
+                          {/* Skipped Rows - Desktop Table */}
+                          <div className="hidden md:block">
+                            <table className="w-full text-sm">
+                              <thead className="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase w-20">Row #</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Contact</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Import Time</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Reason for Skip</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100">
+                                {(!job.invalidRows || job.invalidRows.length === 0) ? (
+                                  <tr>
+                                    <td colSpan={4} className="px-4 py-8 text-center text-gray-400 text-sm italic">No records skipped in this import</td>
+                                  </tr>
+                                ) : job.invalidRows
+                                    .slice(
+                                      getJobPagination(job._id).pageSize === 'all' ? 0 : (getJobPagination(job._id).currentPage - 1) * getJobPagination(job._id).pageSize,
+                                      getJobPagination(job._id).pageSize === 'all' ? job.invalidRows.length : getJobPagination(job._id).currentPage * getJobPagination(job._id).pageSize
+                                    )
+                                    .map((ir, i) => (
+                                  <tr key={i} className="hover:bg-amber-50/30 transition-colors">
+                                    <td className="px-4 py-3 text-gray-900 font-bold text-xs">Row {ir.row}</td>
+                                    <td className="px-4 py-3">
+                                      <div className="text-gray-900 text-sm">{ir.email || '—'}</div>
+                                      {ir.phone && <div className="text-gray-400 text-xs">{ir.phone}</div>}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-gray-500">
+                                      {new Date(job.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                      <span className="inline-flex items-center gap-1.5 text-amber-700 bg-amber-50 px-2 py-1 rounded-md text-xs font-medium border border-amber-100">
+                                        <AlertTriangle size={12} />
+                                        {ir.reason}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {/* Skipped Rows - Mobile Cards */}
+                          <div className="md:hidden divide-y divide-gray-100">
                             {(!job.invalidRows || job.invalidRows.length === 0) ? (
-                              <tr>
-                                <td colSpan={4} className="px-4 py-8 text-center text-gray-400 text-sm italic">No records skipped in this import</td>
-                              </tr>
+                              <div className="px-4 py-8 text-center text-gray-400 text-sm italic">No records skipped</div>
                             ) : job.invalidRows
                                 .slice(
                                   getJobPagination(job._id).pageSize === 'all' ? 0 : (getJobPagination(job._id).currentPage - 1) * getJobPagination(job._id).pageSize,
                                   getJobPagination(job._id).pageSize === 'all' ? job.invalidRows.length : getJobPagination(job._id).currentPage * getJobPagination(job._id).pageSize
                                 )
                                 .map((ir, i) => (
-                              <tr key={i} className="hover:bg-amber-50/30 transition-colors">
-                                <td className="px-4 py-3 text-gray-900 font-bold text-xs">Row {ir.row}</td>
-                                <td className="px-4 py-3">
-                                  <div className="text-gray-900 text-sm">{ir.email || '—'}</div>
-                                  {ir.phone && <div className="text-gray-400 text-xs">{ir.phone}</div>}
-                                </td>
-                                <td className="px-4 py-3 text-xs text-gray-500">
-                                  {new Date(job.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
-                                </td>
-                                <td className="px-4 py-3">
-                                  <span className="inline-flex items-center gap-1.5 text-amber-700 bg-amber-50 px-2 py-1 rounded-md text-xs font-medium border border-amber-100">
-                                    <AlertTriangle size={12} />
-                                    {ir.reason}
-                                  </span>
-                                </td>
-                              </tr>
+                              <div key={i} className="p-4 bg-white space-y-3">
+                                <div className="flex justify-between items-start">
+                                  <span className="text-xs font-black text-gray-400 uppercase tracking-tighter">Row #{ir.row}</span>
+                                  <span className="text-[10px] text-gray-400">{new Date(job.createdAt).toLocaleDateString('en-IN', { dateStyle: 'short' })}</span>
+                                </div>
+                                <div>
+                                  <div className="text-sm font-bold text-gray-900">{ir.email || '—'}</div>
+                                  {ir.phone && <div className="text-xs text-gray-500">{ir.phone}</div>}
+                                </div>
+                                <div className="pt-1">
+                                  <div className="flex items-start gap-2 text-amber-700 bg-amber-50/50 p-2 rounded-lg border border-amber-100 text-[11px] font-semibold">
+                                    <AlertTriangle size={14} className="shrink-0" />
+                                    <span>{ir.reason}</span>
+                                  </div>
+                                </div>
+                              </div>
                             ))}
-                          </tbody>
-                        </table>
-                        <TablePagination
-                          totalItems={job.invalidRows?.length || 0}
-                          config={getJobPagination(job._id)}
-                          onUpdate={(updates) => updatePagination(job._id, updates)}
-                        />
-                      </>) : (
+                          </div>
+
+                          <TablePagination
+                            totalItems={job.invalidRows?.length || 0}
+                            config={getJobPagination(job._id)}
+                            onUpdate={(updates) => updatePagination(job._id, updates)}
+                          />
+                        </>) : (
                         <>
-                          {/* Recipients Table (Filtered by status) */}
-                        <table className="w-full text-sm">
-                          <thead className="bg-gray-50 border-b border-gray-200">
-                            <tr>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase w-8">#</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Name</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Contact</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Import Time</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Delivery</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Open Status</th>
-                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Opened At</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-100">
+                          {/* Recipients - Desktop Table */}
+                          <div className="hidden md:block">
+                            <table className="w-full text-sm">
+                              <thead className="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase w-8">#</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Name</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Contact</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Import Time</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Delivery</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Open Status</th>
+                                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">Opened At</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100">
+                                {(() => {
+                                  const filteredRecipients = recipients.filter(r => {
+                                    const tab = activeTab[job._id] || 'sent';
+                                    if (tab === 'sent') return r.status === 'sent';
+                                    if (tab === 'failed') return r.status === 'failed' || r.status === 'email_failed';
+                                    if (tab === 'pending') return r.status === 'pending';
+                                    return true;
+                                  });
+
+                                  if (filteredRecipients.length === 0) {
+                                    return (
+                                      <tr>
+                                        <td colSpan={7} className="px-4 py-8 text-center text-gray-400 text-sm italic">
+                                          No {(activeTab[job._id] || 'sent')} records found
+                                        </td>
+                                      </tr>
+                                    );
+                                  }
+
+                                  const { currentPage, pageSize } = getJobPagination(job._id);
+                                  const paginatedRecipients = pageSize === 'all' 
+                                    ? filteredRecipients 
+                                    : filteredRecipients.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+                                  return paginatedRecipients.map((r, rIdx) => (
+                                    <tr key={rIdx} className="hover:bg-gray-50 transition-colors">
+                                      <td className="px-4 py-3 text-gray-400 text-xs">{(pageSize === 'all' ? 0 : (currentPage - 1) * pageSize) + rIdx + 1}</td>
+                                      <td className="px-4 py-3">
+                                        <span className="font-medium text-gray-900 text-sm">{r.name || '—'}</span>
+                                      </td>
+                                      <td className="px-4 py-3">
+                                        <div className="text-gray-900 text-sm break-all">{r.email}</div>
+                                        {r.phone && <div className="text-gray-400 text-xs">{r.phone}</div>}
+                                      </td>
+                                      <td className="px-4 py-3 text-xs text-gray-500">
+                                        {new Date(job.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                                      </td>
+                                      <td className="px-4 py-3">
+                                        <span className={`text-xs font-bold uppercase ${getRecipientStatusStyle(r.status)}`}>
+                                          {r.status === 'sent' ? '✓ Sent'
+                                            : r.status === 'email_failed' ? '✗ Email Failed'
+                                            : r.status === 'failed' ? '✗ Failed'
+                                            : '⏳ Pending'}
+                                        </span>
+                                        {r.errorMessage && (activeTab[job._id] === 'failed') && (
+                                          <div className="text-[10px] text-red-400 mt-0.5 leading-tight max-w-[160px] whitespace-normal" title={r.errorMessage}>
+                                            Error: {r.errorMessage}
+                                          </div>
+                                        )}
+                                      </td>
+                                      <td className="px-4 py-3">
+                                        {r.isOpened ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 border border-purple-100 text-purple-700 rounded-full text-[10px] font-bold">
+                                            <MailOpen size={11} />
+                                            Opened
+                                          </span>
+                                        ) : r.status === 'sent' ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-50 border border-gray-200 text-gray-400 rounded-full text-[10px]">
+                                            <Mail size={11} />
+                                            Not Opened
+                                          </span>
+                                        ) : (
+                                          <span className="text-gray-300 text-xs">—</span>
+                                        )}
+                                      </td>
+                                      <td className="px-4 py-3 text-xs text-gray-500">
+                                        {r.openedAt
+                                          ? new Date(r.openedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
+                                          : '—'
+                                        }
+                                      </td>
+                                    </tr>
+                                  ));
+                                })()}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {/* Recipients - Mobile Cards */}
+                          <div className="md:hidden divide-y divide-gray-100">
                             {(() => {
                               const filteredRecipients = recipients.filter(r => {
                                 const tab = activeTab[job._id] || 'sent';
@@ -629,11 +757,9 @@ const BulkUploadHistory = () => {
 
                               if (filteredRecipients.length === 0) {
                                 return (
-                                  <tr>
-                                    <td colSpan={7} className="px-4 py-8 text-center text-gray-400 text-sm italic">
-                                      No {(activeTab[job._id] || 'sent')} records found in this import branch
-                                    </td>
-                                  </tr>
+                                  <div className="px-4 py-8 text-center text-gray-400 text-sm italic">
+                                    No {(activeTab[job._id] || 'sent')} records found
+                                  </div>
                                 );
                               }
 
@@ -643,69 +769,68 @@ const BulkUploadHistory = () => {
                                 : filteredRecipients.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
                               return paginatedRecipients.map((r, rIdx) => (
-                                <tr key={rIdx} className="hover:bg-gray-50 transition-colors">
-                                  <td className="px-4 py-3 text-gray-400 text-xs">{(pageSize === 'all' ? 0 : (currentPage - 1) * pageSize) + rIdx + 1}</td>
-                                  <td className="px-4 py-3">
-                                    <span className="font-medium text-gray-900 text-sm">{r.name || '—'}</span>
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <div className="text-gray-900 text-sm break-all">{r.email}</div>
-                                    {r.phone && <div className="text-gray-400 text-xs">{r.phone}</div>}
-                                  </td>
-                                  <td className="px-4 py-3 text-xs text-gray-500">
-                                    {new Date(job.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <span className={`text-xs font-bold uppercase ${getRecipientStatusStyle(r.status)}`}>
-                                      {r.status === 'sent' ? '✓ Sent'
-                                        : r.status === 'email_failed' ? '✗ Email Failed'
-                                        : r.status === 'failed' ? '✗ Failed'
-                                        : '⏳ Pending'}
+                                <div key={rIdx} className="p-4 bg-white space-y-3">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-xs font-black text-gray-400 uppercase tracking-tighter">
+                                      #{(pageSize === 'all' ? 0 : (currentPage - 1) * pageSize) + rIdx + 1}
                                     </span>
-                                    {r.errorMessage && (activeTab[job._id] === 'failed') && (
-                                      <div className="text-[10px] text-red-400 mt-0.5 leading-tight max-w-[160px] whitespace-normal" title={r.errorMessage}>
-                                        Error: {r.errorMessage}
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    {r.isOpened ? (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 border border-purple-100 text-purple-700 rounded-full text-xs font-bold">
-                                        <MailOpen size={11} />
-                                        Opened
+                                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                      r.status === 'sent' ? 'bg-green-100 text-green-700' : 
+                                      r.status.includes('failed') ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                                    }`}>
+                                      {r.status.replace('_', ' ')}
+                                    </span>
+                                  </div>
+                                  
+                                  <div className="space-y-1">
+                                    <div className="text-sm font-bold text-gray-900">{r.name || '—'}</div>
+                                    <div className="text-[11px] text-gray-500 break-all">{r.email}</div>
+                                    {r.phone && <div className="text-[11px] text-gray-400">{r.phone}</div>}
+                                  </div>
+
+                                  <div className="flex items-center justify-between pt-1 border-t border-gray-50">
+                                    <div className="flex items-center gap-1.5">
+                                      {r.isOpened ? (
+                                        <span className="flex items-center gap-1 text-[11px] font-bold text-purple-600">
+                                          <MailOpen size={12} />
+                                          Opened
+                                        </span>
+                                      ) : (
+                                        <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                                          <Mail size={12} />
+                                          Unopened
+                                        </span>
+                                      )}
+                                    </div>
+                                    {r.openedAt && (
+                                      <span className="text-[10px] text-gray-400">
+                                        {new Date(r.openedAt).toLocaleDateString()}
                                       </span>
-                                    ) : r.status === 'sent' ? (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-50 border border-gray-200 text-gray-400 rounded-full text-xs">
-                                        <Mail size={11} />
-                                        Not Opened
-                                      </span>
-                                    ) : (
-                                      <span className="text-gray-300 text-xs">—</span>
                                     )}
-                                  </td>
-                                  <td className="px-4 py-3 text-xs text-gray-500">
-                                    {r.openedAt
-                                      ? new Date(r.openedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
-                                      : '—'
-                                    }
-                                  </td>
-                                </tr>
+                                  </div>
+                                  
+                                  {r.errorMessage && (activeTab[job._id] === 'failed') && (
+                                    <div className="mt-2 text-[10px] text-red-500 bg-red-50 p-2 rounded border border-red-100 italic">
+                                      Error: {r.errorMessage}
+                                    </div>
+                                  )}
+                                </div>
                               ));
                             })()}
-                          </tbody>
-                        </table>
-                        <TablePagination
-                          totalItems={recipients.filter(r => {
-                            const tab = activeTab[job._id] || 'sent';
-                            if (tab === 'sent') return r.status === 'sent';
-                            if (tab === 'failed') return r.status === 'failed' || r.status === 'email_failed';
-                            if (tab === 'pending') return r.status === 'pending';
-                            return true;
-                          }).length}
-                          config={getJobPagination(job._id)}
-                          onUpdate={(updates) => updatePagination(job._id, updates)}
-                        />
-                      </>)}
+                          </div>
+
+                          <TablePagination
+                            totalItems={recipients.filter(r => {
+                              const tab = activeTab[job._id] || 'sent';
+                              if (tab === 'sent') return r.status === 'sent';
+                              if (tab === 'failed') return r.status === 'failed' || r.status === 'email_failed';
+                              if (tab === 'pending') return r.status === 'pending';
+                              return true;
+                            }).length}
+                            config={getJobPagination(job._id)}
+                            onUpdate={(updates) => updatePagination(job._id, updates)}
+                          />
+                        </>)}
                     </div>
                   </div>
                 )}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Mail, Users, History, AlertCircle, CheckCircle, Info, ChevronRight, ChevronDown, List, Eye, Timer, Download, FileText, Trash2, Pause, Play, MailOpen } from 'lucide-react';
+import { Mail, Users, History, AlertCircle, CheckCircle, Info, ChevronRight, ChevronDown, List, Eye, Timer, Download, FileText, Trash2, Pause, Play, MailOpen, Zap } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import AgentFilters from '../../components/email/AgentFilters';
 import ChunkManager from '../../components/email/ChunkManager';
@@ -87,9 +87,40 @@ const AdminEmailSender = () => {
         }
     }, []);
 
+    // Fetch History / Schedules
+    const fetchHistory = useCallback(async (showLoading = false) => {
+        if (showLoading) setLoading(true);
+        try {
+            const data = await EmailSchedulerService.getSchedules();
+            setSchedules(data.schedules || []);
+        } catch (error) {
+            console.error('Failed to fetch schedules', error);
+        } finally {
+            if (showLoading) setLoading(false);
+        }
+    }, []);
+
+    // Auto-polling logic for live tracking
+    useEffect(() => {
+        const hasProcessing = schedules.some(s => s.status === 'processing');
+        let interval;
+        
+        if (hasProcessing) {
+            // Poll every 5 seconds if there's a processing job
+            interval = setInterval(() => {
+                fetchHistory(false);
+            }, 5000);
+        }
+
+        return () => {
+            if (interval) clearInterval(interval);
+        };
+    }, [schedules, fetchHistory]);
+
     useEffect(() => {
         performSearch(DEFAULT_FILTERS);
-    }, [performSearch]);
+        fetchHistory(true); // Initial fetch
+    }, [performSearch, fetchHistory]);
 
     const handleFilterApply = (newFilters) => {
         setFilters(newFilters);
@@ -162,20 +193,6 @@ const AdminEmailSender = () => {
         }
     };
 
-    const fetchHistory = async () => {
-        try {
-            const data = await EmailSchedulerService.getSchedules();
-            setSchedules(data.schedules);
-        } catch (error) {
-            console.error('History fetch error:', error);
-        }
-    };
-
-    useEffect(() => {
-        fetchHistory();
-        const interval = setInterval(fetchHistory, 30000); // Polling every 30s
-        return () => clearInterval(interval);
-    }, []);
 
     const toggleExpand = (id) => {
         setExpandedChunks(prev => 
@@ -667,15 +684,33 @@ const AdminEmailSender = () => {
                                     </td>
                                 )}
                                  <td className="px-4 sm:px-6 py-4">
-                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
-                                        item.status === 'sent' ? 'bg-green-100 text-green-700' :
-                                        item.status === 'processing' ? 'bg-blue-100 text-blue-700 animate-pulse' :
-                                        item.status === 'failed' ? 'bg-red-100 text-red-700' :
-                                        item.status === 'paused' ? 'bg-amber-100 text-amber-700' :
-                                        'bg-yellow-100 text-yellow-700'
-                                    }`}>
-                                        {item.status}
-                                    </span>
+                                     <div className="flex flex-col space-y-2">
+                                        <span className={`inline-flex px-2.5 py-1 rounded-full text-[10px] font-black uppercase w-fit ${
+                                            item.status === 'sent' ? 'bg-green-100 text-green-700' :
+                                            item.status === 'processing' ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' :
+                                            item.status === 'failed' ? 'bg-red-100 text-red-700' :
+                                            item.status === 'paused' ? 'bg-amber-100 text-amber-700' :
+                                            'bg-yellow-100 text-yellow-700'
+                                        }`}>
+                                            {item.status === 'processing' && <Zap className="w-3 h-3 mr-1 animate-pulse" />}
+                                            {item.status}
+                                        </span>
+
+                                        {item.status === 'processing' && (
+                                            <div className="w-full max-w-24">
+                                                <div className="flex justify-between items-center mb-1">
+                                                    <span className="text-[9px] font-black text-blue-600 uppercase">Live Progress</span>
+                                                    <span className="text-[9px] font-black text-blue-600">{Math.round(((item.results?.length || 0) / getRecipientCount(item)) * 100)}%</span>
+                                                </div>
+                                                <div className="h-1.5 w-full bg-blue-100 rounded-full overflow-hidden">
+                                                    <div 
+                                                        className="h-full bg-blue-600 transition-all duration-1000 ease-out" 
+                                                        style={{ width: `${((item.results?.length || 0) / getRecipientCount(item)) * 100}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                     </div>
                                 </td>
                                 <td className="px-4 sm:px-6 py-4">
                                     <div className="flex flex-col space-y-1">
@@ -882,22 +917,24 @@ const AdminEmailSender = () => {
                                                                 (isCustomRecipient && r.email === agent.email)
                                                             ));
                                                             
-                                                            let mailStatus = { label: 'Pending', color: 'text-gray-400' };
+                                                            let mailStatus = { label: 'Pending', color: 'text-gray-400', pulse: false };
                                                             if (res) {
                                                                 if (res.status === 'pass') mailStatus = { label: 'PASS', color: 'text-green-600' };
                                                                 else if (res.status === 'fail') mailStatus = { label: 'FAILED', color: 'text-red-600' };
                                                                 else if (res.status === 'skip') mailStatus = { label: 'SKIP', color: 'text-blue-600' };
                                                             } else if (item.status === 'sent') {
                                                                 mailStatus = { label: 'PASS', color: 'text-green-600' };
+                                                            } else if (item.status === 'processing' && (item.results || []).length === i) {
+                                                                mailStatus = { label: 'SENDING...', color: 'text-blue-600 font-black', pulse: true };
                                                             }
 
                                                             const isOpened = res?.isOpened || false;
                                                             const openedAt = res?.openedAt;
 
                                                             return (
-                                                                <tr key={i} className={`hover:bg-indigo-50/30 transition-colors ${!isObject ? 'bg-amber-50/30' : ''}`}>
-                                                                    <td className="px-4 sm:px-6 py-5 text-sm text-gray-400 font-bold align-top text-center border-r border-gray-100">
-                                                                        {i + 1}
+                                                                <tr key={i} className={`hover:bg-indigo-50/30 transition-colors ${!isObject ? 'bg-amber-50/30' : ''} ${mailStatus.pulse ? 'bg-blue-50/50' : ''}`}>
+                                                                    <td className={`px-4 sm:px-6 py-5 text-sm font-bold align-top text-center border-r border-gray-100 ${mailStatus.pulse ? 'text-blue-600' : 'text-gray-400'}`}>
+                                                                        {mailStatus.pulse ? <Zap className="w-3.5 h-3.5 mx-auto animate-bounce" /> : i + 1}
                                                                     </td>
                                                                     <td className="px-4 sm:px-6 py-5 align-top">
                                                                         <div className="flex items-start space-x-3">
@@ -924,7 +961,7 @@ const AdminEmailSender = () => {
                                                                         {isObject && <div className="text-xs text-gray-500">{agent.state}</div>}
                                                                     </td>
                                                                     <td className="px-4 sm:px-6 py-5">
-                                                                        <span className={`text-[11px] font-black italic tracking-widest px-2 py-1 rounded bg-white shadow-sm border ${mailStatus.color.replace('text-', 'border-').replace('600', '200').replace('500', '200')} ${mailStatus.color}`}>
+                                                                        <span className={`text-[11px] font-black italic tracking-widest px-2 py-1 rounded bg-white shadow-sm border ${mailStatus.color.replace('text-', 'border-').replace('600', '200').replace('500', '200')} ${mailStatus.color} ${mailStatus.pulse ? 'animate-pulse' : ''}`}>
                                                                             {mailStatus.label}
                                                                         </span>
                                                                     </td>
