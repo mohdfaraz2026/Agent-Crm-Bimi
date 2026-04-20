@@ -57,6 +57,18 @@ router.post(
   StudentController.bulkUpdateStudentData
 );
 
+/**
+ * @route   POST /api/students/create-for-agent
+ * @desc    Admin creates a student and attributes them to a specific agent
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/create-for-agent',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.createStudentForAgent
+);
+
 router.get('/:id', authMiddleware, StudentController.getStudentById);
 
 router.post(

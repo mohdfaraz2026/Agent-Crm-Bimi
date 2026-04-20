@@ -162,6 +162,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/students", "/applied-students", "/pending-students"],
             subItems: [
               { path: "/students", label: "Students List" },
+              { path: "/students/student-for-agent", label: "Student for Agent" },
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
               { path: "/students/bulk-update", label: "Update Data" },
@@ -343,6 +344,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             activePrefixes: ["/students", "/applied-students", "/pending-students"],
             subItems: [
               { path: "/students", label: "Students List" },
+              { path: "/students/student-for-agent", label: "Student for Agent" },
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
               { path: "/students/bulk-update", label: "Update Data" },

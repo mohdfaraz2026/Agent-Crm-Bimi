@@ -11,6 +11,7 @@ const path = require('path');
 const { moveFileToEntityFolder, sanitize } = require('../services/storageService');
 const AuditService = require('../services/auditService');
 const { generateStudentCode } = require('../utils/studentCodeGenerator');
+const ResponseHandler = require('../utils/responseHandler');
 
 const getActorDisplayName = (user) => {
   if (!user || typeof user !== 'object') return 'User';
@@ -455,14 +456,6 @@ class StudentController {
       const formattedStudents = students.map(student => {
         let refInfo = student.referredBy ? (resolveMap[student.referredBy.toString()] || resolveMap[student.referredBy]) : null;
         
-        // Universal mapping: Staff referrals always show Parent Agent for "Recruitment Partner" / "Referral ID"
-        if (refInfo && refInfo.role === 'Agent Staff' && refInfo.parentAgent) {
-          refInfo = {
-            ...refInfo.parentAgent,
-            role: 'Agent'
-          };
-        }
-
         const studentAppData = appDataMap[student._id.toString()] || { count: 0, hasVisaLetter: false, hasOfferLetter: false };
         const appCount = studentAppData.count;
 
@@ -670,13 +663,6 @@ class StudentController {
       let refInfo = student.referredBy ? (resolveMap[student.referredBy.toString()] || resolveMap[student.referredBy]) : null;
       let addedByInfo = student.addedBy ? (resolveMap[student.addedBy.toString()] || resolveMap[student.addedBy]) : null;
 
-      // Universal mapping: Staff referrals always show Parent Agent for "Recruitment Partner" / "Referral ID"
-      if (refInfo && refInfo.role === 'Agent Staff' && refInfo.parentAgent) {
-        refInfo = {
-          ...refInfo.parentAgent,
-          role: 'Agent'
-        };
-      }
       // Fetch applications for this student
       const applications = await Application.find({ studentId: id })
         .populate('stageRef', 'name')
@@ -2014,7 +2000,193 @@ class StudentController {
       });
     } catch (error) {
       console.error('Bulk update student data error', { error: error.message });
-      return res.status(500).json({ success: false, message: 'Failed to perform bulk update', error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to perform bulk update', error);
+    }
+  }
+
+  /**
+   * @route   POST /api/students/create-for-agent
+   * @desc    Admin creates a student and attributes them to a specific agent
+   * @access  Private (Admin, Super Admin)
+   */
+  static async createStudentForAgent(req, res) {
+    try {
+      const {
+        firstName,
+        lastName,
+        email,
+        phone,
+        agentId,
+        staffId,
+        referredBy, // Optionally passed uniqueId
+        countryCode,
+        fatherName,
+        motherName,
+        dateOfBirth,
+        gender,
+        nationality,
+        passportNumber,
+        passportExpiry,
+        maritalStatus,
+        address,
+        city,
+        state,
+        country,
+        postalCode,
+        educationCountry,
+        highestLevel,
+        gradingScheme,
+        gradeAverage,
+        examType,
+        examDate,
+        listeningScore,
+        readingScore,
+        writingScore,
+        speakingScore,
+        overallScore,
+        visaRefusal,
+        backgroundDetails,
+        qualifications,
+        neetYear,
+        neetMarks,
+        neetRank,
+        transferProgram,
+        transferYear,
+        transferGrade,
+        transferCountry,
+        sendNotification,
+      } = req.body;
+
+      // 1. Mandatory Validation
+      if (!firstName || !email || !agentId) {
+        return ResponseHandler.badRequest(res, 'First name, email, and agentId are required');
+      }
+
+      // 2. Check if email exists
+      const existingStudent = await Student.findOne({ email: email.toLowerCase() });
+      if (existingStudent) {
+        return ResponseHandler.badRequest(res, 'Email already exists');
+      }
+
+      // 3. Resolve Agent and optional Staff
+      const targetAgent = await Agent.findById(agentId).select('uniqueId').lean();
+      if (!targetAgent) {
+        return ResponseHandler.notFound(res, 'Selected agent not found');
+      }
+
+      let referralId = targetAgent.uniqueId;
+      if (staffId) {
+        const { AgentStaff } = require('../models');
+        const targetStaff = await AgentStaff.findOne({ _id: staffId, agent_id: agentId, deletedAt: null }).select('uniqueId').lean();
+        if (targetStaff) {
+          referralId = targetStaff.uniqueId;
+        }
+      }
+
+      // 4. Generate Student IDs and Tokens
+      const { generateStudentCode } = require('../utils/studentCodeGenerator');
+      const studentUniqueId = await generateStudentCode();
+      const crypto = require('crypto');
+      const setupToken = crypto.randomBytes(32).toString('hex');
+      const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
+      const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      // 5. Create Student Instance
+      const student = new Student({
+        studentId: studentUniqueId,
+        uniqueId: studentUniqueId,
+        firstName,
+        lastName: lastName || '',
+        email: email.toLowerCase(),
+        phone,
+        countryCode,
+        isPasswordSet: false,
+        passwordSetupToken: hashedToken,
+        passwordSetupExpires: tokenExpires,
+        dateOfBirth,
+        gender,
+        nationality,
+        passportNumber,
+        passportExpiry,
+        maritalStatus,
+        address,
+        city,
+        state,
+        country,
+        postalCode,
+        fatherName,
+        motherName,
+        referredBy: referralId,   // Student is referred by either Agent or Agent Staff
+        agentId: targetAgent._id, // Student always belongs to the parent agent
+        addedBy: req.userId,
+        addedByRole: req.userRole,
+        addedByModel: 'User',
+        isCompleted: true,
+        isDraft: false,
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        // Academic & Background
+        educationCountry,
+        highestLevel,
+        gradingScheme,
+        gradeAverage,
+        examType,
+        examDate,
+        listeningScore,
+        readingScore,
+        writingScore,
+        speakingScore,
+        overallScore,
+        visaRefusal,
+        backgroundDetails,
+        qualifications: qualifications || [],
+        neetYear,
+        neetMarks,
+        neetRank,
+        transferProgram,
+        transferYear,
+        transferGrade,
+        transferCountry,
+      });
+
+      await student.save();
+
+      // 6. Background tasks (Audit & Email)
+      const auditData = {
+        action: 'REGISTER_STUDENT_FOR_AGENT',
+        entityType: 'Student',
+        entityId: student._id,
+        description: `Admin registered student ${student.firstName} and attributed to agent ${targetAgent.uniqueId}`
+      };
+      AuditService._populateActorData(auditData, req.user);
+      await AuditService.log(auditData);
+
+      // 7. Background Notifications (If enabled)
+      if (sendNotification !== false) {
+        setImmediate(async () => {
+          try {
+            // Trigger internal notifications and referrer email
+            const { resolveReferrerAndNotify } = require('../utils/registrationHelpers');
+            await resolveReferrerAndNotify(student);
+
+            // Send welcome email to student (using the setupToken generated earlier)
+            const emailService = require('../services/emailService');
+            await emailService.sendStudentWelcomeEmail(student, setupToken);
+            
+            console.log('Background notifications sent for student:', student.studentId);
+          } catch (bgError) {
+            console.error('Error in background student creation tasks:', bgError);
+          }
+        });
+      }
+
+      return ResponseHandler.created(res, 'Student registered for agent successfully', {
+        student: student.toObject({ getters: true, virtuals: false })
+      });
+
+    } catch (error) {
+      console.error('Create student for agent error:', error);
+      return ResponseHandler.serverError(res, 'Failed to register student for agent', error);
     }
   }
 }
