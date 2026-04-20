@@ -191,10 +191,10 @@ const AppliedStudents = () => {
         String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "").trim().toLowerCase() === "true";
     const [isBackendMultipleUniversityEnabled, setIsBackendMultipleUniversityEnabled] = useState(false);
 
-    // Fetch applied students on component mount or location change
+    // Fetch applied students on component mount or location query change
     useEffect(() => {
         fetchAppliedStudents();
-    }, [location.search, filterCountry, filterState, filterCity, filterVisaLetter, filterOfferLetter, filterAdmissionLetter]);
+    }, [location.search]);
 
     // Fetch unique locations for filters
     useEffect(() => {
@@ -218,26 +218,36 @@ const AppliedStudents = () => {
         fetchLocations();
     }, [filterCountry, filterState, filterCity]);
 
-    const fetchAppliedStudents = async (page = pagination.page, limit = pagination.limit) => {
+    const fetchAppliedStudents = async (page = pagination.page, limit = pagination.limit, overrides = {}) => {
         try {
             setLoading(true);
             const queryParams = new URLSearchParams(location.search);
             const mine = queryParams.get('mine');
+            const effectiveSearchTerm = overrides.searchTerm ?? searchTerm;
+            const effectiveFilterRole = overrides.filterRole ?? filterRole;
+            const effectiveStartDate = overrides.startDate ?? startDate;
+            const effectiveEndDate = overrides.endDate ?? endDate;
+            const effectiveCountry = overrides.filterCountry ?? filterCountry;
+            const effectiveState = overrides.filterState ?? filterState;
+            const effectiveCity = overrides.filterCity ?? filterCity;
+            const effectiveVisaLetter = overrides.filterVisaLetter ?? filterVisaLetter;
+            const effectiveOfferLetter = overrides.filterOfferLetter ?? filterOfferLetter;
+            const effectiveAdmissionLetter = overrides.filterAdmissionLetter ?? filterAdmissionLetter;
 
             const params = {
                 page,
                 limit,
                 mine: mine || undefined,
-                search: searchTerm,
-                role: filterRole,
-                startDate,
-                endDate,
-                country: filterCountry !== 'All' ? filterCountry : undefined,
-                state: filterState !== 'All' ? filterState : undefined,
-                city: filterCity !== 'All' ? filterCity : undefined,
-                visaLetterStatus: filterVisaLetter !== 'All' ? filterVisaLetter : undefined,
-                offerLetterStatus: filterOfferLetter !== 'All' ? filterOfferLetter : undefined,
-                admissionLetterStatus: filterAdmissionLetter !== 'All' ? filterAdmissionLetter : undefined
+                search: effectiveSearchTerm,
+                role: effectiveFilterRole,
+                startDate: effectiveStartDate,
+                endDate: effectiveEndDate,
+                country: effectiveCountry !== 'All' ? effectiveCountry : undefined,
+                state: effectiveState !== 'All' ? effectiveState : undefined,
+                city: effectiveCity !== 'All' ? effectiveCity : undefined,
+                visaLetterStatus: effectiveVisaLetter !== 'All' ? effectiveVisaLetter : undefined,
+                offerLetterStatus: effectiveOfferLetter !== 'All' ? effectiveOfferLetter : undefined,
+                admissionLetterStatus: effectiveAdmissionLetter !== 'All' ? effectiveAdmissionLetter : undefined
             };
 
             const response = await applicationService.getAppliedStudents(params);
@@ -288,6 +298,11 @@ const AppliedStudents = () => {
     const contactLinks = buildStudentContactLinks(contactAction?.student);
     const shouldShowApplicationsColumn = isFrontendMultipleUniversityEnabled || isBackendMultipleUniversityEnabled;
 
+    const handleApplyFilters = () => {
+        setPagination(prev => ({ ...prev, page: 1 }));
+        fetchAppliedStudents(1, pagination.limit);
+    };
+
     const resetFilters = () => {
         setSearchTerm('');
         setFilterRole('All');
@@ -299,7 +314,19 @@ const AppliedStudents = () => {
         setFilterVisaLetter('All');
         setFilterOfferLetter('All');
         setFilterAdmissionLetter('All');
-        fetchAppliedStudents();
+        setPagination(prev => ({ ...prev, page: 1 }));
+        fetchAppliedStudents(1, pagination.limit, {
+            searchTerm: '',
+            filterRole: 'All',
+            startDate: '',
+            endDate: '',
+            filterCountry: 'All',
+            filterState: 'All',
+            filterCity: 'All',
+            filterVisaLetter: 'All',
+            filterOfferLetter: 'All',
+            filterAdmissionLetter: 'All',
+        });
     };
 
     const toggleRow = (rowId) => {
@@ -341,6 +368,9 @@ const AppliedStudents = () => {
                                 placeholder="Search by name, email, id, phone..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleApplyFilters();
+                                }}
                                 className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
                             />
                             {searchTerm && (
@@ -522,12 +552,12 @@ const AppliedStudents = () => {
                                 Clear
                             </button>
                             <button
-                                onClick={() => fetchAppliedStudents()}
+                                onClick={handleApplyFilters}
                                 disabled={loading}
                                 className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                             >
                                 <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-                                Refresh
+                                Apply
                             </button>
                         </div>
                     </div>
