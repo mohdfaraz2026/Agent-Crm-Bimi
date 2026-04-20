@@ -59,6 +59,7 @@ router.post(
 
 // Admin Actions (ADMIN/SUPER_ADMIN only)
 router.get('/admin/all', authMiddleware, roleMiddleware(roles.ALL_ADMINS), agentStaffController.getStaffForAdmin);
+router.post('/admin/create-for-agent', authMiddleware, roleMiddleware(roles.ALL_ADMINS), agentStaffController.createAgentStaffByAdmin);
 
 // AgentStaff Profile Management (AGENT_STAFF only)
 router.get('/me', authMiddleware, roleMiddleware(roles.AGENT_STAFF_ONLY), agentStaffController.getAgentStaffProfile);

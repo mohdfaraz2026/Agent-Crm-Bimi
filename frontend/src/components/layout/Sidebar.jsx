@@ -115,6 +115,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/agents/staff-for-agent", label: "Staff for Agent" },
               { path: "/agents/bulk-update", label: "Update Data" },
               { path: "/agents/trash", label: "Trash" },
             ],
@@ -315,6 +316,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/agents/staff-for-agent", label: "Staff for Agent" },
               { path: "/agents/bulk-update", label: "Update Data" },
             ],
           },

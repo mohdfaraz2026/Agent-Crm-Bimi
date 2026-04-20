@@ -60,6 +60,7 @@ import MailSignatures from './pages/admin/MailSignatures';
 import PendingAgents from "./pages/agents/PendingAgents";
 import AdminCreateAgent from "./pages/agents/AdminCreateAgent";
 import AgentDataUpdate from "./pages/agents/AgentDataUpdate";
+import StaffForAgentForm from "./pages/agents/StaffForAgentForm";
 import AgentBrochures from "./pages/agent/AgentBrochures";
 import AgentStaffList from "./pages/agent/AgentStaffList";
 import AgentMyEvents from "./pages/agent/MyEvents";
@@ -486,6 +487,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <AgentDataUpdate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agents/staff-for-agent"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <StaffForAgentForm />
             </ProtectedRoute>
           }
         />

@@ -165,6 +165,9 @@ class StudentController {
         state,
         city,
         onlyDeleted = 'false',
+        visaLetterStatus,
+        offerLetterStatus,
+        admissionLetterStatus,
       } = req.query;
       const skip = (page - 1) * limit;
       const isMultipleUniversityEnabled =
@@ -353,20 +356,95 @@ class StudentController {
       // Application Status filter
       if (status && status !== 'All') {
         const appliedStudentIds = await Application.distinct('studentId');
-        if (status === 'Applied') {
-          if (query._id) {
-            query.$and = query.$and || [];
-            query.$and.push({ _id: { $in: appliedStudentIds } });
-          } else {
-            query._id = { $in: appliedStudentIds };
-          }
-        } else if (status === 'Not Applied') {
-          if (query._id) {
-            query.$and = query.$and || [];
-            query.$and.push({ _id: { $nin: appliedStudentIds } });
-          } else {
-            query._id = { $nin: appliedStudentIds };
-          }
+        
+        const condition = status === 'Applied'
+          ? { _id: { $in: appliedStudentIds } }
+          : { _id: { $nin: appliedStudentIds } };
+          
+        if (query.$and) {
+          query.$and.push(condition);
+        } else if (query._id) {
+          const oldIdFilter = { _id: query._id };
+          delete query._id;
+          query.$and = [oldIdFilter, condition];
+        } else {
+          query._id = condition._id;
+        }
+      }
+      
+      // Visa Letter Filter
+      if (visaLetterStatus && visaLetterStatus !== 'All') {
+        const matchingAppStudentIds = await Application.distinct('studentId', {
+          visaLetter: { $exists: true, $not: { $size: 0 } }
+        });
+        
+        const condition = visaLetterStatus === 'Issued' 
+          ? { _id: { $in: matchingAppStudentIds } }
+          : { _id: { $nin: matchingAppStudentIds } };
+          
+        if (query.$and) {
+          query.$and.push(condition);
+        } else if (query._id) {
+          const oldIdFilter = { _id: query._id };
+          delete query._id;
+          query.$and = [oldIdFilter, condition];
+        } else {
+          query._id = condition._id;
+        }
+      }
+
+      // Offer Letter Filter
+      if (offerLetterStatus && offerLetterStatus !== 'All') {
+        const matchingAppStudentIds = await Application.distinct('studentId', {
+          offerLetter: { $exists: true, $not: { $size: 0 } }
+        });
+        
+        const condition = offerLetterStatus === 'Issued' 
+          ? { _id: { $in: matchingAppStudentIds } }
+          : { _id: { $nin: matchingAppStudentIds } };
+          
+        if (query.$and) {
+          query.$and.push(condition);
+        } else if (query._id) {
+          const oldIdFilter = { _id: query._id };
+          delete query._id;
+          query.$and = [oldIdFilter, condition];
+        } else {
+          query._id = condition._id;
+        }
+      }
+
+      // Admission Letter Filter (Stored in student.documents map)
+      if (admissionLetterStatus && admissionLetterStatus !== 'All') {
+        const isIssued = admissionLetterStatus === 'Issued';
+        
+        let condition;
+        if (isIssued) {
+          condition = {
+            $or: [
+              { 'documents.admission_letter': { $exists: true, $ne: null } },
+              { 'documents.admissionLetter': { $exists: true, $ne: null } },
+              { 'documents.Admission Letter': { $exists: true, $ne: null } }
+            ]
+          };
+        } else {
+          condition = {
+            $and: [
+              { 'documents.admission_letter': { $not: { $exists: true, $ne: null } } },
+              { 'documents.admissionLetter': { $not: { $exists: true, $ne: null } } },
+              { 'documents.Admission Letter': { $not: { $exists: true, $ne: null } } }
+            ]
+          };
+        }
+
+        if (query.$and) {
+          query.$and.push(condition);
+        } else {
+          // If we had $or or other things, it gets complex, but mostly query is flat or uses $and now
+          const existingQuery = { ...query };
+          // If query had keys like firstName, etc, we want to keep them.
+          // Admission letter check is just another field.
+          Object.assign(query, condition);
         }
       }
 
