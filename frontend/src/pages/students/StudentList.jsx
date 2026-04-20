@@ -185,6 +185,9 @@ const StudentList = () => {
     const [filterCountry, setFilterCountry] = useState('All');
     const [filterState, setFilterState] = useState('All');
     const [filterCity, setFilterCity] = useState('All');
+    const [filterVisaLetter, setFilterVisaLetter] = useState('All');
+    const [filterOfferLetter, setFilterOfferLetter] = useState('All');
+    const [filterAdmissionLetter, setFilterAdmissionLetter] = useState('All');
     const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
     const [locationsLoading, setLocationsLoading] = useState(false);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -257,6 +260,9 @@ const StudentList = () => {
                 country: filterCountry !== 'All' ? filterCountry : undefined,
                 state: filterState !== 'All' ? filterState : undefined,
                 city: filterCity !== 'All' ? filterCity : undefined,
+                visaLetterStatus: filterVisaLetter !== 'All' ? filterVisaLetter : undefined,
+                offerLetterStatus: filterOfferLetter !== 'All' ? filterOfferLetter : undefined,
+                admissionLetterStatus: filterAdmissionLetter !== 'All' ? filterAdmissionLetter : undefined,
                 mine: mine || undefined
             });
 
@@ -541,7 +547,8 @@ const StudentList = () => {
                 <div className="flex flex-col gap-4">
                     {/* Top Row: 3 filters max */}
                     {/* Row 1: 4 filters */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    {/* Row 1: Search, Status, Role, Country */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
                         {/* Search Bar */}
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" size={18} />
@@ -561,7 +568,7 @@ const StudentList = () => {
                                 onChange={(e) => setFilterStatus(e.target.value)}
                                 className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
                             >
-                                <option value="All">Application Status: All</option>
+                                <option value="All">App Status: All</option>
                                 <option value="Applied">Status: Applied</option>
                                 <option value="Not Applied">Status: Not Applied</option>
                             </select>
@@ -571,7 +578,7 @@ const StudentList = () => {
                         </div>
 
                         {/* Referrer Role Filter */}
-                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) ? (
+                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
                             <div className="relative">
                                 <select
                                     value={filterRole}
@@ -589,15 +596,6 @@ const StudentList = () => {
                                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                                 </div>
-                            </div>
-                        ) : (
-                            <div className="relative">
-                                <select
-                                    disabled
-                                    className="w-full px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm cursor-not-allowed appearance-none opacity-60 text-gray-500"
-                                >
-                                    <option>{user?.role?.charAt(0) + user?.role?.slice(1).toLowerCase()} Access</option>
-                                </select>
                             </div>
                         )}
 
@@ -627,8 +625,8 @@ const StudentList = () => {
                         </div>
                     </div>
 
-                    {/* Row 2: State, City, From, To */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                    {/* Row 2: State, City, Visa, Offer */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center mt-4">
                         {/* State Filter */}
                         <div className="relative">
                             <select
@@ -660,6 +658,57 @@ const StudentList = () => {
                                 {locations.cities.map(c => (
                                     <option key={c} value={c}>{c}</option>
                                 ))}
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+
+                        {/* Visa Letter Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterVisaLetter}
+                                onChange={(e) => setFilterVisaLetter(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">Visa Letter: All</option>
+                                <option value="Issued">Visa: Issued</option>
+                                <option value="Not Issued">Visa: Not Issued</option>
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+
+                        {/* Offer Letter Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterOfferLetter}
+                                onChange={(e) => setFilterOfferLetter(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">Offer Letter: All</option>
+                                <option value="Issued">Offer: Issued</option>
+                                <option value="Not Issued">Offer: Not Issued</option>
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Row 3: Admission, From, To */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center mt-4">
+                        {/* Admission Letter Filter */}
+                        <div className="relative">
+                            <select
+                                value={filterAdmissionLetter}
+                                onChange={(e) => setFilterAdmissionLetter(e.target.value)}
+                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                            >
+                                <option value="All">Admission Letter: All</option>
+                                <option value="Issued">Admission: Issued</option>
+                                <option value="Not Issued">Admission: Not Issued</option>
                             </select>
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
@@ -699,7 +748,10 @@ const StudentList = () => {
                             Search Students
                         </button>
                         <button
-                            onClick={clearFilters}
+                            onClick={() => {
+                                clearFilters();
+                                setPagination(prev => ({ ...prev, page: 1 }));
+                            }}
                             className="px-8 py-2.5 border border-gray-300 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-all text-sm cursor-pointer bg-white"
                         >
                             Reset
@@ -708,7 +760,7 @@ const StudentList = () => {
                 </div>
 
                 {/* Filter Summary Badge */}
-                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm || filterCountry !== 'All' || filterState !== 'All' || filterCity !== 'All') && (
+                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm || filterCountry !== 'All' || filterState !== 'All' || filterCity !== 'All' || filterVisaLetter !== 'All' || filterOfferLetter !== 'All' || filterAdmissionLetter !== 'All') && (
                     <div className="mt-6 flex items-center gap-2">
                         <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Active:</span>
                         <div className="flex flex-wrap gap-2">
@@ -718,6 +770,9 @@ const StudentList = () => {
                             {filterCountry !== 'All' && <span className="px-3 py-1 bg-amber-50 text-amber-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Country: {filterCountry}</span>}
                             {filterState !== 'All' && <span className="px-3 py-1 bg-orange-50 text-orange-600 rounded-full text-[10px] font-bold uppercase tracking-tight">State: {filterState}</span>}
                             {filterCity !== 'All' && <span className="px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-bold uppercase tracking-tight">City: {filterCity}</span>}
+                            {filterVisaLetter !== 'All' && <span className="px-3 py-1 bg-sky-50 text-sky-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Visa: {filterVisaLetter}</span>}
+                            {filterOfferLetter !== 'All' && <span className="px-3 py-1 bg-teal-50 text-teal-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Offer: {filterOfferLetter}</span>}
+                            {filterAdmissionLetter !== 'All' && <span className="px-3 py-1 bg-rose-50 text-rose-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Admission: {filterAdmissionLetter}</span>}
                             {startDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase tracking-tight">From: {startDate}</span>}
                             {endDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase tracking-tight">To: {endDate}</span>}
                         </div>

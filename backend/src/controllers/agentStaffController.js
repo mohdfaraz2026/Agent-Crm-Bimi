@@ -640,3 +640,102 @@ exports.getStaffForAdmin = async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error fetching staff list.' });
     }
 };
+
+/**
+ * @desc    Directly create staff for an agent (Admin/Super Admin only)
+ * @route   POST /api/agent-staff/admin/create-for-agent
+ * @access  Private (Admin, Super Admin)
+ */
+exports.createAgentStaffByAdmin = async (req, res) => {
+    try {
+        const { agent_id, firstName, lastName, email, password, sendEmail = true } = req.body;
+
+        if (!agent_id || !firstName || !email || !password) {
+            return res.status(400).json({ success: false, message: 'Please provide all required fields.' });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
+        }
+
+        // Check if agent exists
+        const agent = await Agent.findById(agent_id);
+        if (!agent) {
+            return res.status(404).json({ success: false, message: 'Agent not found.' });
+        }
+
+        const emailLower = email.toLowerCase().trim();
+
+        // Check if email already exists
+        const existingUser = await User.findOne({ email: emailLower });
+        const existingAgent = await Agent.findOne({ email: emailLower });
+        const existingAgentStaff = await AgentStaff.findOne({ email: emailLower });
+
+        if (existingUser || existingAgent || existingAgentStaff) {
+            return res.status(400).json({ success: false, message: 'Email address is already in use.' });
+        }
+
+        // Generate staff unique ID
+        const uniqueId = await generateStaffCode();
+
+        // Create staff record
+        // Note: hashing is handled by pre-save hook in the model
+        const staff = await AgentStaff.create({
+            agent_id,
+            createdBy: req.userId, // Admin
+            firstName: firstName.trim(),
+            lastName: lastName ? lastName.trim() : null,
+            email: emailLower,
+            password: password,
+            uniqueId,
+            role: 'AGENT_STAFF',
+            status: 'active',
+            acceptedAt: new Date(),
+            invitedAt: new Date()
+        });
+
+        if (sendEmail) {
+            // Notify staff (Welcome Email)
+            const frontEndUrl = getFrontendUrl();
+            const loginLink = `${frontEndUrl}/login?role=AGENT`;
+            
+            sendAgentStaffWelcomeEmail(staff.email, loginLink).catch(err => 
+                console.error(`[BackgroundEmail] Welcome Email Error (Admin Create): ${err.message}`)
+            );
+
+            // Notify referring agent
+            if (agent.email) {
+                emailService.sendTeamMemberRegistrationNotification(agent, staff).catch(err => 
+                    console.error(`[BackgroundEmail] Agent Notification Error (Admin Create): ${err.message}`)
+                );
+            }
+        }
+
+        // Log audit event
+        await AuditService.logCreate(
+            req.user,
+            'AgentStaff',
+            staff._id,
+            staff.toJSON(),
+            req,
+            `New team member ${firstName} ${lastName} created directly for agent ${agent.companyName || agent.fullName} by ${req.user.name || req.user.email} (Email Sent: ${sendEmail})`
+        );
+
+        res.status(201).json({
+            success: true,
+            message: 'Team account created successfully.',
+            data: {
+                _id: staff._id,
+                firstName: staff.firstName,
+                lastName: staff.lastName,
+                email: staff.email,
+                uniqueId: staff.uniqueId,
+                agentName: agent.companyName || `${agent.firstName || ''} ${agent.lastName || ''}`.trim()
+            }
+        });
+
+    } catch (error) {
+        console.error('Error in createAgentStaffByAdmin:', error);
+        res.status(500).json({ success: false, message: 'Server error while creating team account.' });
+    }
+};

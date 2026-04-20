@@ -14,6 +14,12 @@ export const agentStaffService = {
         return response.data;
     },
 
+    // Create staff for an agent (Admin/Super Admin only)
+    createStaffForAgent: async (data) => {
+        const response = await apiClient.post('/agent-staff/admin/create-for-agent', data);
+        return response.data;
+    },
+
     // Invite a new staff member
     inviteStaff: async (data) => {
         const response = await apiClient.post('/agent-staff/invite', data);
