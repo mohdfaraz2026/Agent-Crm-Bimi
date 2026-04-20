@@ -35,6 +35,12 @@ export const studentService = {
     return response.data;
   },
 
+  // Admin creates student for agent
+  createStudentForAgent: async (data) => {
+    const response = await apiClient.post('/students/create-for-agent', data);
+    return response.data;
+  },
+
   // Update student
   updateStudent: async (id, data) => {
     const response = await apiClient.put(`/students/${id}`, data);
