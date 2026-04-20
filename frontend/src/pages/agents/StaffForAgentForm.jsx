@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { ArrowLeft, Save, Loader2, User, Building, Mail, Lock, ShieldCheck, UserPlus, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, User, Building, Mail, Lock, ShieldCheck, UserPlus, Eye, EyeOff, Phone } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import SearchableSelect from '../../components/ui/SearchableSelect';
 import { useToast } from '../../components/ui/toast';
@@ -26,6 +26,7 @@ const StaffForAgentForm = () => {
         firstName: '',
         lastName: '',
         email: '',
+        phone: '',
         password: ''
     });
     const [errors, setErrors] = useState({});
@@ -214,6 +215,27 @@ const StaffForAgentForm = () => {
                                     </div>
                                     {errors.lastName && <p className="text-xs text-red-500 font-medium">{errors.lastName}</p>}
                                 </div>
+ 
+                                 {/* Phone Number */}
+                                 <div className="space-y-2">
+                                     <label className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                                         Phone Number <span className="text-gray-400 font-normal">(Optional)</span>
+                                     </label>
+                                     <div className="relative group">
+                                         <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors">
+                                             <Phone size={18} />
+                                         </div>
+                                         <input
+                                             type="tel"
+                                             name="phone"
+                                             value={formData.phone}
+                                             onChange={handleChange}
+                                             placeholder="Enter mobile number"
+                                             className={`w-full pl-10 pr-4 py-2.5 bg-gray-50 border ${errors.phone ? 'border-red-300 focus:ring-red-200' : 'border-gray-200 focus:ring-blue-200'} rounded-xl focus:outline-none focus:ring-4 transition-all text-sm`}
+                                         />
+                                     </div>
+                                     {errors.phone && <p className="text-xs text-red-500 font-medium">{errors.phone}</p>}
+                                 </div>
 
                                 {/* Email */}
                                 <div className="space-y-2">

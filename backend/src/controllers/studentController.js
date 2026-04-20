@@ -67,15 +67,15 @@ class StudentController {
 
     try {
       const [agents, users, counsellors, staff] = await Promise.all([
-        agentQuery.$or.length > 0 ? Agent.find(agentQuery).select('firstName lastName email uniqueId').lean() : [],
-        userQuery.$or.length > 0 ? User.find(userQuery).select('name email role uniqueId').lean() : [],
-        counsellorQuery.$or.length > 0 ? Counsellor.find(counsellorQuery).select('firstName lastName email uniqueId').lean() : [],
+        agentQuery.$or.length > 0 ? Agent.find(agentQuery).select('firstName lastName email phone uniqueId').lean() : [],
+        userQuery.$or.length > 0 ? User.find(userQuery).select('name email role phone uniqueId').lean() : [],
+        counsellorQuery.$or.length > 0 ? Counsellor.find(counsellorQuery).select('firstName lastName email phone uniqueId').lean() : [],
         (objectIds.length > 0 || stringIds.length > 0) ? AgentStaff.find({
           $or: [
             ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
             ...(stringIds.length > 0 ? [{ uniqueId: { $in: stringIds } }] : [])
           ]
-        }).select('firstName lastName email uniqueId agent_id').populate('agent_id', 'firstName lastName companyName uniqueId email').lean() : []
+        }).select('firstName lastName email phone uniqueId agent_id').populate('agent_id', 'firstName lastName companyName uniqueId email phone').lean() : []
       ]);
 
       const resultMap = {};
@@ -85,9 +85,10 @@ class StudentController {
         const name = `${a.firstName || ''} ${a.lastName || ''}`.trim();
         const role = 'Agent';
         const email = a.email || 'N/A';
+        const phone = a.phone || 'N/A';
         const uniqueId = a.uniqueId || 'N/A';
         const objectId = a._id.toString();
-        const payload = { name, role, email, uniqueId, objectId };
+        const payload = { name, role, email, phone, uniqueId, objectId };
         resultMap[a._id.toString()] = payload;
         if (a.uniqueId) resultMap[a.uniqueId] = payload;
       });
@@ -97,9 +98,10 @@ class StudentController {
         const name = u.name;
         const role = u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin';
         const email = u.email || 'N/A';
+        const phone = u.phone || 'N/A';
         const uniqueId = u.uniqueId || 'N/A';
         const objectId = u._id.toString();
-        const payload = { name, role, email, uniqueId, objectId };
+        const payload = { name, role, email, phone, uniqueId, objectId };
         resultMap[u._id.toString()] = payload;
         if (u.uniqueId) resultMap[u.uniqueId] = payload;
       });
@@ -109,9 +111,10 @@ class StudentController {
         const name = `${c.firstName || ''} ${c.lastName || ''}`.trim();
         const role = 'Counsellor';
         const email = c.email || 'N/A';
+        const phone = c.phone || 'N/A';
         const uniqueId = c.uniqueId || 'N/A';
         const objectId = c._id.toString();
-        const payload = { name, role, email, uniqueId, objectId };
+        const payload = { name, role, email, phone, uniqueId, objectId };
         resultMap[c._id.toString()] = payload;
         if (c.uniqueId) resultMap[c.uniqueId] = payload;
       });
@@ -121,6 +124,7 @@ class StudentController {
         const name = `${s.firstName || ''} ${s.lastName || ''}`.trim();
         const role = 'Agent Staff';
         const email = s.email || 'N/A';
+        const phone = s.phone || 'N/A';
         const uniqueId = s.uniqueId || 'N/A';
         const objectId = s._id.toString();
         
@@ -128,11 +132,12 @@ class StudentController {
         const parentAgent = s.agent_id ? {
           name: (s.agent_id.companyName || `${s.agent_id.firstName || ''} ${s.agent_id.lastName || ''}`.trim()),
           email: s.agent_id.email || 'N/A',
+          phone: s.agent_id.phone || 'N/A',
           uniqueId: s.agent_id.uniqueId || 'N/A',
           objectId: s.agent_id._id?.toString() || 'N/A'
         } : null;
 
-        const payload = { name, role, email, uniqueId, objectId, parentAgent };
+        const payload = { name, role, email, phone, uniqueId, objectId, parentAgent };
         resultMap[s._id.toString()] = payload;
         if (s.uniqueId) resultMap[s.uniqueId] = payload;
       });
@@ -451,6 +456,7 @@ class StudentController {
       // Get students
       const students = await Student.find(query)
         .select('-password -__v')
+        .populate('agentId', 'companyName firstName lastName uniqueId email')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit))
@@ -540,6 +546,7 @@ class StudentController {
         return {
           _id: student._id,
           id: student._id,
+          agentId: student.agentId,
           studentId: student.studentId,
           uniqueId: student.uniqueId || 'N/A',
           firstName: student.firstName,
@@ -556,6 +563,7 @@ class StudentController {
           referredByName: refInfo ? refInfo.name : student.referredBy,
           referredByRole: refInfo ? refInfo.role : 'N/A',
           referrerEmail: refInfo ? refInfo.email : 'N/A',
+          referrerPhone: refInfo ? refInfo.phone : 'N/A',
           referrerUniqueId: refInfo ? refInfo.uniqueId : 'N/A',
           referrerObjectId: refInfo ? refInfo.objectId : null,
           addedBy: student.addedBy,
@@ -565,30 +573,21 @@ class StudentController {
           offerLetterPath: studentAppData.offerLetterPath,
           // Refined Added By Logic for Agent Panel
           addedByDetails: (() => {
-            if (req.userRole !== 'AGENT') return resolveMap[student.addedBy?.toString()] ? {
-                uniqueId: resolveMap[student.addedBy.toString()].uniqueId,
-                name: resolveMap[student.addedBy.toString()].name,
-                email: resolveMap[student.addedBy.toString()].email,
-                isSelf: false
-            } : null;
-
             const addedById = student.addedBy?.toString();
-            const referredByVal = student.referredBy; // String or ID
-            const agentUserId = req.userId.toString();
+            const referredByVal = student.referredBy;
+            const resolveEntry = resolveMap[addedById] || resolveMap[referredByVal];
 
-            // 1. Resolve potential staff member (try addedBy ID first, then referredBy uniqueId)
-            const staffInfo = (resolveMap[addedById] && resolveMap[addedById].role === 'Agent Staff') ? resolveMap[addedById]
-                             : (resolveMap[referredByVal] && resolveMap[referredByVal].role === 'Agent Staff' ? resolveMap[referredByVal] : null);
+            if (!resolveEntry) return null;
 
-            if (staffInfo) {
-                return {
-                    uniqueId: staffInfo.uniqueId,
-                    name: staffInfo.name,
-                    email: staffInfo.email,
-                    isSelf: false
-                };
-            }
-            return null; // For Agents, if it's not a staff, it's effectively "Self"
+            return {
+              uniqueId: resolveEntry.uniqueId,
+              name: resolveEntry.name,
+              email: resolveEntry.email,
+              phone: resolveEntry.phone || 'N/A',
+              role: resolveEntry.role,
+              parentAgent: resolveEntry.parentAgent || null,
+              isSelf: req.userRole === 'AGENT' && addedById === req.userId.toString()
+            };
           })(),
           addedByName: (() => {
             if (req.userRole !== 'AGENT') {

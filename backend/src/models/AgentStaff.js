@@ -24,6 +24,10 @@ const agentStaffSchema = new mongoose.Schema({
         lowercase: true,
         trim: true
     },
+    phone: {
+        type: String,
+        trim: true
+    },
     password: {
         type: String, // Optional until accepted
     },

@@ -18,7 +18,7 @@ const { generateStaffCode } = require('../utils/staffCodeGenerator');
  */
 exports.inviteAgentStaff = async (req, res) => {
     try {
-        const { firstName, lastName, email } = req.body;
+        const { firstName, lastName, email, phone } = req.body;
         const agentId = req.userId;
 
         if (!firstName || !lastName || !email) {
@@ -54,6 +54,7 @@ exports.inviteAgentStaff = async (req, res) => {
             firstName,
             lastName,
             email: emailLower,
+            phone,
             uniqueId,
             role: 'AGENT_STAFF',
             status: 'inactive',
@@ -236,6 +237,7 @@ exports.updateAgentStaff = async (req, res) => {
         const oldStaffValues = staff.toJSON();
         if (firstName) staff.firstName = firstName;
         if (lastName) staff.lastName = lastName;
+        if (req.body.phone !== undefined) staff.phone = req.body.phone;
 
         if (password) {
             if (password.length < 8) {
@@ -429,8 +431,8 @@ exports.getTeamReferralDetails = async (req, res) => {
  */
 exports.registerTeamFromReferral = async (req, res) => {
     try {
-        const { referralCode, firstName, lastName, email, password } = req.body;
-
+        const { referralCode, firstName, lastName, email, password, phone } = req.body;
+        
         if (!referralCode || !firstName || !lastName || !email || !password) {
             return res.status(400).json({ success: false, message: 'Please provide all required fields.' });
         }
@@ -470,6 +472,7 @@ exports.registerTeamFromReferral = async (req, res) => {
             firstName: firstName.trim(),
             lastName: lastName.trim(),
             email: emailLower,
+            phone,
             password,
             uniqueId,
             role: 'AGENT_STAFF',
@@ -575,6 +578,7 @@ exports.updateAgentStaffProfile = async (req, res) => {
         const oldStaffValues = staff.toJSON();
         if (firstName) staff.firstName = firstName;
         if (lastName) staff.lastName = lastName;
+        if (req.body.phone !== undefined) staff.phone = req.body.phone;
 
         if (password && password.length >= 8) {
             staff.password = password;
@@ -686,6 +690,7 @@ exports.createAgentStaffByAdmin = async (req, res) => {
             firstName: firstName.trim(),
             lastName: lastName ? lastName.trim() : null,
             email: emailLower,
+            phone: req.body.phone || null,
             password: password,
             uniqueId,
             role: 'AGENT_STAFF',
