@@ -9,6 +9,7 @@ import studentService from '../../services/studentService';
 import agentService from '../../services/agentService';
 import StudentDocumentUpload from '../../components/students/StudentDocumentUpload';
 import { ROLES, REQUIRED_STUDENT_DOCUMENTS } from '../../utils/constants';
+import { agentStaffService } from '../../services/agentStaffService';
 
 import useCountries from '../../hooks/useCountries';
 import {
@@ -33,6 +34,8 @@ const StudentForAgentForm = () => {
   // Agents for Selection (Admin Mode)
   const [agentsList, setAgentsList] = useState([]);
   const [loadingAgents, setLoadingAgents] = useState(false);
+  const [staffList, setStaffList] = useState([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
   
   // Logic for Relaxed Validation (Admin/Superadmin/Counsellor only need First Name & Email)
   const normalizedRole = user?.role?.toString().toUpperCase();
@@ -95,7 +98,9 @@ const StudentForAgentForm = () => {
     home_contact_number: '',
     referredBy: '',
     agentId: '',
+    staffId: '',
     selectedAgentName: '',
+    selectedStaffName: '',
     // Education
     education_country: '',
     highest_level: '',
@@ -179,7 +184,9 @@ const StudentForAgentForm = () => {
         ...prev,
         agentId: agent.value,
         referredBy: agent.uniqueId,
-        selectedAgentName: agent.name
+        selectedAgentName: agent.name,
+        staffId: '', // Clear staff when agent changes
+        selectedStaffName: ''
       }));
     } else {
       setFormData(prev => ({
@@ -341,13 +348,33 @@ const StudentForAgentForm = () => {
       if (value !== "" && !/^\d*\.?\d*$/.test(value)) return;
     }
     if (field === 'score') {
-      if (value !== "" && !/^[\d/]*\.?[\d/]*$/.test(value)) return;
+        if (value !== "" && !/^[\d/]*\.?[\d/]*$/.test(value)) return;
     }
 
     const updatedQuals = [...formData.qualifications];
     updatedQuals[index][field] = value;
     setFormData({ ...formData, qualifications: updatedQuals });
   };
+
+  useEffect(() => {
+    const fetchStaff = async () => {
+      try {
+        setLoadingStaff(true);
+        const response = await agentStaffService.getStaffForAdmin(formData.agentId);
+        if (response.success) {
+          setStaffList(response.data || []);
+        }
+      } catch (err) {
+        console.error('Error fetching staff list:', err);
+      } finally {
+        setLoadingStaff(false);
+      }
+    };
+
+    if (isAdminRoleForRelaxation) {
+      fetchStaff();
+    }
+  }, [formData.agentId, isAdminRoleForRelaxation]);
 
   const validateStep = (step) => {
     const newErrors = {};
@@ -452,6 +479,7 @@ const StudentForAgentForm = () => {
         homeContactNumber: formData.home_contact_number,
         referredBy: formData.referredBy,
         agentId: formData.agentId,
+        staffId: formData.staffId,
         // Education
         educationCountry: formData.education_country,
         highestLevel: formData.highest_level,
@@ -597,21 +625,73 @@ const StudentForAgentForm = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Referral Agent Selection (Always required for this form) */}
               {isAdminRoleForRelaxation && (
-                <div className="col-span-1 md:col-span-2">
-                  <label className="block text-sm font-bold text-indigo-700 mb-2">Select Referral Agent</label>
-                  <SearchableSelect
-                    options={agentsList}
-                    value={formData.agentId}
-                    onChange={handleAgentSelection}
-                    placeholder={loadingAgents ? "Loading agents..." : "Search and select agent by name, company or ID..."}
-                    searchPlaceholder="Type name or ID to search..."
-                    disabled={loadingAgents}
-                  />
-                  <p className="text-[10px] text-gray-500 mt-1.5 flex items-center gap-1 italic">
-                    <Check size={10} className="text-green-500" /> 
-                    The student will be registered under this agent's account.
-                  </p>
-                </div>
+                <>
+                  <div className="col-span-1">
+                    <label className="block text-sm font-bold text-indigo-700 mb-2">Select Referral Agent</label>
+                    <SearchableSelect
+                      options={agentsList}
+                      value={formData.agentId}
+                      onChange={handleAgentSelection}
+                      placeholder={loadingAgents ? "Loading agents..." : "Search and select agent..."}
+                      searchPlaceholder="Type name or ID to search..."
+                      disabled={loadingAgents}
+                    />
+                    <p className="text-[10px] text-gray-500 mt-1.5 flex items-center gap-1 italic">
+                      <Check size={10} className="text-green-500" /> 
+                      The student will be registered under this agent.
+                    </p>
+                  </div>
+
+                  {/* Staff Member Selection */}
+                  <div className="col-span-1">
+                    <label className="block text-sm font-bold text-indigo-700 mb-2 uppercase tracking-wide flex items-center gap-2">
+                       Agent's Team Member
+                    </label>
+                    <SearchableSelect
+                      options={staffList.map(staff => ({
+                        value: staff._id,
+                        label: `${staff.firstName} ${staff.lastName} (${staff.uniqueId})`,
+                        agent: staff.agent_id // For potential verification
+                      }))}
+                      value={formData.staffId}
+                      onChange={(val, label) => {
+                        const selectedStaff = staffList.find(s => s._id === val);
+                        const update = { staffId: val, selectedStaffName: label };
+                        
+                        // If we selected a staff member and no agent is selected, 
+                        // automatically select their parent agent
+                        if (selectedStaff && !formData.agentId) {
+                          const parentAgent = selectedStaff.agent_id;
+                          if (parentAgent) {
+                            update.agentId = parentAgent._id || parentAgent;
+                            update.selectedAgentName = parentAgent.companyName || parentAgent.fullName || 'Parent Agent';
+                          }
+                        }
+                        
+                        setFormData({ ...formData, ...update });
+                      }}
+                      loading={loadingStaff}
+                      placeholder={formData.agentId ? "Search team member..." : "Search team member (all agents)..."}
+                    />
+                    {!formData.staffId ? (
+                      formData.agentId ? (
+                        <p className="text-[10px] text-gray-500 mt-1.5 flex items-center gap-1 italic">
+                          <Check size={10} className="text-green-500" /> 
+                          Registering under parent agent: <strong>{formData.selectedAgentName}</strong>
+                        </p>
+                      ) : (
+                        <p className="text-[10px] text-amber-600 mt-1.5 italic flex items-center gap-1 font-medium leading-tight">
+                          <Check size={10} /> Showing team from all agents. Select to attribute to staff.
+                        </p>
+                      )
+                    ) : (
+                      <p className="text-[10px] text-indigo-600 mt-1.5 flex items-center gap-1 font-bold italic transition-all animate-pulse">
+                        <Check size={10} className="text-indigo-600" /> 
+                        Priority Active: Registering under member <strong>{formData.selectedStaffName}</strong>
+                      </p>
+                    )}
+                  </div>
+                </>
               )}
 
               <div>
@@ -727,6 +807,8 @@ const StudentForAgentForm = () => {
                   placeholder="Select country"
                 />
               </div>
+
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Passport Number</label>
                 <input

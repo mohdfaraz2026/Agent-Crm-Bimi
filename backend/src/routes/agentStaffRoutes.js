@@ -57,6 +57,9 @@ router.post(
 // PRIVATE ROUTES
 // ==========================================
 
+// Admin Actions (ADMIN/SUPER_ADMIN only)
+router.get('/admin/all', authMiddleware, roleMiddleware(roles.ALL_ADMINS), agentStaffController.getStaffForAdmin);
+
 // AgentStaff Profile Management (AGENT_STAFF only)
 router.get('/me', authMiddleware, roleMiddleware(roles.AGENT_STAFF_ONLY), agentStaffController.getAgentStaffProfile);
 router.put(

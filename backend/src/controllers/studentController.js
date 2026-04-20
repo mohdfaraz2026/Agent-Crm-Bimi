@@ -456,14 +456,6 @@ class StudentController {
       const formattedStudents = students.map(student => {
         let refInfo = student.referredBy ? (resolveMap[student.referredBy.toString()] || resolveMap[student.referredBy]) : null;
         
-        // Universal mapping: Staff referrals always show Parent Agent for "Recruitment Partner" / "Referral ID"
-        if (refInfo && refInfo.role === 'Agent Staff' && refInfo.parentAgent) {
-          refInfo = {
-            ...refInfo.parentAgent,
-            role: 'Agent'
-          };
-        }
-
         const studentAppData = appDataMap[student._id.toString()] || { count: 0, hasVisaLetter: false, hasOfferLetter: false };
         const appCount = studentAppData.count;
 
@@ -671,13 +663,6 @@ class StudentController {
       let refInfo = student.referredBy ? (resolveMap[student.referredBy.toString()] || resolveMap[student.referredBy]) : null;
       let addedByInfo = student.addedBy ? (resolveMap[student.addedBy.toString()] || resolveMap[student.addedBy]) : null;
 
-      // Universal mapping: Staff referrals always show Parent Agent for "Recruitment Partner" / "Referral ID"
-      if (refInfo && refInfo.role === 'Agent Staff' && refInfo.parentAgent) {
-        refInfo = {
-          ...refInfo.parentAgent,
-          role: 'Agent'
-        };
-      }
       // Fetch applications for this student
       const applications = await Application.find({ studentId: id })
         .populate('stageRef', 'name')
@@ -2032,6 +2017,7 @@ class StudentController {
         email,
         phone,
         agentId,
+        staffId,
         referredBy, // Optionally passed uniqueId
         countryCode,
         fatherName,
@@ -2082,10 +2068,19 @@ class StudentController {
         return ResponseHandler.badRequest(res, 'Email already exists');
       }
 
-      // 3. Resolve Agent
+      // 3. Resolve Agent and optional Staff
       const targetAgent = await Agent.findById(agentId).select('uniqueId').lean();
       if (!targetAgent) {
         return ResponseHandler.notFound(res, 'Selected agent not found');
+      }
+
+      let referralId = targetAgent.uniqueId;
+      if (staffId) {
+        const { AgentStaff } = require('../models');
+        const targetStaff = await AgentStaff.findOne({ _id: staffId, agent_id: agentId, deletedAt: null }).select('uniqueId').lean();
+        if (targetStaff) {
+          referralId = targetStaff.uniqueId;
+        }
       }
 
       // 4. Generate Student IDs and Tokens
@@ -2121,8 +2116,8 @@ class StudentController {
         postalCode,
         fatherName,
         motherName,
-        referredBy: targetAgent.uniqueId, // Student is referred by the agent
-        agentId: targetAgent._id,         // Student belongs to the agent
+        referredBy: referralId,   // Student is referred by either Agent or Agent Staff
+        agentId: targetAgent._id, // Student always belongs to the parent agent
         addedBy: req.userId,
         addedByRole: req.userRole,
         addedByModel: 'User',

@@ -7,6 +7,13 @@ export const agentStaffService = {
         return response.data;
     },
 
+    // Get staff across all agents (For Admin)
+    getStaffForAdmin: async (agentId = '') => {
+        const url = agentId ? `/agent-staff/admin/all?agentId=${agentId}` : '/agent-staff/admin/all';
+        const response = await apiClient.get(url);
+        return response.data;
+    },
+
     // Invite a new staff member
     inviteStaff: async (data) => {
         const response = await apiClient.post('/agent-staff/invite', data);

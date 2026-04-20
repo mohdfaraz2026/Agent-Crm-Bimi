@@ -610,3 +610,33 @@ exports.updateAgentStaffProfile = async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error updating profile.' });
     }
 };
+
+/**
+ * @desc    Get all staff across all agents (For Admin)
+ * @route   GET /api/agent-staff/admin/all
+ * @access  Private (Admin, Super Admin)
+ */
+exports.getStaffForAdmin = async (req, res) => {
+    try {
+        const { agentId } = req.query;
+        const query = { deletedAt: null };
+
+        if (agentId) {
+            query.agent_id = agentId;
+        }
+
+        const staffList = await AgentStaff.find(query)
+            .populate('agent_id', 'companyName fullName uniqueId')
+            .sort('-createdAt')
+            .select('-password');
+
+        res.status(200).json({
+            success: true,
+            data: staffList
+        });
+
+    } catch (error) {
+        console.error('Error in getStaffForAdmin:', error);
+        res.status(500).json({ success: false, message: 'Server error fetching staff list.' });
+    }
+};

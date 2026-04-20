@@ -1,0 +1,329 @@
+diff --git a/backend/src/controllers/agentStaffController.js b/backend/src/controllers/agentStaffController.js
+index c82cc4d..c3dfc33 100644
+--- a/backend/src/controllers/agentStaffController.js
++++ b/backend/src/controllers/agentStaffController.js
+@@ -610,3 +610,33 @@ exports.updateAgentStaffProfile = async (req, res) => {
+         res.status(500).json({ success: false, message: 'Server error updating profile.' });
+     }
+ };
++
++/**
++ * @desc    Get all staff across all agents (For Admin)
++ * @route   GET /api/agent-staff/admin/all
++ * @access  Private (Admin, Super Admin)
++ */
++exports.getStaffForAdmin = async (req, res) => {
++    try {
++        const { agentId } = req.query;
++        const query = { deletedAt: null };
++
++        if (agentId) {
++            query.agent_id = agentId;
++        }
++
++        const staffList = await AgentStaff.find(query)
++            .populate('agent_id', 'companyName fullName uniqueId')
++            .sort('-createdAt')
++            .select('-password');
++
++        res.status(200).json({
++            success: true,
++            data: staffList
++        });
++
++    } catch (error) {
++        console.error('Error in getStaffForAdmin:', error);
++        res.status(500).json({ success: false, message: 'Server error fetching staff list.' });
++    }
++};
+diff --git a/backend/src/controllers/studentController.js b/backend/src/controllers/studentController.js
+index e16d5c9..0c4f79b 100644
+--- a/backend/src/controllers/studentController.js
++++ b/backend/src/controllers/studentController.js
+@@ -456,14 +456,6 @@ class StudentController {
+       const formattedStudents = students.map(student => {
+         let refInfo = student.referredBy ? (resolveMap[student.referredBy.toString()] || resolveMap[student.referredBy]) : null;
+         
+-        // Universal mapping: Staff referrals always show Parent Agent for "Recruitment Partner" / "Referral ID"
+-        if (refInfo && refInfo.role === 'Agent Staff' && refInfo.parentAgent) {
+-          refInfo = {
+-            ...refInfo.parentAgent,
+-            role: 'Agent'
+-          };
+-        }
+-
+         const studentAppData = appDataMap[student._id.toString()] || { count: 0, hasVisaLetter: false, hasOfferLetter: false };
+         const appCount = studentAppData.count;
+ 
+@@ -671,13 +663,6 @@ class StudentController {
+       let refInfo = student.referredBy ? (resolveMap[student.referredBy.toString()] || resolveMap[student.referredBy]) : null;
+       let addedByInfo = student.addedBy ? (resolveMap[student.addedBy.toString()] || resolveMap[student.addedBy]) : null;
+ 
+-      // Universal mapping: Staff referrals always show Parent Agent for "Recruitment Partner" / "Referral ID"
+-      if (refInfo && refInfo.role === 'Agent Staff' && refInfo.parentAgent) {
+-        refInfo = {
+-          ...refInfo.parentAgent,
+-          role: 'Agent'
+-        };
+-      }
+       // Fetch applications for this student
+       const applications = await Application.find({ studentId: id })
+         .populate('stageRef', 'name')
+@@ -2032,6 +2017,7 @@ class StudentController {
+         email,
+         phone,
+         agentId,
++        staffId,
+         referredBy, // Optionally passed uniqueId
+         countryCode,
+         fatherName,
+@@ -2082,12 +2068,21 @@ class StudentController {
+         return ResponseHandler.badRequest(res, 'Email already exists');
+       }
+ 
+-      // 3. Resolve Agent
++      // 3. Resolve Agent and optional Staff
+       const targetAgent = await Agent.findById(agentId).select('uniqueId').lean();
+       if (!targetAgent) {
+         return ResponseHandler.notFound(res, 'Selected agent not found');
+       }
+ 
++      let referralId = targetAgent.uniqueId;
++      if (staffId) {
++        const { AgentStaff } = require('../models');
++        const targetStaff = await AgentStaff.findOne({ _id: staffId, agent_id: agentId, deletedAt: null }).select('uniqueId').lean();
++        if (targetStaff) {
++          referralId = targetStaff.uniqueId;
++        }
++      }
++
+       // 4. Generate Student IDs and Tokens
+       const { generateStudentCode } = require('../utils/studentCodeGenerator');
+       const studentUniqueId = await generateStudentCode();
+@@ -2121,8 +2116,8 @@ class StudentController {
+         postalCode,
+         fatherName,
+         motherName,
+-        referredBy: targetAgent.uniqueId, // Student is referred by the agent
+-        agentId: targetAgent._id,         // Student belongs to the agent
++        referredBy: referralId,   // Student is referred by either Agent or Agent Staff
++        agentId: targetAgent._id, // Student always belongs to the parent agent
+         addedBy: req.userId,
+         addedByRole: req.userRole,
+         addedByModel: 'User',
+diff --git a/backend/src/routes/agentStaffRoutes.js b/backend/src/routes/agentStaffRoutes.js
+index 4734f77..767a75d 100644
+--- a/backend/src/routes/agentStaffRoutes.js
++++ b/backend/src/routes/agentStaffRoutes.js
+@@ -57,6 +57,9 @@ router.post(
+ // PRIVATE ROUTES
+ // ==========================================
+ 
++// Admin Actions (ADMIN/SUPER_ADMIN only)
++router.get('/admin/all', authMiddleware, roleMiddleware(roles.ALL_ADMINS), agentStaffController.getStaffForAdmin);
++
+ // AgentStaff Profile Management (AGENT_STAFF only)
+ router.get('/me', authMiddleware, roleMiddleware(roles.AGENT_STAFF_ONLY), agentStaffController.getAgentStaffProfile);
+ router.put(
+diff --git a/frontend/src/pages/students/StudentForAgentForm.jsx b/frontend/src/pages/students/StudentForAgentForm.jsx
+index 8aee00b..0079f04 100644
+--- a/frontend/src/pages/students/StudentForAgentForm.jsx
++++ b/frontend/src/pages/students/StudentForAgentForm.jsx
+@@ -9,6 +9,7 @@ import studentService from '../../services/studentService';
+ import agentService from '../../services/agentService';
+ import StudentDocumentUpload from '../../components/students/StudentDocumentUpload';
+ import { ROLES, REQUIRED_STUDENT_DOCUMENTS } from '../../utils/constants';
++import { agentStaffService } from '../../services/agentStaffService';
+ 
+ import useCountries from '../../hooks/useCountries';
+ import {
+@@ -33,6 +34,8 @@ const StudentForAgentForm = () => {
+   // Agents for Selection (Admin Mode)
+   const [agentsList, setAgentsList] = useState([]);
+   const [loadingAgents, setLoadingAgents] = useState(false);
++  const [staffList, setStaffList] = useState([]);
++  const [loadingStaff, setLoadingStaff] = useState(false);
+   
+   // Logic for Relaxed Validation (Admin/Superadmin/Counsellor only need First Name & Email)
+   const normalizedRole = user?.role?.toString().toUpperCase();
+@@ -95,7 +98,9 @@ const StudentForAgentForm = () => {
+     home_contact_number: '',
+     referredBy: '',
+     agentId: '',
++    staffId: '',
+     selectedAgentName: '',
++    selectedStaffName: '',
+     // Education
+     education_country: '',
+     highest_level: '',
+@@ -179,7 +184,9 @@ const StudentForAgentForm = () => {
+         ...prev,
+         agentId: agent.value,
+         referredBy: agent.uniqueId,
+-        selectedAgentName: agent.name
++        selectedAgentName: agent.name,
++        staffId: '', // Clear staff when agent changes
++        selectedStaffName: ''
+       }));
+     } else {
+       setFormData(prev => ({
+@@ -341,7 +348,7 @@ const StudentForAgentForm = () => {
+       if (value !== "" && !/^\d*\.?\d*$/.test(value)) return;
+     }
+     if (field === 'score') {
+-      if (value !== "" && !/^[\d/]*\.?[\d/]*$/.test(value)) return;
++        if (value !== "" && !/^[\d/]*\.?[\d/]*$/.test(value)) return;
+     }
+ 
+     const updatedQuals = [...formData.qualifications];
+@@ -349,6 +356,26 @@ const StudentForAgentForm = () => {
+     setFormData({ ...formData, qualifications: updatedQuals });
+   };
+ 
++  useEffect(() => {
++    const fetchStaff = async () => {
++      try {
++        setLoadingStaff(true);
++        const response = await agentStaffService.getStaffForAdmin(formData.agentId);
++        if (response.success) {
++          setStaffList(response.data || []);
++        }
++      } catch (err) {
++        console.error('Error fetching staff list:', err);
++      } finally {
++        setLoadingStaff(false);
++      }
++    };
++
++    if (isAdminRoleForRelaxation) {
++      fetchStaff();
++    }
++  }, [formData.agentId, isAdminRoleForRelaxation]);
++
+   const validateStep = (step) => {
+     const newErrors = {};
+     const stepFields = isRelaxed
+@@ -452,6 +479,7 @@ const StudentForAgentForm = () => {
+         homeContactNumber: formData.home_contact_number,
+         referredBy: formData.referredBy,
+         agentId: formData.agentId,
++        staffId: formData.staffId,
+         // Education
+         educationCountry: formData.education_country,
+         highestLevel: formData.highest_level,
+@@ -597,21 +625,73 @@ const StudentForAgentForm = () => {
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+               {/* Referral Agent Selection (Always required for this form) */}
+               {isAdminRoleForRelaxation && (
+-                <div className="col-span-1 md:col-span-2">
+-                  <label className="block text-sm font-bold text-indigo-700 mb-2">Select Referral Agent</label>
+-                  <SearchableSelect
+-                    options={agentsList}
+-                    value={formData.agentId}
+-                    onChange={handleAgentSelection}
+-                    placeholder={loadingAgents ? "Loading agents..." : "Search and select agent by name, company or ID..."}
+-                    searchPlaceholder="Type name or ID to search..."
+-                    disabled={loadingAgents}
+-                  />
+-                  <p className="text-[10px] text-gray-500 mt-1.5 flex items-center gap-1 italic">
+-                    <Check size={10} className="text-green-500" /> 
+-                    The student will be registered under this agent's account.
+-                  </p>
+-                </div>
++                <>
++                  <div className="col-span-1">
++                    <label className="block text-sm font-bold text-indigo-700 mb-2">Select Referral Agent</label>
++                    <SearchableSelect
++                      options={agentsList}
++                      value={formData.agentId}
++                      onChange={handleAgentSelection}
++                      placeholder={loadingAgents ? "Loading agents..." : "Search and select agent..."}
++                      searchPlaceholder="Type name or ID to search..."
++                      disabled={loadingAgents}
++                    />
++                    <p className="text-[10px] text-gray-500 mt-1.5 flex items-center gap-1 italic">
++                      <Check size={10} className="text-green-500" /> 
++                      The student will be registered under this agent.
++                    </p>
++                  </div>
++
++                  {/* Staff Member Selection */}
++                  <div className="col-span-1">
++                    <label className="block text-sm font-bold text-indigo-700 mb-2 uppercase tracking-wide flex items-center gap-2">
++                       Agent's Team Member
++                    </label>
++                    <SearchableSelect
++                      options={staffList.map(staff => ({
++                        value: staff._id,
++                        label: `${staff.firstName} ${staff.lastName} (${staff.uniqueId})`,
++                        agent: staff.agent_id // For potential verification
++                      }))}
++                      value={formData.staffId}
++                      onChange={(val, label) => {
++                        const selectedStaff = staffList.find(s => s._id === val);
++                        const update = { staffId: val, selectedStaffName: label };
++                        
++                        // If we selected a staff member and no agent is selected, 
++                        // automatically select their parent agent
++                        if (selectedStaff && !formData.agentId) {
++                          const parentAgent = selectedStaff.agent_id;
++                          if (parentAgent) {
++                            update.agentId = parentAgent._id || parentAgent;
++                            update.selectedAgentName = parentAgent.companyName || parentAgent.fullName || 'Parent Agent';
++                          }
++                        }
++                        
++                        setFormData({ ...formData, ...update });
++                      }}
++                      loading={loadingStaff}
++                      placeholder={formData.agentId ? "Search team member..." : "Search team member (all agents)..."}
++                    />
++                    {!formData.staffId ? (
++                      formData.agentId ? (
++                        <p className="text-[10px] text-gray-500 mt-1.5 flex items-center gap-1 italic">
++                          <Check size={10} className="text-green-500" /> 
++                          Registering under parent agent: <strong>{formData.selectedAgentName}</strong>
++                        </p>
++                      ) : (
++                        <p className="text-[10px] text-amber-600 mt-1.5 italic flex items-center gap-1 font-medium leading-tight">
++                          <Check size={10} /> Showing team from all agents. Select to attribute to staff.
++                        </p>
++                      )
++                    ) : (
++                      <p className="text-[10px] text-indigo-600 mt-1.5 flex items-center gap-1 font-bold italic transition-all animate-pulse">
++                        <Check size={10} className="text-indigo-600" /> 
++                        Priority Active: Registering under member <strong>{formData.selectedStaffName}</strong>
++                      </p>
++                    )}
++                  </div>
++                </>
+               )}
+ 
+               <div>
+@@ -727,6 +807,8 @@ const StudentForAgentForm = () => {
+                   placeholder="Select country"
+                 />
+               </div>
++
++
+               <div>
+                 <label className="block text-sm font-medium text-gray-700 mb-2">Passport Number</label>
+                 <input
+diff --git a/frontend/src/services/agentStaffService.js b/frontend/src/services/agentStaffService.js
+index 7918524..5e86d36 100644
+--- a/frontend/src/services/agentStaffService.js
++++ b/frontend/src/services/agentStaffService.js
+@@ -7,6 +7,13 @@ export const agentStaffService = {
+         return response.data;
+     },
+ 
++    // Get staff across all agents (For Admin)
++    getStaffForAdmin: async (agentId = '') => {
++        const url = agentId ? `/agent-staff/admin/all?agentId=${agentId}` : '/agent-staff/admin/all';
++        const response = await apiClient.get(url);
++        return response.data;
++    },
++
+     // Invite a new staff member
+     inviteStaff: async (data) => {
+         const response = await apiClient.post('/agent-staff/invite', data);
