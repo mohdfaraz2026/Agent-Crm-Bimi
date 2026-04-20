@@ -338,6 +338,9 @@ const StudentList = () => {
         setFilterCountry('All');
         setFilterState('All');
         setFilterCity('All');
+        setFilterVisaLetter('All');
+        setFilterOfferLetter('All');
+        setFilterAdmissionLetter('All');
         setPagination(prev => ({ ...prev, page: 1 }));
         // Using a slight delay to ensure state updates before fetch, or pass values directly
         setTimeout(() => fetchStudentsData(), 0);
@@ -1310,7 +1313,7 @@ const StudentList = () => {
                                     : "Students added manually or via registration links will appear in this list."}
                         </p>
                         <div className="flex items-center justify-center gap-4">
-                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate ? (
+                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate || filterVisaLetter !== 'All' || filterOfferLetter !== 'All' || filterAdmissionLetter !== 'All' ? (
                                 <button
                                     onClick={clearFilters}
                                     className="px-6 py-3 bg-indigo-50 text-indigo-700 rounded-2xl font-bold hover:bg-indigo-100 transition-all flex items-center gap-2 cursor-pointer"
