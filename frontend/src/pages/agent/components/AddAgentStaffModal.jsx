@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useToast } from '../../../components/ui/toast';
 import { agentStaffService } from '../../../services/agentStaffService';
 import { Dialog, DialogContent } from '../../../components/ui/dialog';
-import { Mail, User, X, Lock, KeyRound } from 'lucide-react';
+import { Mail, User, X, Lock, KeyRound, Phone } from 'lucide-react';
 
 const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
     const toast = useToast();
@@ -11,6 +11,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
         firstName: '',
         lastName: '',
         email: '',
+        phone: '',
         password: '',
     });
 
@@ -20,6 +21,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                 firstName: editStaff.firstName || '',
                 lastName: editStaff.lastName || '',
                 email: editStaff.email || '',
+                phone: editStaff.phone || '',
                 password: '', // Password stays empty unless changing
             });
         } else {
@@ -27,6 +29,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                 firstName: '',
                 lastName: '',
                 email: '',
+                phone: '',
                 password: '',
             });
         }
@@ -61,6 +64,7 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                 firstName: '',
                 lastName: '',
                 email: '',
+                phone: '',
                 password: '',
             });
 
@@ -124,6 +128,21 @@ const AddAgentStaffModal = ({ isOpen, onClose, onSuccess, editStaff }) => {
                                     required
                                     placeholder="e.g. Doe"
                                     className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm outline-none placeholder:text-gray-400"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="text-sm font-medium text-gray-700">Phone Number <span className="text-gray-400 font-normal text-[11px]">(Optional)</span></label>
+                            <div className="relative">
+                                <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                <input
+                                    type="tel"
+                                    name="phone"
+                                    value={formData.phone}
+                                    onChange={handleChange}
+                                    placeholder="Enter mobile number"
+                                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm outline-none placeholder:text-gray-400"
                                 />
                             </div>
                         </div>

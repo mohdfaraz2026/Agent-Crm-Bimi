@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Users, Loader2, AlertCircle, ArrowRight, Lock, Mail, User } from 'lucide-react';
+import { Users, Loader2, AlertCircle, ArrowRight, Lock, Mail, User, Phone } from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
 import { agentStaffService } from '../../services/agentStaffService';
 
@@ -19,6 +19,7 @@ const TeamRegistration = () => {
         firstName: '',
         lastName: '',
         email: '',
+        phone: '',
         password: '',
         confirmPassword: ''
     });
@@ -137,6 +138,7 @@ const TeamRegistration = () => {
                 firstName: formData.firstName,
                 lastName: formData.lastName,
                 email: formData.email,
+                phone: formData.phone,
                 password: formData.password
             });
 
@@ -233,6 +235,22 @@ const TeamRegistration = () => {
                                 </div>
                             </div>
                         </div>
+                        <div>
+                             <label className="block text-sm font-semibold text-gray-700 mb-1">Phone Number <span className="text-gray-400 font-normal text-[11px]">(Optional)</span></label>
+                             <div className="relative rounded-xl shadow-sm">
+                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                     <Phone className="h-4 w-4 text-gray-400" />
+                                 </div>
+                                 <input
+                                     type="tel"
+                                     name="phone"
+                                     value={formData.phone}
+                                     onChange={handleChange}
+                                     className="block w-full pl-10 pr-4 py-3 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                     placeholder="Enter mobile number"
+                                 />
+                             </div>
+                         </div>
 
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-1">Email Address</label>

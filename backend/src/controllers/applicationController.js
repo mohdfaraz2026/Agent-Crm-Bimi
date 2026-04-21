@@ -429,7 +429,13 @@ class ApplicationController {
         search, 
         role, 
         startDate, 
-        endDate 
+        endDate,
+        country,
+        state,
+        city,
+        visaLetterStatus,
+        offerLetterStatus,
+        admissionLetterStatus
       } = req.query;
       const skip = (parseInt(page) - 1) * parseInt(limit);
       const matchQuery = {};
@@ -452,6 +458,17 @@ class ApplicationController {
           const eDate = new Date(endDate);
           eDate.setHours(23, 59, 59, 999);
           matchQuery.createdAt.$lte = eDate;
+        }
+      }
+
+      if (country) matchQuery.country = { $regex: new RegExp(`^${country}$`, 'i') };
+      if (state) matchQuery.state = { $regex: new RegExp(`^${state}$`, 'i') };
+      if (city) matchQuery.city = { $regex: new RegExp(`^${city}$`, 'i') };
+
+      if (role && role !== 'All') {
+        const roleCondition = await StudentController.getRoleFilterCondition(role);
+        if (roleCondition) {
+          Object.assign(matchQuery, roleCondition);
         }
       }
 
@@ -521,7 +538,8 @@ class ApplicationController {
         finalMatch.$and = andConditions;
       }
 
-      const students = await Student.aggregate([
+      // Base aggregation pipeline
+      const pipeline = [
         { $match: finalMatch },
         {
           $lookup: {
@@ -538,33 +556,51 @@ class ApplicationController {
             as: 'applications'
           }
         },
-        { $match: { 'applications.0': { $exists: true } } },
+        { $match: { 'applications.0': { $exists: true } } }
+      ];
+
+      // Add letter status filters to pipeline
+      if (visaLetterStatus && visaLetterStatus !== 'All') {
+        if (visaLetterStatus === 'Issued') {
+          pipeline.push({ $match: { 'applications.visaLetter.0': { $exists: true } } });
+        } else if (visaLetterStatus === 'Not Issued') {
+          pipeline.push({ $match: { 'applications.visaLetter.0': { $exists: false } } });
+        }
+      }
+
+      if (offerLetterStatus && offerLetterStatus !== 'All') {
+        if (offerLetterStatus === 'Issued') {
+          pipeline.push({ $match: { 'applications.offerLetter.0': { $exists: true } } });
+        } else if (offerLetterStatus === 'Not Issued') {
+          pipeline.push({ $match: { 'applications.offerLetter.0': { $exists: false } } });
+        }
+      }
+
+      if (admissionLetterStatus && admissionLetterStatus !== 'All') {
+        if (admissionLetterStatus === 'Issued') {
+          pipeline.push({ $match: { 'documents.admission_letter': { $exists: true, $ne: null } } });
+        } else if (admissionLetterStatus === 'Not Issued') {
+          pipeline.push({ $match: { 'documents.admission_letter': { $exists: false } } });
+        }
+      }
+
+      // Pagination and projected results
+      const resultsPipeline = [
+        ...pipeline,
         { $project: { password: 0 } },
+        { $sort: { createdAt: -1 } },
         { $skip: skip },
         { $limit: parseInt(limit) }
-      ]);
+      ];
 
-      // Count total matching students for pagination metadata
-      const totalAppliedCount = await Student.aggregate([
-        { $match: finalMatch },
-        {
-          $lookup: {
-            from: 'applications',
-            let: { studentId: '$_id' },
-            pipeline: [
-              {
-                $match: {
-                  $expr: { $eq: ['$studentId', '$$studentId'] },
-                  ...ACTIVE_APPLICATION_MATCH
-                }
-              }
-            ],
-            as: 'apps'
-          }
-        },
-        { $match: { 'apps.0': { $exists: true } } },
+      const students = await Student.aggregate(resultsPipeline);
+
+      // Total count calculation
+      const countPipeline = [
+        ...pipeline,
         { $count: "count" }
-      ]);
+      ];
+      const totalAppliedCount = await Student.aggregate(countPipeline);
 
       const totalCount = totalAppliedCount[0]?.count || 0;
 
