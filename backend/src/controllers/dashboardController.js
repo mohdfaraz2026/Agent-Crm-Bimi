@@ -13,9 +13,9 @@ class DashboardController {
       const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
 
       // Total counts - Basic stats for all admins
-      const totalApplications = await Application.countDocuments();
-      const totalAgents = await Agent.countDocuments({ approvalStatus: 'approved' });
-      const totalStudents = await Student.countDocuments();
+      const totalApplications = await Application.countDocuments({ isDeleted: { $ne: true } });
+      const totalAgents = await Agent.countDocuments({ approvalStatus: 'approved', isDeleted: { $ne: true } });
+      const totalStudents = await Student.countDocuments({ isDeleted: { $ne: true } });
       const totalUniversities = await University.countDocuments({ status: 'active' });
       const totalCourses = await Course.countDocuments({ status: 'active' });
       
@@ -29,6 +29,7 @@ class DashboardController {
 
       // Application Stages Breakdown
       const applicationsByStatusRaw = await Application.aggregate([
+        { $match: { isDeleted: { $ne: true } } },
         { $group: { _id: '$stage', count: { $sum: 1 } } }
       ]);
 
@@ -40,6 +41,7 @@ class DashboardController {
 
       // Regional Distribution (States)
       const stateDistributionRaw = await Student.aggregate([
+        { $match: { isDeleted: { $ne: true } } },
         { $group: { _id: '$state', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
         { $limit: 10 }
@@ -56,7 +58,7 @@ class DashboardController {
       sixMonthsAgo.setHours(0, 0, 0, 0);
 
       const trendRaw = await Application.aggregate([
-        { $match: { createdAt: { $gte: sixMonthsAgo } } },
+        { $match: { createdAt: { $gte: sixMonthsAgo }, isDeleted: { $ne: true } } },
         {
           $group: {
             _id: {
@@ -128,10 +130,10 @@ class DashboardController {
       const pendingPayoutsCount = await Payout.countDocuments({ status: 'pending' });
       const paidPayoutsCount = await Payout.countDocuments({ status: 'paid' });
       
-      const pendingAgents = await Agent.countDocuments({ approvalStatus: 'pending' });
+      const pendingAgents = await Agent.countDocuments({ approvalStatus: 'pending', isDeleted: { $ne: true } });
 
       // Recent Activity
-      const recentApplications = await Application.find()
+      const recentApplications = await Application.find({ isDeleted: { $ne: true } })
         .limit(5)
         .sort({ createdAt: -1 })
         .populate('studentId', 'firstName lastName email')
