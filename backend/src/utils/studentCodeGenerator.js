@@ -31,6 +31,11 @@ const generateStudentCode = async () => {
             { $inc: { seq: 1 } },
             { new: true }
         );
+        
+        if (!doc) {
+            throw new Error('Failed to increment student counter');
+        }
+        
         newCode = `STU${doc.seq}`;
 
         // Check if this ID is already taken in the database

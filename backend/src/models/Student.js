@@ -280,8 +280,15 @@ const studentSchema = new mongoose.Schema({
   toObject: { flattenMaps: true, getters: true, virtuals: true }
 });
 
-// Compound index for email uniqueness (only for completed students)
-studentSchema.index({ email: 1, isCompleted: 1 }, { unique: true, sparse: true });
+// Compound index for email uniqueness (only for completed students AND only if email exists)
+studentSchema.index(
+  { email: 1, isCompleted: 1 }, 
+  { 
+    name: "idx_student_email_completed_v2",
+    unique: true, 
+    partialFilterExpression: { email: { $type: "string" } } 
+  }
+);
 
 // Other indexes
 studentSchema.index({ agentId: 1, status: 1 });

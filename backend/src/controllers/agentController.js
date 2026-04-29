@@ -2512,6 +2512,46 @@ class AgentController {
       return ResponseHandler.serverError(res, 'Failed to perform bulk update', error);
     }
   }
+  /**
+   * Generate password reset token for an agent
+   * POST /api/agents/:id/generate-reset-token
+   */
+  static async generateResetToken(req, res) {
+    try {
+      const { id } = req.params;
+      const agent = await Agent.findById(id);
+
+      if (!agent) {
+        return ResponseHandler.notFound(res, 'Agent not found');
+      }
+
+      // Generate reset token
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      const hashedResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+
+      // Set token and expiry (24 hours)
+      agent.passwordResetToken = hashedResetToken;
+      agent.passwordResetExpires = Date.now() + 24 * 60 * 60 * 1000;
+
+      await agent.save();
+
+      // Log audit
+      await AuditService.logUpdate(
+        req.user,
+        'Agent',
+        agent._id,
+        { passwordResetToken: 'REDACTED' },
+        { passwordResetToken: 'GENERATED' },
+        req,
+        `Admin generated a password reset token for agent ${agent.firstName} ${agent.lastName} (${agent.email})`
+      );
+
+      return ResponseHandler.success(res, 'Reset token generated successfully', { resetToken });
+    } catch (error) {
+      logger.error('Generate reset token error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to generate reset token', error);
+    }
+  }
 }
 
 module.exports = AgentController;
