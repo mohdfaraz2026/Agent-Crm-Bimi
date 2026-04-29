@@ -8,10 +8,10 @@ const studentSchema = new mongoose.Schema({
   // Authentication
   email: {
     type: String,
-    required: true,
+    required: false,
     lowercase: true,
-    trim: true
-    // unique constraint removed - handled by compound index with isCompleted
+    trim: true,
+    sparse: true
   },
   password: {
     type: String,
@@ -48,7 +48,7 @@ const studentSchema = new mongoose.Schema({
   // Personal details
   firstName: {
     type: String,
-    required: true,
+    required: false,
     trim: true
   },
   lastName: {
@@ -281,7 +281,7 @@ const studentSchema = new mongoose.Schema({
 });
 
 // Compound index for email uniqueness (only for completed students)
-studentSchema.index({ email: 1, isCompleted: 1 }, { unique: true });
+studentSchema.index({ email: 1, isCompleted: 1 }, { unique: true, sparse: true });
 
 // Other indexes
 studentSchema.index({ agentId: 1, status: 1 });
