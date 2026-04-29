@@ -2148,14 +2148,17 @@ class StudentController {
       }
 
       // 3. Resolve Agent and optional Staff
+      if (!mongoose.isValidObjectId(agentId)) {
+        return ResponseHandler.badRequest(res, 'Invalid agentId format');
+      }
+      
       const targetAgent = await Agent.findById(agentId).select('uniqueId').lean();
       if (!targetAgent) {
         return ResponseHandler.notFound(res, 'Selected agent not found');
       }
 
       let referralId = targetAgent.uniqueId;
-      if (staffId) {
-        const { AgentStaff } = require('../models');
+      if (staffId && mongoose.isValidObjectId(staffId)) {
         const targetStaff = await AgentStaff.findOne({ _id: staffId, agent_id: agentId, deletedAt: null }).select('uniqueId').lean();
         if (targetStaff) {
           referralId = targetStaff.uniqueId;
@@ -2163,7 +2166,6 @@ class StudentController {
       }
 
       // 4. Generate Student IDs and Tokens
-      const { generateStudentCode } = require('../utils/studentCodeGenerator');
       const studentUniqueId = await generateStudentCode();
       const crypto = require('crypto');
       const setupToken = crypto.randomBytes(32).toString('hex');
@@ -2171,32 +2173,32 @@ class StudentController {
       const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
       // 5. Create Student Instance
-      const student = new Student({
+      const studentData = {
         studentId: studentUniqueId,
         uniqueId: studentUniqueId,
-        firstName: firstName || 'Unnamed Student',
-        lastName: lastName || '',
-        email: email ? email.toLowerCase() : undefined,
-        phone,
-        countryCode,
+        firstName: (firstName && firstName.trim()) || 'Unnamed Student',
+        lastName: (lastName && lastName.trim()) || '',
+        email: (email && email.trim()) ? email.trim().toLowerCase() : undefined,
+        phone: phone || undefined,
+        countryCode: countryCode || undefined,
         isPasswordSet: false,
         passwordSetupToken: hashedToken,
         passwordSetupExpires: tokenExpires,
-        dateOfBirth,
-        gender,
-        nationality,
-        passportNumber,
-        passportExpiry,
-        maritalStatus,
-        address,
-        city,
-        state,
-        country,
-        postalCode,
-        fatherName,
-        motherName,
-        referredBy: referralId,   // Student is referred by either Agent or Agent Staff
-        agentId: targetAgent._id, // Student always belongs to the parent agent
+        dateOfBirth: dateOfBirth || undefined,
+        gender: (gender && ['Male', 'Female', 'Other'].includes(gender)) ? gender : undefined,
+        nationality: nationality || undefined,
+        passportNumber: passportNumber || undefined,
+        passportExpiry: passportExpiry || undefined,
+        maritalStatus: (maritalStatus && ['Single', 'Married', 'Divorced'].includes(maritalStatus)) ? maritalStatus : 'Single',
+        address: address || undefined,
+        city: city || undefined,
+        state: state || undefined,
+        country: country || undefined,
+        postalCode: postalCode || undefined,
+        fatherName: fatherName || undefined,
+        motherName: motherName || undefined,
+        referredBy: referralId,
+        agentId: targetAgent._id,
         addedBy: req.userId,
         addedByRole: req.userRole,
         addedByModel: 'User',
@@ -2205,29 +2207,30 @@ class StudentController {
         isEmailVerified: true,
         emailVerifiedAt: new Date(),
         // Academic & Background
-        educationCountry,
-        highestLevel,
-        gradingScheme,
-        gradeAverage,
-        examType,
-        examDate,
-        listeningScore,
-        readingScore,
-        writingScore,
-        speakingScore,
-        overallScore,
-        visaRefusal,
-        backgroundDetails,
-        qualifications: qualifications || [],
-        neetYear,
-        neetMarks,
-        neetRank,
-        transferProgram,
-        transferYear,
-        transferGrade,
-        transferCountry,
-      });
+        educationCountry: educationCountry || undefined,
+        highestLevel: highestLevel || undefined,
+        gradingScheme: gradingScheme || undefined,
+        gradeAverage: gradeAverage || undefined,
+        examType: examType || undefined,
+        examDate: examDate || undefined,
+        listeningScore: listeningScore || undefined,
+        readingScore: readingScore || undefined,
+        writingScore: writingScore || undefined,
+        speakingScore: speakingScore || undefined,
+        overallScore: overallScore || undefined,
+        visaRefusal: visaRefusal || undefined,
+        backgroundDetails: backgroundDetails || undefined,
+        qualifications: Array.isArray(qualifications) ? qualifications : [],
+        neetYear: neetYear || undefined,
+        neetMarks: neetMarks || undefined,
+        neetRank: neetRank || undefined,
+        transferProgram: transferProgram || undefined,
+        transferYear: transferYear || undefined,
+        transferGrade: transferGrade || undefined,
+        transferCountry: transferCountry || undefined,
+      };
 
+      const student = new Student(studentData);
       await student.save();
 
       // 6. Background tasks (Audit & Email)
@@ -2265,7 +2268,15 @@ class StudentController {
 
     } catch (error) {
       console.error('Create student for agent error:', error);
-      return ResponseHandler.serverError(res, 'Failed to register student for agent', error);
+      if (error.name === 'ValidationError') {
+        console.error('Validation Error Details:', error.errors);
+      }
+      return res.status(500).json({ 
+        success: false, 
+        message: 'Failed to register student for agent', 
+        error: error.message || 'Internal server error',
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      });
     }
   }
 }
