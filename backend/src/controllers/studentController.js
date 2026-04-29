@@ -2134,15 +2134,17 @@ class StudentController {
         sendNotification,
       } = req.body;
 
-      // 1. Mandatory Validation
-      if (!firstName || !email || !agentId) {
-        return ResponseHandler.badRequest(res, 'First name, email, and agentId are required');
+      // 1. Mandatory Validation - Relaxed for Agent Quick Registration
+      if (!agentId) {
+        return ResponseHandler.badRequest(res, 'agentId is required');
       }
 
-      // 2. Check if email exists
-      const existingStudent = await Student.findOne({ email: email.toLowerCase() });
-      if (existingStudent) {
-        return ResponseHandler.badRequest(res, 'Email already exists');
+      // 2. Check if email exists (only if provided)
+      if (email) {
+        const existingStudent = await Student.findOne({ email: email.toLowerCase() });
+        if (existingStudent) {
+          return ResponseHandler.badRequest(res, 'Email already exists');
+        }
       }
 
       // 3. Resolve Agent and optional Staff
@@ -2172,9 +2174,9 @@ class StudentController {
       const student = new Student({
         studentId: studentUniqueId,
         uniqueId: studentUniqueId,
-        firstName,
+        firstName: firstName || 'Unnamed Student',
         lastName: lastName || '',
-        email: email.toLowerCase(),
+        email: email ? email.toLowerCase() : undefined,
         phone,
         countryCode,
         isPasswordSet: false,

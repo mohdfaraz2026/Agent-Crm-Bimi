@@ -45,15 +45,8 @@ const StudentForAgentForm = () => {
   const isFastTrackRole = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.AGENT].includes(user?.role);
 
   const isFieldRequired = (fieldName) => {
-    if (isRelaxed) {
-      return ['firstName', 'email'].includes(fieldName);
-    }
-    
-    // Standard requirements based on existing logic
-    if (isFastTrackRole) {
-      return ['firstName', 'lastName', 'email', 'mobile', 'city', 'state', 'country', 'zipcode'].includes(fieldName);
-    }
-    return ['firstName', 'lastName', 'email', 'mobile', 'dob', 'education_country', 'highest_level', 'grading_scheme', 'grade_average', 'exam_type', 'exam_date', 'listening_score', 'reading_score', 'writing_score', 'speaking_score', 'overall_score', 'visa_refusal', 'study_permit'].includes(fieldName);
+    // User requested to remove all required validations for this specific form
+    return false;
   };
 
   // Use custom hook for countries and phone codes
@@ -204,28 +197,28 @@ const StudentForAgentForm = () => {
 
     switch (name) {
       case 'firstName':
-        error = validateRequired(value, 'First name');
+        error = isFieldRequired('firstName') ? validateRequired(value, 'First name') : '';
         break;
       case 'lastName':
-        error = validateRequired(value, 'Last name');
+        error = isFieldRequired('lastName') ? validateRequired(value, 'Last name') : '';
         break;
       case 'email':
-        error = validateEmail(value);
+        error = value ? validateEmail(value) : '';
         break;
       case 'mobile':
-        error = validateMobile(value);
+        error = value ? validateMobile(value) : '';
         break;
       case 'city':
-        error = validateRequired(value, 'City');
+        error = isFieldRequired('city') ? validateRequired(value, 'City') : '';
         break;
       case 'state':
-        error = validateRequired(value, 'State/Province');
+        error = isFieldRequired('state') ? validateRequired(value, 'State/Province') : '';
         break;
       case 'country':
-        error = validateRequired(value, 'Country');
+        error = isFieldRequired('country') ? validateRequired(value, 'Country') : '';
         break;
       case 'zipcode':
-        error = validateRequired(value, 'Postal/Zip code');
+        error = isFieldRequired('zipcode') ? validateRequired(value, 'Postal/Zip code') : '';
         break;
       case 'dob':
         error = validateDate(value, { past: true, label: 'Date of Birth' });
@@ -252,27 +245,27 @@ const StudentForAgentForm = () => {
         }
         break;
       case 'education_country':
-        error = validateRequired(value, 'Education country');
+        error = isFieldRequired('education_country') ? validateRequired(value, 'Education country') : '';
         break;
       case 'highest_level':
-        error = validateRequired(value, 'Highest level');
+        error = isFieldRequired('highest_level') ? validateRequired(value, 'Highest level') : '';
         break;
       case 'grading_scheme':
-        error = validateRequired(value, 'Grading scheme');
+        error = isFieldRequired('grading_scheme') ? validateRequired(value, 'Grading scheme') : '';
         break;
       case 'grade_average':
-        error = validateRequired(value, 'Grade average/score');
+        error = isFieldRequired('grade_average') ? validateRequired(value, 'Grade average/score') : '';
         break;
       case 'visa_refusal':
-        error = validateRequired(value, 'Visa refusal status');
+        error = isFieldRequired('visa_refusal') ? validateRequired(value, 'Visa refusal status') : '';
         break;
       // Step 3: Test Scores Validation
       case 'exam_type':
-        error = validateRequired(value, 'Exam type');
+        error = isFieldRequired('exam_type') ? validateRequired(value, 'Exam type') : '';
         break;
       case 'exam_date':
         if (!value) {
-          error = 'Exam date is required';
+          error = isFieldRequired('exam_date') ? 'Exam date is required' : '';
         } else {
           error = validateDate(value, { past: true, label: 'Exam date' });
           if (!error) {
