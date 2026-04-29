@@ -92,6 +92,6 @@ router.post(
 router.get('/', authMiddleware, roleMiddleware(roles.AGENT_ONLY), agentStaffController.getAgentStaffList);
 router.put('/:id', authMiddleware, roleMiddleware(roles.AGENT_ONLY), agentStaffController.updateAgentStaff);
 router.put('/:id/status', authMiddleware, roleMiddleware(roles.AGENT_ONLY), agentStaffController.toggleAgentStaffStatus);
-router.delete('/:id', authMiddleware, roleMiddleware(roles.AGENT_ONLY), agentStaffController.deleteAgentStaff);
+router.delete('/:id', authMiddleware, roleMiddleware([...roles.ALL_ADMINS, ...roles.AGENT_ONLY]), agentStaffController.deleteAgentStaff);
 
 module.exports = router;

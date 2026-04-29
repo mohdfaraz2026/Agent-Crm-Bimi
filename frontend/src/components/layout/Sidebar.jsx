@@ -111,10 +111,11 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Agents",
             icon: FiUsers,
-            activePrefixes: ["/agents", "/agent-application"],
+            activePrefixes: ["/agents", "/agent-application", "/sub-agents"],
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/sub-agents", label: "Manage Sub Agent" },
               { path: "/agents/staff-for-agent", label: "Staff for Agent" },
               { path: "/agents/bulk-update", label: "Update Data" },
               { path: "/agents/trash", label: "Trash" },
@@ -312,10 +313,11 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Agents Management",
             icon: FiUsers,
-            activePrefixes: ["/agents", "/agent-application"],
+            activePrefixes: ["/agents", "/agent-application", "/sub-agents"],
             subItems: [
               { path: "/agents", label: "All Agents" },
               { path: "/agent-application", label: "Agent Applications" },
+              { path: "/sub-agents", label: "Manage Sub Agent" },
               { path: "/agents/staff-for-agent", label: "Staff for Agent" },
               { path: "/agents/bulk-update", label: "Update Data" },
             ],

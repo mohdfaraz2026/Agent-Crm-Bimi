@@ -267,7 +267,9 @@ const AgentList = () => {
     state: '',
     city: '',
     activityStatus: '',
-    authLetterStatus: ''
+    authLetterStatus: '',
+    fromDate: '',
+    toDate: ''
   });
   const [appliedFilters, setAppliedFilters] = useState({
     source: '',
@@ -277,7 +279,9 @@ const AgentList = () => {
     state: '',
     city: '',
     activityStatus: '',
-    authLetterStatus: ''
+    authLetterStatus: '',
+    fromDate: '',
+    toDate: ''
   });
   const [expandedRows, setExpandedRows] = useState(new Set());
 
@@ -332,6 +336,8 @@ const AgentList = () => {
       city: query.get('city') || '',
       activityStatus: normalizeActivityStatusFilter(query.get('activityStatus')),
       authLetterStatus: query.get('authLetterStatus') || '',
+      fromDate: query.get('fromDate') || '',
+      toDate: query.get('toDate') || '',
     };
 
     setFilterInputs(nextFilters);
@@ -371,6 +377,8 @@ const AgentList = () => {
         status: appliedFilters.status === 'all' ? '' : appliedFilters.status,
         activityStatus: appliedFilters.activityStatus,
         authLetterStatus: appliedFilters.authLetterStatus,
+        fromDate: appliedFilters.fromDate,
+        toDate: appliedFilters.toDate,
       };
       const data = isTrashView
         ? await agentService.getTrashAgents(params)
@@ -418,7 +426,7 @@ const AgentList = () => {
   };
 
   const handleResetFilter = () => {
-    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '', authLetterStatus: '' };
+    const emptyFilters = { source: '', search: '', status: 'all', country: '', state: '', city: '', activityStatus: '', authLetterStatus: '', fromDate: '', toDate: '' };
     setFilterInputs(emptyFilters);
     setAppliedFilters(emptyFilters);
   };
@@ -869,18 +877,36 @@ const AgentList = () => {
             </select>
           </div>
 
-          <div className="md:col-span-2 lg:col-span-4">
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">From Date</label>
+            <input
+              type="date"
+              value={filterInputs.fromDate}
+              onChange={(e) => setFilterInputs({ ...filterInputs, fromDate: e.target.value })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">To Date</label>
+            <input
+              type="date"
+              value={filterInputs.toDate}
+              onChange={(e) => setFilterInputs({ ...filterInputs, toDate: e.target.value })}
+              className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
+            />
+          </div>
+
+          <div className="md:col-span-2 lg:col-span-2">
             <label className="block text-[10px] font-bold text-gray-400 mb-1.5 uppercase tracking-tight">Search</label>
             <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
-              </div>
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               <input
                 type="text"
-                placeholder="Name, email, company or unique ID"
+                placeholder="Search by name, email, company or unique ID"
                 value={filterInputs.search}
                 onChange={(e) => setFilterInputs({ ...filterInputs, search: e.target.value })}
-                className="block w-full pl-10 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium text-gray-700"
               />
             </div>
           </div>

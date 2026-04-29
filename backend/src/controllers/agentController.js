@@ -68,7 +68,7 @@ class AgentController {
    */
   static async getAllAgents(req, res) {
     try {
-      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, authLetterStatus, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
+      const { page = 1, limit = 10, status, search, country, state, city, source, activityStatus, authLetterStatus, fromDate, toDate, onlyDeleted = 'false', excludeIssuedAuthLetters = 'false' } = req.query;
       const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
       const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
       const skip = (parsedPage - 1) * parsedLimit;
@@ -90,6 +90,16 @@ class AgentController {
       const query = {
         isDeleted: isTrashView ? true : { $ne: true }
       };
+
+      if (fromDate || toDate) {
+        query.createdAt = {};
+        if (fromDate) query.createdAt.$gte = new Date(fromDate);
+        if (toDate) {
+          const endOfDay = new Date(toDate);
+          endOfDay.setHours(23, 59, 59, 999);
+          query.createdAt.$lte = endOfDay;
+        }
+      }
 
       if (!status && !isTrashView) {
         query.approvalStatus = 'approved';
