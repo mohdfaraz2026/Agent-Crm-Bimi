@@ -187,8 +187,14 @@ exports.toggleAgentStaffStatus = async (req, res) => {
  */
 exports.deleteAgentStaff = async (req, res) => {
     try {
-        const agentId = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
-        const staff = await AgentStaff.findOne({ _id: req.params.id, agent_id: agentId, deletedAt: null });
+        const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'COUNSELLOR'].includes(req.userRole);
+        const query = { _id: req.params.id, deletedAt: null };
+        
+        if (!isAdmin) {
+            query.agent_id = req.userRole === 'AGENT' ? req.userId : req.user.agent_id;
+        }
+
+        const staff = await AgentStaff.findOne(query);
 
         if (!staff) {
             return res.status(404).json({ success: false, message: 'AgentStaff member not found.' });
@@ -622,26 +628,119 @@ exports.updateAgentStaffProfile = async (req, res) => {
  */
 exports.getStaffForAdmin = async (req, res) => {
     try {
-        const { agentId } = req.query;
+        const { agentId, country, state, city, activityStatus, authLetterStatus, search, fromDate, toDate } = req.query;
         const query = { deletedAt: null };
+
+        if (fromDate || toDate) {
+            query.createdAt = {};
+            if (fromDate) query.createdAt.$gte = new Date(fromDate);
+            if (toDate) {
+                const endOfDay = new Date(toDate);
+                endOfDay.setHours(23, 59, 59, 999);
+                query.createdAt.$lte = endOfDay;
+            }
+        }
 
         if (agentId) {
             query.agent_id = agentId;
         }
 
+        // Parent Agent Filters (Location, Status, etc.)
+        let agentIdsByParentFilters = null;
+        if (country || state || city || activityStatus || authLetterStatus) {
+            const agentQuery = {};
+            if (country) agentQuery.country = country;
+            if (state) agentQuery.state = state;
+            if (city) agentQuery.city = city;
+            if (activityStatus) agentQuery.activityStatus = activityStatus;
+            if (authLetterStatus) agentQuery.authLetterStatus = authLetterStatus;
+
+            const matchingAgents = await Agent.find(agentQuery).select('_id');
+            agentIdsByParentFilters = matchingAgents.map(a => a._id);
+        }
+
+        // Search logic (Global search across Staff and Parent Agent)
+        if (search) {
+            const searchRegex = new RegExp(search, 'i');
+            
+            // Find parent agents matching the search
+            const agentsMatchingSearch = await Agent.find({
+                $or: [
+                    { companyName: searchRegex },
+                    { firstName: searchRegex },
+                    { lastName: searchRegex },
+                    { email: searchRegex },
+                    { uniqueId: searchRegex }
+                ]
+            }).select('_id');
+            const agentIdsMatchingSearch = agentsMatchingSearch.map(a => a._id);
+
+            query.$or = [
+                { firstName: searchRegex },
+                { lastName: searchRegex },
+                { email: searchRegex },
+                { uniqueId: searchRegex },
+                { agent_id: { $in: agentIdsMatchingSearch } }
+            ];
+        }
+
+        // Combine Parent Filters with existing query
+        if (agentIdsByParentFilters) {
+            if (query.agent_id) {
+                // If agent_id is already set (e.g. by agentId param), we need the intersection
+                const existingId = query.agent_id.toString();
+                if (!agentIdsByParentFilters.map(id => id.toString()).includes(existingId)) {
+                    // No overlap
+                    return res.status(200).json({ success: true, data: [], message: 'No staff found matching filters.' });
+                }
+            } else {
+                query.agent_id = { $in: agentIdsByParentFilters };
+            }
+        }
+
+        const { page = 1, limit = 10 } = req.query;
+        const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+        const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
+        const skip = (parsedPage - 1) * parsedLimit;
+
         const staffList = await AgentStaff.find(query)
-            .populate('agent_id', 'companyName fullName uniqueId')
+            .populate('agent_id', 'fullName companyName email uniqueId country state city phone firstName lastName')
             .sort('-createdAt')
-            .select('-password');
+            .skip(skip)
+            .limit(parsedLimit)
+            .select('-password')
+            .lean();
+
+        // Add student count to each staff member
+        const staffWithStudentCount = await Promise.all(staffList.map(async (s) => {
+            const studentCount = await Student.countDocuments({
+                addedBy: s._id,
+                addedByModel: 'AgentStaff',
+                isDeleted: false
+            });
+            return {
+                ...s,
+                studentCount
+            };
+        }));
+
+        const totalItems = await AgentStaff.countDocuments(query);
+        const totalPages = Math.ceil(totalItems / parsedLimit);
 
         res.status(200).json({
             success: true,
-            data: staffList
+            data: staffWithStudentCount,
+            pagination: {
+                page: parsedPage,
+                limit: parsedLimit,
+                total: totalItems,
+                totalPages: totalPages
+            }
         });
 
     } catch (error) {
         console.error('Error in getStaffForAdmin:', error);
-        res.status(500).json({ success: false, message: 'Server error fetching staff list.' });
+        res.status(500).json({ success: false, message: 'Server error fetching staff list.', error: error.message });
     }
 };
 

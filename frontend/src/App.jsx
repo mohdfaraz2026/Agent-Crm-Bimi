@@ -61,6 +61,7 @@ import PendingAgents from "./pages/agents/PendingAgents";
 import AdminCreateAgent from "./pages/agents/AdminCreateAgent";
 import AgentDataUpdate from "./pages/agents/AgentDataUpdate";
 import StaffForAgentForm from "./pages/agents/StaffForAgentForm";
+import SubAgentList from "./pages/agents/SubAgentList";
 import AgentBrochures from "./pages/agent/AgentBrochures";
 import AgentStaffList from "./pages/agent/AgentStaffList";
 import AgentMyEvents from "./pages/agent/MyEvents";
@@ -495,6 +496,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <StaffForAgentForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="sub-agents"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <SubAgentList />
             </ProtectedRoute>
           }
         />
