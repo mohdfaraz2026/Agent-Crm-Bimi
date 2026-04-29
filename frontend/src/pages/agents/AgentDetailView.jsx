@@ -6,7 +6,7 @@ import {
     User, Building, Mail, Phone, Globe, MapPin,
     TrendingUp, Award, FileText, CheckCircle, XCircle, Shield,
     Clock, ExternalLink, CheckCircle2, UserCircle2, Loader2, AlertCircle, ChevronLeft,
-    Edit2, Save, X, KeyRound, Eye, EyeOff
+    Edit2, Save, X, KeyRound, Eye, EyeOff, Copy, Check
 } from 'lucide-react';
 import { validateFullAgent } from '../../utils/validation/agent/agentEditValidation';
 import PageHeader from '../../components/layout/PageHeader';
@@ -177,7 +177,11 @@ const AgentDetailView = () => {
     const [countries, setCountries] = useState([]);
 
     // Reset Password State
+    const [showResetModal, setShowResetModal] = useState(false);
     const [showResetPassword, setShowResetPassword] = useState(false);
+    const [showLinkDialog, setShowLinkDialog] = useState(false);
+    const [generatedLink, setGeneratedLink] = useState('');
+    const [linkCopied, setLinkCopied] = useState(false);
     const [newPassword, setNewPassword] = useState('');
     const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
@@ -290,6 +294,41 @@ const AgentDetailView = () => {
             showError('Failed to process request');
         } finally {
             setConfirmAction({ type: null, isOpen: false, data: null });
+        }
+    };
+
+    const handleShareLink = async () => {
+        try {
+            const response = await agentService.generateResetToken(agent._id);
+            const token = response.resetToken || response.data?.resetToken;
+            const baseUrl = window.location.origin;
+            const resetUrl = `${baseUrl}/reset-password?token=${token}&email=${encodeURIComponent(agent.email)}&role=AGENT`;
+            setGeneratedLink(resetUrl);
+            setShowResetModal(false);
+            setShowLinkDialog(true);
+        } catch (error) {
+            console.error('Error generating reset link:', error);
+            toast.error(error.response?.data?.message || 'Failed to generate reset link');
+        }
+    };
+
+    const handleCopyLink = async () => {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(generatedLink);
+            } else {
+                const textArea = document.createElement("textarea");
+                textArea.value = generatedLink;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand("copy");
+                document.body.removeChild(textArea);
+            }
+            setLinkCopied(true);
+            setTimeout(() => setLinkCopied(false), 2000);
+            toast.success('Link copied to clipboard!');
+        } catch (err) {
+            toast.error('Failed to copy link');
         }
     };
 
@@ -711,7 +750,7 @@ const AgentDetailView = () => {
                                             </h4>
                                             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                                                 <button
-                                                    onClick={() => setShowResetPassword(!showResetPassword)}
+                                                    onClick={() => setShowResetModal(true)}
                                                     className={`w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-sm ${showResetPassword
                                                             ? 'bg-red-50 text-red-600 border border-red-100 hover:bg-red-100'
                                                             : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100 active:scale-95'
@@ -1105,6 +1144,75 @@ const AgentDetailView = () => {
                                     ? 'Confirm Rejection'
                                     : 'Confirm'}
                         </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Reset Password Options Modal */}
+            <AlertDialog open={showResetModal} onOpenChange={setShowResetModal}>
+                <AlertDialogContent className="rounded-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold">Reset Password</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Choose how you would like to reset the password for {agent.firstName} {agent.lastName}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
+                        <AlertDialogCancel className="rounded-xl border-gray-200 font-bold px-6">Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleShareLink}
+                            className="bg-indigo-600 hover:bg-indigo-700 rounded-xl font-bold px-6"
+                        >
+                            Share Link
+                        </AlertDialogAction>
+                        <AlertDialogAction
+                            onClick={() => {
+                                setShowResetModal(false);
+                                setShowResetPassword(true);
+                            }}
+                            className="bg-green-600 hover:bg-green-700 rounded-xl font-bold px-6 cursor-pointer"
+                        >
+                            Reset Manually
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Share Link Display Modal */}
+            <AlertDialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
+                <AlertDialogContent className="rounded-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold text-gray-900">Share Reset Link</AlertDialogTitle>
+                        <AlertDialogDescription className="text-gray-500 font-medium">
+                            Share this link with <strong className="text-gray-900">{agent.firstName}</strong> so they can reset their password.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="my-6 p-4 bg-gray-50 rounded-2xl border border-gray-200 shadow-inner">
+                        <textarea
+                            readOnly
+                            value={generatedLink}
+                            className="w-full text-[13px] text-gray-600 font-mono bg-transparent resize-none outline-none min-h-[80px]"
+                            onClick={(e) => e.target.select()}
+                        />
+                    </div>
+                    <AlertDialogFooter className="gap-3 sm:gap-2">
+                        <AlertDialogCancel className="rounded-xl border-gray-200 font-bold px-6">Close</AlertDialogCancel>
+                        <button
+                            onClick={handleCopyLink}
+                            className="inline-flex h-10 items-center justify-center rounded-xl bg-indigo-600 px-6 text-sm font-bold text-white hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100"
+                        >
+                            {linkCopied ? (
+                                <>
+                                    <Check size={18} className="mr-2" />
+                                    Copied!
+                                </>
+                            ) : (
+                                <>
+                                    <Copy size={18} className="mr-2" />
+                                    Copy Link
+                                </>
+                            )}
+                        </button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

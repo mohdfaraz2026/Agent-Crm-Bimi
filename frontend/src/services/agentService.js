@@ -183,6 +183,12 @@ export const agentService = {
     const response = await apiClient.post('/agents/bulk/update-data', data);
     return response.data;
   },
+
+  // Generate password reset token
+  generateResetToken: async (id) => {
+    const response = await apiClient.post(`/agents/${id}/generate-reset-token`);
+    return response.data;
+  },
 };
 
 export default agentService;

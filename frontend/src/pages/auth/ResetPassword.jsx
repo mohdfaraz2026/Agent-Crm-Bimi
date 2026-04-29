@@ -12,6 +12,7 @@ const ResetPassword = () => {
   const toast = useToast();
   const token = searchParams.get('token');
   const role = searchParams.get('role');
+  const email = searchParams.get('email');
 
   const [formData, setFormData] = useState({
     password: '',
@@ -106,7 +107,21 @@ const ResetPassword = () => {
               <Lock className="w-8 h-8 text-blue-600" />
             </div>
             <h2 className="text-3xl font-bold text-gray-900">Reset Password</h2>
-            <p className="mt-2 text-gray-600">Create a new secure password</p>
+            {email ? (
+              <div className="mt-3 flex flex-col items-center">
+                <p className="text-gray-500 text-sm">Setting new password for</p>
+                <div className="mt-1 px-3 py-1 bg-gray-100 rounded-full border border-gray-200 flex items-center gap-2">
+                  <span className="text-gray-900 font-semibold text-sm">{email}</span>
+                  {role && (
+                    <span className="text-[10px] uppercase tracking-wider bg-blue-600 text-white px-1.5 py-0.5 rounded font-bold">
+                      {role}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 text-gray-600">Create a new secure password</p>
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">

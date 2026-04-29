@@ -325,4 +325,16 @@ router.patch(
   AgentController.toggleLoginPermission
 );
 
+/**
+ * @route   POST /api/agents/:id/generate-reset-token
+ * @desc    Generate password reset token for agent
+ * @access  Private (Admin, Super Admin)
+ */
+router.post(
+  '/:id/generate-reset-token',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  AgentController.generateResetToken
+);
+
 module.exports = router;

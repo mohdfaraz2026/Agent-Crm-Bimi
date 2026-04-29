@@ -91,17 +91,23 @@ class DashboardController {
       // Get counts and metadata for ALL agents with students
       const studentsByAgent = await Student.aggregate([
         { $match: { agentId: { $ne: null }, isDeleted: { $ne: true } } },
-        { $group: { _id: '$agentId', count: { $sum: 1 } } },
-        { $sort: { count: -1 } },
         {
           $lookup: {
             from: 'agents',
-            localField: '_id',
+            localField: 'agentId',
             foreignField: '_id',
             as: 'agentInfo'
           }
         },
-        { $unwind: { path: '$agentInfo', preserveNullAndEmptyArrays: true } },
+        { $unwind: '$agentInfo' },
+        { 
+          $match: { 
+            'agentInfo.isDeleted': { $ne: true },
+            'agentInfo.approvalStatus': 'approved'
+          } 
+        },
+        { $group: { _id: '$agentId', count: { $sum: 1 }, agentInfo: { $first: '$agentInfo' } } },
+        { $sort: { count: -1 } },
         {
           $project: {
             count: 1,
@@ -262,7 +268,8 @@ class DashboardController {
             as: 'agentInfo'
           }
         },
-        { $unwind: { path: '$agentInfo', preserveNullAndEmptyArrays: true } },
+        { $unwind: '$agentInfo' },
+        { $match: { 'agentInfo.isDeleted': { $ne: true } } },
         {
           $project: {
             _id: 1,
