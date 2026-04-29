@@ -9,7 +9,8 @@ export const agentStaffService = {
 
     // Get staff across all agents (For Admin)
     getStaffForAdmin: async (params = {}) => {
-        const response = await apiClient.get('/agent-staff/admin/all', { params });
+        const queryParams = typeof params === 'string' ? { agentId: params } : params;
+        const response = await apiClient.get('/agent-staff/admin/all', { params: queryParams });
         return response.data;
     },
 

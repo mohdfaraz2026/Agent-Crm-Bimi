@@ -360,7 +360,7 @@ const StudentForAgentForm = () => {
     const fetchStaff = async () => {
       try {
         setLoadingStaff(true);
-        const response = await agentStaffService.getStaffForAdmin(formData.agentId);
+        const response = await agentStaffService.getStaffForAdmin({ agentId: formData.agentId });
         if (response.success) {
           setStaffList(response.data || []);
         }
