@@ -4,6 +4,7 @@
 This update focuses on two primary areas:
 1. **Application Linking:** Establishing a programmatic link between issued Admission Letters and specific Student Applications to support multi-application scenarios.
 2. **Counsellor Permissions:** Expanding Counsellor role capabilities to include "Student for Agent" and "Staff for Agent" management, with relaxed visibility constraints for staff registration.
+3. **Counsellor Assignment Enhancements:** Implemented pagination and "Select All" functionality in the Counsellor Assignment module to handle 1000+ agent records efficiently.
 
 ---
 

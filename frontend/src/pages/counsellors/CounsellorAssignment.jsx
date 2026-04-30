@@ -60,6 +60,10 @@ const CounsellorAssignment = () => {
         city: '',
         search: ''
     });
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalAgents, setTotalAgents] = useState(0);
+    const [matchedIds, setMatchedIds] = useState([]);
     const [stats, setStats] = useState({ sources: [], countries: [], states: [], cities: [] });
     const [masterStats, setMasterStats] = useState({ sources: [], countries: [], states: [], cities: [] });
 
@@ -123,11 +127,15 @@ const CounsellorAssignment = () => {
         if (isAdding && activeTab === 'agents') fetchFilteredStats();
     }, [isAdding, activeTab, fetchFilteredStats]);
 
-    const performAgentSearch = useCallback(async () => {
+    const performAgentSearch = useCallback(async (pageNum = 1) => {
         setAgentLoading(true);
         try {
-            const data = await EmailSchedulerService.filterAgents(filters);
+            const data = await EmailSchedulerService.filterAgents({ ...filters, page: pageNum, limit: 100 });
             setAgents(data.agents || []);
+            setTotalPages(data.totalPages || 1);
+            setTotalAgents(data.totalAgents || 0);
+            setMatchedIds(data.matchedIds || []);
+            setPage(pageNum);
         } catch (error) {
             console.error(error);
         } finally {
@@ -158,6 +166,7 @@ const CounsellorAssignment = () => {
             newFilters.city = '';
         }
         setFilters(newFilters);
+        setPage(1); // Reset page on filter change
     };
 
     const handleSave = async () => {
@@ -208,14 +217,17 @@ const CounsellorAssignment = () => {
         }
     };
 
-    const isAllAgentsSelected = agents.length > 0 && agents.every((a) => selectedAgentIds.includes(a._id));
+    const isAllAgentsOnPageSelected = agents.length > 0 && agents.every((a) => selectedAgentIds.includes(a._id));
+    const isTrueAllSelected = matchedIds.length > 0 && matchedIds.every(id => selectedAgentIds.includes(id));
+
     const handleSelectAllAgents = () => {
-        if (isAllAgentsSelected) {
-            const agentIdsToRemove = agents.map((a) => a._id);
-            setSelectedAgentIds((prev) => prev.filter((item) => !agentIdsToRemove.includes(item)));
+        if (isTrueAllSelected) {
+            // Unselect ALL matched
+            setSelectedAgentIds((prev) => prev.filter((id) => !matchedIds.includes(id)));
         } else {
-            const agentIdsToAdd = agents.map((a) => a._id);
-            setSelectedAgentIds((prev) => [...new Set([...prev, ...agentIdsToAdd])]);
+            // Select ALL matched (even not on current page)
+            setSelectedAgentIds((prev) => [...new Set([...prev, ...matchedIds])]);
+            toast.success(`Selected all ${matchedIds.length} agents matching current filters`);
         }
     };
 
@@ -492,25 +504,53 @@ const CounsellorAssignment = () => {
                                 />
                             </div>
 
-                            {filters.city && (
-                                <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 text-blue-700 text-xs font-bold uppercase tracking-wide">
+                            <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 text-blue-700 text-xs font-bold uppercase tracking-wide">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" checked={isTrueAllSelected} onChange={handleSelectAllAgents} className="accent-blue-600 w-4 h-4" />
+                                    Select All {matchedIds.length} Agents
+                                </label>
+                                {filters.city && (
                                     <label className="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" checked={isAllAgentsSelected} onChange={handleSelectAllAgents} className="accent-blue-600" />
-                                        Select All Visible Agents
-                                    </label>
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" checked={isCityAssigned} onChange={toggleCityRule} className="accent-blue-600" />
+                                        <input type="checkbox" checked={isCityAssigned} onChange={toggleCityRule} className="accent-blue-600 w-4 h-4" />
                                         Assign City Rule
                                     </label>
+                                )}
+                                <div className="sm:ml-auto flex items-center gap-3">
+                                    <span className="text-slate-500">Page {page} of {totalPages} ({totalAgents} total)</span>
+                                    <div className="flex gap-1">
+                                        <button 
+                                            type="button"
+                                            disabled={page <= 1 || agentLoading}
+                                            onClick={() => performAgentSearch(page - 1)}
+                                            className="px-2 py-1 bg-white border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed"
+                                        >
+                                            Prev
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            disabled={page >= totalPages || agentLoading}
+                                            onClick={() => performAgentSearch(page + 1)}
+                                            className="px-2 py-1 bg-white border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed"
+                                        >
+                                            Next
+                                        </button>
+                                    </div>
                                 </div>
-                            )}
+                            </div>
                         </div>
 
                         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-120 shadow-sm">
                             <table className="min-w-250 w-full divide-y divide-slate-100">
                                 <thead className="bg-slate-50/50 sticky top-0 z-10 border-b border-slate-100">
                                     <tr>
-                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Select</th>
+                                        <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">
+                                            <input 
+                                                type="checkbox" 
+                                                checked={isTrueAllSelected} 
+                                                onChange={handleSelectAllAgents} 
+                                                className="accent-blue-600 w-4 h-4 cursor-pointer" 
+                                            />
+                                        </th>
                                         <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">ID</th>
                                         <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Name</th>
                                         <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Contact</th>
