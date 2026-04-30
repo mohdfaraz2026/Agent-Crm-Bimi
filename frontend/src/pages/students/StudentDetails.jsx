@@ -1022,7 +1022,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.firstName : studentData.firstName}
                       onChange={(val) => setEditData({ ...editData, firstName: val })}
                       isEditing={isEditing}
-                      forceReadOnly={!isAdmin}
+                      forceReadOnly={!(isAdmin || isCounsellor)}
                       validationType="alpha"
                     />
                     <EditableField
@@ -1037,7 +1037,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.email : studentData.email}
                       onChange={(val) => setEditData({ ...editData, email: val })}
                       isEditing={isEditing}
-                      forceReadOnly={!isAdmin}
+                      forceReadOnly={!(isAdmin || isCounsellor)}
                       type="email"
                       icon={Mail}
                     />

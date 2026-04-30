@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const { AgentStaff, Agent, User, Student, Counsellor } = require('../models');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
+const notificationService = require('../services/notificationService');
 const { getFrontendUrl } = require('../config/envConfig');
 const { sendAgentStaffInvitationEmail, sendAgentStaffWelcomeEmail } = require('../utils/emailService');
 const { generateStaffCode } = require('../utils/staffCodeGenerator');
@@ -378,6 +379,15 @@ exports.acceptInvitation = async (req, res) => {
         const frontEndUrl = getFrontendUrl();
         const loginLink = `${frontEndUrl}/login?role=AGENT`;
         await sendAgentStaffWelcomeEmail(staff.email, loginLink);
+        
+        // Notify Admins about staff registration
+        const agent = await Agent.findById(staff.agent_id);
+        emailService.sendAgentStaffRegistrationNotificationToAdmin(staff, agent).catch(err => 
+            console.error(`[BackgroundEmail] Admin Notification Error: ${err.message}`)
+        );
+        notificationService.notifyAdminsAboutStaffRegistration(staff, agent).catch(err => 
+            console.error(`[InAppNotification] Admin Notification Error: ${err.message}`)
+        );
 
         res.status(200).json({
             success: true,
@@ -501,6 +511,14 @@ exports.registerTeamFromReferral = async (req, res) => {
                 console.error(`[BackgroundEmail] Agent Notification Error: ${err.message}`)
             );
         }
+
+        // Notify Admins about staff registration
+        emailService.sendAgentStaffRegistrationNotificationToAdmin(staff, agent).catch(err => 
+            console.error(`[BackgroundEmail] Admin Notification Error: ${err.message}`)
+        );
+        notificationService.notifyAdminsAboutStaffRegistration(staff, agent).catch(err => 
+            console.error(`[InAppNotification] Admin Notification Error: ${err.message}`)
+        );
 
         // Log audit event
         await AuditService.logCreate(

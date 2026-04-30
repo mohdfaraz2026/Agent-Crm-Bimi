@@ -47,6 +47,12 @@ This update focuses on two primary areas:
     - Linked "Add Student" button on `agent-student-list` page to `/students/student-for-agent`.
 13. **Counsellor Profile Edit UX:**
     - Bypassed strict "required" field validation for counsellors in `StudentDetails.jsx` to match admin-level editing flexibility.
+14. **Administrative Notifications for Agent Staff (Email & In-App):**
+    - Implemented `sendAgentStaffRegistrationNotificationToAdmin` in `EmailService.js`.
+    - Created `NotificationService.js` to handle in-app alerts on the CRM dashboard (`/notifications`).
+    - Both email and in-app notifications are triggered when a new staff member joins an agency.
+    - Detailed Parent Agent info (ID, Company, Name, Phone, Email) is included for full context.
+    - Confirmed and verified Audit Logs for both invitation-based and referral-based registrations.
 ---
 
 ## 1. Admission Letter & Application Integration

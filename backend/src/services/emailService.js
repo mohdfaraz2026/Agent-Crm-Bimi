@@ -1653,6 +1653,96 @@ class EmailService {
   }
 
   /**
+   * Send notification to Admins when a new Agent Staff registers or accepts invitation
+   */
+  async sendAgentStaffRegistrationNotificationToAdmin(staff, agent) {
+    try {
+      const { platformName, logo } = await this.getPlatformSettings();
+      const User = require('../models/User');
+      
+      const authorizedUsers = await User.find({ 
+        role: { $in: ['ADMIN', 'SUPER_ADMIN'] },
+        status: 'active',
+        isDeleted: { $ne: true }
+      }).select('email name role').lean();
+
+      if (authorizedUsers.length === 0) {
+        logger.warn('No active Admin/SuperAdmin found for agent staff registration notification');
+        return;
+      }
+
+      const staffName = `${staff.firstName || ''} ${staff.lastName || ''}`.trim() || 'New Staff';
+      const agentName = agent ? (`${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'N/A') : 'N/A';
+      const companyName = agent ? (agent.companyName || 'N/A') : 'N/A';
+      
+      const subject = `New Agent Staff Registered - ${staffName} | ${platformName}`;
+
+      for (const adminUser of authorizedUsers) {
+        if (!adminUser.email) continue;
+        
+        const roleName = adminUser.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin';
+        
+        const content = `
+          <p>Hello <strong>${roleName}</strong>,</p>
+          <p>A new staff member has successfully registered for an agency on <strong>${platformName}</strong>.</p>
+          
+          <div style="background-color: #f9fafb; padding: 24px; border-radius: 12px; margin: 24px 0; border: 1px solid #e5e7eb;">
+            <h3 style="margin: 0 0 16px 0; color: #4f46e5; font-size: 16px; border-bottom: 2px solid #eef2ff; padding-bottom: 8px;">New Staff Details:</h3>
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280; width: 140px;"><strong>Name:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${staffName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280;"><strong>Email:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${staff.email}</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280;"><strong>Staff ID:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${staff.uniqueId || 'N/A'}</td>
+              </tr>
+            </table>
+
+            <h3 style="margin: 24px 0 16px 0; color: #4f46e5; font-size: 16px; border-bottom: 2px solid #eef2ff; padding-bottom: 8px;">Parent Agent/Agency Details:</h3>
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280; width: 140px;"><strong>Agent Name:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${agentName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280;"><strong>Company Name:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${companyName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280;"><strong>Agent ID:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${agent?.uniqueId || 'N/A'}</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280;"><strong>Agent Phone:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${agent?.phone || 'N/A'}</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 0; color: #6b7280;"><strong>Agent Email:</strong></td>
+                <td style="padding: 6px 0; color: #111827;">${agent?.email || 'N/A'}</td>
+              </tr>
+            </table>
+          </div>
+          
+          <p>The new staff member is now active and can manage students on behalf of their agency. Please log in to the admin panel for more details.</p>
+        `;
+
+        const html = this.getEmailLayout(content, platformName, 'New Agent Staff Registered', logo);
+        
+        this.sendEmail(adminUser.email, subject, html).catch(err => 
+          logger.error(`Failed to send agent staff registration notification to admin ${adminUser.email}`, { error: err.message })
+        );
+      }
+    } catch (error) {
+      logger.error('Error in sendAgentStaffRegistrationNotificationToAdmin', { error: error.message });
+    }
+  }
+
+  /**
    * Send notification to Admin (and Agent if referred by staff) when a new student registers
    */
   async sendStudentRegistrationNotification(student, referrer = null, parentAgent = null) {
