@@ -775,6 +775,24 @@ class AgentController {
         }
       );
 
+      // Cascade to Students
+      const studentCascadeResult = await Student.updateMany(
+        {
+          agentId: agent._id,
+          isDeleted: { $ne: true },
+        },
+        {
+          $set: {
+            isDeleted: true,
+            deletedAt: new Date(),
+            deletedById: req.userId,
+            deletedByRole: req.userRole,
+            deletedByName: getActorDisplayName(req.user),
+          },
+        }
+      );
+
+
       // Log audit
       await AuditService.logDelete(
         req.user,
