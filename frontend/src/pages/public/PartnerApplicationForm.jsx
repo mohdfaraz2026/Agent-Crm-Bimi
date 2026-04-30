@@ -606,10 +606,11 @@ const PartnerApplicationForm = () => {
                                             <div className="mt-3 flex justify-center">
                                                 <button
                                                     type="button"
-                                                    onClick={() => { setOtpSent(false); setOtp(''); }}
-                                                    className="text-[11px] font-black text-emerald-600 hover:underline uppercase tracking-widest"
+                                                    onClick={() => { handleSendOtp(); setOtp(''); }}
+                                                    disabled={isSendingOtp}
+                                                    className="text-[11px] font-black text-emerald-600 hover:underline uppercase tracking-widest disabled:opacity-50"
                                                 >
-                                                    Resend OTP
+                                                    {isSendingOtp ? 'Sending...' : 'Resend OTP'}
                                                 </button>
                                             </div>
                                         </div>

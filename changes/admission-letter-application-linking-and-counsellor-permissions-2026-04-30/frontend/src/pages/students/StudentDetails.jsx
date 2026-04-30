@@ -338,8 +338,8 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
       return;
     }
 
-    // — Required Fields Validation (Bypassed for Admins) —
-    if (!isAdmin) {
+    // — Required Fields Validation (Bypassed for Admins and Counsellors) —
+    if (!isAdmin && !isCounsellor) {
       const errors = validateStudentEdit(editData);
       if (Object.keys(errors).length > 0) {
         toast.error(Object.values(errors)[0]);
