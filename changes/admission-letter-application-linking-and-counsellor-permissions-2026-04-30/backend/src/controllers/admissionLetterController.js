@@ -113,15 +113,8 @@ class AdmissionLetterController {
                 }
             }
 
-            // Update student profile with the new document
-            if (issueDocument !== false) {
-                if (!student.documents || typeof student.documents.set !== 'function') {
-                    student.documents = new Map(Object.entries(student.documents || {}));
-                }
-                student.documents.set('admission_letter', savedPath);
-                student.markModified('documents');
-                await student.save();
-            }
+            // Note: Admission letters are now only linked to specific applications
+            // to prevent them from showing up on all applications of the same student.
 
             // Update application if linked
             if (applicationId) {
@@ -370,19 +363,7 @@ class AdmissionLetterController {
 
             await AdmissionLetter.findByIdAndDelete(id);
 
-            // Sync with Student profile: Remove from student.documents if it exists
-            if (letter.studentId) {
-                try {
-                    const student = await Student.findById(letter.studentId);
-                    if (student && student.documents) {
-                        student.documents.delete('admission_letter');
-                        student.markModified('documents');
-                        await student.save();
-                    }
-                } catch (syncErr) {
-                    console.error('Error syncing document deletion with student profile:', syncErr);
-                }
-            }
+            // Removal from student.documents is no longer needed as we don't store it there globally
 
             // Log audit event
             await AuditService.logDelete(

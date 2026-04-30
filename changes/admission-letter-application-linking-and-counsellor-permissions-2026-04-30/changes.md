@@ -53,6 +53,10 @@ This update focuses on two primary areas:
     - Both email and in-app notifications are triggered when a new staff member joins an agency.
     - Detailed Parent Agent info (ID, Company, Name, Phone, Email) is included for full context.
     - Confirmed and verified Audit Logs for both invitation-based and referral-based registrations.
+15. **Admission Letter Visibility Fix:**
+    - Modified `admissionLetterController.js` to stop saving letters to the global student profile.
+    - Letters are now exclusively linked to their specific `Application` record.
+    - Hardened frontend filtering in `ApplicationDetail.jsx` to prevent cross-application document leaks.
 ---
 
 ## 1. Admission Letter & Application Integration

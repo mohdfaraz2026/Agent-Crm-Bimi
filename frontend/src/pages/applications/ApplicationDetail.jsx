@@ -710,7 +710,9 @@ const ApplicationDetail = () => {
                                 };
 
                                 const docEntries = Object.entries(profileDocs).filter(([key, val]) => {
-                                    if (key === 'admission_letter') return false;
+                                    const lowerKey = key.toLowerCase();
+                                    if (lowerKey.includes('admission_letter') || lowerKey.includes('admissionletter')) return false;
+                                    if (lowerKey.includes('visa_letter') || lowerKey.includes('visaletter')) return false;
                                     return !!getDocPath(val);
                                 });
 
