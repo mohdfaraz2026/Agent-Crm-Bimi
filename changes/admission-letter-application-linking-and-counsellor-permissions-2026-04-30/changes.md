@@ -81,6 +81,10 @@ This update focuses on two primary areas:
     - **Email Notification Improvements:**
         - Unified "Agent ID" label for both primary and sub-agents in emails.
         - Included Sub-Agent Name in the document details of the notification email.
+    - **Sub-Agent Self-Service:**
+        - Created a new "Authorization Letter" page specifically for Agent Staff (Sub-Agents).
+        - Sub-agents can now view their latest issued letter in full-page mode and download the PDF directly from their dashboard.
+        - Added "Authorization Letter" menu item in the Sidebar for Agent Staff role.
     - Added "Authorization Letters" menu item under "Documents" in the Sidebar.
 
 ---

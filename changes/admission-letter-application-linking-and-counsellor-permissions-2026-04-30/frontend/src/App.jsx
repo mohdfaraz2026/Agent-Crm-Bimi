@@ -159,6 +159,7 @@ import AgentRequests from "./pages/agent/AgentRequests";
 import CounsellorRequests from "./pages/counsellors/CounsellorRequests";
 import AllCRequests from "./pages/admin/AllCRequests";
 import CRequestStages from "./pages/admin/CRequestStages";
+import MyAuthorizationLetter from "./pages/agent/MyAuthorizationLetter";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
 
 const NetworkErrorManager = () => {
@@ -604,6 +605,15 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <IssueSubAgentAuthorizationPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="my-authorization-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT_STAFF]}>
+              <MyAuthorizationLetter />
             </ProtectedRoute>
           }
         />

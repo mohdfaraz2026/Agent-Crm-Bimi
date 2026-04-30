@@ -51,4 +51,15 @@ router.get(
     subAgentAuthLetterController.getNextRefNo
 );
 
+/**
+ * @route   GET /api/sub-agent-authorization-letters/my-letter
+ * @desc    Get latest authorization letter for logged-in sub-agent
+ * @access  Private (Agent Staff)
+ */
+router.get(
+    '/my-letter',
+    roleMiddleware(['AGENT_STAFF']),
+    subAgentAuthLetterController.getMyAuthorizationLetter
+);
+
 module.exports = router;

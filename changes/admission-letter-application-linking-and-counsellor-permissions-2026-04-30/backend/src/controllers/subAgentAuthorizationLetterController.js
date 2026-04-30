@@ -195,6 +195,31 @@ class SubAgentAuthorizationLetterController {
             res.status(500).json({ success: false, message: 'Internal Server Error' });
         }
     }
+
+    /**
+     * Get the latest authorization letter for the logged-in agent staff (sub-agent)
+     */
+    async getMyAuthorizationLetter(req, res) {
+        try {
+            console.log('Fetching letter for sub-agent ID:', req.user._id);
+            // Find the latest issued letter for this sub-agent
+            const letter = await SubAgentAuthorizationLetter.findOne({ 
+                subAgentId: req.user._id,
+                status: 'issued'
+            }).sort({ createdAt: -1 });
+
+            console.log('Found letter:', letter ? letter.refNoValue : 'None');
+
+            if (!letter) {
+                return res.status(404).json({ success: false, message: 'No authorization letter found' });
+            }
+
+            res.status(200).json({ success: true, data: letter });
+        } catch (error) {
+            console.error('Error fetching own authorization letter:', error);
+            res.status(500).json({ success: false, message: 'Internal Server Error' });
+        }
+    }
 }
 
 module.exports = new SubAgentAuthorizationLetterController();
