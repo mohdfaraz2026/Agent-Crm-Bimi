@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { AgentStaff, Agent, User, Student } = require('../models');
+const { AgentStaff, Agent, User, Student, Counsellor } = require('../models');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
 const { getFrontendUrl } = require('../config/envConfig');
@@ -630,6 +630,19 @@ exports.getStaffForAdmin = async (req, res) => {
     try {
         const { agentId, country, state, city, activityStatus, authLetterStatus, search, fromDate, toDate } = req.query;
         const query = { deletedAt: null };
+
+        // If user is a counsellor, only show staff of agents assigned to them
+        if (req.userRole === 'COUNSELLOR') {
+            const counsellor = await Counsellor.findById(req.userId).select('assignedAgents').lean();
+            if (!counsellor || !counsellor.assignedAgents || counsellor.assignedAgents.length === 0) {
+                return res.status(200).json({
+                    success: true,
+                    data: [],
+                    pagination: { page: 1, limit: 10, total: 0, totalPages: 0 }
+                });
+            }
+            query.agent_id = { $in: counsellor.assignedAgents };
+        }
 
         if (fromDate || toDate) {
             query.createdAt = {};

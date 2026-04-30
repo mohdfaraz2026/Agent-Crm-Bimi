@@ -172,6 +172,7 @@ class StudentController {
         onlyDeleted = 'false',
         visaLetterStatus,
         admissionLetterStatus,
+        assignedAgentsOnly = 'false',
       } = req.query;
       const skip = (page - 1) * limit;
       const isMultipleUniversityEnabled =
@@ -239,25 +240,39 @@ class StudentController {
         }
       } else if (req.userRole === 'COUNSELLOR') {
         const counsellorIdString = req.userId.toString();
+        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId assignedAgents').lean();
+        
+        const assignedOnly = String(assignedAgentsOnly).toLowerCase() === 'true';
 
-        query.$or = [
-          { referredBy: counsellorIdString }
-        ];
+        if (assignedOnly && counsellorDoc) {
+          const assignedAgentIds = (counsellorDoc.assignedAgents || []).map(id => id.toString());
+          
+          // Fetch uniqueIds for these agents to match public registrations
+          const assignedAgentDocs = await Agent.find({ _id: { $in: assignedAgentIds } }).select('uniqueId').lean();
+          const assignedAgentUniqueIds = assignedAgentDocs.map(a => a.uniqueId).filter(Boolean);
 
-        try {
-          if (mongoose.isValidObjectId(counsellorIdString)) {
-            const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
-            query.$or.push({ counsellorId: counsellorObjectId });
-            query.$or.push({ addedBy: counsellorObjectId });
+          query.$or = [
+            { agentId: { $in: assignedAgentIds.map(id => new mongoose.Types.ObjectId(id)) } },
+            { referredBy: { $in: [...assignedAgentIds, ...assignedAgentUniqueIds] } }
+          ];
+        } else {
+          query.$or = [
+            { referredBy: counsellorIdString }
+          ];
+
+          try {
+            if (mongoose.isValidObjectId(counsellorIdString)) {
+              const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
+              query.$or.push({ counsellorId: counsellorObjectId });
+              query.$or.push({ addedBy: counsellorObjectId });
+            }
+          } catch (e) {
+            console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
           }
-        } catch (e) {
-          console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
-        }
 
-        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
-
-        if (counsellorDoc && counsellorDoc.uniqueId) {
-          query.$or.push({ referredBy: counsellorDoc.uniqueId });
+          if (counsellorDoc && counsellorDoc.uniqueId) {
+            query.$or.push({ referredBy: counsellorDoc.uniqueId });
+          }
         }
       }
 

@@ -60,6 +60,11 @@ const CounsellorAssignment = () => {
         city: '',
         search: ''
     });
+
+    // Assigned Agents Pagination & Filter
+    const [assignedSearch, setAssignedSearch] = useState('');
+    const [assignedPage, setAssignedPage] = useState(1);
+    const [assignedLimit, setAssignedLimit] = useState(25);
     const [page, setPage] = useState(1);
     const [limit, setLimit] = useState(100);
     const [totalPages, setTotalPages] = useState(1);
@@ -286,6 +291,26 @@ const CounsellorAssignment = () => {
 
     const currentCityKey = filters.country && filters.state && filters.city ? `${filters.country}|${filters.state}|${filters.city}` : null;
     const isCityAssigned = currentCityKey && assignedCities.includes(currentCityKey);
+
+    // Filtered and Paginated Assigned Agents
+    const filteredAssignedAgents = useMemo(() => {
+        if (!assignedSearch) return assignedAgents;
+        const searchLower = assignedSearch.toLowerCase();
+        return assignedAgents.filter(agent => 
+            agent.uniqueId?.toLowerCase().includes(searchLower) ||
+            `${agent.firstName} ${agent.lastName}`.toLowerCase().includes(searchLower) ||
+            agent.email?.toLowerCase().includes(searchLower) ||
+            agent.companyName?.toLowerCase().includes(searchLower)
+        );
+    }, [assignedAgents, assignedSearch]);
+
+    const paginatedAssignedAgents = useMemo(() => {
+        const start = (assignedPage - 1) * assignedLimit;
+        return filteredAssignedAgents.slice(start, start + assignedLimit);
+    }, [filteredAssignedAgents, assignedPage, assignedLimit]);
+
+    const totalAssignedPages = Math.ceil(filteredAssignedAgents.length / assignedLimit);
+
     const toggleCityRule = () => {
         if (!currentCityKey) return;
         setAssignedCities((prev) => (prev.includes(currentCityKey) ? prev.filter((c) => c !== currentCityKey) : [...prev, currentCityKey]));
@@ -374,9 +399,42 @@ const CounsellorAssignment = () => {
                         {activeTab === 'departments' ? 'Department Access' : 'Agent Access'}
                     </span>
                     <span className="text-xs font-bold text-slate-500">
-                        {activeTab === 'departments' ? selectedDeptIds.length : selectedAgentIds.length} Selected
+                        {activeTab === 'departments' ? selectedDeptIds.length : assignedAgents.length} Selected
                     </span>
                 </div>
+
+                {activeTab === 'agents' && !isAdding && (
+                    <div className="px-4 sm:px-6 py-4 border-b border-slate-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div className="relative w-full sm:w-72 group">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={16} />
+                            <input
+                                type="text"
+                                placeholder="Search assigned agents..."
+                                value={assignedSearch}
+                                onChange={(e) => {
+                                    setAssignedSearch(e.target.value);
+                                    setAssignedPage(1);
+                                }}
+                                className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all"
+                            />
+                        </div>
+                        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Show:</span>
+                            <select
+                                value={assignedLimit}
+                                onChange={(e) => {
+                                    setAssignedLimit(parseInt(e.target.value));
+                                    setAssignedPage(1);
+                                }}
+                                className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold py-1.5 px-3 outline-none focus:ring-2 focus:ring-blue-500/20"
+                            >
+                                {[25, 50, 100, 200, 500].map(val => (
+                                    <option key={val} value={val}>{val} per page</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                )}
 
                 {activeTab === 'departments' ? (
                     isAdding ? (
@@ -732,11 +790,11 @@ const CounsellorAssignment = () => {
                                         );
                                     })}
 
-                                {assignedAgents.length > 0 ? (
-                                    assignedAgents.map((agent, index) => (
+                                {paginatedAssignedAgents.length > 0 ? (
+                                    paginatedAssignedAgents.map((agent, index) => (
                                         <tr key={agent._id} className="hover:bg-slate-50/70 transition-colors group">
                                             <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
-                                                <span className="text-slate-400 text-xs font-medium">#{index + 1}</span>
+                                                <span className="text-slate-400 text-xs font-medium">#{(assignedPage - 1) * assignedLimit + index + 1}</span>
                                                 <div className="font-bold">
                                                     {agent.uniqueId ? (
                                                         <Link to={`/agents/view/${agent._id}`} className="text-blue-600 hover:text-blue-800">
@@ -793,17 +851,76 @@ const CounsellorAssignment = () => {
                                             </td>
                                         </tr>
                                     ))
-                                ) : (
-                                    assignedCities.length === 0 && (
-                                        <tr>
-                                            <td colSpan="5" className="py-20 text-center text-slate-400 font-medium">
-                                                No agents assigned.
-                                            </td>
-                                        </tr>
-                                    )
-                                )}
+                                 ) : (
+                                     assignedCities.length === 0 && (
+                                         <tr>
+                                             <td colSpan="5" className="py-20 text-center text-slate-400 font-medium">
+                                                 No agents assigned.
+                                             </td>
+                                         </tr>
+                                     )
+                                 )}
                             </tbody>
                         </table>
+
+                        {activeTab === 'agents' && !isAdding && totalAssignedPages > 1 && (
+                            <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <span className="text-xs font-bold text-slate-500">
+                                    Showing {(assignedPage - 1) * assignedLimit + 1} to {Math.min(assignedPage * assignedLimit, filteredAssignedAgents.length)} of {filteredAssignedAgents.length}
+                                </span>
+                                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                                    <button
+                                        onClick={() => setAssignedPage(prev => Math.max(1, prev - 1))}
+                                        disabled={assignedPage === 1}
+                                        className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-bold bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-all shrink-0"
+                                    >
+                                        Prev
+                                    </button>
+                                    
+                                    {(() => {
+                                        const pages = [];
+                                        const total = totalAssignedPages;
+                                        const current = assignedPage;
+                                        
+                                        if (total <= 7) {
+                                            for (let i = 1; i <= total; i++) pages.push(i);
+                                        } else {
+                                            if (current <= 4) {
+                                                pages.push(1, 2, 3, 4, 5, '...', total);
+                                            } else if (current >= total - 3) {
+                                                pages.push(1, '...', total - 4, total - 3, total - 2, total - 1, total);
+                                            } else {
+                                                pages.push(1, '...', current - 1, current, current + 1, '...', total);
+                                            }
+                                        }
+
+                                        return pages.map((p, i) => (
+                                            p === '...' ? (
+                                                <span key={`dots-${i}`} className="px-1 text-slate-400 font-bold shrink-0">...</span>
+                                            ) : (
+                                                <button
+                                                    key={p}
+                                                    onClick={() => setAssignedPage(p)}
+                                                    className={`w-8 h-8 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                                                        current === p ? 'bg-blue-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    {p}
+                                                </button>
+                                            )
+                                        ));
+                                    })()}
+
+                                    <button
+                                        onClick={() => setAssignedPage(prev => Math.min(totalAssignedPages, prev + 1))}
+                                        disabled={assignedPage === totalAssignedPages}
+                                        className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-bold bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-all shrink-0"
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
