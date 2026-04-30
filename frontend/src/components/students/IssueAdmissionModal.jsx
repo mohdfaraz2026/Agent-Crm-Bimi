@@ -6,19 +6,22 @@ import {
     DialogTitle, 
     DialogDescription
 } from '../ui/dialog';
-import { FiCheck, FiMail, FiPhone, FiFileText, FiClock, FiEdit2, FiX } from 'react-icons/fi';
-import { Loader2, Shield, User, Globe } from 'lucide-react';
+import { FiCheck, FiMail, FiPhone, FiFileText, FiClock, FiEdit2, FiX, FiBriefcase } from 'react-icons/fi';
+import { Loader2, Shield, User, Globe, GraduationCap } from 'lucide-react';
 import { documentService } from '../../services/documentService';
+import { applicationService } from '../../services/applicationService';
 import apiClient from '../../services/apiClient';
 import { useToast } from '../ui/toast';
 
 const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
     const [template, setTemplate] = useState(null);
+    const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(false);
     const [fetchingData, setFetchingData] = useState(true);
     const [formData, setFormData] = useState({
         date: new Date().toISOString().split('T')[0],
         hexNo: "",
+        applicationId: "",
         issueDocument: true,
         sendInMail: true
     });
@@ -37,23 +40,33 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
             
             // 1. Fetch "Admission Letter" Template
             const templatesRes = await apiClient.get('/document-templates');
-            let foundTemplate = null;
             if (templatesRes.data.success) {
-                // Try to find "Admission Letter" or "Addmission Letter" (common typo)
-                foundTemplate = templatesRes.data.data.find(t =>
+                const foundTemplate = templatesRes.data.data.find(t =>
                     t.templateName.toLowerCase().includes('admission letter') || 
                     t.templateName.toLowerCase().includes('addmission letter')
                 );
                 
                 if (foundTemplate) {
                     setTemplate(foundTemplate);
-                    // 2. Fetch the next reference number based on the template
                     await fetchNextRefNo(foundTemplate._id);
+                }
+            }
+
+            // 2. Fetch Student Applications
+            const studentId = student._id || student.id;
+            const appsRes = await applicationService.getStudentApplications(studentId);
+            if (appsRes.success) {
+                const apps = appsRes.data?.applications || appsRes.data || [];
+                const appsArray = Array.isArray(apps) ? apps : [];
+                setApplications(appsArray);
+                // If only one application, auto-select it
+                if (appsArray.length === 1) {
+                    setFormData(prev => ({ ...prev, applicationId: appsArray[0]._id }));
                 }
             }
         } catch (error) {
             console.error('Failed to load initial data:', error);
-            toast.error('Failed to load issuance template');
+            toast.error('Failed to load issuance data');
         } finally {
             setFetchingData(false);
         }
@@ -154,6 +167,37 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
                                         </div>
                                     )}
                                 </div>
+                            </div>
+
+                            {/* Application Selection (Multi-application support) */}
+                            <div className="space-y-2">
+                                <label className="text-[13px] font-bold text-gray-700">Link to Application <span className="text-red-500">*</span></label>
+                                <div className="relative group shadow-sm">
+                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors pointer-events-none">
+                                        <GraduationCap className="w-4 h-4" />
+                                    </div>
+                                    <select
+                                        className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 text-[13px] font-bold text-gray-700 shadow-sm transition-all appearance-none"
+                                        required
+                                        value={formData.applicationId}
+                                        onChange={(e) => setFormData({ ...formData, applicationId: e.target.value })}
+                                    >
+                                        <option value="">Select Application...</option>
+                                        {applications.map(app => (
+                                            <option key={app._id} value={app._id}>
+                                                {app.programSnapshot?.universityName} - {app.programSnapshot?.programName} ({app.applicationNo})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                                    </div>
+                                </div>
+                                {applications.length === 0 && (
+                                    <p className="text-[11px] font-medium text-amber-600 bg-amber-50 p-2 rounded border border-amber-100">
+                                        Warning: This student has no active applications. Letter will be issued at profile level only.
+                                    </p>
+                                )}
                             </div>
 
                             {/* Reference & Date Grid */}

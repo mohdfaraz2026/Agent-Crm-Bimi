@@ -745,14 +745,14 @@ const ApplicationDetail = () => {
                             })()}
                         </div>
 
-                        {/* 2. Offer Letter */}
+                        {/* Admission Letter */}
                         <div>
-                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.45rem' }}>Offer Letter</div>
-                            {application.offerLetter?.length > 0 ? (
+                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.45rem' }}>Admission Letter</div>
+                            {application.admissionLetter?.length > 0 ? (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                                    {application.offerLetter.map((doc, i) => <DocRow key={doc._id || i} doc={doc} accentColor="#0369a1" index={i} />)}
+                                    {application.admissionLetter.map((doc, i) => <DocRow key={doc._id || i} doc={doc} accentColor="#10b981" index={i} />)}
                                 </div>
-                            ) : <EmptyState text="No offer letter uploaded yet" />}
+                            ) : <EmptyState text="No admission letter uploaded yet" />}
                         </div>
 
                         {/* 3. Visa Letter */}
@@ -765,39 +765,7 @@ const ApplicationDetail = () => {
                             ) : <EmptyState text="No visa letter uploaded yet" />}
                         </div>
 
-                        {/* 4. Admission Letter */}
-                        <div>
-                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.45rem' }}>Admission Letter</div>
-                            {(() => {
-                                const rawDocs = studentProfile?.documents || student?.documents;
-                                let profileDocs = {};
-                                if (rawDocs) {
-                                    if (typeof rawDocs.entries === 'function') {
-                                        profileDocs = Object.fromEntries(rawDocs);
-                                    } else if (typeof rawDocs === 'object' && !Array.isArray(rawDocs)) {
-                                        profileDocs = rawDocs;
-                                    }
-                                }
-                                const admissionVal = profileDocs['admission_letter'];
-                                const admissionPath = typeof admissionVal === 'string' ? admissionVal : admissionVal?.path;
 
-                                return admissionPath ? (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 0.75rem', background: '#ecfdf5', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
-                                        <FileText size={15} style={{ color: '#10b981', flexShrink: 0 }} />
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontWeight: 600, fontSize: '0.82rem', color: '#065f46' }}>Admission Letter</div>
-                                            <div style={{ fontSize: '0.67rem', color: '#059669', fontWeight: 600, marginTop: '1px' }}>Issued Document</div>
-                                        </div>
-                                        <a href={`${backendUrl}${admissionPath.startsWith('/') ? '' : '/'}${admissionPath}`} target="_blank" rel="noopener noreferrer"
-                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '0.25rem 0.65rem', background: '#10b981', color: 'white', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>
-                                            <Download size={11} /> View
-                                        </a>
-                                    </div>
-                                ) : (
-                                    <EmptyState text={studentProfile ? 'No admission letter issued yet' : 'Loading...'} />
-                                );
-                            })()}
-                        </div>
 
                         {/* 5. Payment & Invoice */}
                         <div>

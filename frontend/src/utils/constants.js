@@ -200,6 +200,5 @@ export const REQUIRED_STUDENT_DOCUMENTS = [
   { key: 'neet', label: 'NEET Scorecard' },
   // { key: 'degreecertificate', label: 'Degree Certificate' },
   { key: 'admission_letter', label: 'Admission Letter' },
-  { key: 'offer_letter', label: 'Offer Letter' },
   { key: 'visa_letter', label: 'Visa Letter' }
 ];

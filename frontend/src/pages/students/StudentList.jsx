@@ -186,7 +186,6 @@ const StudentList = () => {
     const [filterState, setFilterState] = useState('All');
     const [filterCity, setFilterCity] = useState('All');
     const [filterVisaLetter, setFilterVisaLetter] = useState('All');
-    const [filterOfferLetter, setFilterOfferLetter] = useState('All');
     const [filterAdmissionLetter, setFilterAdmissionLetter] = useState('All');
     const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
     const [locationsLoading, setLocationsLoading] = useState(false);
@@ -261,7 +260,6 @@ const StudentList = () => {
                 state: filterState !== 'All' ? filterState : undefined,
                 city: filterCity !== 'All' ? filterCity : undefined,
                 visaLetterStatus: filterVisaLetter !== 'All' ? filterVisaLetter : undefined,
-                offerLetterStatus: filterOfferLetter !== 'All' ? filterOfferLetter : undefined,
                 admissionLetterStatus: filterAdmissionLetter !== 'All' ? filterAdmissionLetter : undefined,
                 mine: mine || undefined
             });
@@ -683,25 +681,6 @@ const StudentList = () => {
                             </div>
                         </div>
 
-                        {/* Offer Letter Filter */}
-                        <div className="relative">
-                            <select
-                                value={filterOfferLetter}
-                                onChange={(e) => setFilterOfferLetter(e.target.value)}
-                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                            >
-                                <option value="All">Offer Letter: All</option>
-                                <option value="Issued">Offer: Issued</option>
-                                <option value="Not Issued">Offer: Not Issued</option>
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Row 3: Admission, From, To */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center mt-4">
                         {/* Admission Letter Filter */}
                         <div className="relative">
                             <select
@@ -763,7 +742,7 @@ const StudentList = () => {
                 </div>
 
                 {/* Filter Summary Badge */}
-                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm || filterCountry !== 'All' || filterState !== 'All' || filterCity !== 'All' || filterVisaLetter !== 'All' || filterOfferLetter !== 'All' || filterAdmissionLetter !== 'All') && (
+                {(filterRole !== 'All' || filterStatus !== 'All' || startDate || endDate || searchTerm || filterCountry !== 'All' || filterState !== 'All' || filterCity !== 'All' || filterVisaLetter !== 'All' || filterAdmissionLetter !== 'All') && (
                     <div className="mt-6 flex items-center gap-2">
                         <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Active:</span>
                         <div className="flex flex-wrap gap-2">
@@ -774,8 +753,7 @@ const StudentList = () => {
                             {filterState !== 'All' && <span className="px-3 py-1 bg-orange-50 text-orange-600 rounded-full text-[10px] font-bold uppercase tracking-tight">State: {filterState}</span>}
                             {filterCity !== 'All' && <span className="px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-bold uppercase tracking-tight">City: {filterCity}</span>}
                             {filterVisaLetter !== 'All' && <span className="px-3 py-1 bg-sky-50 text-sky-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Visa: {filterVisaLetter}</span>}
-                            {filterOfferLetter !== 'All' && <span className="px-3 py-1 bg-teal-50 text-teal-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Offer: {filterOfferLetter}</span>}
-                            {filterAdmissionLetter !== 'All' && <span className="px-3 py-1 bg-rose-50 text-rose-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Admission: {filterAdmissionLetter}</span>}
+                             {filterAdmissionLetter !== 'All' && <span className="px-3 py-1 bg-rose-50 text-rose-600 rounded-full text-[10px] font-bold uppercase tracking-tight">Admission: {filterAdmissionLetter}</span>}
                             {startDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase tracking-tight">From: {startDate}</span>}
                             {endDate && <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-[10px] font-bold uppercase tracking-tight">To: {endDate}</span>}
                         </div>
@@ -892,7 +870,6 @@ const StudentList = () => {
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Visa Letter</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offer Letter</th>
                                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission Letter</th>
                                     </tr>
                                 </thead>
@@ -974,39 +951,16 @@ const StudentList = () => {
                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                     <div className="flex items-center gap-1.5">
                                                         <span
-                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${student.hasOfferLetter
+                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${student.hasAdmissionLetter
                                                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                                                 : 'bg-slate-50 text-slate-600 border-slate-200'
                                                                 }`}
                                                         >
-                                                            {student.hasOfferLetter ? 'Issued' : 'Not Issued'}
+                                                            {student.hasAdmissionLetter ? 'Issued' : 'Not Issued'}
                                                         </span>
-                                                        {student.hasOfferLetter && student.offerLetterPath && (
+                                                        {student.hasAdmissionLetter && student.admissionLetterPath && (
                                                             <a
-                                                                href={getFullUrl(student.offerLetterPath)}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
-                                                                title="View Offer Letter"
-                                                            >
-                                                                <ExternalLink size={13} />
-                                                            </a>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span
-                                                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${admissionLetterPath
-                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                                : 'bg-slate-50 text-slate-600 border-slate-200'
-                                                                }`}
-                                                        >
-                                                            {admissionLetterPath ? 'Issued' : 'Not Issued'}
-                                                        </span>
-                                                        {admissionLetterPath && (
-                                                            <a
-                                                                href={getFullUrl(admissionLetterPath)}
+                                                                href={getFullUrl(student.admissionLetterPath)}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
                                                                 className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
@@ -1341,7 +1295,7 @@ const StudentList = () => {
                                     : "Students added manually or via registration links will appear in this list."}
                         </p>
                         <div className="flex items-center justify-center gap-4">
-                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate || filterVisaLetter !== 'All' || filterOfferLetter !== 'All' || filterAdmissionLetter !== 'All' ? (
+                            {searchTerm || filterRole !== 'All' || filterStatus !== 'All' || filterCountry !== 'All' || startDate || endDate || filterVisaLetter !== 'All' || filterAdmissionLetter !== 'All' ? (
                                 <button
                                     onClick={clearFilters}
                                     className="px-6 py-3 bg-indigo-50 text-indigo-700 rounded-2xl font-bold hover:bg-indigo-100 transition-all flex items-center gap-2 cursor-pointer"
