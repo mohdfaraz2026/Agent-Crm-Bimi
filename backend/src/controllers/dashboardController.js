@@ -436,27 +436,23 @@ class DashboardController {
         entityUniqueId = counsellorDoc?.uniqueId;
       }
 
-      // My students (either assigned or referred)
-      let studentQuery;
+      // My students (either assigned or referred) - Exclude deleted
+      let studentQuery = { isDeleted: { $ne: true } };
       if (isStaffOnly) {
         const staffId = req.userId.toString();
         const staffUniqueId = req.user.uniqueId;
-        studentQuery = {
-          $or: [
-            { addedBy: new mongoose.Types.ObjectId(staffId) },
-            { referredBy: staffId }
-          ]
-        };
+        studentQuery.$or = [
+          { addedBy: new mongoose.Types.ObjectId(staffId) },
+          { referredBy: staffId }
+        ];
         if (staffUniqueId) {
           studentQuery.$or.push({ referredBy: staffUniqueId });
         }
       } else {
-        studentQuery = {
-          $or: [
-            isAgent ? { agentId: entityId } : { counsellorId: entityId },
-            { referredBy: entityIdString }
-          ]
-        };
+        studentQuery.$or = [
+          isAgent ? { agentId: entityId } : { counsellorId: entityId },
+          { referredBy: entityIdString }
+        ];
         if (entityUniqueId) {
           studentQuery.$or.push({ referredBy: entityUniqueId });
         }
@@ -468,13 +464,17 @@ class DashboardController {
       const studentIds = await Student.find(studentQuery).distinct('_id');
 
       // My applications (All applications where the agent/counsellor is linked OR applications for their students)
-      const applicationQuery = isStaffOnly ? { studentId: { $in: studentIds } } : {
-        $or: [
+      const applicationQuery = { isDeleted: { $ne: true } };
+      if (isStaffOnly) {
+        applicationQuery.studentId = { $in: studentIds };
+      } else {
+        applicationQuery.$or = [
           isAgent ? { recruitmentAgentId: entityId } : { recruitmentCounsellorId: entityId },
           { studentId: { $in: studentIds } }
-        ]
-      };
+        ];
+      }
       const myApplications = await Application.countDocuments(applicationQuery);
+
 
       // Applications by status
       const applicationsByStatusRaw = await Application.aggregate([
@@ -585,7 +585,13 @@ class DashboardController {
         const staffCollection = 'agentstaffs';
 
         staffBreakdown = await Student.aggregate([
-          { $match: { agentId: entityId } },
+          { 
+            $match: { 
+              agentId: entityId,
+              isDeleted: { $ne: true }
+            } 
+          },
+
           {
             $group: {
               _id: "$addedBy",
