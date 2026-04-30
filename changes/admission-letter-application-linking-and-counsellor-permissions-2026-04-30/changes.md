@@ -22,7 +22,9 @@ This update focuses on two primary areas:
     - Implemented custom limit selection (25, 50, 100, 200, 500).
     - Added page navigation (1, 2, ...n) and "Showing X to Y" summary.
     - Added a search filter specifically for already assigned agents.
-
+7. **Counsellor Dashboard & Sidebar Cleanup:**
+    - Removed "Action Required: Missing Documents" alert from `CounsellorDashboard.jsx`.
+    - Removed "My Documents" menu item from `Sidebar.jsx` for the Counsellor role.
 ---
 
 ## 1. Admission Letter & Application Integration
@@ -68,7 +70,8 @@ This update focuses on two primary areas:
 ## Affected Files:
 - `backend/src/controllers/studentController.js`
 - `frontend/src/pages/students/StudentList.jsx`
-- `frontend/src/components/layout/Sidebar.jsx`
+- `frontend/src/pages/dashboard/CounsellorDashboard.jsx`
+- `frontend/src/services/applicationService.js`
 - `frontend/src/App.jsx`
 - `backend/src/controllers/agentStaffController.js`
 - `frontend/src/pages/counsellors/CounsellorAssignment.jsx`
