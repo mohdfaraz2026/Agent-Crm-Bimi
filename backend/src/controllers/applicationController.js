@@ -2130,6 +2130,67 @@ class ApplicationController {
     return ApplicationController._uploadLetterDocument(req, res, 'admissionLetter', 'admission-letters', 'Admission Letter');
   }
 
+  static async removeAdmissionLetter(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid application ID');
+      }
+
+      const application = await Application.findById(id);
+      if (!application || application.isDeleted) {
+        return ResponseHandler.notFound(res, 'Application not found');
+      }
+
+      // Record old value for audit/history
+      const oldValue = [...application.admissionLetter];
+
+      // Remove files from storage
+      for (const file of application.admissionLetter) {
+        const fullPath = path.join(process.cwd(), file.path);
+        if (fs.existsSync(fullPath)) {
+          fs.unlinkSync(fullPath);
+        }
+      }
+
+      // Clear the array
+      application.admissionLetter = [];
+
+      // Record in status history
+      const userName = req.user?.firstName
+        ? `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim()
+        : 'System';
+
+      application.statusHistory.push({
+        actionType: 'status',
+        oldStatus: application.paymentStatus,
+        newStatus: application.paymentStatus,
+        changedBy: req.userId,
+        changedByName: userName,
+        notes: 'Admission Letter removed',
+        changedAt: new Date()
+      });
+
+      await application.save();
+
+      // Audit Log
+      await AuditService.logUpdate(
+        req.user,
+        'Application',
+        application._id,
+        { admissionLetter: oldValue },
+        { admissionLetter: [] },
+        req,
+        `Admission Letter removed for application ${application.applicationNo}`
+      );
+
+      return ResponseHandler.success(res, 'Admission Letter removed successfully');
+    } catch (error) {
+      logger.error('Remove Admission Letter Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to remove admission letter', error);
+    }
+  }
+
   /**
    * Shared helper for visa/offer letter uploads
    */

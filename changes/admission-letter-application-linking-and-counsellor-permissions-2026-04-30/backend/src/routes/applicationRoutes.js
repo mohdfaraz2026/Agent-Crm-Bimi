@@ -266,4 +266,16 @@ router.put(
   ApplicationController.uploadAdmissionLetter
 );
 
+/**
+ * @route   DELETE /api/applications/:id/admission-letter
+ * @desc    Remove admission letter from application
+ * @access  Private (Admin, SuperAdmin)
+ */
+router.delete(
+  '/:id/admission-letter',
+  authMiddleware,
+  roleMiddleware(roles.ADMIN_AND_SUPER_ADMIN),
+  ApplicationController.removeAdmissionLetter
+);
+
 module.exports = router;

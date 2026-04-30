@@ -13,7 +13,7 @@ import { applicationService } from '../../services/applicationService';
 import apiClient from '../../services/apiClient';
 import { useToast } from '../ui/toast';
 
-const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
+const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess, initialApplicationId }) => {
     const [template, setTemplate] = useState(null);
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -25,8 +25,21 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
         issueDocument: true,
         sendInMail: true
     });
+    const [isDuplicate, setIsDuplicate] = useState(false);
 
     const toast = useToast();
+
+    const handleApplicationChange = (appId) => {
+        setFormData({ ...formData, applicationId: appId });
+        
+        // Check if selected application already has an admission letter
+        const selectedApp = applications.find(app => app._id === appId);
+        if (selectedApp && selectedApp.admissionLetter && selectedApp.admissionLetter.length > 0) {
+            setIsDuplicate(true);
+        } else {
+            setIsDuplicate(false);
+        }
+    };
 
     useEffect(() => {
         if (isOpen && student) {
@@ -59,9 +72,20 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
                 const apps = appsRes.data?.applications || appsRes.data || [];
                 const appsArray = Array.isArray(apps) ? apps : [];
                 setApplications(appsArray);
-                // If only one application, auto-select it
-                if (appsArray.length === 1) {
-                    setFormData(prev => ({ ...prev, applicationId: appsArray[0]._id }));
+                // Handle pre-selection or auto-selection
+                if (initialApplicationId) {
+                    const selectedApp = appsArray.find(a => a._id === initialApplicationId);
+                    setFormData(prev => ({ ...prev, applicationId: initialApplicationId }));
+                    if (selectedApp && selectedApp.admissionLetter && selectedApp.admissionLetter.length > 0) {
+                        setIsDuplicate(true);
+                    }
+                } else if (appsArray.length === 1) {
+                    // If only one application, auto-select it
+                    const singleApp = appsArray[0];
+                    setFormData(prev => ({ ...prev, applicationId: singleApp._id }));
+                    if (singleApp.admissionLetter && singleApp.admissionLetter.length > 0) {
+                        setIsDuplicate(true);
+                    }
                 }
             }
         } catch (error) {
@@ -177,10 +201,10 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
                                         <GraduationCap className="w-4 h-4" />
                                     </div>
                                     <select
-                                        className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 text-[13px] font-bold text-gray-700 shadow-sm transition-all appearance-none"
+                                        className={`w-full pl-11 pr-4 py-2.5 bg-white border ${isDuplicate ? 'border-red-500 focus:ring-red-500/5 focus:border-red-500' : 'border-gray-200 focus:ring-blue-500/5 focus:border-blue-500'} rounded-lg focus:outline-none text-[13px] font-bold text-gray-700 shadow-sm transition-all appearance-none`}
                                         required
                                         value={formData.applicationId}
-                                        onChange={(e) => setFormData({ ...formData, applicationId: e.target.value })}
+                                        onChange={(e) => handleApplicationChange(e.target.value)}
                                     >
                                         <option value="">Select Application...</option>
                                         {applications.map(app => (
@@ -193,6 +217,12 @@ const IssueAdmissionModal = ({ student, isOpen, onClose, onSuccess }) => {
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                                     </div>
                                 </div>
+                                {isDuplicate && (
+                                    <p className="text-[11px] font-bold text-red-600 bg-red-50 p-2 rounded border border-red-100 flex items-center gap-2">
+                                        <Shield className="w-3.5 h-3.5" />
+                                        Already issued for this application
+                                    </p>
+                                )}
                                 {applications.length === 0 && (
                                     <p className="text-[11px] font-medium text-amber-600 bg-amber-50 p-2 rounded border border-amber-100">
                                         Warning: This student has no active applications. Letter will be issued at profile level only.

@@ -57,6 +57,17 @@ This update focuses on two primary areas:
     - Modified `admissionLetterController.js` to stop saving letters to the global student profile.
     - Letters are now exclusively linked to their specific `Application` record.
     - Hardened frontend filtering in `ApplicationDetail.jsx` to prevent cross-application document leaks.
+16. **Student Details - Admission Letter Indexing:**
+    - Refactored "Official Documents Status" in `StudentDetails.jsx`.
+    - Now displays a dedicated index of admission letters mapped to each specific application.
+    - Added real-time "Issued/Pending" status indicators per application course.
+17. **Admission Letter Manual Management:**
+    - Added "Upload Manually" option for applications to bypass system generation.
+    - Implemented a secure "Delete" function for issued letters with confirmation dialog.
+    - Integrated application-specific manual file handling in `StudentDetails.jsx`.
+18. **Global Deletion Synchronization:**
+    - Updated `AdmissionLetterController.js` to automatically clear application references when a letter is deleted globally.
+    - Achieved 100% data consistency between the global "Admission Letters" list and student profile applications.
 ---
 
 ## 1. Admission Letter & Application Integration

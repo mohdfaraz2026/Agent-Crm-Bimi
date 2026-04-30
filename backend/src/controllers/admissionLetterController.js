@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { AdmissionLetter, Student, DocumentTemplate } = require('../models');
+const { AdmissionLetter, Student, DocumentTemplate, Application } = require('../models');
 const AuditService = require('../services/auditService');
 const pdfService = require('../services/pdfService');
 const emailService = require('../services/emailService');
@@ -304,6 +304,7 @@ class AdmissionLetterController {
             const letters = await AdmissionLetter.find(query)
                 .sort({ createdAt: -1 })
                 .populate('studentId', 'uniqueId email phone firstName lastName')
+                .populate('applicationId', 'applicationNo programSnapshot')
                 .populate('issuedBy', 'name email')
                 .skip(skip)
                 .limit(l);
@@ -362,6 +363,13 @@ class AdmissionLetterController {
             }
 
             await AdmissionLetter.findByIdAndDelete(id);
+            
+            // Sync with Application: Remove letter from application array
+            if (letter.applicationId) {
+                await Application.findByIdAndUpdate(letter.applicationId, {
+                    $pull: { admissionLetter: { path: letter.documentUrl } }
+                });
+            }
 
             // Removal from student.documents is no longer needed as we don't store it there globally
 
