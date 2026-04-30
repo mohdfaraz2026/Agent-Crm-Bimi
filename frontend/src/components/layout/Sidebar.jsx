@@ -544,18 +544,20 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           {
             label: "Student Applications",
             icon: FiFileText,
-            activePrefixes: ["/applied-students", "/pending-students"],
+            activePrefixes: ["/applied-students", "/pending-students", "/students/student-for-agent"],
             subItems: [
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
+              { path: "/students/student-for-agent", label: "Student for Agent" },
             ],
           },
           {
             label: "Agents",
             icon: FiUsers,
-            activePrefixes: ["/agents"],
+            activePrefixes: ["/agents", "/agents/staff-for-agent"],
             subItems: [
               { path: "/agents", label: "Agents" },
+              { path: "/agents/staff-for-agent", label: "Staff for Agent" },
             ],
           },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },

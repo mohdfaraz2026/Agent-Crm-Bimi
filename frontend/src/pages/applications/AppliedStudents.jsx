@@ -131,25 +131,37 @@ const buildStudentContactLinks = (student = {}) => {
 };
 
 const getAdmissionLetterPath = (student) => {
+    // 1. Check direct path (if explicitly provided in flat mapping)
+    if (student.admissionLetterPath) return student.admissionLetterPath;
+
+    // 2. Check student-level documents Map/Object
     const docs = student.documents;
-    if (!docs) return null;
+    if (docs) {
+        const admissionLetter = typeof docs.get === 'function'
+            ? (docs.get('admission_letter') || docs.get('admissionLetter') || docs.get('Admission Letter'))
+            : (docs.admission_letter || docs.admissionLetter || docs['Admission Letter']);
 
-    const admissionLetter = typeof docs.get === 'function'
-        ? (docs.get('admission_letter') || docs.get('admissionLetter') || docs.get('Admission Letter'))
-        : (docs.admission_letter || docs.admissionLetter || docs['Admission Letter']);
+        if (admissionLetter) {
+            const path = typeof admissionLetter === 'string' 
+                ? admissionLetter 
+                : (admissionLetter.path || admissionLetter.filePath || admissionLetter.documentUrl || admissionLetter.documentPath);
+            if (path) return path;
+        }
+    }
 
-    if (!admissionLetter) return null;
+    // 3. Check within individual applications
+    if (student.applications && Array.isArray(student.applications)) {
+        for (const app of student.applications) {
+            if (app.admissionLetter && Array.isArray(app.admissionLetter) && app.admissionLetter.length > 0) {
+                // Return the first available letter path
+                const letter = app.admissionLetter[0];
+                const path = typeof letter === 'string' ? letter : (letter.path || letter.documentUrl || letter.filePath);
+                if (path) return path;
+            }
+        }
+    }
 
-    return typeof admissionLetter === 'string'
-        ? admissionLetter
-        : (
-            admissionLetter.path ||
-            admissionLetter.filePath ||
-            admissionLetter.url ||
-            admissionLetter.documentUrl ||
-            admissionLetter.location ||
-            null
-        );
+    return null;
 };
 
 const getFullUrl = (url) => {
@@ -175,7 +187,6 @@ const AppliedStudents = () => {
     const [filterState, setFilterState] = useState('All');
     const [filterCity, setFilterCity] = useState('All');
     const [filterVisaLetter, setFilterVisaLetter] = useState('All');
-    const [filterOfferLetter, setFilterOfferLetter] = useState('All');
     const [filterAdmissionLetter, setFilterAdmissionLetter] = useState('All');
     const [locations, setLocations] = useState({ countries: [], states: [], cities: [] });
     const [locationsLoading, setLocationsLoading] = useState(false);
@@ -231,7 +242,7 @@ const AppliedStudents = () => {
             const effectiveState = overrides.filterState ?? filterState;
             const effectiveCity = overrides.filterCity ?? filterCity;
             const effectiveVisaLetter = overrides.filterVisaLetter ?? filterVisaLetter;
-            const effectiveOfferLetter = overrides.filterOfferLetter ?? filterOfferLetter;
+
             const effectiveAdmissionLetter = overrides.filterAdmissionLetter ?? filterAdmissionLetter;
 
             const params = {
@@ -246,7 +257,6 @@ const AppliedStudents = () => {
                 state: effectiveState !== 'All' ? effectiveState : undefined,
                 city: effectiveCity !== 'All' ? effectiveCity : undefined,
                 visaLetterStatus: effectiveVisaLetter !== 'All' ? effectiveVisaLetter : undefined,
-                offerLetterStatus: effectiveOfferLetter !== 'All' ? effectiveOfferLetter : undefined,
                 admissionLetterStatus: effectiveAdmissionLetter !== 'All' ? effectiveAdmissionLetter : undefined
             };
 
@@ -312,7 +322,6 @@ const AppliedStudents = () => {
         setFilterState('All');
         setFilterCity('All');
         setFilterVisaLetter('All');
-        setFilterOfferLetter('All');
         setFilterAdmissionLetter('All');
         setPagination(prev => ({ ...prev, page: 1 }));
         fetchAppliedStudents(1, pagination.limit, {
@@ -324,7 +333,7 @@ const AppliedStudents = () => {
             filterState: 'All',
             filterCity: 'All',
             filterVisaLetter: 'All',
-            filterOfferLetter: 'All',
+
             filterAdmissionLetter: 'All',
         });
     };
@@ -355,211 +364,179 @@ const AppliedStudents = () => {
                 </h1>
             </div>
 
-            {/* Search and Actions Bar */}
-            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6">
-                <div className="flex flex-col gap-4">
-                    {/* Row 1: Search, Role, Country */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                        {/* Search */}
-                        <div className="relative w-full">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" size={18} />
-                            <input
-                                type="text"
-                                placeholder="Search by name, email, id, phone..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleApplyFilters();
-                                }}
-                                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
-                            />
-                            {searchTerm && (
-                                <button
-                                    onClick={() => setSearchTerm('')}
-                                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                                >
-                                    <X size={14} />
-                                </button>
-                            )}
+            {/* Filter Section */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Row 1 */}
+                    <div className="relative">
+                        <input
+                            type="text"
+                            placeholder="Search by name, email, id, phone..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full px-10 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                        />
+                        <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                            <Search size={18} />
                         </div>
-
-                        {/* Referrer Role Filter */}
-                        {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
-                            <div className="relative">
-                                <select
-                                    value={filterRole}
-                                    onChange={(e) => setFilterRole(e.target.value)}
-                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                                >
-                                    <option value="All">Referrer Role: All</option>
-                                    <option value="Agent">Role: Agents</option>
-                                    <option value="Admin">Role: Admins</option>
-                                    <option value="Super Admin">Role: Super Admins</option>
-                                </select>
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                                </div>
-                            </div>
+                        {searchTerm && (
+                            <button
+                                onClick={() => setSearchTerm('')}
+                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                            >
+                                <X size={14} />
+                            </button>
                         )}
+                    </div>
 
-                        {/* Country Filter */}
+                    {/* Referrer Role Filter */}
+                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
                         <div className="relative">
                             <select
-                                value={filterCountry}
-                                onChange={(e) => {
-                                    setFilterCountry(e.target.value);
-                                    setFilterState('All');
-                                    setFilterCity('All');
-                                }}
+                                value={filterRole}
+                                onChange={(e) => setFilterRole(e.target.value)}
                                 className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
                             >
-                                <option value="All">Country: All</option>
-                                {locations.countries.map(c => (
-                                    <option key={c} value={c}>{c}</option>
-                                ))}
+                                <option value="All">Referrer Role: All</option>
+                                <option value="Agent">Role: Agents</option>
+                                <option value="Admin">Role: Admins</option>
+                                <option value="Super Admin">Role: Super Admins</option>
                             </select>
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                             </div>
+                        </div>
+                    )}
+
+                    {/* Country Filter */}
+                    <div className="relative">
+                        <select
+                            value={filterCountry}
+                            onChange={(e) => {
+                                setFilterCountry(e.target.value);
+                                setFilterState('All');
+                                setFilterCity('All');
+                            }}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                        >
+                            <option value="All">Country: All</option>
+                            {locations.countries.map(c => (
+                                <option key={c} value={c}>{c}</option>
+                            ))}
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
                     </div>
 
-                    {/* Row 2: State, City, Visa, Offer */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-                        {/* State Filter */}
-                        <div className="relative">
-                            <select
-                                value={filterState}
-                                onChange={(e) => {
-                                    setFilterState(e.target.value);
-                                    setFilterCity('All');
-                                }}
-                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                            >
-                                <option value="All">State: All</option>
-                                {locations.states.map(s => (
-                                    <option key={s} value={s}>{s}</option>
-                                ))}
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                        </div>
-
-                        {/* City Filter */}
-                        <div className="relative">
-                            <select
-                                value={filterCity}
-                                onChange={(e) => setFilterCity(e.target.value)}
-                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                            >
-                                <option value="All">City: All</option>
-                                {locations.cities.map(c => (
-                                    <option key={c} value={c}>{c}</option>
-                                ))}
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                        </div>
-
-                        {/* Visa Letter Filter */}
-                        <div className="relative">
-                            <select
-                                value={filterVisaLetter}
-                                onChange={(e) => setFilterVisaLetter(e.target.value)}
-                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                            >
-                                <option value="All">Visa Letter: All</option>
-                                <option value="Issued">Visa: Issued</option>
-                                <option value="Not Issued">Visa: Not Issued</option>
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                        </div>
-
-                        {/* Offer Letter Filter */}
-                        <div className="relative">
-                            <select
-                                value={filterOfferLetter}
-                                onChange={(e) => setFilterOfferLetter(e.target.value)}
-                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                            >
-                                <option value="All">Offer Letter: All</option>
-                                <option value="Issued">Offer: Issued</option>
-                                <option value="Not Issued">Offer: Not Issued</option>
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
+                    {/* State Filter */}
+                    <div className="relative">
+                        <select
+                            value={filterState}
+                            onChange={(e) => {
+                                setFilterState(e.target.value);
+                                setFilterCity('All');
+                            }}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                        >
+                            <option value="All">State: All</option>
+                            {locations.states.map(s => (
+                                <option key={s} value={s}>{s}</option>
+                            ))}
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
                     </div>
 
-                    {/* Row 3: Admission, From, To, Refresh */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                        {/* Admission Letter Filter */}
-                        <div className="md:col-span-3">
-                            <div className="relative">
-                                <select
-                                    value={filterAdmissionLetter}
-                                    onChange={(e) => setFilterAdmissionLetter(e.target.value)}
-                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
-                                >
-                                    <option value="All">Admission Letter: All</option>
-                                    <option value="Issued">Admission: Issued</option>
-                                    <option value="Not Issued">Admission: Not Issued</option>
-                                </select>
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                                </div>
-                            </div>
+                    {/* City Filter */}
+                    <div className="relative">
+                        <select
+                            value={filterCity}
+                            onChange={(e) => setFilterCity(e.target.value)}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                        >
+                            <option value="All">City: All</option>
+                            {locations.cities.map(c => (
+                                <option key={c} value={c}>{c}</option>
+                            ))}
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
+                    </div>
 
-                        {/* From Date */}
-                        <div className="md:col-span-3">
-                            <div className="relative">
-                                <input
-                                    type="date"
-                                    placeholder="From Date"
-                                    value={startDate}
-                                    onChange={(e) => setStartDate(e.target.value)}
-                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
-                                />
-                            </div>
+                    {/* Visa Letter Filter */}
+                    <div className="relative">
+                        <select
+                            value={filterVisaLetter}
+                            onChange={(e) => setFilterVisaLetter(e.target.value)}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                        >
+                            <option value="All">Visa Letter: All</option>
+                            <option value="Issued">Visa: Issued</option>
+                            <option value="Not Issued">Visa: Not Issued</option>
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
+                    </div>
 
-                        {/* To Date */}
-                        <div className="md:col-span-3">
-                            <div className="relative">
-                                <input
-                                    type="date"
-                                    placeholder="To Date"
-                                    value={endDate}
-                                    onChange={(e) => setEndDate(e.target.value)}
-                                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
-                                />
-                            </div>
+                    {/* Admission Letter Filter */}
+                    <div className="relative">
+                        <select
+                            value={filterAdmissionLetter}
+                            onChange={(e) => setFilterAdmissionLetter(e.target.value)}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm cursor-pointer appearance-none"
+                        >
+                            <option value="All">Admission Letter: All</option>
+                            <option value="Issued">Admission: Issued</option>
+                            <option value="Not Issued">Admission: Not Issued</option>
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
+                    </div>
 
-                        {/* Buttons Row */}
-                        <div className="md:col-span-3 flex justify-end gap-3">
-                            <button
-                                onClick={resetFilters}
-                                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-all flex items-center gap-2 cursor-pointer"
-                            >
-                                <X size={16} />
-                                Clear
-                            </button>
-                            <button
-                                onClick={handleApplyFilters}
-                                disabled={loading}
-                                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                            >
-                                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-                                Apply
-                            </button>
-                        </div>
+                    {/* From Date */}
+                    <div className="relative">
+                        <input
+                            type="date"
+                            placeholder="From Date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
+                        />
+                    </div>
+
+                    {/* To Date */}
+                    <div className="relative">
+                        <input
+                            type="date"
+                            placeholder="To Date"
+                            value={endDate}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm text-gray-500"
+                        />
+                    </div>
+
+                    {/* Buttons Row - Full width on desktop or end of row */}
+                    <div className="md:col-span-3 flex justify-end gap-3 pt-2">
+                        <button
+                            onClick={resetFilters}
+                            className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-all flex items-center gap-2 cursor-pointer"
+                        >
+                            <X size={16} />
+                            Clear
+                        </button>
+                        <button
+                            onClick={handleApplyFilters}
+                            disabled={loading}
+                            className="px-6 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                            Apply
+                        </button>
                     </div>
                 </div>
 

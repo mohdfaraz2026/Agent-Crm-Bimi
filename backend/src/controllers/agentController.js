@@ -149,7 +149,7 @@ class AgentController {
       }
 
       // Counsellor restriction logic
-      if (req.userRole === 'COUNSELLOR') {
+      if (req.userRole === 'COUNSELLOR' && req.query.ignoreAssignment !== 'true') {
         const counsellor = await Counsellor.findById(req.userId);
         if (counsellor) {
           const assignmentConditions = [];

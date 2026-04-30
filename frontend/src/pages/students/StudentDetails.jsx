@@ -1582,19 +1582,19 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       <Shield className="text-blue-600 w-5 h-5" /> Official Documents Status
                     </h4>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {/* 1. Admission Letter */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Admission Letter */}
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
                           Admission Letter
                         </label>
-                        {studentData.documents?.admission_letter ? (
+                        {studentData.admissionLetterPath ? (
                           <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
                             <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
                               Issued
                             </span>
                             <a
-                              href={getFullUrl(typeof studentData.documents.admission_letter === 'object' ? studentData.documents.admission_letter.documentUrl : studentData.documents.admission_letter)}
+                              href={getFullUrl(studentData.admissionLetterPath)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
@@ -1607,7 +1607,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                             <div className="bg-gray-50 border border-gray-200 rounded-xl flex flex-col sm:flex-row sm:items-stretch justify-between w-full sm:min-h-[46px] overflow-hidden">
                               <div className="px-4 py-3 sm:py-2.5 flex items-center">
                                 <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
-                                  Not Issued
+                                   Not Issued
                                 </span>
                               </div>
                               <button
@@ -1622,33 +1622,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         )}
                       </div>
 
-                      {/* 2. Offer Letter (Display Only - for future modal) */}
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
-                          Offer Letter
-                        </label>
-                        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
-                          {studentData.documents?.offer_letter ? (
-                            <>
-                              <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
-                                Uploaded
-                              </span>
-                              <a
-                                href={getFullUrl(typeof studentData.documents.offer_letter === 'object' ? studentData.documents.offer_letter.documentUrl : studentData.documents.offer_letter)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                              >
-                                View <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            </>
-                          ) : (
-                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
-                              Pending
-                            </span>
-                          )}
-                        </div>
-                      </div>
+
 
                       {/* 3. Visa Letter (Display Only - for future modal) */}
                       <div className="space-y-1">
@@ -1686,7 +1660,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     isAdmin={isAdmin && !forceReadOnly}
                     isStudent={isStudent && !forceReadOnly}
                     showManualAdmission={false}
-                    showManualOffer={true}
+                    showManualOffer={false}
                     showManualVisa={true}
                   />
                 </div>

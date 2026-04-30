@@ -6,6 +6,11 @@ const admissionLetterSchema = new mongoose.Schema({
         ref: 'Student',
         required: true
     },
+    applicationId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Application',
+        required: false
+    },
     studentName: {
         type: String,
         required: true

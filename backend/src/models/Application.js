@@ -168,14 +168,15 @@ const applicationSchema = new mongoose.Schema({
     uploadedAt: { type: Date, default: Date.now }
   }],
 
-  // Offer Letter Upload
-  offerLetter: [{
+  // Admission Letter Upload
+  admissionLetter: [{
     fileName: String,
     path: String,
     mimeType: String,
     size: Number,
     uploadedAt: { type: Date, default: Date.now }
   }],
+
 
   // Transmission
   isSent: {

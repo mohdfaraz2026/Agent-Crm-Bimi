@@ -38,7 +38,11 @@ const StaffForAgentForm = () => {
         const fetchAgents = async () => {
             setLoadingAgents(true);
             try {
-                const resp = await agentService.getAgents({ limit: 5000, status: 'approved' });
+                const params = { limit: 5000, status: 'approved' };
+                if (user?.role === ROLES.COUNSELLOR) {
+                    params.ignoreAssignment = true;
+                }
+                const resp = await agentService.getAgents(params);
                 const formatted = (resp.data || []).map(a => ({
                     label: `${a.firstName} ${a.lastName} (${a.companyName || 'N/A'}) - ${a.uniqueId}`,
                     value: a._id || a.id
@@ -52,7 +56,7 @@ const StaffForAgentForm = () => {
             }
         };
 
-        if (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) {
+        if (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) {
             fetchAgents();
         }
     }, [user?.role, toast]);

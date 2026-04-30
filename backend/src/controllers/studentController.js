@@ -171,7 +171,6 @@ class StudentController {
         city,
         onlyDeleted = 'false',
         visaLetterStatus,
-        offerLetterStatus,
         admissionLetterStatus,
       } = req.query;
       const skip = (page - 1) * limit;
@@ -398,13 +397,13 @@ class StudentController {
         }
       }
 
-      // Offer Letter Filter
-      if (offerLetterStatus && offerLetterStatus !== 'All') {
+      // Admission Letter Filter (Renamed from Offer Letter and moved to Application level)
+      if (admissionLetterStatus && admissionLetterStatus !== 'All') {
         const matchingAppStudentIds = await Application.distinct('studentId', {
-          offerLetter: { $exists: true, $not: { $size: 0 } }
+          admissionLetter: { $exists: true, $not: { $size: 0 } }
         });
         
-        const condition = offerLetterStatus === 'Issued' 
+        const condition = admissionLetterStatus === 'Issued' 
           ? { _id: { $in: matchingAppStudentIds } }
           : { _id: { $nin: matchingAppStudentIds } };
           
@@ -419,39 +418,6 @@ class StudentController {
         }
       }
 
-      // Admission Letter Filter (Stored in student.documents map)
-      if (admissionLetterStatus && admissionLetterStatus !== 'All') {
-        const isIssued = admissionLetterStatus === 'Issued';
-        
-        let condition;
-        if (isIssued) {
-          condition = {
-            $or: [
-              { 'documents.admission_letter': { $exists: true, $ne: null } },
-              { 'documents.admissionLetter': { $exists: true, $ne: null } },
-              { 'documents.Admission Letter': { $exists: true, $ne: null } }
-            ]
-          };
-        } else {
-          condition = {
-            $and: [
-              { 'documents.admission_letter': { $not: { $exists: true, $ne: null } } },
-              { 'documents.admissionLetter': { $not: { $exists: true, $ne: null } } },
-              { 'documents.Admission Letter': { $not: { $exists: true, $ne: null } } }
-            ]
-          };
-        }
-
-        if (query.$and) {
-          query.$and.push(condition);
-        } else {
-          // If we had $or or other things, it gets complex, but mostly query is flat or uses $and now
-          const existingQuery = { ...query };
-          // If query had keys like firstName, etc, we want to keep them.
-          // Admission letter check is just another field.
-          Object.assign(query, condition);
-        }
-      }
 
       // Get students
       const students = await Student.find(query)
@@ -503,20 +469,20 @@ class StudentController {
                 ]
               }
             },
-            hasOfferLetter: { 
+            hasAdmissionLetter: { 
               $max: { 
                 $cond: [
-                  { $and: [{ $isArray: '$offerLetter' }, { $gt: [{ $size: '$offerLetter' }, 0] }] }, 
+                  { $and: [{ $isArray: '$admissionLetter' }, { $gt: [{ $size: '$admissionLetter' }, 0] }] }, 
                   true, 
                   false 
                 ] 
               } 
             },
-            offerLetterPath: {
+            admissionLetterPath: {
               $max: {
                 $cond: [
-                  { $and: [{ $isArray: '$offerLetter' }, { $gt: [{ $size: '$offerLetter' }, 0] }] },
-                  { $arrayElemAt: ['$offerLetter.path', 0] },
+                  { $and: [{ $isArray: '$admissionLetter' }, { $gt: [{ $size: '$admissionLetter' }, 0] }] },
+                  { $arrayElemAt: ['$admissionLetter.path', 0] },
                   null
                 ]
               }
@@ -531,8 +497,8 @@ class StudentController {
           count: app.count,
           hasVisaLetter: app.hasVisaLetter,
           visaLetterPath: app.visaLetterPath,
-          hasOfferLetter: app.hasOfferLetter,
-          offerLetterPath: app.offerLetterPath
+          hasAdmissionLetter: app.hasAdmissionLetter,
+          admissionLetterPath: app.admissionLetterPath
         };
       });
 
@@ -569,8 +535,8 @@ class StudentController {
           addedBy: student.addedBy,
           hasVisaLetter: studentAppData.hasVisaLetter,
           visaLetterPath: studentAppData.visaLetterPath,
-          hasOfferLetter: studentAppData.hasOfferLetter,
-          offerLetterPath: studentAppData.offerLetterPath,
+          hasAdmissionLetter: studentAppData.hasAdmissionLetter,
+          admissionLetterPath: studentAppData.admissionLetterPath,
           // Refined Added By Logic for Agent Panel
           addedByDetails: (() => {
             const addedById = student.addedBy?.toString();
@@ -777,6 +743,14 @@ class StudentController {
                                : (resolveMap[referredByVal] && resolveMap[referredByVal].role === 'Agent Staff' ? resolveMap[referredByVal] : null);
               return staffInfo ? `${staffInfo.uniqueId} - ${staffInfo.name}` : 'Self';
             })(),
+            admissionLetterPath: (() => {
+              const appWithLetter = applications.find(app => app.admissionLetter && app.admissionLetter.length > 0);
+              if (appWithLetter && appWithLetter.admissionLetter[0]) {
+                return appWithLetter.admissionLetter[0].path || appWithLetter.admissionLetter[0].documentUrl;
+              }
+              return null;
+            })(),
+            hasAdmissionLetter: applications.some(app => app.admissionLetter && app.admissionLetter.length > 0),
             addedByDetails: (() => {
               if (req.userRole !== 'AGENT') return addedByInfo ? {
                   uniqueId: addedByInfo.uniqueId,

@@ -494,7 +494,7 @@ function AppContent() {
         <Route
           path="agents/staff-for-agent"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <StaffForAgentForm />
             </ProtectedRoute>
           }
@@ -741,7 +741,7 @@ function AppContent() {
         <Route
           path="students/student-for-agent"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <StudentForAgentForm />
             </ProtectedRoute>
           }

@@ -31,7 +31,7 @@ class AdmissionLetterController {
      */
     async issueDocument(req, res) {
         try {
-            const { id, studentId, templateId, date, hexNo, refNoLabel, issueDocument, sendInMail } = req.body;
+            const { id, studentId, applicationId, templateId, date, hexNo, refNoLabel, issueDocument, sendInMail } = req.body;
 
             if (!studentId || !templateId || !date || !hexNo) {
                 return res.status(400).json({ success: false, message: 'Missing required fields' });
@@ -123,9 +123,27 @@ class AdmissionLetterController {
                 await student.save();
             }
 
+            // Update application if linked
+            if (applicationId) {
+                const Application = require('../models/Application');
+                const application = await Application.findById(applicationId);
+                if (application) {
+                    if (!application.admissionLetter) application.admissionLetter = [];
+                    application.admissionLetter.push({
+                        fileName: filename,
+                        path: savedPath,
+                        mimeType: 'application/pdf',
+                        size: pdfBuffer.length,
+                        uploadedAt: new Date()
+                    });
+                    await application.save();
+                }
+            }
+
             // 6. Save/Update Record to DB
             if (id && admissionLetter) {
                 admissionLetter.hexNo = hexNo;
+                admissionLetter.applicationId = applicationId || admissionLetter.applicationId;
                 admissionLetter.refNoLabel = effectiveRefLabel;
                 admissionLetter.documentUrl = savedPath;
                 admissionLetter.date = new Date(date);
@@ -134,6 +152,7 @@ class AdmissionLetterController {
             } else {
                 admissionLetter = new AdmissionLetter({
                     studentId: student._id,
+                    applicationId: applicationId || null,
                     studentName: `${student.firstName} ${student.lastName}`,
                     passportNo: student.passportNumber,
                     dob: student.dateOfBirth,

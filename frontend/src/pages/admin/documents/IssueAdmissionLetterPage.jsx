@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { 
   Search, Check, ArrowLeft, Clock, Mail, FileText, 
-  MapPin, User, Filter, RefreshCw, ChevronRight, Hash, Calendar, Shield, X
+  MapPin, User, Filter, RefreshCw, ChevronRight, Hash, Calendar, Shield, X, GraduationCap
 } from 'lucide-react';
 import { format } from 'date-fns';
 import PageHeader from '../../../components/layout/PageHeader';
@@ -19,8 +19,10 @@ const IssueAdmissionLetterPage = () => {
 
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [template, setTemplate] = useState(null);
+  const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(false);
+  const [fetchingApps, setFetchingApps] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
 
   // Pagination State
@@ -53,6 +55,7 @@ const IssueAdmissionLetterPage = () => {
     date: new Date().toISOString().split('T')[0],
     hexNo: "",
     refNoLabel: "",
+    applicationId: "",
     issueDocument: true,
     sendInMail: false
   });
@@ -171,7 +174,41 @@ const IssueAdmissionLetterPage = () => {
     toast.info("Filters reset");
   };
 
-  // 6. Fetch Template & Handle Edit Mode
+  // 6. Fetch Applications when student is selected
+  useEffect(() => {
+    const fetchStudentApps = async () => {
+      if (!selectedStudent) {
+        setApplications([]);
+        return;
+      }
+      try {
+        setFetchingApps(true);
+        const res = await apiClient.get(`/applications/student/${selectedStudent._id || selectedStudent.id}`);
+        if (res.data?.success) {
+          const apps = res.data.data?.applications || res.data.data || [];
+          const appsArray = Array.isArray(apps) ? apps : [];
+          setApplications(appsArray);
+          
+          // Auto-select ONLY if applicationId is not already set (e.g., in edit mode)
+          setFormData(prev => {
+            if (prev.applicationId) return prev; // Keep existing selection
+            
+            if (appsArray.length === 1) {
+                return { ...prev, applicationId: appsArray[0]._id };
+            }
+            return { ...prev, applicationId: "" };
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch student applications", err);
+      } finally {
+        setFetchingApps(false);
+      }
+    };
+    fetchStudentApps();
+  }, [selectedStudent]);
+
+  // 7. Fetch Template & Handle Edit Mode
   useEffect(() => {
       const initPage = async () => {
           try {
@@ -214,7 +251,8 @@ const IssueAdmissionLetterPage = () => {
                       ...prev,
                       date: new Date(doc.date).toISOString().split('T')[0],
                       hexNo: doc.hexNo,
-                      refNoLabel: doc.refNoLabel || prev.refNoLabel
+                      refNoLabel: doc.refNoLabel || prev.refNoLabel,
+                      applicationId: doc.applicationId || ""
                     }));
                     setCurrentStep(2);
                   }
@@ -546,6 +584,38 @@ const IssueAdmissionLetterPage = () => {
                             </div>
                         )}
                     </div>
+                </div>
+
+                {/* Application Selection (Multi-application support) */}
+                <div className="space-y-2">
+                    <label className="block text-sm font-medium text-gray-700">Link to Application <span className="text-red-500">*</span></label>
+                    <div className="relative group">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors pointer-events-none">
+                            <GraduationCap className="w-4 h-4" />
+                        </div>
+                        <select
+                            className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-bold transition-all appearance-none"
+                            required
+                            value={formData.applicationId}
+                            onChange={(e) => setFormData({ ...formData, applicationId: e.target.value })}
+                            disabled={fetchingApps}
+                        >
+                            <option value="">{fetchingApps ? "Loading applications..." : "Select Application..."}</option>
+                            {applications.map(app => (
+                                <option key={app._id} value={app._id}>
+                                    {app.programSnapshot?.universityName} - {app.programSnapshot?.programName} ({app.applicationNo})
+                                </option>
+                            ))}
+                        </select>
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                    {applications.length === 0 && !fetchingApps && (
+                        <p className="text-[11px] font-medium text-amber-600 bg-amber-50 p-2 rounded border border-amber-100">
+                            Warning: This student has no active applications. Letter will be issued at profile level only.
+                        </p>
+                    )}
                 </div>
 
                 {/* Form Fields */}

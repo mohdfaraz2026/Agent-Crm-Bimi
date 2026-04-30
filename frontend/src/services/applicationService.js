@@ -165,9 +165,9 @@ export const applicationService = {
     return response.data;
   },
 
-  // Upload Offer Letter
-  uploadOfferLetter: async (id, formData) => {
-    const response = await apiClient.put(`/applications/${id}/offer-letter`, formData, {
+  // Upload Admission Letter
+  uploadAdmissionLetter: async (id, formData) => {
+    const response = await apiClient.put(`/applications/${id}/admission-letter`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
     return response.data;

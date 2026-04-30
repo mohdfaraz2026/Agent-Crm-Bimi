@@ -434,7 +434,6 @@ class ApplicationController {
         state,
         city,
         visaLetterStatus,
-        offerLetterStatus,
         admissionLetterStatus
       } = req.query;
       const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -562,27 +561,53 @@ class ApplicationController {
       // Add letter status filters to pipeline
       if (visaLetterStatus && visaLetterStatus !== 'All') {
         if (visaLetterStatus === 'Issued') {
-          pipeline.push({ $match: { 'applications.visaLetter.0': { $exists: true } } });
+          pipeline.push({ 
+            $match: { 
+              $or: [
+                { 'applications': { $elemMatch: { 'visaLetter.0': { $exists: true } } } },
+                { 'documents.visa_letter': { $exists: true } },
+                { 'documents.visaLetter': { $exists: true } }
+              ] 
+            } 
+          });
         } else if (visaLetterStatus === 'Not Issued') {
-          pipeline.push({ $match: { 'applications.visaLetter.0': { $exists: false } } });
-        }
-      }
-
-      if (offerLetterStatus && offerLetterStatus !== 'All') {
-        if (offerLetterStatus === 'Issued') {
-          pipeline.push({ $match: { 'applications.offerLetter.0': { $exists: true } } });
-        } else if (offerLetterStatus === 'Not Issued') {
-          pipeline.push({ $match: { 'applications.offerLetter.0': { $exists: false } } });
+          pipeline.push({ 
+            $match: { 
+              $and: [
+                { 'applications': { $elemMatch: { 'visaLetter.0': { $exists: false } } } },
+                { 'documents.visa_letter': { $exists: false } },
+                { 'documents.visaLetter': { $exists: false } }
+              ] 
+            } 
+          });
         }
       }
 
       if (admissionLetterStatus && admissionLetterStatus !== 'All') {
         if (admissionLetterStatus === 'Issued') {
-          pipeline.push({ $match: { 'documents.admission_letter': { $exists: true, $ne: null } } });
+          pipeline.push({ 
+            $match: { 
+              $or: [
+                { 'applications': { $elemMatch: { 'admissionLetter.0': { $exists: true } } } },
+                { 'documents.admission_letter': { $exists: true } },
+                { 'documents.admissionLetter': { $exists: true } }
+              ] 
+            } 
+          });
         } else if (admissionLetterStatus === 'Not Issued') {
-          pipeline.push({ $match: { 'documents.admission_letter': { $exists: false } } });
+          pipeline.push({ 
+            $match: { 
+              $and: [
+                { 'applications': { $elemMatch: { 'admissionLetter.0': { $exists: false } } } },
+                { 'documents.admission_letter': { $exists: false } },
+                { 'documents.admissionLetter': { $exists: false } }
+              ] 
+            } 
+          });
         }
       }
+
+
 
       // Pagination and projected results
       const resultsPipeline = [
@@ -2101,8 +2126,8 @@ class ApplicationController {
    * Upload Offer Letter
    * PUT /api/applications/:id/offer-letter
    */
-  static async uploadOfferLetter(req, res) {
-    return ApplicationController._uploadLetterDocument(req, res, 'offerLetter', 'offer-letters', 'Offer Letter');
+  static async uploadAdmissionLetter(req, res) {
+    return ApplicationController._uploadLetterDocument(req, res, 'admissionLetter', 'admission-letters', 'Admission Letter');
   }
 
   /**
@@ -2138,7 +2163,7 @@ class ApplicationController {
         for (const file of req.files) {
           const ext = path.extname(file.originalname);
           // Rename based on user request (visa_letter, offer_letter)
-          const prefix = fieldName === 'visaLetter' ? 'visa_letter' : (fieldName === 'offerLetter' ? 'offer_letter' : fieldName);
+          const prefix = fieldName === 'visaLetter' ? 'visa_letter' : (fieldName === 'admissionLetter' ? 'admission_letter' : fieldName);
           const safeName = req.files.length > 1 ? `${prefix}_${fileCount++}${ext}` : `${prefix}${ext}`;
           const targetPath = path.join(destDir, safeName);
 
