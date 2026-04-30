@@ -28,7 +28,13 @@ This update focuses on two primary areas:
 8. **Students Mega Menu for Counsellors:**
     - Created a new "Students" dropdown menu in the sidebar.
     - Grouped "My Students", "Agent Student List", and "Student for Agent" under the "Students" menu.
-    - Streamlined "Student Applications" menu to focus on application tracking.---
+    - Streamlined "Student Applications" menu to focus on application tracking.
+9. **Admin Notifications for Agent & Counsellor Registration:**
+    - Implemented `sendAgentRegistrationNotificationToAdmin` in `emailService.js`.
+    - Updated `AuthController.registerAgent` and `AuthController.registerCounsellor` to notify all Super Admins and Admins.
+    - Updated `InquiryController.submitPartnerApplication` to include email notifications for public inquiries.
+    - Included Agent/Counsellor Name, Email, Phone, and Company Name in the notification email.
+---
 
 ## 1. Admission Letter & Application Integration
 ### Backend Changes:
@@ -71,6 +77,9 @@ This update focuses on two primary areas:
 ---
 
 ## Affected Files:
+- `backend/src/services/emailService.js`
+- `backend/src/controllers/authController.js`
+- `backend/src/controllers/inquiryController.js`
 - `backend/src/controllers/studentController.js`
 - `frontend/src/pages/students/StudentList.jsx`
 - `frontend/src/pages/dashboard/CounsellorDashboard.jsx`

@@ -293,6 +293,88 @@ class EmailService {
   }
 
   /**
+   * Send agent registration notification to Admin
+   */
+  async sendAgentRegistrationNotificationToAdmin(agent) {
+    try {
+      const { platformName, logo } = await this.getPlatformSettings();
+      const User = require('../models/User');
+      
+      const authorizedUsers = await User.find({ 
+        role: { $in: ['ADMIN', 'SUPER_ADMIN'] },
+        status: 'active'
+      }).select('email name role').lean();
+
+      logger.info(`Found ${authorizedUsers.length} active admins to notify about agent registration`);
+
+      if (authorizedUsers.length === 0) {
+        logger.warn('No active Admin/SuperAdmin found for agent registration notification');
+        return;
+      }
+
+      const agentName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || '';
+      const agentEmail = agent.email || '';
+      const agentPhone = agent.phone || '';
+      const companyName = agent.companyName || agent.company_name || '';
+      
+      const subject = `New Agent Registration Pending Approval - ${companyName || agentName} | ${platformName}`;
+
+      for (const adminUser of authorizedUsers) {
+        if (!adminUser.email) continue;
+        
+        const roleName = adminUser.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin';
+        
+        const content = `
+          <p>Hello <strong>${roleName}</strong>,</p>
+          <p>A new agent has registered on <strong>${platformName}</strong> and is currently pending approval.</p>
+          
+          <div style="background-color: #f9fafb; padding: 24px; border-radius: 12px; margin: 24px 0; border: 1px solid #e5e7eb;">
+            <h3 style="margin: 0 0 16px 0; color: #111827; font-size: 16px;">Agent Registration Details:</h3>
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280; width: 140px;"><strong>Agent Name:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${agentName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Email:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${agentEmail}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Phone:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${agentPhone}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Company:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${companyName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #6b7280;"><strong>Registered At:</strong></td>
+                <td style="padding: 4px 0; color: #111827;">${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+              </tr>
+            </table>
+          </div>
+          
+          <p>Please log in to the admin panel to review the application and documents for approval.</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL}/agents/pending" 
+               style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+              Review Pending Agent
+            </a>
+          </div>
+        `;
+
+        const html = this.getEmailLayout(content, platformName, 'New Agent Pending Approval', logo);
+        
+        this.sendEmail(adminUser.email, subject, html).catch(err => 
+          logger.error(`Failed to send agent registration notification to admin ${adminUser.email}`, { error: err.message })
+        );
+      }
+    } catch (error) {
+      logger.error('Error in sendAgentRegistrationNotificationToAdmin', { error: error.message });
+    }
+  }
+
+  /**
    * Send counsellor registration email
    */
   async sendCounsellorRegistrationEmail(counsellor) {

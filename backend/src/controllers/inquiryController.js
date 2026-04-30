@@ -263,6 +263,11 @@ class InquiryController {
                 console.error('Partner application notification dispatch failed:', notificationError);
             }
 
+            // Notify Admin via Email
+            emailService.sendAgentRegistrationNotificationToAdmin(user).catch(err => {
+                console.error('Failed to notify admins about new agent registration inquiry:', err);
+            });
+
             // 6. Send "Under Review" Email
             try {
                 const trackingLink = `${getFrontendUrl()}/application-status?token=${user.trackingToken}`;
