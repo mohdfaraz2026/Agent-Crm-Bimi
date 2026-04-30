@@ -47,6 +47,7 @@ import AgentSourceManagement from "./pages/application-stages/AgentSourceManagem
 import AdminEmailSender from "./pages/email-scheduler/AdminEmailSender";
 import UniversityTemplates from "./pages/mail/UniversityTemplates";
 import AuthorizationLetterTemplate from "./pages/admin/AuthorizationLetterTemplate";
+import SubAgentAuthorizationLetterTemplate from "./pages/admin/SubAgentAuthorizationLetterTemplate";
 import AddmissionLetterTemplate from "./pages/admin/AddmissionLetterTemplate";
 import AuthorizationLetterPreview from "./pages/admin/AuthorizationLetterPreview";
 
@@ -150,7 +151,9 @@ import { useEffect } from "react";
 import AuthorizationLetters from "./pages/admin/documents/AuthorizationLetters";
 import IssueAuthorizationPage from "./pages/admin/documents/IssueAuthorizationPage";
 import AdmissionLetters from "./pages/admin/documents/AdmissionLetters";
+import SubAgentAuthorizationLetters from "./pages/admin/documents/SubAgentAuthorizationLetters";
 import IssueAdmissionLetterPage from "./pages/admin/documents/IssueAdmissionLetterPage";
+import IssueSubAgentAuthorizationPage from "./pages/admin/documents/IssueSubAgentAuthorizationPage";
 import MyDocuments from "./pages/agent/MyDocuments";
 import AgentRequests from "./pages/agent/AgentRequests";
 import CounsellorRequests from "./pages/counsellors/CounsellorRequests";
@@ -374,6 +377,14 @@ function AppContent() {
           }
         />
         <Route
+          path="templates/authorization-sub-agent-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <SubAgentAuthorizationLetterTemplate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="templates/addmission-letter"
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
@@ -577,6 +588,22 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
               <IssueAdmissionLetterPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="documents/authorization-sub-agent-letter"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <SubAgentAuthorizationLetters />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="documents/authorization-sub-agent-letter/issue"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <IssueSubAgentAuthorizationPage />
             </ProtectedRoute>
           }
         />

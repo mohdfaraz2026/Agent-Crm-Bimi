@@ -1,4 +1,4 @@
-# Changes: Admission Letter Application Linking & Counsellor Permission Enhancements (2026-04-30)
+# Changes: Admission Letter & Sub-Agent Authorization Letter Workflow Enhancements (2026-04-30)
 
 ## Overview
 This update focuses on two primary areas:
@@ -70,6 +70,21 @@ This update focuses on two primary areas:
     - Achieved 100% data consistency between the global "Admission Letters" list and student profile applications.
 ---
 
+19. **Sub-Agent Authorization Letter Module:**
+    - Implemented a complete workflow for issuing and managing Authorization Letters for Sub-Agents.
+    - Added "Issue Authorization" and "Authorization Letters" pages in the Admin Documents section.
+    - Implemented dual-checkbox functionality ("Generate PDF" and "Send Email") during issuance.
+    - Created a customizable PDF template for Sub-Agent Authorization.
+    - **UI Enhancements (List View):**
+        - Added Serial Numbers (#1, #2, ...) to the document list.
+        - Enhanced Sub-Agent and Parent Agent columns to show Unique ID, Name, Company, Phone, and Email at a glance.
+    - **Email Notification Improvements:**
+        - Unified "Agent ID" label for both primary and sub-agents in emails.
+        - Included Sub-Agent Name in the document details of the notification email.
+    - Added "Authorization Letters" menu item under "Documents" in the Sidebar.
+
+---
+
 ## 1. Admission Letter & Application Integration
 ### Backend Changes:
 - **`AdmissionLetter` Model:** Added `applicationId` (ObjectId) field.
@@ -103,7 +118,25 @@ This update focuses on two primary areas:
 
 ---
 
-## 3. Bug Fixes & UI Polishing
+## 3. Sub-Agent Authorization Letter Module
+### Backend Changes:
+- **`SubAgentAuthorizationLetter` Model:** New model to track issued authorization letters.
+- **`subAgentAuthorizationLetterController.js`:** Handlers for issuing, fetching, and deleting letters.
+- **`subAgentAuthLetterService.js`:** Business logic for PDF generation and email distribution logic.
+- **`emailService.js`:** Added `sendSubAgentAuthorizationNotification` with PDF attachment support.
+- **`server.js`:** Registered `/api/sub-agent-auth-letters` routes.
+
+### Frontend Changes:
+- **`IssueSubAgentAuthorizationPage.jsx`:** Form to select sub-agent and issue letter with PDF/Email options.
+- **`SubAgentAuthorizationLetters.jsx`:** List view for all issued authorization letters.
+- **`SubAgentAuthorizationLetterTemplate.jsx`:** React-based template for PDF generation.
+- **`subAgentAuthorizationService.js`:** API service for authorization letter operations.
+- **`Sidebar.jsx`:** Added "Authorization Letters" under Documents for Admin.
+- **`SearchableSelect.jsx`:** Enhanced to support custom label formatting for sub-agent selection.
+
+---
+
+## 4. Bug Fixes & UI Polishing
 - **ReferenceError Fix:** Added missing `GraduationCap` icon import in `IssueAdmissionLetterPage.jsx`.
 - **TypeError Fix:** Corrected application data extraction from backend response (handling `{ student, applications }` wrapper).
 - **Edit Mode Logic:** Fixed a race condition where `applicationId` was being reset after loading in edit mode.
@@ -111,7 +144,21 @@ This update focuses on two primary areas:
 ---
 
 ## Affected Files:
+- `backend/server.js`
+- `backend/src/models/index.js`
+- `backend/src/models/SubAgentAuthorizationLetter.js`
+- `backend/src/controllers/subAgentAuthorizationLetterController.js`
+- `backend/src/services/subAgentAuthLetterService.js`
 - `backend/src/services/emailService.js`
+- `backend/src/routes/subAgentAuthorizationLetterRoutes.js`
+- `frontend/src/App.jsx`
+- `frontend/src/components/layout/Sidebar.jsx`
+- `frontend/src/components/ui/SearchableSelect.jsx`
+- `frontend/src/pages/admin/SubAgentAuthorizationLetterTemplate.jsx`
+- `frontend/src/pages/admin/documents/IssueSubAgentAuthorizationPage.jsx`
+- `frontend/src/pages/admin/documents/SubAgentAuthorizationLetters.jsx`
+- `frontend/src/services/subAgentAuthorizationService.js`
+- `backend/src/controllers/agentStaffController.js`
 - `backend/src/controllers/authController.js`
 - `backend/src/controllers/inquiryController.js`
 - `backend/src/controllers/studentController.js`
@@ -120,14 +167,11 @@ This update focuses on two primary areas:
 - `frontend/src/pages/students/StudentDetails.jsx`
 - `frontend/src/pages/dashboard/CounsellorDashboard.jsx`
 - `frontend/src/services/applicationService.js`
-- `frontend/src/App.jsx`
-- `backend/src/controllers/agentStaffController.js`
 - `frontend/src/pages/counsellors/CounsellorAssignment.jsx`
 - `backend/src/models/AdmissionLetter.js`
 - `backend/src/models/Application.js`
 - `backend/src/controllers/applicationController.js`
 - `backend/src/controllers/admissionLetterController.js`
-- `frontend/src/services/applicationService.js`
 - `frontend/src/pages/applications/ApplicationDetail.jsx`
 - `frontend/src/components/students/IssueAdmissionModal.jsx`
 - `frontend/src/pages/applications/AppliedStudents.jsx`

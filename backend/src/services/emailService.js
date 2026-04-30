@@ -1187,12 +1187,16 @@ class EmailService {
    */
   async sendAuthorizationLetterEmail(agent, fileBuffer, options = {}) {
     const { platformName, logo } = await this.getPlatformSettings();
-    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || 'Partner';
-    const companyName = agent.companyName || 'Authorized Partner';
+    const isSubAgent = options.isSubAgent || false;
+    const fullName = `${agent.firstName || ''} ${agent.lastName || ''}`.trim() || (isSubAgent ? 'Sub-Agent' : 'Partner');
+    
+    // For sub-agents, we use their name as the primary entity identifier in subject if company is not relevant
+    const companyName = options.companyName || agent.companyName || (isSubAgent ? fullName : 'Authorized Partner');
     const currentYear = new Date().getFullYear();
-    const loginUrl = `${process.env.FRONTEND_URL}/login?role=AGENT`;
+    const loginUrl = `${process.env.FRONTEND_URL}/login?role=${isSubAgent ? 'STAFF' : 'AGENT'}`;
     const attachmentFilename = options.filename || `Authorization_Letter_${companyName.replace(/\s+/g, '_')}.pdf`;
     const attachmentContentType = options.contentType || 'application/pdf';
+    const idLabel = options.agentIdLabel || 'Agent ID';
 
     const subject = `Official Authorization Letter - ${companyName} (${currentYear})`;
 
@@ -1205,8 +1209,8 @@ class EmailService {
       </p>
 
       <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
-        This letter serves as a formal confirmation of your status as an <strong>authorized partner</strong>. 
-        It reflects our trust in your organization and acknowledges your commitment to maintaining high standards 
+        This letter serves as a formal confirmation of your status as an <strong>authorized ${isSubAgent ? 'representative' : 'partner'}</strong>. 
+        It reflects our trust in your ${isSubAgent ? 'professionalism' : 'organization'} and acknowledges your commitment to maintaining high standards 
         in international student recruitment and consulting services.
       </p>
 
@@ -1216,12 +1220,20 @@ class EmailService {
         </h4>
 
         <p style="margin:6px 0; font-size:14px; color:#4b5563;">
-          <strong>Agent ID:</strong> ${agent.uniqueId || 'N/A'}
+          <strong>${idLabel}:</strong> ${agent.uniqueId || 'N/A'}
         </p>
 
+        ${isSubAgent ? `
+        <p style="margin:6px 0; font-size:14px; color:#4b5563;">
+          <strong>Sub-Agent Name:</strong> ${fullName}
+        </p>
+        ` : ''}
+
+        ${(!isSubAgent && companyName) ? `
         <p style="margin:6px 0; font-size:14px; color:#4b5563;">
           <strong>Company Name:</strong> ${companyName}
         </p>
+        ` : ''}
 
         <p style="margin:6px 0; font-size:14px; color:#4b5563;">
           <strong>Effective From:</strong> ${new Date().toLocaleDateString('en-GB')}
@@ -1235,7 +1247,7 @@ class EmailService {
       </p>
 
       <p style="margin:0 0 16px 0; font-size:15px; color:#374151;">
-        We appreciate your continued partnership and look forward to achieving greater success together.
+        We appreciate your continued ${isSubAgent ? 'cooperation' : 'partnership'} and look forward to achieving greater success together.
       </p>
     `;
 
