@@ -46,6 +46,7 @@ const AuthorizationLetter = require('./AuthorizationLetter');
 const BulkAgentEmailJob = require('./BulkAgentEmailJob');
 const Event = require('./Event');
 const AdmissionLetter = require('./AdmissionLetter');
+const SubAgentAuthorizationLetter = require('./SubAgentAuthorizationLetter');
 const CRequest = require('./CRequest');
 const CRequestStage = require('./CRequestStage');
 const Notification = require('./Notification');
@@ -100,6 +101,7 @@ module.exports = {
   BulkAgentEmailJob,
   Event,
   AdmissionLetter,
+  SubAgentAuthorizationLetter,
   CRequest,
   CRequestStage,
   Notification

@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const { AgentStaff, Agent, User, Student, Counsellor } = require('../models');
 const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
+const notificationService = require('../services/notificationService');
 const { getFrontendUrl } = require('../config/envConfig');
 const { sendAgentStaffInvitationEmail, sendAgentStaffWelcomeEmail } = require('../utils/emailService');
 const { generateStaffCode } = require('../utils/staffCodeGenerator');
@@ -378,6 +379,15 @@ exports.acceptInvitation = async (req, res) => {
         const frontEndUrl = getFrontendUrl();
         const loginLink = `${frontEndUrl}/login?role=AGENT`;
         await sendAgentStaffWelcomeEmail(staff.email, loginLink);
+        
+        // Notify Admins about staff registration
+        const agent = await Agent.findById(staff.agent_id);
+        emailService.sendAgentStaffRegistrationNotificationToAdmin(staff, agent).catch(err => 
+            console.error(`[BackgroundEmail] Admin Notification Error: ${err.message}`)
+        );
+        notificationService.notifyAdminsAboutStaffRegistration(staff, agent).catch(err => 
+            console.error(`[InAppNotification] Admin Notification Error: ${err.message}`)
+        );
 
         res.status(200).json({
             success: true,
@@ -501,6 +511,14 @@ exports.registerTeamFromReferral = async (req, res) => {
                 console.error(`[BackgroundEmail] Agent Notification Error: ${err.message}`)
             );
         }
+
+        // Notify Admins about staff registration
+        emailService.sendAgentStaffRegistrationNotificationToAdmin(staff, agent).catch(err => 
+            console.error(`[BackgroundEmail] Admin Notification Error: ${err.message}`)
+        );
+        notificationService.notifyAdminsAboutStaffRegistration(staff, agent).catch(err => 
+            console.error(`[InAppNotification] Admin Notification Error: ${err.message}`)
+        );
 
         // Log audit event
         await AuditService.logCreate(
@@ -628,7 +646,7 @@ exports.updateAgentStaffProfile = async (req, res) => {
  */
 exports.getStaffForAdmin = async (req, res) => {
     try {
-        const { agentId, country, state, city, activityStatus, authLetterStatus, search, fromDate, toDate } = req.query;
+        const { agentId, country, state, city, activityStatus, authLetterStatus, search, fromDate, toDate, page = 1, limit = 10 } = req.query;
         const query = { deletedAt: null };
 
         // If user is a counsellor, only show staff of agents assigned to them
@@ -655,26 +673,54 @@ exports.getStaffForAdmin = async (req, res) => {
         }
 
         if (agentId) {
+            // Safe way to handle existing agent_id query (intersection)
+            if (query.agent_id && query.agent_id.$in) {
+                const assignedIds = query.agent_id.$in.map(id => id.toString());
+                if (!assignedIds.includes(agentId.toString())) {
+                    return res.status(200).json({
+                        success: true,
+                        data: [],
+                        pagination: { page: 1, limit: 10, total: 0, totalPages: 0 }
+                    });
+                }
+            }
             query.agent_id = agentId;
         }
 
         // Parent Agent Filters (Location, Status, etc.)
-        let agentIdsByParentFilters = null;
         if (country || state || city || activityStatus || authLetterStatus) {
-            const agentQuery = {};
+            const agentQuery = { isDeleted: false };
             if (country) agentQuery.country = country;
             if (state) agentQuery.state = state;
             if (city) agentQuery.city = city;
+            // Note: Agents model doesn't have activityStatus/authLetterStatus in schema, 
+            // but keeping them if they are handled elsewhere or planned.
             if (activityStatus) agentQuery.activityStatus = activityStatus;
             if (authLetterStatus) agentQuery.authLetterStatus = authLetterStatus;
 
             const matchingAgents = await Agent.find(agentQuery).select('_id');
-            agentIdsByParentFilters = matchingAgents.map(a => a._id);
+            const agentIds = matchingAgents.map(a => a._id);
+            
+            if (query.agent_id) {
+                // Intersect with existing agent_id
+                const currentIds = Array.isArray(query.agent_id.$in) 
+                    ? query.agent_id.$in.map(id => id.toString())
+                    : [query.agent_id.toString()];
+                
+                const filteredIds = agentIds.filter(id => currentIds.includes(id.toString()));
+                if (filteredIds.length === 0) {
+                    return res.status(200).json({ success: true, data: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 } });
+                }
+                query.agent_id = { $in: filteredIds };
+            } else {
+                query.agent_id = { $in: agentIds };
+            }
         }
 
         // Search logic (Global search across Staff and Parent Agent)
-        if (search) {
-            const searchRegex = new RegExp(search, 'i');
+        if (search && search.trim()) {
+            const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const searchRegex = new RegExp(escapedSearch, 'i');
             
             // Find parent agents matching the search
             const agentsMatchingSearch = await Agent.find({
@@ -697,24 +743,12 @@ exports.getStaffForAdmin = async (req, res) => {
             ];
         }
 
-        // Combine Parent Filters with existing query
-        if (agentIdsByParentFilters) {
-            if (query.agent_id) {
-                // If agent_id is already set (e.g. by agentId param), we need the intersection
-                const existingId = query.agent_id.toString();
-                if (!agentIdsByParentFilters.map(id => id.toString()).includes(existingId)) {
-                    // No overlap
-                    return res.status(200).json({ success: true, data: [], message: 'No staff found matching filters.' });
-                }
-            } else {
-                query.agent_id = { $in: agentIdsByParentFilters };
-            }
-        }
-
-        const { page = 1, limit = 10 } = req.query;
         const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
         const parsedLimit = Math.max(parseInt(limit, 10) || 10, 1);
         const skip = (parsedPage - 1) * parsedLimit;
+
+        const totalItems = await AgentStaff.countDocuments(query);
+        const totalPages = Math.ceil(totalItems / parsedLimit);
 
         const staffList = await AgentStaff.find(query)
             .populate('agent_id', 'fullName companyName email uniqueId country state city phone firstName lastName')
@@ -726,19 +760,21 @@ exports.getStaffForAdmin = async (req, res) => {
 
         // Add student count to each staff member
         const staffWithStudentCount = await Promise.all(staffList.map(async (s) => {
-            const studentCount = await Student.countDocuments({
-                addedBy: s._id,
-                addedByModel: 'AgentStaff',
-                isDeleted: false
-            });
-            return {
-                ...s,
-                studentCount
-            };
+            try {
+                const studentCount = await Student.countDocuments({
+                    addedBy: s._id,
+                    addedByRole: 'AGENT_STAFF',
+                    isDeleted: false
+                });
+                return {
+                    ...s,
+                    studentCount
+                };
+            } catch (err) {
+                console.error(`Error counting students for staff ${s._id}:`, err);
+                return { ...s, studentCount: 0 };
+            }
         }));
-
-        const totalItems = await AgentStaff.countDocuments(query);
-        const totalPages = Math.ceil(totalItems / parsedLimit);
 
         res.status(200).json({
             success: true,
@@ -753,7 +789,12 @@ exports.getStaffForAdmin = async (req, res) => {
 
     } catch (error) {
         console.error('Error in getStaffForAdmin:', error);
-        res.status(500).json({ success: false, message: 'Server error fetching staff list.', error: error.message });
+        res.status(500).json({ 
+            success: false, 
+            message: 'Server error fetching staff list.', 
+            error: error.message,
+            stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
     }
 };
 

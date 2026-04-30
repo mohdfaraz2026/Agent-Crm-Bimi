@@ -16,6 +16,8 @@ import {
 } from '../../components/ui/alert-dialog';
 import studentService from '../../services/studentService';
 import agentService from '../../services/agentService';
+import { applicationService } from '../../services/applicationService';
+import { documentService } from '../../services/documentService';
 import apiClient from '../../services/apiClient';
 import { REQUIRED_STUDENT_DOCUMENTS, ROLES } from '../../utils/constants';
 import StudentDocumentUpload from '../../components/students/StudentDocumentUpload';
@@ -271,6 +273,11 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
   const isManualScroll = useRef(false);
   const scrollTimeout = useRef(null);
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [issueApplicationId, setIssueApplicationId] = useState("");
+  const fileInputRef = useRef(null);
+  const [uploadingAppId, setUploadingAppId] = useState(null);
+  const [deleteLetterConfirm, setDeleteLetterConfirm] = useState(null);
+  const [deletingLetter, setDeletingLetter] = useState(false);
 
   const normalizeDateForInput = (value) => {
     if (!value) return "";
@@ -415,6 +422,69 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     }
   };
 
+  const handleIssueLetter = (appId) => {
+    setIssueApplicationId(appId);
+    setIsIssueModalOpen(true);
+  };
+
+  const handleManualUploadTrigger = (appId) => {
+    setUploadingAppId(appId);
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
+    }
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files[0];
+    if (!file || !uploadingAppId) return;
+
+    try {
+      setLoading(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const res = await applicationService.uploadAdmissionLetter(uploadingAppId, formData);
+      if (res.success) {
+        toast.success("Admission letter uploaded successfully!");
+        await fetchStudentData();
+      }
+    } catch (err) {
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setLoading(false);
+      setUploadingAppId(null);
+      e.target.value = ''; // Reset input
+    }
+  };
+
+  const handleDeleteAdmissionLetter = async () => {
+    if (!deleteLetterConfirm) return;
+    try {
+      setDeletingLetter(true);
+      
+      // 1. If it's a template-generated letter (has record ID)
+      if (deleteLetterConfirm.letterRecordId) {
+        await documentService.deleteIssuedAdmissionLetter(deleteLetterConfirm.letterRecordId);
+        toast.success("Admission letter deleted successfully");
+        await fetchStudentData();
+      } 
+      // 2. If it's a manual upload (no record ID, but we have app ID)
+      else if (deleteLetterConfirm.appId) {
+        await applicationService.removeAdmissionLetter(deleteLetterConfirm.appId);
+        toast.success("Manual admission letter removed successfully");
+        await fetchStudentData();
+      }
+      else {
+        toast.error("Could not find document reference for deletion");
+      }
+    } catch (err) {
+      toast.error(err.message || "Deletion failed");
+    } finally {
+      setDeletingLetter(false);
+      setDeleteLetterConfirm(null);
+    }
+  };
+
   const handleLogout = () => {
     dispatch(logout());
     navigate('/login');
@@ -541,6 +611,26 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
         // Set Referrer Info from backend data
         setReferrerName(studentInfo.referredByName || "Direct");
         setReferrerRole(studentInfo.referredByRole || "");
+
+        // Find letter record IDs for deletion
+        if (studentInfo.applications) {
+          try {
+            const res = await documentService.getIssuedAdmissionLetters({ studentId: id, limit: 100 });
+            if (res.success) {
+              const letters = res.data || [];
+              const updatedApps = studentInfo.applications.map(app => {
+                const foundLetter = letters.find(l => l.applicationId?._id === app._id || l.applicationId === app._id);
+                if (foundLetter) {
+                  return { ...app, letterRecordId: foundLetter._id };
+                }
+                return app;
+              });
+              setStudentData(prev => ({ ...prev, applications: updatedApps }));
+            }
+          } catch (e) {
+            console.error("Failed to sync letter record IDs", e);
+          }
+        }
       }
     } catch (err) {
       console.error('Error fetching student:', err);
@@ -1022,7 +1112,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.firstName : studentData.firstName}
                       onChange={(val) => setEditData({ ...editData, firstName: val })}
                       isEditing={isEditing}
-                      forceReadOnly={!isAdmin}
+                      forceReadOnly={!(isAdmin || isCounsellor)}
                       validationType="alpha"
                     />
                     <EditableField
@@ -1037,7 +1127,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       value={isEditing ? editData.email : studentData.email}
                       onChange={(val) => setEditData({ ...editData, email: val })}
                       isEditing={isEditing}
-                      forceReadOnly={!isAdmin}
+                      forceReadOnly={!(isAdmin || isCounsellor)}
                       type="email"
                       icon={Mail}
                     />
@@ -1583,43 +1673,95 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     </h4>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {/* Admission Letter */}
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
-                          Admission Letter
+                      {/* Admission Letter Index */}
+                      <div className="space-y-3 col-span-1 md:col-span-2 border-b border-gray-100 pb-8 mb-4">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1 flex items-center gap-2">
+                          <Shield className="w-3 h-3 text-blue-500" /> Admission Letters Index
                         </label>
-                        {studentData.admissionLetterPath ? (
-                          <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
-                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
-                              Issued
-                            </span>
-                            <a
-                              href={getFullUrl(studentData.admissionLetterPath)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                            >
-                              View Letter <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          </div>
-                        ) : (
-                          (isAdmin) && (
-                            <div className="bg-gray-50 border border-gray-200 rounded-xl flex flex-col sm:flex-row sm:items-stretch justify-between w-full sm:min-h-[46px] overflow-hidden">
-                              <div className="px-4 py-3 sm:py-2.5 flex items-center">
-                                <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
-                                   Not Issued
-                                </span>
-                              </div>
-                              <button
-                                onClick={() => setIsIssueModalOpen(true)}
-                                className="px-6 py-3 sm:py-0 bg-blue-600 text-white hover:bg-blue-700 transition-all flex items-center justify-center gap-2 group border-t sm:border-t-0 sm:border-l border-blue-700"
-                              >
-                                <Shield className="w-4 h-4 text-blue-100 group-hover:scale-110 transition-transform" />
-                                <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-center">Issue Letter</span>
-                              </button>
+                        
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {studentData.applications && studentData.applications.length > 0 ? (
+                            studentData.applications.map((app, idx) => {
+                              const hasLetter = app.admissionLetter && app.admissionLetter.length > 0;
+                              const letterPath = hasLetter ? app.admissionLetter[0].path : null;
+                              
+                              return (
+                                <div key={app._id || idx} className="bg-gray-50 border border-gray-100 rounded-xl p-4 hover:border-blue-200 transition-all group">
+                                  <div className="flex justify-between items-start mb-3">
+                                    <div className="space-y-0.5">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-black bg-white border border-gray-200 text-gray-500 px-1.5 py-0.5 rounded leading-none">
+                                          {app.applicationNo}
+                                        </span>
+                                        {hasLetter ? (
+                                          <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 uppercase tracking-tight">
+                                            Issued
+                                          </span>
+                                        ) : (
+                                          <span className="text-[9px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-100 uppercase tracking-tight">
+                                            Pending
+                                          </span>
+                                        )}
+                                      </div>
+                                      <h6 className="text-[11px] font-bold text-gray-900 leading-tight line-clamp-1 mt-1">
+                                        {app.programSnapshot?.programName}
+                                      </h6>
+                                      <p className="text-[9px] text-gray-400 font-medium truncate">
+                                        {app.programSnapshot?.universityName}
+                                      </p>
+                                    </div>
+                                    
+                                    {hasLetter && isAdmin && (
+                                      <div className="flex items-center gap-2">
+                                        <a
+                                          href={getFullUrl(letterPath)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="p-1.5 bg-white border border-gray-100 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                                          title="View Admission Letter"
+                                        >
+                                          <ExternalLink className="w-3.5 h-3.5" />
+                                        </a>
+                                        <button
+                                          onClick={() => setDeleteLetterConfirm({ appId: app._id, letterRecordId: app.letterRecordId, appNo: app.applicationNo })}
+                                          className="p-1.5 bg-white border border-red-100 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all shadow-sm"
+                                          title="Delete Admission Letter"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                  
+                                  {!hasLetter && isAdmin && (
+                                    <div className="flex flex-col sm:flex-row gap-2 mt-auto">
+                                      <button
+                                        onClick={() => handleIssueLetter(app._id)}
+                                        className="flex-1 py-1.5 bg-blue-600 text-white rounded-lg text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-700 transition-all shadow-sm"
+                                      >
+                                        <Shield className="w-3 h-3" />
+                                        Issue Letter
+                                      </button>
+                                      <button
+                                        onClick={() => handleManualUploadTrigger(app._id)}
+                                        className="flex-1 py-1.5 bg-white border border-blue-200 text-blue-600 rounded-lg text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-50 transition-all"
+                                      >
+                                        <FileText className="w-3 h-3" />
+                                        Upload Manually
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <div className="col-span-full py-6 bg-gray-50/50 border border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center text-center">
+                              <Shield className="w-8 h-8 text-gray-200 mb-2" />
+                              <p className="text-xs font-bold text-gray-400 uppercase tracking-tighter">No Applications Found</p>
+                              <p className="text-[10px] text-gray-400">Applications must be created to issue letters.</p>
                             </div>
-                          )
-                        )}
+                          )}
+                        </div>
                       </div>
 
 
@@ -1727,9 +1869,46 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
       <IssueAdmissionModal
         student={studentData}
         isOpen={isIssueModalOpen}
-        onClose={() => setIsIssueModalOpen(false)}
+        onClose={() => {
+          setIsIssueModalOpen(false);
+          setIssueApplicationId("");
+        }}
+        initialApplicationId={issueApplicationId}
         onSuccess={fetchStudentData}
       />
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        className="hidden"
+        accept=".pdf,.jpg,.jpeg,.png"
+      />
+
+      {/* Delete Admission Letter Confirmation */}
+      <AlertDialog open={!!deleteLetterConfirm} onOpenChange={() => setDeleteLetterConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-red-600 flex items-center gap-2">
+              <Trash2 className="w-5 h-5" /> Confirm Document Deletion
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the admission letter for application <strong>{deleteLetterConfirm?.appNo}</strong>? This action cannot be undone and will remove the file from the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingLetter}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteAdmissionLetter}
+              disabled={deletingLetter}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deletingLetter ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };

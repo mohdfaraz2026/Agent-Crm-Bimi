@@ -143,14 +143,7 @@ class InquiryController {
                 return ResponseHandler.error(res, 'An account with this email already exists.', null, 400);
             }
 
-            const existingUserByPhone = await Model.findOne({ phone });
-            if (existingUserByPhone) {
-                logger.warn(`Validation failed: Phone already exists (${phone})`);
-                if (existingUserByPhone.approvalStatus === 'pending') {
-                    return ResponseHandler.error(res, `You already have a pending application with this phone number.`, null, 400);
-                }
-                return ResponseHandler.error(res, 'An account with this phone number already exists.', null, 400);
-            }
+            // Phone check bypassed as per user request to allow multiple applications with same phone
 
             // 4. Document Constraints: Check for duplicate documentType
             if (documents && Array.isArray(documents)) {

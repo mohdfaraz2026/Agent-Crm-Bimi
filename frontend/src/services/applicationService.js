@@ -172,6 +172,12 @@ export const applicationService = {
     });
     return response.data;
   },
+  
+  // Remove Admission Letter
+  removeAdmissionLetter: async (id) => {
+    const response = await apiClient.delete(`/applications/${id}/admission-letter`);
+    return response.data;
+  },
 };
 
 export default applicationService;

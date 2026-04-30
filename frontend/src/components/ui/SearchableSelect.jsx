@@ -10,7 +10,10 @@ const SearchableSelect = ({
     className = "",
     triggerClassName = "",
     disabled = false,
-    menuHeight = "max-h-60" // Default height for approx 7-10 items
+    menuHeight = "max-h-60",
+    hasMore = false,
+    loadingMore = false,
+    onLoadMore = null
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -32,10 +35,11 @@ const SearchableSelect = ({
             setFilteredOptions(options);
         } else {
             const lowerSearch = searchTerm.toLowerCase();
-            const filtered = options.filter(opt =>
-                String(opt.label).toLowerCase().includes(lowerSearch) ||
-                String(opt.value).toLowerCase().includes(lowerSearch)
-            );
+            const filtered = options.filter(opt => {
+                const searchString = (opt.triggerLabel || (typeof opt.label === 'string' ? opt.label : '')).toLowerCase();
+                const valueString = String(opt.value).toLowerCase();
+                return searchString.includes(lowerSearch) || valueString.includes(lowerSearch);
+            });
             setFilteredOptions(filtered);
         }
     }, [searchTerm, options]);
@@ -70,6 +74,15 @@ const SearchableSelect = ({
         onChange("");
     };
 
+    const handleScroll = (e) => {
+        const { scrollTop, scrollHeight, clientHeight } = e.target;
+        if (scrollHeight - scrollTop <= clientHeight + 50) { // Near bottom
+            if (!disabled && !loadingMore && hasMore && onLoadMore) {
+                onLoadMore();
+            }
+        }
+    };
+
     return (
         <div className={`relative w-full ${className}`} ref={wrapperRef}>
             {/* Trigger Button */}
@@ -82,7 +95,7 @@ const SearchableSelect = ({
                 `}
             >
                 <span className={`block truncate ${!selectedOption ? 'text-gray-400' : 'text-gray-900'}`}>
-                    {selectedOption ? selectedOption.label : placeholder}
+                    {selectedOption ? (selectedOption.triggerLabel || (typeof selectedOption.label === 'string' ? selectedOption.label : 'Selected')) : placeholder}
                 </span>
                 <div className="flex items-center gap-2">
                     {value && !disabled && (
@@ -121,20 +134,33 @@ const SearchableSelect = ({
                     </div>
 
                     {/* Options List */}
-                    <ul className={`${menuHeight} overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent py-1`}>
+                    <ul 
+                        onScroll={handleScroll}
+                        className={`${menuHeight} overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent py-1`}
+                    >
                         {filteredOptions.length > 0 ? (
-                            filteredOptions.map((option, index) => (
-                                <li
-                                    key={`${option.value}-${index}`}
-                                    onClick={() => handleSelect(option)}
-                                    className={`px-3 py-2.5 text-sm cursor-pointer flex items-center justify-between transition-colors
-                                        ${option.value === value ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700 hover:bg-gray-50'}
-                                    `}
-                                >
-                                    <span>{option.label}</span>
-                                    {option.value === value && <Check size={14} className="text-indigo-600" />}
-                                </li>
-                            ))
+                            <>
+                                {filteredOptions.map((option, index) => (
+                                    <li
+                                        key={`${option.value}-${index}`}
+                                        onClick={() => handleSelect(option)}
+                                        className={`px-3 py-2.5 text-sm cursor-pointer flex items-center justify-between transition-colors border-b border-gray-50 last:border-0
+                                            ${option.value === value ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700 hover:bg-gray-50'}
+                                        `}
+                                    >
+                                        <div className="flex-1 overflow-hidden">
+                                            {option.label}
+                                        </div>
+                                        {option.value === value && <Check size={14} className="text-indigo-600 shrink-0 ml-2" />}
+                                    </li>
+                                ))}
+                                {loadingMore && (
+                                    <li className="px-3 py-4 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
+                                        <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                                        Loading more...
+                                    </li>
+                                )}
+                            </>
                         ) : (
                             <li className="px-3 py-8 text-center text-sm text-gray-500 italic">
                                 No results found

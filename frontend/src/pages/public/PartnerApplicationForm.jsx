@@ -297,11 +297,8 @@ const PartnerApplicationForm = () => {
             }
         } catch (error) {
             console.error("Submission error:", error);
-            if (error.response?.status === 429) {
-                toast.error(error.response.data?.message || 'Wait a few minutes before trying again.');
-            } else {
-                toast.error('Failed to submit application. Please try again.');
-            }
+            const errorMessage = error.response?.data?.message || error.response?.data?.error || 'Failed to submit application. Please try again.';
+            toast.error(errorMessage);
         } finally {
             setIsSubmitting(false);
         }

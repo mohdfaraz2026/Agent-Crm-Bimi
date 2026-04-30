@@ -222,7 +222,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             icon: FiFileText,
             activePrefixes: ["/templates/authorization-letter", "/templates/addmission-letter", "/templates/admission-letter"],
             subItems: [
-              { path: "/templates/authorization-letter", label: "Authorisation Letter" },
+              { path: "/templates/authorization-letter", label: "Authorization For Agent" },
+              { path: "/templates/authorization-sub-agent-letter", label: "Authorization For Sub-Agent" },
               { path: "/templates/addmission-letter", label: "Addmission Letter" },
             ],
           },
@@ -231,7 +232,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             icon: FiFileText,
             activePrefixes: ["/documents/authorization-letter", "/documents/Admision-Letter"],
             subItems: [
-              { path: "/documents/authorization-letter", label: "Authorization Letter" },
+              { path: "/documents/authorization-letter", label: "Authorization For Agent" },
+              { path: "/documents/authorization-sub-agent-letter", label: "Authorization For Sub-Agent" },
               { path: "/documents/Admision-Letter", label: "Admission Letter" },
             ],
           },
@@ -387,7 +389,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             icon: FiFileText,
             activePrefixes: ["/templates/authorization-letter", "/templates/addmission-letter", "/templates/admission-letter"],
             subItems: [
-              { path: "/templates/authorization-letter", label: "Authorisation Letter" },
+              { path: "/templates/authorization-letter", label: "Authorization For Agent" },
+              { path: "/templates/authorization-sub-agent-letter", label: "Authorization For Sub-Agent" },
               { path: "/templates/addmission-letter", label: "Addmission Letter" },
             ],
           },
@@ -396,7 +399,8 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             icon: FiFileText,
             activePrefixes: ["/documents/authorization-letter", "/documents/Admision-Letter"],
             subItems: [
-              { path: "/documents/authorization-letter", label: "Authorization Letter" },
+              { path: "/documents/authorization-letter", label: "Authorization For Agent" },
+              { path: "/documents/authorization-sub-agent-letter", label: "Authorization For Sub-Agent" },
               { path: "/documents/Admision-Letter", label: "Admission Letter" },
             ],
           },
@@ -510,7 +514,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
 
           { isCategory: true, label: "RESOURCES" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
-          { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
+          { path: "/my-authorization-letter", icon: FiFileText, label: "Authorization Letter" },
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },

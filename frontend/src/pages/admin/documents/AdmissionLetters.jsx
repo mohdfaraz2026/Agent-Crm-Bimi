@@ -320,6 +320,7 @@ const AdmissionLetters = () => {
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Details</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Application</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Passport No</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ref No</th>
@@ -345,6 +346,23 @@ const AdmissionLetters = () => {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-gray-900">{doc.studentName}</div>
                     <div className="text-xs text-gray-500">{doc.studentId?.uniqueId || 'N/A'}</div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {doc.applicationId ? (
+                      <div className="flex flex-col">
+                        <span className="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md w-fit border border-blue-100 mb-1">
+                          {doc.applicationId.applicationNo}
+                        </span>
+                        <div className="text-[11px] font-bold text-gray-800 leading-tight">
+                          {doc.applicationId.programSnapshot?.programName}
+                        </div>
+                        <div className="text-[10px] text-gray-500 font-medium">
+                          {doc.applicationId.programSnapshot?.universityName}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-gray-400 italic">No application linked</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-700">{doc.studentId?.email || 'N/A'}</div>
