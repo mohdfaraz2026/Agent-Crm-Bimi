@@ -546,25 +546,26 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             icon: FiFileText,
             activePrefixes: ["/applied-students", "/pending-students", "/students/student-for-agent"],
             subItems: [
-              { path: "/applied-students", label: "Applied Students" },
-              { path: "/pending-students", label: "Pending Students" },
-              { path: "/students/student-for-agent", label: "Student for Agent" },
-            ],
+                { path: "/applied-students", label: "Applied Students" },
+                { path: "/pending-students", label: "Pending Students" },
+                { path: "/students/agent-student-list", label: "Agent Student List" },
+                { path: "/students/student-for-agent", label: "Student for Agent" },
+              ],
           },
           {
             label: "Agents",
             icon: FiUsers,
-            activePrefixes: ["/agents", "/agents/staff-for-agent"],
+            activePrefixes: ["/agents", "/agents/staff-for-agent", "/sub-agents"],
             subItems: [
               { path: "/agents", label: "Agents" },
               { path: "/agents/staff-for-agent", label: "Staff for Agent" },
+              { path: "/sub-agents", label: "Manage Sub Agent Data" },
             ],
           },
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "RESOURCES" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
-          { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
           { path: "/counsellor/requests", icon: FiMessageSquare, label: "Agent Requests" },
 
           { isCategory: true, label: "SETTINGS" },

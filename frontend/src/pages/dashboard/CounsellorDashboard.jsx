@@ -229,26 +229,6 @@ const CounsellorDashboard = () => {
 
   return (
       <div className="space-y-6">
-      {/* Missing Documents Alert */}
-      {user?.role !== 'COUNSELLOR_STAFF' && missingDocs.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 animate-pulse">
-          <div className="p-2 bg-red-100 rounded-lg text-red-600">
-            <FiActivity className="w-5 h-5" />
-          </div>
-          <div className="flex-1">
-            <h3 className="text-sm font-bold text-red-800">Action Required: Missing Documents</h3>
-            <p className="text-xs text-red-600 mt-1">
-              Please upload the following mandatory documents to activate full account features:
-              <span className="font-bold ml-1">
-                {missingDocs.map(d => d.replace(/([A-Z])/g, ' $1').trim().replace(/^./, str => str.toUpperCase())).join(', ')}
-              </span>
-            </p>
-            <Link to="/profile" className="text-xs font-bold text-red-700 underline mt-2 inline-block hover:text-red-900">
-              Go to Profile to Upload →
-            </Link>
-          </div>
-        </div>
-      )}
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">

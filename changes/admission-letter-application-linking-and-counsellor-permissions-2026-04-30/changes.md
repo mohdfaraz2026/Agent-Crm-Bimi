@@ -4,8 +4,27 @@
 This update focuses on two primary areas:
 1. **Application Linking:** Establishing a programmatic link between issued Admission Letters and specific Student Applications to support multi-application scenarios.
 2. **Counsellor Permissions:** Expanding Counsellor role capabilities to include "Student for Agent" and "Staff for Agent" management, with relaxed visibility constraints for staff registration.
-3. **Counsellor Assignment Enhancements:** Implemented pagination and "Select All" functionality in the Counsellor Assignment module to handle 1000+ agent records efficiently.
-
+3. **Counsellor Assignment Enhancements:** 
+    - Implemented pagination and custom limit selection (50-500 records) in the Counsellor Assignment module.
+    - Implemented high-performance "Select All" functionality using Set-based lookups ($O(1)$) and `useMemo` to handle 1000+ records without UI freezing or accidental reloads.
+    - Replaced checkbox-based bulk selection with a hardened button-based interface to prevent browser-level default event interference.
+4. **Agent Student List for Counsellors:**
+    - Added "Agent Student List" menu under "Student Applications" in the Sidebar.
+    - Updated backend `getAllStudents` to support `assignedAgentsOnly` filter.
+    - Integrated logic in `StudentList.jsx` to dynamically switch to assigned agents view based on route.
+    - Enabled "Recruitment Partner" details visibility for Counsellors in the expanded student list view.
+5. **Manage Sub Agent Data for Counsellors:**
+    - Added "Manage Sub Agent Data" menu under "Agents" in the Sidebar.
+    - Updated `agentStaffController.getStaffForAdmin` to filter by assigned agents for Counsellors.
+    - Enabled permissions for `SubAgentList` page for Counsellor role.
+6. **Pagination in Counsellor Assignment (Agent Access):**
+    - Added pagination to the "Agent Access" tab in `CounsellorAssignment.jsx`.
+    - Implemented custom limit selection (25, 50, 100, 200, 500).
+    - Added page navigation (1, 2, ...n) and "Showing X to Y" summary.
+    - Added a search filter specifically for already assigned agents.
+7. **Counsellor Dashboard & Sidebar Cleanup:**
+    - Removed "Action Required: Missing Documents" alert from `CounsellorDashboard.jsx`.
+    - Removed "My Documents" menu item from `Sidebar.jsx` for the Counsellor role.
 ---
 
 ## 1. Admission Letter & Application Integration
@@ -49,23 +68,20 @@ This update focuses on two primary areas:
 ---
 
 ## Affected Files:
-- `backend/src/controllers/admissionLetterController.js`
-- `backend/src/controllers/agentController.js`
-- `backend/src/controllers/applicationController.js`
 - `backend/src/controllers/studentController.js`
+- `frontend/src/pages/students/StudentList.jsx`
+- `frontend/src/pages/dashboard/CounsellorDashboard.jsx`
+- `frontend/src/services/applicationService.js`
+- `frontend/src/App.jsx`
+- `backend/src/controllers/agentStaffController.js`
+- `frontend/src/pages/counsellors/CounsellorAssignment.jsx`
 - `backend/src/models/AdmissionLetter.js`
 - `backend/src/models/Application.js`
-- `backend/src/routes/applicationRoutes.js`
-- `frontend/src/App.jsx`
-- `frontend/src/components/layout/Sidebar.jsx`
+- `backend/src/controllers/applicationController.js`
+- `backend/src/controllers/admissionLetterController.js`
+- `frontend/src/services/applicationService.js`
+- `frontend/src/pages/applications/ApplicationDetail.jsx`
 - `frontend/src/components/students/IssueAdmissionModal.jsx`
+- `frontend/src/pages/applications/AppliedStudents.jsx`
 - `frontend/src/pages/admin/documents/IssueAdmissionLetterPage.jsx`
 - `frontend/src/pages/agents/StaffForAgentForm.jsx`
-- `frontend/src/pages/applications/AllApplicationsList.jsx`
-- `frontend/src/pages/applications/ApplicationDetail.jsx`
-- `frontend/src/pages/applications/AppliedStudents.jsx`
-- `frontend/src/pages/applications/StudentApplicationsList.jsx`
-- `frontend/src/pages/students/StudentDetails.jsx`
-- `frontend/src/pages/students/StudentList.jsx`
-- `frontend/src/services/applicationService.js`
-- `frontend/src/utils/constants.js`

@@ -171,6 +171,7 @@ const StudentList = () => {
     const queryParams = new URLSearchParams(location.search);
     const mine = queryParams.get('mine');
     const isTrashView = location.pathname.includes('/students/trash');
+    const isAssignedAgentsView = location.pathname.includes('/students/agent-student-list');
     const isFrontendMultipleUniversityEnabled =
         String(import.meta.env.VITE_MULTIPLE_UNIVERSITY || "")
             .trim()
@@ -261,7 +262,8 @@ const StudentList = () => {
                 city: filterCity !== 'All' ? filterCity : undefined,
                 visaLetterStatus: filterVisaLetter !== 'All' ? filterVisaLetter : undefined,
                 admissionLetterStatus: filterAdmissionLetter !== 'All' ? filterAdmissionLetter : undefined,
-                mine: mine || undefined
+                mine: mine || undefined,
+                assignedAgentsOnly: isAssignedAgentsView ? 'true' : undefined
             });
 
             if (typeof response?.featureFlags?.multipleUniversity === 'boolean') {
@@ -515,21 +517,25 @@ const StudentList = () => {
                     { label: 'Dashboard', link: '/dashboard' },
                     ...(isTrashView
                         ? [{ label: 'All Students', link: '/students' }, { label: 'Trash' }]
-                        : [{ label: mine === 'true' ? 'My Students' : 'All Students' }])
+                        : (isAssignedAgentsView 
+                            ? [{ label: 'Agent Student List' }]
+                            : [{ label: mine === 'true' ? 'My Students' : 'All Students' }]))
                 ]}
             />
 
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
                 <div className="mb-0">
                     <h1 className="text-2xl font-bold text-gray-900">
-                        {isTrashView ? 'Student Trash' : (mine === 'true' ? 'My Students' : 'All Students')}
+                        {isTrashView ? 'Student Trash' : (isAssignedAgentsView ? 'Agent Student List' : (mine === 'true' ? 'My Students' : 'All Students'))}
                     </h1>
                     <p className="text-gray-600 mt-1">
                         {isTrashView
                             ? 'Restore or permanently delete removed students.'
-                            : mine === 'true'
-                            ? 'Manage students you have added or who are referred by you'
-                            : 'Manage all students in the system'}
+                            : (isAssignedAgentsView 
+                                ? 'View and manage students belonging to your assigned recruitment partners.'
+                                : (mine === 'true'
+                                    ? 'Manage students you have added or who are referred by you'
+                                    : 'Manage all students in the system'))}
                     </p>
                 </div>
                 {!isTrashView && (
@@ -993,7 +999,7 @@ const StudentList = () => {
 
                                                                 {/* Column 2: Partner / Applications */}
                                                                 <div className="flex flex-col gap-3">
-                                                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN) && (
+                                                                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.COUNSELLOR) && (
                                                                         <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 h-full">
                                                                             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Recruitment Partner</p>
                                                                             <div className="flex flex-col">
