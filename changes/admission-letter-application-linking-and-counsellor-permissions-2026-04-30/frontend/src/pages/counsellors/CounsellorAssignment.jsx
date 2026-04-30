@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
     Filter,
@@ -61,6 +61,7 @@ const CounsellorAssignment = () => {
         search: ''
     });
     const [page, setPage] = useState(1);
+    const [limit, setLimit] = useState(100);
     const [totalPages, setTotalPages] = useState(1);
     const [totalAgents, setTotalAgents] = useState(0);
     const [matchedIds, setMatchedIds] = useState([]);
@@ -127,21 +128,22 @@ const CounsellorAssignment = () => {
         if (isAdding && activeTab === 'agents') fetchFilteredStats();
     }, [isAdding, activeTab, fetchFilteredStats]);
 
-    const performAgentSearch = useCallback(async (pageNum = 1) => {
+    const performAgentSearch = useCallback(async (pageNum = 1, currentLimit = limit) => {
         setAgentLoading(true);
         try {
-            const data = await EmailSchedulerService.filterAgents({ ...filters, page: pageNum, limit: 100 });
+            const data = await EmailSchedulerService.filterAgents({ ...filters, page: pageNum, limit: currentLimit });
             setAgents(data.agents || []);
             setTotalPages(data.totalPages || 1);
             setTotalAgents(data.totalAgents || 0);
             setMatchedIds(data.matchedIds || []);
             setPage(pageNum);
+            if (currentLimit !== limit) setLimit(currentLimit);
         } catch (error) {
             console.error(error);
         } finally {
             setAgentLoading(false);
         }
-    }, [filters]);
+    }, [filters, limit]);
 
     useEffect(() => {
         if (isAdding && activeTab === 'agents') {
@@ -217,18 +219,40 @@ const CounsellorAssignment = () => {
         }
     };
 
-    const isAllAgentsOnPageSelected = agents.length > 0 && agents.every((a) => selectedAgentIds.includes(a._id));
-    const isTrueAllSelected = matchedIds.length > 0 && matchedIds.every(id => selectedAgentIds.includes(id));
+    const selectedAgentSet = useMemo(() => new Set(selectedAgentIds), [selectedAgentIds]);
+    const isTrueAllSelected = useMemo(() => 
+        matchedIds.length > 0 && matchedIds.every(id => selectedAgentSet.has(id)),
+    [matchedIds, selectedAgentSet]);
 
-    const handleSelectAllAgents = () => {
-        if (isTrueAllSelected) {
-            // Unselect ALL matched
-            setSelectedAgentIds((prev) => prev.filter((id) => !matchedIds.includes(id)));
-        } else {
-            // Select ALL matched (even not on current page)
-            setSelectedAgentIds((prev) => [...new Set([...prev, ...matchedIds])]);
-            toast.success(`Selected all ${matchedIds.length} agents matching current filters`);
+    const handleSelectAllAgents = (e) => {
+        if (e) {
+            if (e.preventDefault) e.preventDefault();
+            if (e.stopPropagation) e.stopPropagation();
+            if (e.nativeEvent && e.nativeEvent.stopImmediatePropagation) {
+                e.nativeEvent.stopImmediatePropagation();
+            }
         }
+        
+        console.log("handleSelectAllAgents triggered", { isTrueAllSelected, matchedCount: matchedIds?.length });
+        
+        // Use setTimeout to move the state update out of the immediate event cycle
+        // This can prevent some browsers from triggering default actions if the main thread hangs
+        setTimeout(() => {
+            try {
+                if (isTrueAllSelected) {
+                    // Unselect ALL matched
+                    setSelectedAgentIds((prev) => prev.filter((id) => !matchedIds.includes(String(id))));
+                } else {
+                    // Select ALL matched
+                    const validIds = (matchedIds || []).filter(id => !!id).map(id => String(id));
+                    setSelectedAgentIds((prev) => [...new Set([...prev, ...validIds])]);
+                }
+            } catch (err) {
+                console.error("Error in handleSelectAllAgents", err);
+            }
+        }, 0);
+
+        return false;
     };
 
     const confirmRemoval = async () => {
@@ -505,23 +529,51 @@ const CounsellorAssignment = () => {
                             </div>
 
                             <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 text-blue-700 text-xs font-bold uppercase tracking-wide">
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" checked={isTrueAllSelected} onChange={handleSelectAllAgents} className="accent-blue-600 w-4 h-4" />
-                                    Select All {matchedIds.length} Agents
-                                </label>
+                                <button
+                                    type="button"
+                                    onClick={handleSelectAllAgents}
+                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all ${
+                                        isTrueAllSelected 
+                                            ? 'bg-blue-600 border-blue-600 text-white' 
+                                            : 'bg-white border-blue-200 text-blue-600 hover:bg-blue-50'
+                                    }`}
+                                >
+                                    <div className={`w-4 h-4 border rounded flex items-center justify-center ${isTrueAllSelected ? 'bg-white' : 'bg-transparent border-blue-300'}`}>
+                                        {isTrueAllSelected && <Check size={12} className="text-blue-600" />}
+                                    </div>
+                                    {isTrueAllSelected ? 'Unselect All' : `Select All ${matchedIds.length} Agents`}
+                                </button>
+
                                 {filters.city && (
                                     <label className="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" checked={isCityAssigned} onChange={toggleCityRule} className="accent-blue-600 w-4 h-4" />
+                                        <input 
+                                            type="checkbox" 
+                                            checked={isCityAssigned} 
+                                            onChange={toggleCityRule} 
+                                            className="accent-blue-600 w-4 h-4" 
+                                        />
                                         Assign City Rule
                                     </label>
                                 )}
                                 <div className="sm:ml-auto flex items-center gap-3">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-slate-400">Limit:</span>
+                                        <select 
+                                            value={limit} 
+                                            onChange={(e) => performAgentSearch(1, parseInt(e.target.value))}
+                                            className="bg-white border border-slate-200 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                                        >
+                                            {[50, 100, 150, 250, 500].map(val => (
+                                                <option key={val} value={val}>{val}</option>
+                                            ))}
+                                        </select>
+                                    </div>
                                     <span className="text-slate-500">Page {page} of {totalPages} ({totalAgents} total)</span>
                                     <div className="flex gap-1">
                                         <button 
                                             type="button"
                                             disabled={page <= 1 || agentLoading}
-                                            onClick={() => performAgentSearch(page - 1)}
+                                            onClick={() => performAgentSearch(page - 1, limit)}
                                             className="px-2 py-1 bg-white border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed"
                                         >
                                             Prev
@@ -529,7 +581,7 @@ const CounsellorAssignment = () => {
                                         <button 
                                             type="button"
                                             disabled={page >= totalPages || agentLoading}
-                                            onClick={() => performAgentSearch(page + 1)}
+                                            onClick={() => performAgentSearch(page + 1, limit)}
                                             className="px-2 py-1 bg-white border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed"
                                         >
                                             Next
@@ -544,12 +596,15 @@ const CounsellorAssignment = () => {
                                 <thead className="bg-slate-50/50 sticky top-0 z-10 border-b border-slate-100">
                                     <tr>
                                         <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">
-                                            <input 
-                                                type="checkbox" 
-                                                checked={isTrueAllSelected} 
-                                                onChange={handleSelectAllAgents} 
-                                                className="accent-blue-600 w-4 h-4 cursor-pointer" 
-                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleSelectAllAgents}
+                                                className={`w-5 h-5 rounded border flex items-center justify-center transition-all ${
+                                                    isTrueAllSelected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-300 hover:border-blue-400'
+                                                }`}
+                                            >
+                                                {isTrueAllSelected && <Check size={14} />}
+                                            </button>
                                         </th>
                                         <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">ID</th>
                                         <th className="px-4 sm:px-6 py-3 text-left text-xs font-black text-slate-500 uppercase tracking-widest">Name</th>
@@ -595,13 +650,13 @@ const CounsellorAssignment = () => {
                                                     key={agent._id}
                                                     onClick={() => toggleAgent(agent._id)}
                                                     className={`cursor-pointer transition-colors ${
-                                                        selectedAgentIds.includes(agent._id) ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                                                        selectedAgentSet.has(agent._id) ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                                                     }`}
                                                 >
                                                     <td className="px-4 sm:px-6 py-3">
                                                         <div
                                                             className={`w-4 h-4 border-2 rounded ${
-                                                                selectedAgentIds.includes(agent._id)
+                                                                selectedAgentSet.has(agent._id)
                                                                     ? 'bg-blue-600 border-blue-600'
                                                                     : 'bg-white border-slate-300'
                                                             }`}
