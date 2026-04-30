@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const otpGenerator = require('../utils/otpGenerator');
 const emailService = require('../services/emailService');
 const { getFrontendUrl } = require('../config/envConfig');
+const logger = require('../utils/logger');
 
 // In-memory OTP storage for simplicity in public registration
 // For production, this should ideally be in Redis or a DB collection
@@ -81,9 +82,11 @@ class InquiryController {
             // 0. Validation for Qualification and Designation (Alphabets and spaces only)
             const alphaRegex = /^[A-Za-z\s]+$/;
             if (qualification && !alphaRegex.test(qualification)) {
+                logger.warn(`Validation failed: Qualification invalid (${qualification})`);
                 return ResponseHandler.badRequest(res, 'Qualification can only contain alphabet characters and spaces.');
             }
             if (designation && !alphaRegex.test(designation)) {
+                logger.warn(`Validation failed: Designation invalid (${designation})`);
                 return ResponseHandler.badRequest(res, 'Designation can only contain alphabet characters and spaces.');
             }
 
@@ -98,6 +101,7 @@ class InquiryController {
             // Phone Validation (Strict 10 digits, numeric only)
             const phoneRegex = /^[0-9]{10}$/;
             if (!phoneRegex.test(phone)) {
+                logger.warn(`Validation failed: Phone number invalid (${phone})`);
                 return ResponseHandler.badRequest(res, 'Phone number must be exactly 10 digits and contain only numbers.');
             }
 
@@ -115,6 +119,7 @@ class InquiryController {
             });
 
             if (recentSubmission) {
+                logger.warn(`Validation failed: Recent submission found for ${email} or ${phone}`);
                 return res.status(429).json({
                     success: false,
                     errorCode: 'DUPLICATE_SUBMISSION',
@@ -125,6 +130,7 @@ class InquiryController {
             // 3. Unique Email and Phone Validation
             const existingUserByEmail = await Model.findOne({ email });
             if (existingUserByEmail) {
+                logger.warn(`Validation failed: Email already exists (${email})`);
                 if (existingUserByEmail.approvalStatus === 'pending') {
                     return ResponseHandler.error(res, `You already have a pending application with this email.`, null, 400);
                 }
@@ -139,6 +145,7 @@ class InquiryController {
 
             const existingUserByPhone = await Model.findOne({ phone });
             if (existingUserByPhone) {
+                logger.warn(`Validation failed: Phone already exists (${phone})`);
                 if (existingUserByPhone.approvalStatus === 'pending') {
                     return ResponseHandler.error(res, `You already have a pending application with this phone number.`, null, 400);
                 }
@@ -149,6 +156,7 @@ class InquiryController {
             if (documents && Array.isArray(documents)) {
                 const docTypes = documents.map(doc => doc.documentType);
                 if (new Set(docTypes).size !== docTypes.length) {
+                    logger.warn('Validation failed: Duplicate document types');
                     return ResponseHandler.error(res, 'Duplicate document types are not allowed.', null, 400);
                 }
             }
@@ -262,6 +270,11 @@ class InquiryController {
             } catch (notificationError) {
                 console.error('Partner application notification dispatch failed:', notificationError);
             }
+
+            // Notify Admin via Email
+            emailService.sendAgentRegistrationNotificationToAdmin(user).catch(err => {
+                console.error('Failed to notify admins about new agent registration inquiry:', err);
+            });
 
             // 6. Send "Under Review" Email
             try {

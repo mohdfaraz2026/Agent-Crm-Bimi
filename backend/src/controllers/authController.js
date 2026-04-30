@@ -462,6 +462,11 @@ class AuthController {
 
       // Mirroring agent email for now, or could create separate one
       await emailService.sendAgentRegistrationEmail(counsellor); // Reusing for now
+      
+      // Notify Admin
+      emailService.sendAgentRegistrationNotificationToAdmin(counsellor).catch(err => {
+        logger.error('Failed to notify admins about new counsellor registration', { error: err.message, counsellorId: counsellor._id });
+      });
 
       await AuditService.logCreate(null, 'Counsellor', counsellor._id, {
         counsellorName: counsellor.fullName,
@@ -595,6 +600,11 @@ class AuthController {
 
       // Send registration email
       await emailService.sendAgentRegistrationEmail(agent);
+      
+      // Notify Admin
+      emailService.sendAgentRegistrationNotificationToAdmin(agent).catch(err => {
+        logger.error('Failed to notify admins about new agent registration', { error: err.message, agentId: agent._id });
+      });
 
       // Log audit
       await AuditService.logCreate(null, 'Agent', agent._id, {

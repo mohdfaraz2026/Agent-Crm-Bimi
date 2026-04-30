@@ -150,6 +150,41 @@ class StudentController {
   }
 
   /**
+   * Helper to check if a counsellor is authorized for a student
+   */
+  static async isCounsellorAuthorizedForStudent(student, counsellorId) {
+    if (!student || !counsellorId) return false;
+
+    const counsellorDoc = await Counsellor.findById(counsellorId).select('uniqueId assignedAgents').lean();
+    if (!counsellorDoc) return false;
+
+    const counsellorUniqueId = counsellorDoc.uniqueId;
+
+    // Base authorization: Directly assigned or referred
+    if (student.counsellorId?.toString() === counsellorId ||
+      student.referredBy?.toString() === counsellorId ||
+      (counsellorUniqueId && student.referredBy === counsellorUniqueId)) {
+      return true;
+    }
+
+    // Extended authorization: Student belongs to one of the counsellor's assigned agents
+    if (counsellorDoc.assignedAgents?.length > 0) {
+      const assignedAgentIds = counsellorDoc.assignedAgents.map(id => id.toString());
+      const assignedAgentDocs = await Agent.find({ _id: { $in: assignedAgentIds } }).select('uniqueId').lean();
+      const assignedAgentUniqueIds = assignedAgentDocs.map(a => a.uniqueId).filter(Boolean);
+
+      if (
+        (student.agentId && assignedAgentIds.includes(student.agentId.toString())) ||
+        (student.referredBy && [...assignedAgentIds, ...assignedAgentUniqueIds].includes(student.referredBy.toString()))
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Get all students
    * GET /api/students
    */
@@ -699,13 +734,7 @@ class StudentController {
           });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const checkCounsellorId = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
-        const counsellorUniqueId = counsellorDoc?.uniqueId;
-
-        const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
-          student.referredBy?.toString() === checkCounsellorId ||
-          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
+        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
 
         if (!isAuthorized) {
           return res.status(403).json({
@@ -968,18 +997,12 @@ class StudentController {
           });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const counsellorIdCheck = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(counsellorIdCheck).select('uniqueId').lean();
-        const counsellorUniqueId = counsellorDoc?.uniqueId;
+        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
 
-        const isOwner = student.referredBy?.toString() === counsellorIdCheck ||
-          student.counsellorId?.toString() === counsellorIdCheck ||
-          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
-
-        if (!isOwner) {
+        if (!isAuthorized) {
           return res.status(403).json({
             success: false,
-            message: 'Unauthorized: You can only delete students assigned to you'
+            message: 'Unauthorized: You can only manage students assigned to you or your agents'
           });
         }
       }
@@ -1432,18 +1455,12 @@ class StudentController {
           });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const checkCounsellorId = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
-        const counsellorUniqueId = counsellorDoc?.uniqueId;
+        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
 
-        const isOwner = student.counsellorId?.toString() === checkCounsellorId ||
-          student.referredBy?.toString() === checkCounsellorId ||
-          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
-
-        if (!isOwner) {
+        if (!isAuthorized) {
           return res.status(403).json({
             success: false,
-            message: 'Unauthorized: You can only update students assigned to you'
+            message: 'Unauthorized: You can only update students assigned to you or your agents'
           });
         }
       }
@@ -1517,13 +1534,7 @@ class StudentController {
           return res.status(403).json({ success: false, message: 'Unauthorized' });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const checkCounsellorId = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
-        const counsellorUniqueId = counsellorDoc?.uniqueId;
-
-        const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
-          student.referredBy?.toString() === checkCounsellorId ||
-          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
+        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
 
         if (!isAuthorized) {
           if (file && fs.existsSync(file.path)) fs.unlinkSync(file.path);

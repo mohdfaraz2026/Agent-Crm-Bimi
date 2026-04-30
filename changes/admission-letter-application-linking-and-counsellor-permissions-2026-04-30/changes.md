@@ -28,7 +28,26 @@ This update focuses on two primary areas:
 8. **Students Mega Menu for Counsellors:**
     - Created a new "Students" dropdown menu in the sidebar.
     - Grouped "My Students", "Agent Student List", and "Student for Agent" under the "Students" menu.
-    - Streamlined "Student Applications" menu to focus on application tracking.---
+    - Streamlined "Student Applications" menu to focus on application tracking.
+9. **Admin Notifications for Agent & Counsellor Registration:**
+    - Implemented `sendAgentRegistrationNotificationToAdmin` in `emailService.js`.
+    - Updated `AuthController.registerAgent` and `AuthController.registerCounsellor` to notify all Super Admins and Admins.
+    - Updated `InquiryController.submitPartnerApplication` to include email notifications for public inquiries.
+    - Included Agent/Counsellor Name, Email, Phone, and Company Name in the notification email.
+10. **Resend OTP UX Improvement:**
+    - Fixed "Resend OTP" button in `PartnerApplicationForm.jsx` to directly trigger email sending.
+    - Improved user feedback with loading states during OTP resend.
+11. **Counsellor Student Access Fix:**
+    - Updated `studentController.js` (multiple methods) to allow counsellors to view and manage students belonging to their assigned agents.
+    - Unified counsellor authorization logic using a helper function `isCounsellorAuthorizedForStudent`.
+12. **Agent Student List Table Reorganization:**
+    - Reorganized `StudentList.jsx` to include "Student Info" (ID, Name, Contact) and "Recruitment Partner" details in the main row.
+    - Increased font visibility for student and partner names.
+    - Restored full partner logic (Roles, IDs, Contacts, and Profile Link) to the main table row.
+    - Linked "Add Student" button on `agent-student-list` page to `/students/student-for-agent`.
+13. **Counsellor Profile Edit UX:**
+    - Bypassed strict "required" field validation for counsellors in `StudentDetails.jsx` to match admin-level editing flexibility.
+---
 
 ## 1. Admission Letter & Application Integration
 ### Backend Changes:
@@ -71,8 +90,13 @@ This update focuses on two primary areas:
 ---
 
 ## Affected Files:
+- `backend/src/services/emailService.js`
+- `backend/src/controllers/authController.js`
+- `backend/src/controllers/inquiryController.js`
 - `backend/src/controllers/studentController.js`
+- `frontend/src/pages/public/PartnerApplicationForm.jsx`
 - `frontend/src/pages/students/StudentList.jsx`
+- `frontend/src/pages/students/StudentDetails.jsx`
 - `frontend/src/pages/dashboard/CounsellorDashboard.jsx`
 - `frontend/src/services/applicationService.js`
 - `frontend/src/App.jsx`
