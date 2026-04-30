@@ -523,7 +523,6 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { isCategory: true, label: "MAIN MENU" },
           { path: "/dashboard", icon: FiHome, label: "Dashboard" },
           { path: "/notifications", icon: FiBell, label: "Notifications" },
-          { path: "/students?mine=true", icon: FiUserCheck, label: "My Students" },
           {
             label: "Applications",
             icon: FiFileText,
@@ -542,19 +541,27 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
             ],
           },
           {
+            label: "Students",
+            icon: FiUsers,
+            activePrefixes: ["/students"],
+            subItems: [
+                { path: "/students?mine=true", label: "My Students" },
+                { path: "/students/agent-student-list", label: "Agent Student List" },
+                { path: "/students/student-for-agent", label: "Student for Agent" },
+            ],
+          },
+          {
             label: "Student Applications",
             icon: FiFileText,
-            activePrefixes: ["/applied-students", "/pending-students", "/students/student-for-agent"],
+            activePrefixes: ["/applied-students", "/pending-students"],
             subItems: [
                 { path: "/applied-students", label: "Applied Students" },
                 { path: "/pending-students", label: "Pending Students" },
-                { path: "/students/agent-student-list", label: "Agent Student List" },
-                { path: "/students/student-for-agent", label: "Student for Agent" },
               ],
           },
           {
             label: "Agents",
-            icon: FiUsers,
+            icon: FiUserCheck,
             activePrefixes: ["/agents", "/agents/staff-for-agent", "/sub-agents"],
             subItems: [
               { path: "/agents", label: "Agents" },

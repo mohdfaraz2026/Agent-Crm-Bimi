@@ -25,7 +25,10 @@ This update focuses on two primary areas:
 7. **Counsellor Dashboard & Sidebar Cleanup:**
     - Removed "Action Required: Missing Documents" alert from `CounsellorDashboard.jsx`.
     - Removed "My Documents" menu item from `Sidebar.jsx` for the Counsellor role.
----
+8. **Students Mega Menu for Counsellors:**
+    - Created a new "Students" dropdown menu in the sidebar.
+    - Grouped "My Students", "Agent Student List", and "Student for Agent" under the "Students" menu.
+    - Streamlined "Student Applications" menu to focus on application tracking.---
 
 ## 1. Admission Letter & Application Integration
 ### Backend Changes:
