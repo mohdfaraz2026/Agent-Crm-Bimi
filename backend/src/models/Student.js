@@ -11,7 +11,11 @@ const studentSchema = new mongoose.Schema({
     required: false,
     lowercase: true,
     trim: true,
-    sparse: true
+    sparse: true,
+    set: function(v) {
+      if (!v || (typeof v === 'string' && v.trim() === '')) return undefined;
+      return v.trim().toLowerCase();
+    }
   },
   password: {
     type: String,
@@ -277,8 +281,39 @@ const studentSchema = new mongoose.Schema({
 }, {
   timestamps: true,
   toJSON: { flattenMaps: true, getters: true, virtuals: true },
-  toObject: { flattenMaps: true, getters: true, virtuals: true }
+  toObject: { flattenMaps: true, getters: true, virtuals: true },
+  runSettersOnQuery: true
 });
+
+// Ensure empty emails are completely unset so they are ignored by the index
+studentSchema.pre('validate', function() {
+  if (this.email === '') {
+    this.email = undefined;
+  }
+});
+
+studentSchema.pre('save', function() {
+  if (this.email === '') {
+    this.email = undefined;
+  }
+});
+
+studentSchema.pre('findOneAndUpdate', function() {
+  const update = this.getUpdate();
+  if (update) {
+    if (update.email === '') {
+      delete update.email;
+      if (!update.$unset) update.$unset = {};
+      update.$unset.email = '';
+    }
+    if (update.$set && update.$set.email === '') {
+      delete update.$set.email;
+      if (!update.$unset) update.$unset = {};
+      update.$unset.email = '';
+    }
+  }
+});
+
 
 // Compound index for email uniqueness (only for completed students AND only if email exists)
 studentSchema.index(
