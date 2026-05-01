@@ -167,6 +167,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
               { path: "/students/student-for-agent", label: "Student for Agent" },
+              { path: "/students/recruitment-change", label: "Change Recruitment Partner" },
               { path: "/students/bulk-update", label: "Update Data" },
               { path: "/students/trash", label: "Trash" },
             ],
@@ -353,6 +354,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
               { path: "/applied-students", label: "Applied Students" },
               { path: "/pending-students", label: "Pending Students" },
               { path: "/students/student-for-agent", label: "Student for Agent" },
+              { path: "/students/recruitment-change", label: "Change Recruitment Partner" },
               { path: "/students/bulk-update", label: "Update Data" },
             ],
           },
@@ -552,6 +554,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
                 { path: "/students?mine=true", label: "My Students" },
                 { path: "/students/agent-student-list", label: "Agent Student List" },
                 { path: "/students/student-for-agent", label: "Student for Agent" },
+                { path: "/students/recruitment-change", label: "Change Recruitment Partner" },
             ],
           },
           {

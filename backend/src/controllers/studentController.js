@@ -2288,6 +2288,183 @@ class StudentController {
       });
     }
   }
+
+  static async getAllPossiblePartners(req, res) {
+    try {
+      const [agents, staff, counsellors, users] = await Promise.all([
+        Agent.find({ isDeleted: { $ne: true } }).select('_id uniqueId firstName lastName companyName email phone').lean(),
+        AgentStaff.find({ isDeleted: { $ne: true } }).select('_id uniqueId firstName lastName email phone agent_id').populate('agent_id', 'companyName').lean(),
+        Counsellor.find({ isDeleted: { $ne: true } }).select('_id uniqueId firstName lastName email phone').lean(),
+        User.find({ isDeleted: { $ne: true } }).select('_id uniqueId name email phone role').lean()
+      ]);
+
+      const formattedPartners = [
+        ...agents.map(a => ({
+          _id: a._id,
+          id: a._id,
+          uniqueId: a.uniqueId || 'N/A',
+          name: `${a.firstName || ''} ${a.lastName || ''}`.trim() || a.companyName || 'N/A',
+          companyName: a.companyName || 'N/A',
+          email: a.email || 'N/A',
+          phone: a.phone || 'N/A',
+          role: 'Agent'
+        })),
+        ...staff.map(s => ({
+          _id: s._id,
+          id: s._id,
+          uniqueId: s.uniqueId || 'N/A',
+          name: `${s.firstName || ''} ${s.lastName || ''}`.trim() || 'N/A',
+          companyName: s.agent_id?.companyName || 'N/A',
+          email: s.email || 'N/A',
+          phone: s.phone || 'N/A',
+          role: 'Agent Staff'
+        })),
+        ...counsellors.map(c => ({
+          _id: c._id,
+          id: c._id,
+          uniqueId: c.uniqueId || 'N/A',
+          name: `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'N/A',
+          email: c.email || 'N/A',
+          phone: c.phone || 'N/A',
+          role: 'Counsellor'
+        })),
+        ...users.map(u => ({
+          _id: u._id,
+          id: u._id,
+          uniqueId: u.uniqueId || 'N/A',
+          name: u.name || 'N/A',
+          email: u.email || 'N/A',
+          phone: u.phone || 'N/A',
+          role: u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'
+        }))
+      ];
+
+      return res.status(200).json({ success: true, data: formattedPartners });
+    } catch (error) {
+      console.error('Failed to get all possible partners:', error);
+      return res.status(500).json({ success: false, message: 'Failed to get possible partners', error: error.message });
+    }
+  }
+
+  static async changeRecruitmentPartner(req, res) {
+    try {
+      const { id } = req.params;
+      const { newReferrerId } = req.body;
+
+      if (!newReferrerId) {
+        return res.status(400).json({ success: false, message: 'New recruitment partner ID is required' });
+      }
+
+      const student = await Student.findById(id);
+      if (!student) {
+        return res.status(404).json({ success: false, message: 'Student not found' });
+      }
+
+      let foundPartner = null;
+      let partnerRole = null;
+      let agentId = null;
+      let counsellorId = null;
+
+      // 1. Check if it's an Agent
+      let agentQuery = { $or: [] };
+      if (mongoose.isValidObjectId(newReferrerId)) agentQuery.$or.push({ _id: newReferrerId });
+      agentQuery.$or.push({ uniqueId: newReferrerId });
+      const agentDoc = await Agent.findOne(agentQuery).select('_id uniqueId companyName firstName lastName').lean();
+      if (agentDoc) {
+        foundPartner = agentDoc;
+        partnerRole = 'Agent';
+        agentId = agentDoc._id;
+      }
+
+      // 2. Check if it's an Agent Staff
+      if (!foundPartner) {
+        let staffQuery = { $or: [] };
+        if (mongoose.isValidObjectId(newReferrerId)) staffQuery.$or.push({ _id: newReferrerId });
+        staffQuery.$or.push({ uniqueId: newReferrerId });
+        const staffDoc = await AgentStaff.findOne(staffQuery).select('_id uniqueId firstName lastName agent_id').lean();
+        if (staffDoc) {
+          foundPartner = staffDoc;
+          partnerRole = 'Agent Staff';
+          agentId = staffDoc.agent_id;
+        }
+      }
+
+      // 3. Check if it's a Counsellor
+      if (!foundPartner) {
+        let counsellorQuery = { $or: [] };
+        if (mongoose.isValidObjectId(newReferrerId)) counsellorQuery.$or.push({ _id: newReferrerId });
+        counsellorQuery.$or.push({ uniqueId: newReferrerId });
+        const counsellorDoc = await Counsellor.findOne(counsellorQuery).select('_id uniqueId firstName lastName').lean();
+        if (counsellorDoc) {
+          foundPartner = counsellorDoc;
+          partnerRole = 'Counsellor';
+          counsellorId = counsellorDoc._id;
+        }
+      }
+
+      // 4. Check if it's a User (Admin/Super Admin)
+      if (!foundPartner) {
+        let userQuery = { $or: [] };
+        if (mongoose.isValidObjectId(newReferrerId)) userQuery.$or.push({ _id: newReferrerId });
+        userQuery.$or.push({ uniqueId: newReferrerId });
+        const userDoc = await User.findOne(userQuery).select('_id uniqueId name role').lean();
+        if (userDoc) {
+          foundPartner = userDoc;
+          partnerRole = userDoc.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin';
+        }
+      }
+
+      if (!foundPartner) {
+        return res.status(404).json({ success: false, message: 'New recruitment partner not found in the system' });
+      }
+
+      // Update student document
+      student.referredBy = foundPartner.uniqueId || foundPartner._id.toString();
+      student.agentId = agentId || undefined;
+      student.counsellorId = counsellorId || undefined;
+
+      await student.save();
+
+      // Log audit
+      const auditData = {
+        action: 'CHANGE_RECRUITMENT_PARTNER',
+        entityType: 'Student',
+        entityId: student._id,
+        description: `Admin changed recruitment partner for student ${student.firstName} ${student.lastName} to ${partnerRole} (${foundPartner.uniqueId || 'N/A'})`
+      };
+      AuditService._populateActorData(auditData, req.user);
+      await AuditService.log(auditData);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Recruitment partner updated successfully',
+        student
+      });
+
+    } catch (error) {
+      console.error('Change recruitment partner error:', error);
+      return res.status(500).json({ success: false, message: 'Failed to change recruitment partner', error: error.message });
+    }
+  }
+
+  static async getRecruitmentPartnerHistory(req, res) {
+    try {
+      const AuditLog = require('../models/AuditLog');
+      const logs = await AuditLog.find({ action: 'CHANGE_RECRUITMENT_PARTNER' })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      return res.status(200).json({
+        success: true,
+        data: logs
+      });
+    } catch (error) {
+      console.error('Failed to get recruitment partner history:', error);
+      return res.status(500).json({ success: false, message: 'Failed to fetch history', error: error.message });
+    }
+  }
 }
 
 module.exports = StudentController;
+
+
