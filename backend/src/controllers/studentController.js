@@ -1252,12 +1252,14 @@ class StudentController {
        */
 
       // Check if email exists
-      const existingStudent = await Student.findOne({ email: email.toLowerCase() });
-      if (existingStudent) {
-        return res.status(400).json({
-          success: false,
-          message: 'Email already exists'
-        });
+      if (email && email.trim()) {
+        const existingStudent = await Student.findOne({ email: email.trim().toLowerCase() });
+        if (existingStudent) {
+          return res.status(400).json({
+            success: false,
+            message: 'Email already exists'
+          });
+        }
       }
 
       // Import generateStudentCode
@@ -1293,18 +1295,18 @@ class StudentController {
         uniqueId: studentUniqueId,
         firstName: firstName || name?.split(' ')[0],
         lastName: lastName || name?.split(' ').slice(1).join(' ') || '',
-        email: email.toLowerCase(),
+        email: (email && typeof email === 'string' && email.trim()) ? email.trim().toLowerCase() : undefined,
         phone,
         // System generated students don't have password yet, they set it via link
         isPasswordSet: false,
         passwordSetupToken: hashedToken,
         passwordSetupExpires: tokenExpires,
-        dateOfBirth,
-        gender,
+        dateOfBirth: dateOfBirth || undefined,
+        gender: (gender && ['Male', 'Female', 'Other'].includes(gender)) ? gender : undefined,
         nationality,
         passportNumber,
-        passportExpiry,
-        maritalStatus,
+        passportExpiry: passportExpiry || undefined,
+        maritalStatus: (maritalStatus && ['Single', 'Married'].includes(maritalStatus)) ? maritalStatus : 'Single',
         address,
         city,
         state,
@@ -1410,7 +1412,8 @@ class StudentController {
       return res.status(500).json({
         success: false,
         message: 'Failed to create student',
-        error: error.message
+        error: error.message,
+        stack: error.stack
       });
     }
   }
@@ -2146,8 +2149,8 @@ class StudentController {
       }
 
       // 2. Check if email exists (only if provided)
-      if (email) {
-        const existingStudent = await Student.findOne({ email: email.toLowerCase() });
+      if (email && email.trim()) {
+        const existingStudent = await Student.findOne({ email: email.trim().toLowerCase() });
         if (existingStudent) {
           return ResponseHandler.badRequest(res, 'Email already exists');
         }
