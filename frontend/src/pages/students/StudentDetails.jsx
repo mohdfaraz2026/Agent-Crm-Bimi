@@ -1801,6 +1801,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     onUploadSuccess={fetchStudentData}
                     isAdmin={isAdmin && !forceReadOnly}
                     isStudent={isStudent && !forceReadOnly}
+                    isCounsellor={isCounsellor && !forceReadOnly}
                     showManualAdmission={false}
                     showManualOffer={false}
                     showManualVisa={true}
