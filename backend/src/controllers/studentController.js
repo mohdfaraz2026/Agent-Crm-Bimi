@@ -273,43 +273,8 @@ class StudentController {
             query.$or.push({ referredBy: agentDoc.uniqueId }); // Matches if created via Public Link
           }
         }
-      } else if (req.userRole === 'COUNSELLOR') {
-        const counsellorIdString = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId assignedAgents').lean();
-        
-        const assignedOnly = String(assignedAgentsOnly).toLowerCase() === 'true';
-
-        if (assignedOnly && counsellorDoc) {
-          const assignedAgentIds = (counsellorDoc.assignedAgents || []).map(id => id.toString());
-          
-          // Fetch uniqueIds for these agents to match public registrations
-          const assignedAgentDocs = await Agent.find({ _id: { $in: assignedAgentIds } }).select('uniqueId').lean();
-          const assignedAgentUniqueIds = assignedAgentDocs.map(a => a.uniqueId).filter(Boolean);
-
-          query.$or = [
-            { agentId: { $in: assignedAgentIds.map(id => new mongoose.Types.ObjectId(id)) } },
-            { referredBy: { $in: [...assignedAgentIds, ...assignedAgentUniqueIds] } }
-          ];
-        } else {
-          query.$or = [
-            { referredBy: counsellorIdString }
-          ];
-
-          try {
-            if (mongoose.isValidObjectId(counsellorIdString)) {
-              const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
-              query.$or.push({ counsellorId: counsellorObjectId });
-              query.$or.push({ addedBy: counsellorObjectId });
-            }
-          } catch (e) {
-            console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
-          }
-
-          if (counsellorDoc && counsellorDoc.uniqueId) {
-            query.$or.push({ referredBy: counsellorDoc.uniqueId });
-          }
-        }
       }
+
 
       // Additional filters for location and recruitment partner
       if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };

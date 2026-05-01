@@ -51,7 +51,7 @@ const StudentRecruitmentChange = () => {
   const fetchStudents = async () => {
     setLoadingStudents(true);
     try {
-      const res = await studentService.getStudents();
+      const res = await studentService.getStudents({ limit: 1000 });
       setStudents(res.data || []);
     } catch (error) {
       toast.error("Failed to load students list");
@@ -162,12 +162,43 @@ const StudentRecruitmentChange = () => {
     }
   };
 
-  const getPageNumbers = (total) => {
+  const renderPaginationButtons = (currentPage, totalPages, setPage) => {
     const pages = [];
-    for (let i = 1; i <= total; i++) {
-      pages.push(i);
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      if (currentPage <= 4) {
+        pages.push(1, 2, 3, 4, 5, "...", totalPages);
+      } else if (currentPage >= totalPages - 3) {
+        pages.push(1, "...", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
+      } else {
+        pages.push(1, "...", currentPage - 1, currentPage, currentPage + 1, "...", totalPages);
+      }
     }
-    return pages;
+
+    return pages.map((p, idx) => {
+      if (p === "...") {
+        return (
+          <span key={`ellipsis-${idx}`} className="px-2 py-1 text-gray-400 text-xs font-bold select-none leading-none flex items-center justify-center">
+            ...
+          </span>
+        );
+      }
+      const isActive = currentPage === p;
+      return (
+        <button
+          key={p}
+          onClick={() => setPage(p)}
+          className={`min-w-[32px] h-8 text-xs font-bold rounded-lg border transition-all ${
+            isActive
+              ? "bg-indigo-600 border-indigo-600 text-white shadow-sm"
+              : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+          }`}
+        >
+          {p}
+        </button>
+      );
+    });
   };
 
   return (
@@ -249,20 +280,26 @@ const StudentRecruitmentChange = () => {
               ) : (
                 <div className="min-w-[1000px] h-full flex flex-col">
                   <div className="grid grid-cols-12 gap-4 px-5 py-3 border-b border-gray-200 bg-gray-100/60 text-xs font-bold text-gray-500 uppercase tracking-wide sticky top-0 z-10 shrink-0">
+                    <div className="col-span-1">S.No.</div>
                     <div className="col-span-3">Student Unique ID & Name</div>
-                    <div className="col-span-3">Student Contact (Email, Phone)</div>
-                    <div className="col-span-3">Recruitment Partner Details</div>
-                    <div className="col-span-2">Partner Contact (Email, Phone)</div>
+                    <div className="col-span-3">Student Contact Details</div>
+                    <div className="col-span-2">Partner Details</div>
+                    <div className="col-span-2">Partner Contact</div>
                     <div className="col-span-1 text-right">Action</div>
                   </div>
 
                   <div className="flex-1 overflow-y-auto">
-                    {paginatedStudents.map((s) => {
+                    {paginatedStudents.map((s, index) => {
                       return (
                         <div
                           key={s._id}
                           className="grid grid-cols-12 gap-4 px-5 py-4 border-b border-gray-100 items-center hover:bg-gray-50/70 transition-colors last:border-0"
                         >
+                          {/* Column 0: S.No. */}
+                          <div className="col-span-1 text-xs font-bold text-gray-600">
+                            #{(studentPage - 1) * studentLimit + index + 1}
+                          </div>
+
                           {/* Column 1: Student Unique ID & Name */}
                           <div className="col-span-3 min-w-0">
                             <div className="text-[10px] font-black tracking-widest text-indigo-600 uppercase leading-none mb-1">
@@ -286,7 +323,7 @@ const StudentRecruitmentChange = () => {
                           </div>
 
                           {/* Column 3: Partner Details */}
-                          <div className="col-span-3 min-w-0">
+                          <div className="col-span-2 min-w-0">
                             {s.referrerUniqueId && s.referrerUniqueId !== "N/A" ? (
                               <div>
                                 <div className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded uppercase leading-none inline-block mb-1">
@@ -374,22 +411,8 @@ const StudentRecruitmentChange = () => {
                   <FiChevronLeft size={16} />
                 </button>
 
-                {getPageNumbers(totalStudentPages).map((p) => {
-                  const isActive = studentPage === p;
-                  return (
-                    <button
-                      key={p}
-                      onClick={() => setStudentPage(p)}
-                      className={`min-w-[32px] h-8 text-xs font-bold rounded-lg border transition-all ${
-                        isActive
-                          ? "bg-indigo-600 border-indigo-600 text-white"
-                          : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
+                {renderPaginationButtons(studentPage, totalStudentPages, setStudentPage)}
+
 
                 <button
                   disabled={studentPage === totalStudentPages}
@@ -474,22 +497,7 @@ const StudentRecruitmentChange = () => {
                         <FiChevronLeft size={16} />
                       </button>
 
-                      {getPageNumbers(Math.ceil(historyLogs.length / historyLimit) || 1).map((p) => {
-                        const isActive = historyPage === p;
-                        return (
-                          <button
-                            key={p}
-                            onClick={() => setHistoryPage(p)}
-                            className={`min-w-[28px] h-7 text-xs font-bold rounded-lg border transition-all ${
-                              isActive
-                                ? "bg-indigo-600 border-indigo-600 text-white"
-                                : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        );
-                      })}
+                      {renderPaginationButtons(historyPage, Math.ceil(historyLogs.length / historyLimit) || 1, setHistoryPage)}
 
                       <button
                         disabled={historyPage === (Math.ceil(historyLogs.length / historyLimit) || 1)}
@@ -648,22 +656,7 @@ const StudentRecruitmentChange = () => {
                 <FiChevronLeft size={16} />
               </button>
 
-              {getPageNumbers(totalPartnerPages).map((p) => {
-                const isActive = partnerPage === p;
-                return (
-                  <button
-                    key={p}
-                    onClick={() => setPartnerPage(p)}
-                    className={`min-w-[28px] h-7 text-xs font-bold rounded-lg border transition-all ${
-                      isActive
-                        ? "bg-indigo-600 border-indigo-600 text-white"
-                        : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
+              {renderPaginationButtons(partnerPage, totalPartnerPages, setPartnerPage)}
 
               <button
                 disabled={partnerPage === totalPartnerPages}
