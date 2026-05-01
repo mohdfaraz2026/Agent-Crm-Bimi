@@ -1690,6 +1690,12 @@ class StudentController {
         if (!isOwner) {
           return res.status(403).json({ success: false, message: 'Unauthorized' });
         }
+      } else if (req.userRole === 'COUNSELLOR') {
+        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
+
+        if (!isAuthorized) {
+          return res.status(403).json({ success: false, message: 'Unauthorized' });
+        }
       }
 
       if (!student.documents || !student.documents.get(documentName)) {

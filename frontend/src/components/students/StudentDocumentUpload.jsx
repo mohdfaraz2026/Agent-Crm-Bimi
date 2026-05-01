@@ -20,6 +20,7 @@ const StudentDocumentUpload = ({
     onUploadSuccess, 
     isAdmin = false, 
     isStudent = false, 
+    isCounsellor = false, 
     isManualMode = false, 
     pendingDocs = [], 
     setPendingDocs,
@@ -642,7 +643,7 @@ const StudentDocumentUpload = ({
                                             <Download className="w-4 h-4" />
                                         </a>
                                     )}
-                                    {(isAdmin || isManualMode) && (
+                                    {(isAdmin || isCounsellor || isManualMode) && (
                                         <button onClick={() => setDeleteConfirm(key)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete">
                                             <Trash2 className="w-4 h-4" />
                                         </button>

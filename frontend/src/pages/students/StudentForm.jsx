@@ -1256,6 +1256,7 @@ const StudentForm = () => {
               <StudentDocumentUpload
                 student={studentDataForDocs}
                 isAdmin={user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN}
+                isCounsellor={[ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF].includes(user?.role)}
                 onUploadSuccess={async () => {
                   const fresh = await studentService.getStudentById(studentId);
                   setStudentDataForDocs(fresh?.data?.student || fresh?.data);
@@ -1269,6 +1270,7 @@ const StudentForm = () => {
                 pendingDocs={pendingDocs}
                 setPendingDocs={setPendingDocs}
                 isAdmin={user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN}
+                isCounsellor={[ROLES.COUNSELLOR, ROLES.COUNSELLOR_STAFF].includes(user?.role)}
               />
             ) : (
               <div className="p-12 text-center bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
