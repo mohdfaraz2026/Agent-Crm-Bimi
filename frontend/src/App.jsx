@@ -89,6 +89,7 @@ import StudentForAgentForm from "./pages/students/StudentForAgentForm";
 import StudentDetails from "./pages/students/StudentDetails";
 import StudentMyEvents from "./pages/students/MyEvents";
 import StudentDataUpdate from "./pages/students/StudentDataUpdate";
+import StudentRecruitmentChange from "./pages/students/StudentRecruitmentChange";
 // Public Pages
 import StudentTestForm from "./pages/students/StudentTestForm";
 import PublicStudentRegistration from "./pages/public/PublicStudentRegistration";
@@ -788,6 +789,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
               <StudentForAgentForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="students/recruitment-change"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.COUNSELLOR]}>
+              <StudentRecruitmentChange />
             </ProtectedRoute>
           }
         />

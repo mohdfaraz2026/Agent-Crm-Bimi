@@ -181,6 +181,21 @@ export const studentService = {
     const response = await apiClient.post('/students/bulk/update-data', data);
     return response.data;
   },
+
+  getPossiblePartners: async () => {
+    const response = await apiClient.get('/students/bulk/possible-partners');
+    return response.data;
+  },
+
+  changeRecruitmentPartner: async (id, data) => {
+    const response = await apiClient.put(`/students/${id}/recruitment-partner`, data);
+    return response.data;
+  },
+
+  getRecruitmentPartnerHistory: async () => {
+    const response = await apiClient.get('/students/bulk/recruitment-partner-history');
+    return response.data;
+  },
 };
 
 export default studentService;

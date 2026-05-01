@@ -57,11 +57,27 @@ router.post(
   StudentController.bulkUpdateStudentData
 );
 
-/**
- * @route   POST /api/students/create-for-agent
- * @desc    Admin creates a student and attributes them to a specific agent
- * @access  Private (Admin, Super Admin)
- */
+router.get(
+  '/bulk/possible-partners',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.getAllPossiblePartners
+);
+
+router.get(
+  '/bulk/recruitment-partner-history',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.getRecruitmentPartnerHistory
+);
+
+router.put(
+  '/:id/recruitment-partner',
+  authMiddleware,
+  roleMiddleware(roles.ALL_ADMINS),
+  StudentController.changeRecruitmentPartner
+);
+
 router.post(
   '/create-for-agent',
   authMiddleware,
