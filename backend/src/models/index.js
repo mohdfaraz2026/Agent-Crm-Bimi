@@ -50,6 +50,10 @@ const SubAgentAuthorizationLetter = require('./SubAgentAuthorizationLetter');
 const CRequest = require('./CRequest');
 const CRequestStage = require('./CRequestStage');
 const Notification = require('./Notification');
+const FeeUniversity = require('./FeeUniversity');
+const FeeStructure = require('./FeeStructure');
+const FeeDocument = require('./FeeDocument');
+const FeeMedia = require('./FeeMedia');
 
 
 // No need to define associations in Mongoose
@@ -104,5 +108,9 @@ module.exports = {
   SubAgentAuthorizationLetter,
   CRequest,
   CRequestStage,
-  Notification
+  Notification,
+  FeeUniversity,
+  FeeStructure,
+  FeeDocument,
+  FeeMedia
 };
