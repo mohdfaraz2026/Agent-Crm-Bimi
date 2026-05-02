@@ -240,6 +240,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           },
 
           { isCategory: true, label: "FINANCIAL" },
+          // { path: "/fee-structures", icon: FiDollarSign, label: "Fee Structure" },
           {
             label: "Commissions",
             icon: FiDollarSign,
@@ -408,6 +409,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           },
 
           { isCategory: true, label: "FINANCIAL" },
+          // { path: "/fee-structures", icon: FiDollarSign, label: "Fee Structure" },
           { path: "/commissions", icon: FiDollarSign, label: "Commissions" },
           {
             label: "Payout",
@@ -481,6 +483,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           },
 
           { isCategory: true, label: "RESOURCES" },
+          // { path: "/agent/fee-structures", icon: FiDollarSign, label: "Fee Structure" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
           { path: "/agent/my-documents", icon: FiFileText, label: "My Documents" },
           { path: "/agent/team", icon: FiUsers, label: "My Team" },
@@ -515,6 +518,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { path: "/agent/commissions", icon: FiDollarSign, label: "Commissions" },
 
           { isCategory: true, label: "RESOURCES" },
+          // { path: "/agent/fee-structures", icon: FiDollarSign, label: "Fee Structure" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
           { path: "/my-authorization-letter", icon: FiFileText, label: "Authorization Letter" },
 
@@ -579,6 +583,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           { path: "/search-and-apply", icon: FiSearch, label: "Search & Apply" },
 
           { isCategory: true, label: "RESOURCES" },
+          // { path: "/agent/fee-structures", icon: FiDollarSign, label: "Fee Structure" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
           { path: "/counsellor/requests", icon: FiMessageSquare, label: "Agent Requests" },
 

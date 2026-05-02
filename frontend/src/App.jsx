@@ -65,6 +65,8 @@ import StaffForAgentForm from "./pages/agents/StaffForAgentForm";
 import SubAgentList from "./pages/agents/SubAgentList";
 import AgentBrochures from "./pages/agent/AgentBrochures";
 import AgentStaffList from "./pages/agent/AgentStaffList";
+import AgentFeeUniversities from "./pages/agent/AgentFeeUniversities";
+import AgentFeeStructureView from "./pages/agent/AgentFeeStructureView";
 import AgentMyEvents from "./pages/agent/MyEvents";
 import CounsellorList from "./pages/counsellors/CounsellorList";
 import CounsellorDetailView from "./pages/counsellors/CounsellorDetailView";
@@ -112,6 +114,9 @@ import AllApplicationsList from "./pages/applications/AllApplicationsList";
 // Commission Pages
 import CommissionList from "./pages/commissions/CommissionList";
 import CommissionForm from "./pages/commissions/CommissionForm";
+import FeeStructures from "./pages/FeeStructures";
+import FeeStructureCreate from "./pages/FeeStructureCreate";
+import FeeStructureManage from "./pages/FeeStructureManage";
 import AgentCommissions from "./pages/agent/AgentCommissions";
 
 // Payout Pages
@@ -911,6 +916,32 @@ function AppContent() {
           }
         />
 
+        {/* Fee Structures */}
+        <Route
+          path="fee-structures"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <FeeStructures />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="fee-structures/create"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <FeeStructureCreate />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="fee-structures/manage/:universityId"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <FeeStructureManage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Commissions */}
         <Route
           path="commissions"
@@ -1222,6 +1253,24 @@ function AppContent() {
         />
         <Route path="agent/my-events" element={<Navigate to="/agent/events-and-webinar" replace />} />
         <Route path="agent/staff" element={<Navigate to="/agent/team" replace />} />
+
+        {/* Agent / Counsellor Fee Structure Panel */}
+        <Route
+          path="agent/fee-structures"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}>
+              <AgentFeeUniversities />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="agent/fee-structures/:universityId"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF, ROLES.COUNSELLOR]}>
+              <AgentFeeStructureView />
+            </ProtectedRoute>
+          }
+        />
 
         {/* CRequest System — Agent Requests */}
         <Route

@@ -146,6 +146,7 @@ const eventRoutes = require('./src/routes/eventRoutes');
 const admissionLetterRoutes = require('./src/routes/admissionLetterRoutes');
 const trackingRoutes = require('./src/routes/trackingRoutes');
 const seoRoutes = require('./src/routes/seoRoutes');
+const feeStructureRoutes = require('./src/routes/feeStructureRoutes');
 const subAgentAuthorizationLetterRoutes = require('./src/routes/subAgentAuthorizationLetterRoutes');
 const { validateReferral } = require('./src/middlewares/referralValidation');
 
@@ -204,6 +205,7 @@ app.use('/api/events', eventRoutes);
 app.use('/api/crequests', require('./src/routes/crequestRoutes'));
 app.use('/api/notifications', require('./src/routes/notificationRoutes'));
 app.use('/api/seo', seoRoutes);
+app.use('/api/fee-structures', feeStructureRoutes);
 
 
 // Serve static files
