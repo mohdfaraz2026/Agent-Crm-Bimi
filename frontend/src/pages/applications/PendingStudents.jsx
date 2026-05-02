@@ -381,6 +381,8 @@ const PendingStudents = () => {
                                                 {student.uniqueId ? (
                                                     <Link
                                                         to={`/students/${student._id}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
                                                         className="text-xs font-semibold text-blue-600 mt-1 hover:text-blue-900 hover:underline cursor-pointer inline-block"
                                                     >
                                                         ID: {student.uniqueId}
@@ -418,6 +420,8 @@ const PendingStudents = () => {
                                                                                     ? `/agents/view/${student.referrerObjectId || student.referredBy}`
                                                                                     : `/admins/view/${student.referrerObjectId || student.referredBy}`
                                                                                 }
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
                                                                                 className="text-xs font-semibold text-blue-600 mb-1 hover:text-blue-900 hover:underline"
                                                                             >
                                                                                 ID: {student.referrerUniqueId}
@@ -445,7 +449,7 @@ const PendingStudents = () => {
                                                                 Apply
                                                             </button>
                                                             <button
-                                                                onClick={() => navigate(`/students/${student._id}`)}
+                                                                onClick={() => window.open(`/students/${student._id}`, '_blank', 'noopener,noreferrer')}
                                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-xs font-semibold transition-colors"
                                                                 title="View Details"
                                                             >

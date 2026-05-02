@@ -136,6 +136,7 @@ const SearchAndApply = () => {
     // Track applied programs
     const { user } = useSelector((state) => state.auth);
     const role = user?.role;
+    const isSingleStudentContext = role === ROLES.STUDENT || Boolean(urlStudentId);
     const [appliedProgramIds, setAppliedProgramIds] = useState(new Set());
 
     // Custom programs from our own backend (merged with API results)
@@ -146,10 +147,7 @@ const SearchAndApply = () => {
     // Apply Modal state
     const [applyModal, setApplyModal] = useState({ open: false, program: null });
 
-    // Students list for apply modal
-    const [students, setStudents] = useState([]);
-    const [originalStudents, setOriginalStudents] = useState([]); // To keep the full list if needed
-    const [loadingStudents, setLoadingStudents] = useState(false);
+    const [appliedStudentsByProgram, setAppliedStudentsByProgram] = useState(new Map());
 
     // Keep last-used filter params so page changes can re-fetch with same filters
     const lastParams = useRef({});
@@ -215,15 +213,29 @@ const SearchAndApply = () => {
         finally { setLoadingPrograms(false); }
     }, [selectedCountry]);
 
-    // ── Fetch all students for the Apply modal (local backend)
     useEffect(() => {
-        setLoadingStudents(true);
-        apiClient.get('/students', { params: { limit: 500 } })
-            .then((r) => {
-                setOriginalStudents(r.data?.data || []);
+        apiClient.get('/applications', { params: { limit: 2000 } })
+            .then((res) => {
+                const apps = res.data?.data || [];
+                const nextMap = new Map();
+
+                apps.forEach((app) => {
+                    const programId = app?.programId?.toString?.();
+                    const studentId = (app?.studentId?._id || app?.studentId)?.toString?.();
+                    if (!programId || !studentId) return;
+
+                    if (!nextMap.has(programId)) {
+                        nextMap.set(programId, new Set());
+                    }
+                    nextMap.get(programId).add(studentId);
+                });
+
+                setAppliedStudentsByProgram(nextMap);
             })
-            .catch(() => { })
-            .finally(() => setLoadingStudents(false));
+            .catch((err) => {
+                console.error('Failed to fetch applications for Search & Apply modal:', err);
+                setAppliedStudentsByProgram(new Map());
+            });
     }, []);
 
     // ── Fetch custom programs and universities from our backend (runs once)
@@ -236,14 +248,6 @@ const SearchAndApply = () => {
             setCustomUniversities(uRes.data?.data || []);
         }).catch(() => { });
     }, []);
-
-    useEffect(() => {
-        if (urlStudentId && originalStudents.length > 0) {
-            setStudents(originalStudents.filter(s => s._id === urlStudentId));
-        } else {
-            setStudents(originalStudents);
-        }
-    }, [urlStudentId, originalStudents]);
 
     useEffect(() => {
         let endpoint = null;
@@ -793,7 +797,7 @@ const SearchAndApply = () => {
                                     key={p.id || i}
                                     program={p}
                                     user={user}
-                                    isApplied={appliedProgramIds.has((p.id || p._id || p.course_id)?.toString())}
+                                    isApplied={isSingleStudentContext && appliedProgramIds.has((p.id || p._id || p.course_id)?.toString())}
                                     onApply={(prog) => setApplyModal({ open: true, program: prog })}
                                 />
                             ))}
@@ -816,11 +820,22 @@ const SearchAndApply = () => {
             <ApplyModal
                 open={applyModal.open}
                 program={applyModal.program}
-                students={students}
-                loadingStudents={loadingStudents}
+                forcedStudentId={urlStudentId}
+                appliedStudentsByProgram={appliedStudentsByProgram}
                 onClose={() => setApplyModal({ open: false, program: null })}
-                onApplySuccess={(programId) => {
-                    setAppliedProgramIds(prev => new Set([...prev, programId?.toString()]));
+                onApplySuccess={(programId, studentId) => {
+                    if (isSingleStudentContext) {
+                        setAppliedProgramIds(prev => new Set([...prev, programId?.toString()]));
+                    }
+                    if (programId && studentId) {
+                        setAppliedStudentsByProgram((prev) => {
+                            const next = new Map(prev);
+                            const key = programId.toString();
+                            const existing = next.get(key) || new Set();
+                            next.set(key, new Set([...existing, studentId.toString()]));
+                            return next;
+                        });
+                    }
                     setApplyModal({ open: false, program: null });
                     // Clear studentId from URL after successful application
                     setSearchParams({});
@@ -966,27 +981,107 @@ const ProgramCard = ({ program: p, onApply, isApplied, user }) => {
 };
 
 // ── Apply Modal
-const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onApplySuccess }) => {
+const STUDENT_PAGE_SIZE = 25;
+
+const ApplyModal = ({ open, program: p, forcedStudentId, appliedStudentsByProgram, onClose, onApplySuccess }) => {
+    const [students, setStudents] = useState([]);
     const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [selectedStudent, setSelectedStudent] = useState(null);
     const [docError, setDocError] = useState(null);
     const [isApplying, setIsApplying] = useState(false);
     const [studentApps, setStudentApps] = useState(new Set());
     const [loadingStudentApps, setLoadingStudentApps] = useState(false);
+    const [loadingStudents, setLoadingStudents] = useState(false);
+    const [loadingMoreStudents, setLoadingMoreStudents] = useState(false);
+    const [studentPage, setStudentPage] = useState(1);
+    const [hasMoreStudents, setHasMoreStudents] = useState(true);
     const toast = useToast();
+    const listEndRef = useRef(null);
+    const currentStudentRequestId = useRef(0);
 
     const handleClose = () => {
         if (isApplying) return;
         onClose();
         setSearch('');
+        setDebouncedSearch('');
         setSelectedStudent(null);
         setDocError(null);
         setStudentApps(new Set());
+        setStudents([]);
+        setStudentPage(1);
+        setHasMoreStudents(true);
     };
 
     const { user } = useSelector((state) => state.auth);
     const role = user?.role;
     const isStudentRole = role === ROLES.STUDENT;
+    const currentProgramId = (p?.id || p?._id || p?.course_id)?.toString();
+    const alreadyAppliedStudentIds = currentProgramId ? (appliedStudentsByProgram.get(currentProgramId) || new Set()) : new Set();
+    const availableStudents = students.filter((s) => !alreadyAppliedStudentIds.has(s?._id?.toString()));
+
+    const loadStudents = useCallback(async (pageToLoad = 1, searchTerm = '', reset = false) => {
+        if (!open) return;
+
+        const requestId = ++currentStudentRequestId.current;
+        if (reset) {
+            setLoadingStudents(true);
+        } else {
+            setLoadingMoreStudents(true);
+        }
+
+        try {
+            if (forcedStudentId) {
+                const res = await apiClient.get(`/students/${forcedStudentId}`);
+                if (currentStudentRequestId.current !== requestId) return;
+                const student = res.data?.data;
+                const nextStudents = student ? [student] : [];
+                setStudents(nextStudents);
+                setStudentPage(1);
+                setHasMoreStudents(false);
+                return;
+            }
+
+            if (isStudentRole) {
+                const res = await apiClient.get('/students/me');
+                if (currentStudentRequestId.current !== requestId) return;
+                const student = res.data?.data;
+                const nextStudents = student ? [student] : [];
+                setStudents(nextStudents);
+                setStudentPage(1);
+                setHasMoreStudents(false);
+                return;
+            }
+
+            const params = { page: pageToLoad, limit: STUDENT_PAGE_SIZE };
+            if (searchTerm.trim()) {
+                params.search = searchTerm.trim();
+            }
+
+            const res = await apiClient.get('/students', { params });
+            if (currentStudentRequestId.current !== requestId) return;
+
+            const nextBatch = res.data?.data || [];
+            const totalPages = res.data?.pagination?.pages || res.data?.pagination?.totalPages || 1;
+
+            setStudents((prev) => reset ? nextBatch : [...prev, ...nextBatch]);
+            setStudentPage(pageToLoad);
+            setHasMoreStudents(pageToLoad < totalPages);
+        } catch (error) {
+            if (currentStudentRequestId.current !== requestId) return;
+            console.error('Failed to fetch students for Search & Apply modal:', error);
+            if (reset) {
+                setStudents([]);
+                setStudentPage(1);
+                setHasMoreStudents(false);
+            }
+        } finally {
+            if (currentStudentRequestId.current === requestId) {
+                setLoadingStudents(false);
+                setLoadingMoreStudents(false);
+            }
+        }
+    }, [forcedStudentId, isStudentRole, open]);
 
     const handleStudentSelect = useCallback(async (s) => {
         setDocError(null);
@@ -1013,21 +1108,64 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
     }, [selectedStudent?._id]);
 
     useEffect(() => {
-        if (students?.length === 1 && !selectedStudent && !loadingStudents) {
-            handleStudentSelect(students[0]);
-        } else if (isStudentRole && user?._id && students.length > 0 && !selectedStudent) {
-            const currentStudent = students.find(s => s._id === user._id || s.email === user.email);
+        if (!open) return undefined;
+        const timeoutId = window.setTimeout(() => {
+            setDebouncedSearch(search.trim());
+        }, 300);
+        return () => window.clearTimeout(timeoutId);
+    }, [search, open]);
+
+    useEffect(() => {
+        if (!open) return;
+        setSelectedStudent(null);
+        setStudentApps(new Set());
+        setStudents([]);
+        setStudentPage(1);
+        setHasMoreStudents(true);
+        loadStudents(1, debouncedSearch, true);
+    }, [open, debouncedSearch, loadStudents]);
+
+    useEffect(() => {
+        if (availableStudents?.length === 1 && !selectedStudent && !loadingStudents && !loadingMoreStudents) {
+            handleStudentSelect(availableStudents[0]);
+        } else if (isStudentRole && user?._id && availableStudents.length > 0 && !selectedStudent) {
+            const currentStudent = availableStudents.find(s => s._id === user._id || s.email === user.email);
             if (currentStudent) {
                 handleStudentSelect(currentStudent);
             }
         }
-    }, [students, selectedStudent, loadingStudents, isStudentRole, user, handleStudentSelect]);
+    }, [availableStudents, selectedStudent, loadingStudents, loadingMoreStudents, isStudentRole, user, handleStudentSelect]);
+
+    useEffect(() => {
+        if (selectedStudent && alreadyAppliedStudentIds.has(selectedStudent._id?.toString())) {
+            setSelectedStudent(null);
+            setStudentApps(new Set());
+        }
+    }, [alreadyAppliedStudentIds, selectedStudent]);
+
+    useEffect(() => {
+        if (!open || forcedStudentId || isStudentRole) return undefined;
+        const sentinel = listEndRef.current;
+        if (!sentinel) return undefined;
+
+        const observer = new IntersectionObserver((entries) => {
+            const firstEntry = entries[0];
+            if (!firstEntry?.isIntersecting) return;
+            if (loadingStudents || loadingMoreStudents || !hasMoreStudents) return;
+            loadStudents(studentPage + 1, debouncedSearch, false);
+        }, {
+            root: sentinel.parentElement,
+            rootMargin: '120px',
+            threshold: 0.1
+        });
+
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [open, forcedStudentId, isStudentRole, loadingStudents, loadingMoreStudents, hasMoreStudents, studentPage, debouncedSearch, loadStudents]);
 
     if (!p) return null;
 
-
-
-    const isAlreadyApplied = selectedStudent && studentApps.has((p.id || p._id || p.course_id)?.toString());
+    const isAlreadyApplied = selectedStudent && studentApps.has(currentProgramId);
     const isLimitReached = selectedStudent && studentApps.size >= 3;
 
     const handleApply = async () => {
@@ -1064,7 +1202,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
 
             const appliedId = p.id || p.course_id;
             toast.success(`Application submitted successfully for ${selectedStudent.firstName} ${selectedStudent.lastName}!`);
-            if (onApplySuccess) onApplySuccess(appliedId);
+            if (onApplySuccess) onApplySuccess(appliedId, selectedStudent._id);
             else handleClose();
         } catch (error) {
             console.error('Apply error:', error);
@@ -1083,18 +1221,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
     const category = p.course_category?.name || '';
     const specialization = p.course_specialization?.name || '';
 
-    const filtered = students.filter((s) => {
-        if (!search.trim()) return true;
-        const q = search.toLowerCase();
-        const fName = s.firstName || '';
-        const lName = s.lastName || '';
-        const name = `${fName} ${lName}`.toLowerCase();
-        return (
-            name.includes(q) ||
-            (s.email || '').toLowerCase().includes(q) ||
-            (s.uniqueId || '').toString().toLowerCase().includes(q)
-        );
-    });
+    const filtered = availableStudents;
 
     const isStudentLayout = isStudentRole;
     const isSingleUniversity = import.meta.env.VITE_MULTIPLE_UNIVERSITY === 'false';
@@ -1335,7 +1462,7 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                             <X className="w-3.5 h-3.5" />
                         </button>
 
-                        {students?.length === 1 ? (
+                        {availableStudents?.length === 1 ? (
                             <div className="p-4 sm:p-7 pt-7 md:pt-10 shrink-0 bg-blue-50/30 flex-1 flex flex-col items-center justify-center border-b border-gray-100">
                                 <div className="w-16 h-16 bg-blue-100/50 rounded-full flex items-center justify-center mb-4 text-blue-500 shadow-sm border border-blue-100">
                                     <User className="w-8 h-8 opacity-80" />
@@ -1372,7 +1499,9 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                             <Loader2 className="w-4 h-4 animate-spin" /> Loading students...
                                         </div>
                                     ) : filtered.length === 0 ? (
-                                        <div className="text-center py-12 text-sm text-gray-400 font-medium">No students found</div>
+                                        <div className="text-center py-12 text-sm text-gray-400 font-medium">
+                                            {availableStudents.length === 0 ? 'All listed students have already applied for this course' : 'No students found'}
+                                        </div>
                                     ) : filtered.map((s) => {
                                         const isSel = selectedStudent?._id === s._id;
                                         return (
@@ -1401,6 +1530,20 @@ const ApplyModal = ({ open, program: p, students, loadingStudents, onClose, onAp
                                             </div>
                                         );
                                     })}
+
+                                    {!loadingStudents && (
+                                        <div ref={listEndRef} className="py-4">
+                                            {loadingMoreStudents ? (
+                                                <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading more students...
+                                                </div>
+                                            ) : hasMoreStudents ? (
+                                                <div className="text-center text-[11px] font-medium text-gray-300">Scroll to load more</div>
+                                            ) : (
+                                                <div className="text-center text-[11px] font-medium text-gray-300">All students loaded</div>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             </>
                         )}

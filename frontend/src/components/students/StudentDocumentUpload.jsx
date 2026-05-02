@@ -594,14 +594,26 @@ const StudentDocumentUpload = ({
             </div>
 
             {/* 3. Uploaded Documents List */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p className="text-[11px] font-black uppercase tracking-[0.22em] text-blue-600">Uploaded Documents List</p>
+                    <h4 className="mt-1 text-lg font-black text-gray-900">Uploaded Documents</h4>
+                    <p className="mt-1 text-sm text-gray-500">All student documents are listed here for quick review, preview, and download.</p>
+                </div>
+                <div className="inline-flex items-center gap-2 self-start rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                    <FileText className="h-3.5 w-3.5" />
+                    {uploadedKeys.length} {uploadedKeys.length === 1 ? 'Document' : 'Documents'}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {uploadedKeys.length > 0 ? (
-                    uploadedKeys.map((key) => {
+                    uploadedKeys.flatMap((key, index) => {
                         let url, label, isRequired;
 
                         if (isManualMode) {
                             const doc = pendingDocs.find(d => (d.key || d.label) === key);
-                            if (!doc) return null;
+                            if (!doc) return [];
                             url = doc.previewUrl;
                             label = doc.label;
                             isRequired = REQUIRED_STUDENT_DOCUMENTS.some(d => d.key === doc.key);
@@ -618,39 +630,72 @@ const StudentDocumentUpload = ({
                             isRequired = REQUIRED_STUDENT_DOCUMENTS.some(d => d.key === key);
                         }
 
-                        if (!url) return null;
+                        if (!url) return [];
                         const fullUrl = getFullUrl(url);
+                        const showRowDivider = index % 2 === 1 && index < uploadedKeys.length - 1;
 
-                        return (
-                            <div key={key} className="group flex items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl hover:border-blue-200 hover:shadow-sm transition-all">
-                                <div className="flex items-center gap-4 overflow-hidden">
-                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${isRequired ? 'bg-blue-100 text-blue-600' : 'bg-gray-200 text-gray-600'}`}>
-                                        <FileText className="w-5 h-5" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-bold text-gray-900 truncate">{label}</p>
-                                        <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 mt-0.5 flex items-center gap-1">
-                                            {isRequired ? <span className="text-emerald-600 flex items-center gap-0.5"><Shield className="w-3 h-3" /> {isManualMode ? 'Ready to Upload' : 'Verified'}</span> : 'Optional Document'}
-                                        </p>
+                        const nodes = [
+                            <div key={key} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-colors hover:border-gray-300">
+                                <div className="flex items-start gap-4">
+                                    <div className="flex min-w-0 items-start gap-4 overflow-hidden">
+                                        <div className={`mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${isRequired ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-600'}`}>
+                                            <FileText className="w-5 h-5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <p className="text-base font-bold text-gray-900 truncate">{label}</p>
+                                                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${isRequired ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>
+                                                    {isRequired ? <Shield className="w-3 h-3" /> : null}
+                                                    {isRequired ? (isManualMode ? 'Ready to Upload' : 'Verified') : 'Optional'}
+                                                </span>
+                                            </div>
+                                            <p className="mt-1 text-sm text-gray-500 truncate">
+                                                Available for preview and download.
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View">
-                                        <ExternalLink className="w-4 h-4" />
-                                    </a>
-                                    {!isManualMode && (
-                                        <a href={fullUrl} download className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Download">
-                                            <Download className="w-4 h-4" />
+
+                                <div className="mt-4 flex w-full flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+                                        <a
+                                            href={fullUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:w-auto"
+                                        >
+                                            Open File
+                                            <ExternalLink className="h-3.5 w-3.5" />
                                         </a>
-                                    )}
+                                        {!isManualMode && (
+                                            <a href={fullUrl} download className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 sm:w-auto" title="Download">
+                                                <Download className="w-3.5 h-3.5" />
+                                                Download
+                                            </a>
+                                        )}
+                                    </div>
                                     {(isAdmin || isCounsellor || isManualMode) && (
-                                        <button onClick={() => setDeleteConfirm(key)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete">
-                                            <Trash2 className="w-4 h-4" />
+                                        <button onClick={() => setDeleteConfirm(key)} className="cursor-pointer inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-red-50 hover:text-red-600 sm:w-auto" title="Delete">
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            Delete
                                         </button>
                                     )}
                                 </div>
                             </div>
-                        );
+                        ];
+
+                        if (showRowDivider) {
+                            nodes.push(
+                                <div
+                                    key={`${key}-divider`}
+                                    className="col-span-1 hidden xl:block xl:col-span-2"
+                                >
+                                    <div className="border-t border-dashed border-gray-300" />
+                                </div>
+                            );
+                        }
+
+                        return nodes;
                     })
                 ) : (
                     <div className="col-span-full py-12 flex flex-col items-center justify-center text-center border-2 border-dashed border-gray-100 rounded-2xl">

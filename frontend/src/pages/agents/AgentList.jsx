@@ -968,7 +968,12 @@ const AgentList = () => {
                       <span className="text-gray-400 text-xs font-semibold block mb-1">#{(pagination.page - 1) * pagination.limit + index + 1}</span>
                       <div className="font-bold">
                         {agent.uniqueId ? (
-                          <Link to={`/agents/view/${agent._id}`} className="text-blue-600 hover:text-blue-800 transition-colors">
+                          <Link
+                            to={`/agents/view/${agent._id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:text-blue-800 transition-colors"
+                          >
                             {agent.uniqueId}
                           </Link>
                         ) : (
@@ -1077,7 +1082,7 @@ const AgentList = () => {
                     <td className="px-6 py-4 text-center text-sm font-medium hidden 2xl:table-cell">
                       <div className="flex space-x-3">
                         <button
-                          onClick={() => navigate(`/agents/view/${agent._id}`)}
+                          onClick={() => window.open(`/agents/view/${agent._id}`, '_blank', 'noopener,noreferrer')}
                           className="text-green-600 hover:text-green-900 cursor-pointer"
                           title="View Details"
                         >
@@ -1210,7 +1215,7 @@ const AgentList = () => {
 
                           <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
                             <button
-                              onClick={() => navigate(`/agents/view/${agent._id}`)}
+                              onClick={() => window.open(`/agents/view/${agent._id}`, '_blank', 'noopener,noreferrer')}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 text-xs font-semibold transition-colors"
                             >
                               <ExternalLink size={14} />
