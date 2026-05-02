@@ -35,9 +35,9 @@ router.put('/stages/:id', roleMiddleware(['SUPER_ADMIN', 'ADMIN']), updateStage)
 router.delete('/stages/:id', roleMiddleware(['SUPER_ADMIN', 'ADMIN']), deleteStage);
 
 // ─── Agent Routes ─────────────────────────────────────────────────────────────
-router.get('/my', roleMiddleware(['AGENT']), getAgentRequests);
-router.get('/rm-info', roleMiddleware(['AGENT']), getMyRM);
-router.post('/', roleMiddleware(['AGENT']), createRequest);
+router.get('/my', roleMiddleware(['AGENT', 'AGENT_STAFF']), getAgentRequests);
+router.get('/rm-info', roleMiddleware(['AGENT', 'AGENT_STAFF']), getMyRM);
+router.post('/', roleMiddleware(['AGENT', 'AGENT_STAFF']), createRequest);
 
 // ─── Counsellor Routes ────────────────────────────────────────────────────────
 router.get('/assigned', roleMiddleware(['COUNSELLOR']), getCounsellorRequests);
@@ -47,9 +47,9 @@ router.get('/', roleMiddleware(['SUPER_ADMIN', 'ADMIN']), getAllRequests);
 
 // ─── Shared (by role-checked in controller) ──────────────────────────────────
 router.put('/:id/status', roleMiddleware(['COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), updateRequestStatus);
-router.get('/:id', roleMiddleware(['AGENT', 'COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), getRequestById);
-router.post('/:id/reply', roleMiddleware(['AGENT', 'COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), upload.array('attachments', 5), replyToRequest);
-router.post('/:id/read', roleMiddleware(['AGENT', 'COUNSELLOR']), markAsRead);
+router.get('/:id', roleMiddleware(['AGENT', 'AGENT_STAFF', 'COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), getRequestById);
+router.post('/:id/reply', roleMiddleware(['AGENT', 'AGENT_STAFF', 'COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), upload.array('attachments', 5), replyToRequest);
+router.post('/:id/read', roleMiddleware(['AGENT', 'AGENT_STAFF', 'COUNSELLOR']), markAsRead);
 router.delete('/:id', roleMiddleware(['COUNSELLOR', 'SUPER_ADMIN', 'ADMIN']), deleteRequest);
 
 module.exports = router;

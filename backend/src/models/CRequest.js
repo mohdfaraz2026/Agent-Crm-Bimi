@@ -72,6 +72,10 @@ const crequestSchema = new mongoose.Schema({
   },
   agentName: { type: String, required: true, trim: true },
   agentEmail: { type: String, required: true, trim: true, lowercase: true },
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
 
   // Counsellor (agent's RM) assigned to handle this
   counsellor: {

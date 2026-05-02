@@ -3,6 +3,7 @@ import { ROLES } from '../utils/constants';
 import StudentProfile from './profiles/StudentProfile';
 import AdminProfile from './profiles/AdminProfile';
 import AgentProfile from './profiles/AgentProfile';
+import AgentStaffProfile from './profiles/AgentStaffProfile';
 import CounsellorProfile from './profiles/CounsellorProfile';
 
 const RoleBasedProfile = () => {
@@ -13,8 +14,12 @@ const RoleBasedProfile = () => {
         return <StudentProfile />;
     }
 
-    if (user?.role === ROLES.AGENT || user?.role === ROLES.AGENT_STAFF) {
+    if (user?.role === ROLES.AGENT) {
         return <AgentProfile />;
+    }
+
+    if (user?.role === ROLES.AGENT_STAFF) {
+        return <AgentStaffProfile />;
     }
 
     if (user?.role === ROLES.COUNSELLOR || user?.role === ROLES.COUNSELLOR_STAFF) {

@@ -150,45 +150,63 @@ const deleteStage = async (req, res) => {
 // ─── REQUEST MANAGEMENT ──────────────────────────────────────────────────────
 
 /**
- * POST /api/crequests — create a new request (Agent)
+ * POST /api/crequests — create a new request (Agent/Agent Staff)
  * Counsellor is automatically the agent's RM
  */
 const createRequest = async (req, res) => {
   try {
-    const agentUser = req.user;
+    const user = req.user;
     const { subject, message, priority } = req.body;
 
     if (!subject || !message) {
       return res.status(400).json({ success: false, message: 'Subject and message are required.' });
     }
 
-    // Get the agent's RM
-    const counsellor = await getAgentRM(agentUser._id);
-    if (!counsellor) {
+    const isStaff = user?.role === 'AGENT_STAFF' || req.userRole === 'AGENT_STAFF';
+    const agentId = isStaff ? (user?.agent || user?.agentId || user?.agent_id) : user?._id;
+
+    if (!agentId) {
       return res.status(400).json({
         success: false,
-        message: 'No relationship manager assigned to your account. Please contact admin.'
+        message: 'No parent agent found for this account.'
       });
     }
 
-    const agentName = `${agentUser.firstName || ''} ${agentUser.lastName || ''}`.trim() || agentUser.email;
-    const counsellorName = counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim();
+    // Get the agent's RM
+    const counsellor = await getAgentRM(agentId);
+    if (!counsellor) {
+      return res.status(400).json({
+        success: false,
+        message: 'No relationship manager assigned to this account. Please contact admin.'
+      });
+    }
+
+    let agentName, agentEmail;
+    if (isStaff) {
+      const parentAgent = await Agent.findById(agentId);
+      agentName = parentAgent?.companyName || `${parentAgent?.firstName || ''} ${parentAgent?.lastName || ''}`.trim() || user?.email;
+      agentEmail = parentAgent?.email || user?.email;
+    } else {
+      agentName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email;
+      agentEmail = user?.email;
+    }
 
     const crequest = new CRequest({
-      agent: agentUser._id,
+      agent: agentId,
       agentName,
-      agentEmail: agentUser.email,
+      agentEmail,
+      createdBy: user?._id,
       counsellor: counsellor._id,
-      counsellorName,
+      counsellorName: counsellor.fullName || `${counsellor.firstName || ''} ${counsellor.lastName || ''}`.trim(),
       counsellorEmail: counsellor.email,
       subject: subject.trim(),
       priority: priority || 'normal',
       status: 'open',
       messages: [{
         sender: 'agent',
-        senderId: agentUser._id,
-        senderName: agentName,
-        senderEmail: agentUser.email,
+        senderId: user?._id,
+        senderName: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email,
+        senderEmail: user?.email,
         message: message.trim()
       }],
       lastRepliedAt: new Date()
@@ -208,7 +226,7 @@ const createRequest = async (req, res) => {
 
     // Email counsellor
     try {
-      await emailService.sendRequestCreatedToCounsellor(crequest, agentUser);
+      await emailService.sendRequestCreatedToCounsellor(crequest, user);
     } catch (e) {
       logger.warn('Request creation email failed', { error: e.message });
     }
@@ -226,7 +244,20 @@ const createRequest = async (req, res) => {
 const getAgentRequests = async (req, res) => {
   try {
     const { status, page = 1, limit = 50 } = req.query;
-    const filter = { agent: req.user._id };
+    const isStaff = req.user?.role === 'AGENT_STAFF' || req.userRole === 'AGENT_STAFF';
+
+    let filter;
+    if (isStaff) {
+      filter = { createdBy: req.user?._id };
+    } else {
+      filter = {
+        $or: [
+          { createdBy: req.user?._id },
+          { createdBy: { $exists: false }, agent: req.user?._id }
+        ]
+      };
+    }
+
     if (status) filter.status = status;
 
     const total = await CRequest.countDocuments(filter);
@@ -305,7 +336,17 @@ const getRequestById = async (req, res) => {
     if (!crequest) return res.status(404).json({ success: false, message: 'Request not found.' });
 
     const role = req.userRole;
-    if (role === 'AGENT' && crequest.agent.toString() !== req.user._id.toString()) {
+    let hasAccess = false;
+    if (role === 'AGENT_STAFF') {
+      hasAccess = crequest.createdBy && crequest.createdBy.toString() === req.user._id.toString();
+    } else if (role === 'AGENT') {
+      hasAccess = (crequest.createdBy && crequest.createdBy.toString() === req.user._id.toString()) ||
+                  (!crequest.createdBy && crequest.agent.toString() === req.user._id.toString());
+    } else {
+      hasAccess = true;
+    }
+
+    if ((role === 'AGENT' || role === 'AGENT_STAFF') && !hasAccess) {
       return res.status(403).json({ success: false, message: 'Access denied.' });
     }
     if (role === 'COUNSELLOR' && crequest.counsellor.toString() !== req.user._id.toString()) {
@@ -343,7 +384,7 @@ const replyToRequest = async (req, res) => {
     const oldRequest = JSON.parse(JSON.stringify(crequest.toObject()));
 
     // Check if terminal stage
-    if (role !== 'AGENT') {
+    if (role !== 'AGENT' && role !== 'AGENT_STAFF') {
       // Only non-agent can see terminal restriction
       const currentStage = await CRequestStage.findOne({ value: crequest.status });
       if (currentStage?.isTerminal) {
@@ -352,7 +393,17 @@ const replyToRequest = async (req, res) => {
     }
 
     // Access control
-    if (role === 'AGENT' && crequest.agent.toString() !== req.user._id.toString()) {
+    let hasAccess = false;
+    if (role === 'AGENT_STAFF') {
+      hasAccess = crequest.createdBy && crequest.createdBy.toString() === req.user._id.toString();
+    } else if (role === 'AGENT') {
+      hasAccess = (crequest.createdBy && crequest.createdBy.toString() === req.user._id.toString()) ||
+                  (!crequest.createdBy && crequest.agent.toString() === req.user._id.toString());
+    } else {
+      hasAccess = true;
+    }
+
+    if ((role === 'AGENT' || role === 'AGENT_STAFF') && !hasAccess) {
       return res.status(403).json({ success: false, message: 'Access denied.' });
     }
     if (role === 'COUNSELLOR' && crequest.counsellor.toString() !== req.user._id.toString()) {
@@ -360,7 +411,7 @@ const replyToRequest = async (req, res) => {
     }
 
     let senderType, senderName;
-    if (role === 'AGENT') {
+    if (role === 'AGENT' || role === 'AGENT_STAFF') {
       senderType = 'agent';
       senderName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
     } else if (role === 'COUNSELLOR') {
@@ -567,7 +618,10 @@ const updateRequestStatus = async (req, res) => {
  */
 const getMyRM = async (req, res) => {
   try {
-    const counsellor = await getAgentRM(req.user._id);
+    const isStaff = req.user?.role === 'AGENT_STAFF' || req.userRole === 'AGENT_STAFF';
+    const agentId = isStaff ? (req.user?.agent || req.user?.agentId || req.user?.agent_id) : req.user?._id;
+
+    const counsellor = await getAgentRM(agentId);
     return res.json({ success: true, data: counsellor || null });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to fetch RM info.' });
@@ -583,8 +637,18 @@ const markAsRead = async (req, res) => {
     if (!crequest) return res.status(404).json({ success: false, message: 'Request not found.' });
 
     const role = req.userRole;
-    if (role === 'AGENT') {
-      if (crequest.agent.toString() !== req.user._id.toString()) return res.status(403).json({ success: false });
+    let hasAccess = false;
+    if (role === 'AGENT_STAFF') {
+      hasAccess = crequest.createdBy && crequest.createdBy.toString() === req.user._id.toString();
+    } else if (role === 'AGENT') {
+      hasAccess = (crequest.createdBy && crequest.createdBy.toString() === req.user._id.toString()) ||
+                  (!crequest.createdBy && crequest.agent.toString() === req.user._id.toString());
+    } else {
+      hasAccess = true;
+    }
+
+    if ((role === 'AGENT' || role === 'AGENT_STAFF')) {
+      if (!hasAccess) return res.status(403).json({ success: false });
       crequest.unreadCountAgent = 0;
     } else if (role === 'COUNSELLOR') {
       if (crequest.counsellor.toString() !== req.user._id.toString()) return res.status(403).json({ success: false });

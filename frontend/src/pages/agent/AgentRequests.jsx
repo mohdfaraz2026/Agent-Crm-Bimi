@@ -533,7 +533,14 @@ const AgentRequests = () => {
     }
   }, []);
 
-  useEffect(() => { fetchRequests(); }, [fetchRequests]);
+  useEffect(() => {
+    fetchRequests();
+    if (!rm) {
+      crequestService.getMyRM().then(res => {
+        if (res.success && res.data) setRm(res.data);
+      }).catch(err => console.error(err));
+    }
+  }, [fetchRequests, rm]);
 
   // Real-time List Listener
   useEffect(() => {
