@@ -125,8 +125,6 @@ const SearchAndApply = () => {
     const [selectedLevels, setSelectedLevels] = useState([]);
     const [selectedCategories, setSelectedCategories] = useState([]);
     const [selectedSpecializations, setSelectedSpecializations] = useState([]);
-    const [activeMenu, setActiveMenu] = useState(null);
-
     const [programs, setPrograms] = useState(null);
     const [loadingPrograms, setLoadingPrograms] = useState(false);
     const [error, setError] = useState(null);
@@ -156,6 +154,41 @@ const SearchAndApply = () => {
     const allUnivIds = useRef('');
     const filterContainerRef = useRef(null);
 
+    const countryRef = useRef(null);
+    const universityRef = useRef(null);
+    const levelRef = useRef(null);
+    const categoryRef = useRef(null);
+    const specializationRef = useRef(null);
+
+    const [openMenu, setOpenMenu] = useState(null);
+
+    // Auto-close menu when clicking outside
+    useEffect(() => {
+        const handleDocumentClick = (e) => {
+            if (!openMenu) return;
+
+            let isInside = false;
+            if (openMenu === 'country' && countryRef.current?.contains(e.target)) isInside = true;
+            if (openMenu === 'univ' && universityRef.current?.contains(e.target)) isInside = true;
+            if (openMenu === 'level' && levelRef.current?.contains(e.target)) isInside = true;
+            if (openMenu === 'cat' && categoryRef.current?.contains(e.target)) isInside = true;
+            if (openMenu === 'spec' && specializationRef.current?.contains(e.target)) isInside = true;
+
+            if (e.target.closest('.react-select__menu') || e.target.closest('.react-select__control')) {
+                isInside = true;
+            }
+
+            if (!isInside) {
+                setOpenMenu(null);
+            }
+        };
+
+        document.addEventListener('mousedown', handleDocumentClick);
+        return () => {
+            document.removeEventListener('mousedown', handleDocumentClick);
+        };
+    }, [openMenu]);
+
     // Auto-select university when only 1 is available
     useEffect(() => {
         if (universities.length === 1 && selectedUniversities.length === 0) {
@@ -170,20 +203,6 @@ const SearchAndApply = () => {
             setSelectedCountry(realCountries[0]);
         }
     }, [countries]);
-
-    // Auto-close dropdowns when clicking outside
-    useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (filterContainerRef.current && !filterContainerRef.current.contains(event.target)) {
-                setActiveMenu(null);
-            }
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, []);
 
     // ── Helper: fetch programs with no filters (shows everything)
     const loadAllPrograms = useCallback(async () => {
@@ -610,7 +629,7 @@ const SearchAndApply = () => {
             {/* Row 1 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Country — locked to Malaysia */}
-                <div>
+                <div ref={countryRef}>
                     <label className="text-xs font-black uppercase tracking-widest text-gray-500 mb-2 block">Country</label>
                     <Select
                         options={countries}
@@ -627,14 +646,14 @@ const SearchAndApply = () => {
                                 setSelectedSpecializations([]);
                             }
                         }}
-                        menuIsOpen={activeMenu === 'country'}
-                        onMenuOpen={() => setActiveMenu('country')}
-                        onMenuClose={() => setActiveMenu(null)}
+                        menuIsOpen={openMenu === 'country'}
+                        onMenuOpen={() => setOpenMenu('country')}
+                        onMenuClose={() => setOpenMenu(null)}
                     />
                 </div>
 
                 {/* University */}
-                <div>
+                <div ref={universityRef}>
                     <label className="text-xs font-black uppercase tracking-widest text-gray-500 mb-2 block">
                         University {loadingUniv && <Spinner />}
                         {selectedUniversities.length > 0 && <span className="text-blue-600 ml-1">({selectedUniversities.length})</span>}
@@ -651,14 +670,14 @@ const SearchAndApply = () => {
                         components={{ Option: CheckboxOption, ValueContainer }}
                         closeMenuOnSelect={false}
                         hideSelectedOptions={false}
-                        menuIsOpen={activeMenu === 'univ'}
-                        onMenuOpen={() => setActiveMenu('univ')}
-                        onMenuClose={() => setActiveMenu(null)}
+                        menuIsOpen={openMenu === 'univ'}
+                        onMenuOpen={() => setOpenMenu('univ')}
+                        onMenuClose={() => setOpenMenu(null)}
                     />
                 </div>
 
                 {/* Level */}
-                <div>
+                <div ref={levelRef}>
                     <label className="text-xs font-black uppercase tracking-widest text-gray-500 mb-2 block">
                         Level {loadingLevels && <Spinner />}
                         {selectedLevels.length > 0 && <span className="text-blue-600 ml-1">({selectedLevels.length})</span>}
@@ -675,14 +694,14 @@ const SearchAndApply = () => {
                         components={{ Option: CheckboxOption, ValueContainer }}
                         closeMenuOnSelect={false}
                         hideSelectedOptions={false}
-                        menuIsOpen={activeMenu === 'level'}
-                        onMenuOpen={() => setActiveMenu('level')}
-                        onMenuClose={() => setActiveMenu(null)}
+                        menuIsOpen={openMenu === 'level'}
+                        onMenuOpen={() => setOpenMenu('level')}
+                        onMenuClose={() => setOpenMenu(null)}
                     />
                 </div>
 
                 {/* Course Category */}
-                <div>
+                <div ref={categoryRef}>
                     <label className="text-xs font-black uppercase tracking-widest text-gray-500 mb-2 block">
                         Course Category {loadingCats && <Spinner />}
                         {selectedCategories.length > 0 && <span className="text-blue-600 ml-1">({selectedCategories.length})</span>}
@@ -699,16 +718,16 @@ const SearchAndApply = () => {
                         components={{ Option: CheckboxOption, ValueContainer }}
                         closeMenuOnSelect={false}
                         hideSelectedOptions={false}
-                        menuIsOpen={activeMenu === 'cat'}
-                        onMenuOpen={() => setActiveMenu('cat')}
-                        onMenuClose={() => setActiveMenu(null)}
+                        menuIsOpen={openMenu === 'cat'}
+                        onMenuOpen={() => setOpenMenu('cat')}
+                        onMenuClose={() => setOpenMenu(null)}
                     />
                 </div>
             </div>
 
             {/* Row 2 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                <div className="sm:col-span-2 lg:col-span-2">
+                <div className="sm:col-span-2 lg:col-span-2" ref={specializationRef}>
                     <label className="text-xs font-black uppercase tracking-widest text-gray-500 mb-2 block">
                         Specialization {loadingSpecs && <Spinner />}
                         {selectedSpecializations.length > 0 && <span className="text-blue-600 ml-1">({selectedSpecializations.length})</span>}
@@ -725,9 +744,9 @@ const SearchAndApply = () => {
                         components={{ Option: CheckboxOption, ValueContainer }}
                         closeMenuOnSelect={false}
                         hideSelectedOptions={false}
-                        menuIsOpen={activeMenu === 'spec'}
-                        onMenuOpen={() => setActiveMenu('spec')}
-                        onMenuClose={() => setActiveMenu(null)}
+                        menuIsOpen={openMenu === 'spec'}
+                        onMenuOpen={() => setOpenMenu('spec')}
+                        onMenuClose={() => setOpenMenu(null)}
                     />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-2 flex flex-col sm:flex-row gap-3">
