@@ -2490,14 +2490,6 @@ class ApplicationController {
         return ResponseHandler.notFound(res, 'Counsellor not found or not approved');
       }
 
-      const allowedDepartmentIds = (counsellor.assignedDepartments || []).map((id) => id.toString());
-      if (!allowedDepartmentIds.length) {
-        return ResponseHandler.badRequest(
-          res,
-          'Selected counsellor has no assigned departments. Please assign department(s) first.'
-        );
-      }
-
       const applications = await Application.find({
         _id: { $in: uniqueApplicationIds },
         ...ACTIVE_APPLICATION_MATCH
@@ -2507,35 +2499,8 @@ class ApplicationController {
         return ResponseHandler.notFound(res, 'No applications found for the provided IDs');
       }
 
-      const assignable = [];
+      const assignable = applications.map((app) => app._id);
       const skipped = [];
-
-      for (const app of applications) {
-        const appDepartmentId = app.departmentRef ? app.departmentRef.toString() : null;
-        if (!appDepartmentId) {
-          skipped.push({
-            applicationId: app._id,
-            applicationNo: app.applicationNo,
-            reason: 'Application has no mapped department'
-          });
-          continue;
-        }
-
-        if (!allowedDepartmentIds.includes(appDepartmentId)) {
-          skipped.push({
-            applicationId: app._id,
-            applicationNo: app.applicationNo,
-            reason: 'Counsellor is not assigned to this application department'
-          });
-          continue;
-        }
-
-        assignable.push(app._id);
-      }
-
-      if (!assignable.length) {
-        return ResponseHandler.badRequest(res, 'No selected applications can be assigned to this counsellor', { skipped });
-      }
 
       await Application.updateMany(
         { _id: { $in: assignable }, ...ACTIVE_APPLICATION_MATCH },
