@@ -182,7 +182,7 @@ const ApplicationList = () => {
                             </div>
                             <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
                               <button
-                                onClick={() => navigate(`/agents/view/${app._id}`)}
+                                onClick={() => window.open(`/agents/view/${app._id}`, '_blank', 'noopener,noreferrer')}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 text-xs font-semibold transition-colors"
                                 title="View Details"
                               >
