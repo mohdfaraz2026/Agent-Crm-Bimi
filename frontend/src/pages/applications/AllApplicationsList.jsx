@@ -2196,10 +2196,6 @@ const AllApplicationsList = () => {
                 onClose={() => setVisaModal({ open: false, appId: null })}
                 onSave={handleVisaLetter} loading={actionLoading} />
 
-            <OfferLetterModal isOpen={offerModal.open}
-                onClose={() => setOfferModal({ open: false, appId: null })}
-                onSave={handleOfferLetter} loading={actionLoading} />
-
             <SendMailModal isOpen={mailModal.open}
                 onClose={() => setMailModal({ open: false, appId: null, app: null, student: null })}
                 application={mailModal.app} student={mailModal.student}
