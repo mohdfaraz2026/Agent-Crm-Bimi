@@ -521,6 +521,7 @@ const Sidebar = ({ isOpen, onClose, isSidebarPinned = false, onPinToggle }) => {
           // { path: "/agent/fee-structures", icon: FiDollarSign, label: "Fee Structure" },
           { path: "/agent/brochures", icon: FiBookOpen, label: "Brochure Details" },
           { path: "/my-authorization-letter", icon: FiFileText, label: "Authorization Letter" },
+          { path: "/agent/requests", icon: FiMessageSquare, label: "Requests" },
 
           { isCategory: true, label: "SETTINGS" },
           { path: "/profile", icon: FiUserCheck, label: "Profile" },

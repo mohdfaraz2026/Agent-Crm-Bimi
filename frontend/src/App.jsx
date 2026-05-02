@@ -1276,7 +1276,7 @@ function AppContent() {
         <Route
           path="agent/requests"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF]}>
               <AgentRequests />
             </ProtectedRoute>
           }
@@ -1284,7 +1284,7 @@ function AppContent() {
         <Route
           path="agent/requests/:id"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.AGENT]}>
+            <ProtectedRoute allowedRoles={[ROLES.AGENT, ROLES.AGENT_STAFF]}>
               <AgentRequests />
             </ProtectedRoute>
           }
