@@ -2,6 +2,7 @@ const { Worker } = require('bullmq');
 const crypto = require('crypto');
 const { getRedisClient } = require('./redisClient');
 const emailService = require('./emailService');
+const { replicateAgentCreateToMain } = require('./mainCrmAgentReplicationService');
 const logger = require('../utils/logger');
 
 const BULK_AGENT_QUEUE_NAME = 'bulk-agent-upload';
@@ -84,6 +85,9 @@ async function processJobManually(job) {
       agentData.uniqueId = await generateAgentCode();
     }
     newAgent = await Agent.create(agentData);
+    await replicateAgentCreateToMain(newAgent, {
+      creationMode: 'bulk_upload'
+    });
     logger.info(`[BulkWorker] Agent created: ${email} with ID ${agentData.uniqueId}`);
   } catch (dbErr) {
     logger.error(`[BulkWorker] DB insert FAILED for ${email}: ${dbErr.message}`);

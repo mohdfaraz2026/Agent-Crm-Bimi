@@ -13,8 +13,8 @@ const seedUsers = async () => {
                 model: User,
                 data: {
                     role: 'SUPER_ADMIN',
-                    email: 'amanahlawat1918@gmail.com',
-                    password: 'Ahlawat@2026',
+                    email: 'ritiksainiritiksaini6@gmail.com',
+                    password: '215488084@Temp',
                     name: 'Super Admin',
                     status: 'active'
                 },
@@ -24,8 +24,8 @@ const seedUsers = async () => {
                 model: User,
                 data: {
                     role: 'ADMIN',
-                    email: 'farazahmad280@gmail.com',
-                    password: 'Faraz@2026',
+                    email: 'contact.ritiksaini@gmail.com',
+                    password: '215488084@Temp',
                     name: 'Admin',
                     status: 'active'
                 },

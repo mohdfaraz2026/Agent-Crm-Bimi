@@ -21,6 +21,8 @@ const AgentDataUpdate = () => {
     const [uniqueValues, setUniqueValues] = useState([]);
     const [selectedValues, setSelectedValues] = useState([]);
     const [newValue, setNewValue] = useState('');
+    const [valueMode, setValueMode] = useState('custom'); // 'custom' | 'existing'
+    const [selectedExistingValue, setSelectedExistingValue] = useState(null);
     const [fetchingValues, setFetchingValues] = useState(false);
     const [recordCount, setRecordCount] = useState(0);
     const [showConfirm, setShowConfirm] = useState(false);
@@ -47,6 +49,13 @@ const AgentDataUpdate = () => {
             setRecordCount(0);
         }
     }, [selectedValues, field]);
+
+    useEffect(() => {
+        if (field !== 'source') {
+            setValueMode('custom');
+            setSelectedExistingValue(null);
+        }
+    }, [field]);
 
     const fetchUniqueValues = async () => {
         try {
@@ -84,6 +93,11 @@ const AgentDataUpdate = () => {
         setSelectedValues(selected || []);
     };
 
+    const getFinalValue = () => {
+        if (field === 'source' && valueMode === 'existing') return selectedExistingValue?.value || '';
+        return newValue.trim();
+    };
+
     const handleSubmit = (e) => {
         e.preventDefault();
         
@@ -92,9 +106,16 @@ const AgentDataUpdate = () => {
             return;
         }
         
-        if (!newValue.trim()) {
-            toast.warning('Please enter a new value');
-            return;
+        if (field === 'source' && valueMode === 'existing') {
+            if (!selectedExistingValue) {
+                toast.warning('Please select a value to replace with');
+                return;
+            }
+        } else {
+            if (!newValue.trim()) {
+                toast.warning('Please enter a new value');
+                return;
+            }
         }
 
         setShowConfirm(true);
@@ -106,7 +127,7 @@ const AgentDataUpdate = () => {
             const data = {
                 field,
                 oldValues: selectedValues.map(v => v.value),
-                newValue: newValue.trim()
+                newValue: getFinalValue()
             };
             
             const response = await agentService.bulkUpdateAgentData(data);
@@ -115,6 +136,8 @@ const AgentDataUpdate = () => {
                 toast.success(`Successfully updated ${response.data.modifiedCount} records`);
                 setNewValue('');
                 setSelectedValues([]);
+                setSelectedExistingValue(null);
+                setValueMode('custom');
                 fetchUniqueValues();
             }
         } catch (error) {
@@ -206,13 +229,66 @@ const AgentDataUpdate = () => {
                         {/* Step 3: New Value */}
                         <div className="space-y-3">
                             <label className="form-label font-bold text-gray-700">3. Enter Standardised Value</label>
-                            <input
-                                type="text"
-                                value={newValue}
-                                onChange={(e) => setNewValue(e.target.value)}
-                                placeholder={`Enter correct ${field} name...`}
-                                className="form-input text-sm py-2.5"
-                            />
+
+                            {/* Tabs are only available for source field */}
+                            {field === 'source' && (
+                                <div className="flex border border-gray-200 rounded-lg overflow-hidden w-fit">
+                                    <button
+                                        type="button"
+                                        onClick={() => setValueMode('custom')}
+                                        className={`px-4 py-2 text-sm font-semibold transition-all ${
+                                            valueMode === 'custom'
+                                                ? 'bg-primary-600 text-white'
+                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                        }`}
+                                    >
+                                        Custom Value
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setValueMode('existing')}
+                                        className={`px-4 py-2 text-sm font-semibold border-l border-gray-200 transition-all ${
+                                            valueMode === 'existing'
+                                                ? 'bg-primary-600 text-white'
+                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                        }`}
+                                    >
+                                        Change to Existing Value
+                                    </button>
+                                </div>
+                            )}
+
+                            {(field !== 'source' || valueMode === 'custom') && (
+                                <input
+                                    type="text"
+                                    value={newValue}
+                                    onChange={(e) => setNewValue(e.target.value)}
+                                    placeholder={`Enter correct ${field} name...`}
+                                    className="form-input text-sm py-2.5"
+                                />
+                            )}
+
+                            {field === 'source' && valueMode === 'existing' && (
+                                <div className="space-y-2">
+                                    <Select
+                                        options={uniqueValues}
+                                        value={selectedExistingValue}
+                                        onChange={(sel) => setSelectedExistingValue(sel)}
+                                        isLoading={fetchingValues}
+                                        placeholder={`Select existing ${field} to merge into...`}
+                                        styles={customSelectStyles}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                        className="text-sm"
+                                        isClearable
+                                    />
+                                    {selectedExistingValue && (
+                                        <p className="text-xs text-indigo-700 bg-indigo-50 px-3 py-2 rounded border border-indigo-100">
+                                            Selected values will be replaced with: <strong>{selectedExistingValue.label}</strong>
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         {/* Actions */}
@@ -226,7 +302,11 @@ const AgentDataUpdate = () => {
                             </button>
                             <button
                                 type="submit"
-                                disabled={!selectedValues.length || !newValue.trim() || isUpdating}
+                                disabled={
+                                    !selectedValues.length ||
+                                    (field === 'source' && valueMode === 'existing' ? !selectedExistingValue : !newValue.trim()) ||
+                                    isUpdating
+                                }
                                 className="btn btn-primary w-full sm:w-auto justify-center"
                             >
                                 {isUpdating ? 'Updating...' : 'Save Changes'}
@@ -273,7 +353,7 @@ const AgentDataUpdate = () => {
                                     <div className="space-y-1">
                                         <span className="text-[10px] uppercase font-bold text-indigo-500 tracking-wider">After</span>
                                         <div className="bg-indigo-50 text-indigo-700 px-2 py-1 rounded text-sm font-bold border border-indigo-100 break-words">
-                                            {newValue}
+                                            {getFinalValue()}
                                         </div>
                                     </div>
                                 </div>

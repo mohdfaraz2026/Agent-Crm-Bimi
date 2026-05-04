@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const otpGenerator = require('../utils/otpGenerator');
 const emailService = require('../services/emailService');
 const { getFrontendUrl } = require('../config/envConfig');
+const { replicateAgentCreateToMain } = require('../services/mainCrmAgentReplicationService');
 const logger = require('../utils/logger');
 
 // In-memory OTP storage for simplicity in public registration
@@ -230,6 +231,12 @@ class InquiryController {
                 // Documents
                 documents: documents || []
             });
+
+            if (role !== 'COUNSELLOR') {
+                await replicateAgentCreateToMain(user, {
+                    creationMode: 'partner_application'
+                });
+            }
 
             try {
                 const adminUsers = await User.find({

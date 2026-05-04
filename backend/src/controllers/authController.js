@@ -9,6 +9,7 @@ const logger = require('../utils/logger');
 const { USER_ROLES, AGENT_APPROVAL_STATUS } = require('../utils/constants');
 const { generateAgentCode } = require('../utils/agentCodeGenerator');
 const { generateCounsellorCode } = require('../utils/counsellorCodeGenerator');
+const { replicateAgentCreateToMain } = require('../services/mainCrmAgentReplicationService');
 const { moveFileToEntityFolder } = require('../services/storageService');
 
 const getRegistrationSourceId = async () => {
@@ -597,6 +598,10 @@ class AuthController {
 
       agent.documents = documentPaths;
       await agent.save();
+
+      await replicateAgentCreateToMain(agent, {
+        creationMode: 'public_register'
+      });
 
       // Send registration email
       await emailService.sendAgentRegistrationEmail(agent);
