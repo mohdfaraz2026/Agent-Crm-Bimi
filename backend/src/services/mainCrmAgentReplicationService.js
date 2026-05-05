@@ -49,6 +49,7 @@ async function buildMainCrmAgentPayload(agent, context = {}) {
       creationMode: normalizeString(context.creationMode) || 'unknown',
       origin: 'bimi',
       preserveUniqueId: false,
+      traceId: normalizeString(context.traceId),
     },
     agent: {
       uniqueId: normalizeString(rawAgent.uniqueId),
@@ -148,7 +149,13 @@ async function replicateAgentCreateToMain(agent, context = {}) {
         signal: controller.signal,
       });
 
-      const responseBody = await response.json().catch(() => ({}));
+      const rawBody = await response.text();
+      let responseBody = {};
+      try {
+        responseBody = rawBody ? JSON.parse(rawBody) : {};
+      } catch (parseError) {
+        responseBody = { rawBody };
+      }
 
       if (!response.ok) {
         logger.warn('[MainCrmReplication] Main CRM rejected replication', {
@@ -158,6 +165,8 @@ async function replicateAgentCreateToMain(agent, context = {}) {
           email: payload.agent.email,
           creationMode: context.creationMode,
           message: responseBody?.message,
+          responseError: responseBody?.errors || responseBody?.error || null,
+          rawBody: responseBody?.rawBody ? String(responseBody.rawBody).slice(0, 500) : null,
           durationMs: Date.now() - startedAt,
         });
         return { ok: false, skipped: false, status: response.status, responseBody, traceId };
