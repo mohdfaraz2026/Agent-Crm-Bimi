@@ -585,8 +585,31 @@ class AgentController {
         return ResponseHandler.serverError(res, 'Failed to generate a unique Agent ID. Please retry.');
       }
 
-      await replicateAgentCreateToMain(agent, {
-        creationMode: 'admin_create'
+      const replicationTraceId = `bimi-admin-create-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+      logger.info('[AgentCreateFlow] Stage: bimi_create_success', {
+        traceId: replicationTraceId,
+        agentId: String(agent._id),
+        uniqueId: agent.uniqueId,
+        email: agent.email,
+        source: agent.source,
+      });
+
+      const replicationResult = await replicateAgentCreateToMain(agent, {
+        creationMode: 'admin_create',
+        traceId: replicationTraceId,
+      });
+
+      logger.info('[AgentCreateFlow] Stage: replication_result', {
+        traceId: replicationResult?.traceId || replicationTraceId,
+        agentId: String(agent._id),
+        uniqueId: agent.uniqueId,
+        email: agent.email,
+        ok: Boolean(replicationResult?.ok),
+        skipped: Boolean(replicationResult?.skipped),
+        reason: replicationResult?.reason || null,
+        status: replicationResult?.status || null,
+        mainStatus: replicationResult?.responseBody?.data?.status || null,
+        mainAgentId: replicationResult?.responseBody?.data?.agentId || null,
       });
 
       // 6. Send Password Setup Email
@@ -617,7 +640,18 @@ class AgentController {
         ? 'Agent created successfully. Password setup link sent via email.'
         : 'Agent created successfully. No email was sent as requested.';
 
-      return ResponseHandler.created(res, message, { agent });
+      return ResponseHandler.created(res, message, {
+        agent,
+        replication: {
+          traceId: replicationResult?.traceId || replicationTraceId,
+          ok: Boolean(replicationResult?.ok),
+          skipped: Boolean(replicationResult?.skipped),
+          reason: replicationResult?.reason || null,
+          status: replicationResult?.status || null,
+          mainStatus: replicationResult?.responseBody?.data?.status || null,
+          mainAgentId: replicationResult?.responseBody?.data?.agentId || null,
+        },
+      });
     } catch (error) {
       if (error?.code === 11000) {
         const duplicateField = Object.keys(error.keyPattern || {})[0] || 'field';

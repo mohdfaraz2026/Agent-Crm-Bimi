@@ -97,22 +97,42 @@ async function buildMainCrmAgentPayload(agent, context = {}) {
 }
 
 async function replicateAgentCreateToMain(agent, context = {}) {
+  const startedAt = Date.now();
+  const traceId = normalizeString(context.traceId) || `rep-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const baseUrl = normalizeString(process.env.MAIN_CRM_INTERNAL_URL);
   const replicationKey = normalizeString(process.env.BIMI_TO_MAIN_REPLICATION_KEY);
 
+  logger.info('[MainCrmReplication] Stage: started', {
+    traceId,
+    email: agent?.email,
+    sourceSystemId: String(agent?._id || ''),
+    creationMode: context.creationMode,
+    hasBaseUrl: Boolean(baseUrl),
+    hasReplicationKey: Boolean(replicationKey),
+  });
+
   if (!baseUrl || !replicationKey) {
     logger.warn('[MainCrmReplication] Skipped because configuration is missing', {
+      traceId,
       hasBaseUrl: Boolean(baseUrl),
       hasReplicationKey: Boolean(replicationKey),
       email: agent?.email,
       creationMode: context.creationMode,
     });
-    return { ok: false, skipped: true, reason: 'missing_configuration' };
+    return { ok: false, skipped: true, reason: 'missing_configuration', traceId };
   }
 
   try {
     const payload = await buildMainCrmAgentPayload(agent, context);
     const endpointUrl = `${baseUrl.replace(/\/$/, '')}${REPLICATION_ENDPOINT_PATH}`;
+
+    logger.info('[MainCrmReplication] Stage: request_dispatch', {
+      traceId,
+      endpointUrl,
+      sourceSystemId: payload.sourceSystemId,
+      email: payload.agent.email,
+      creationMode: context.creationMode,
+    });
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
@@ -132,32 +152,38 @@ async function replicateAgentCreateToMain(agent, context = {}) {
 
       if (!response.ok) {
         logger.warn('[MainCrmReplication] Main CRM rejected replication', {
+          traceId,
           status: response.status,
           sourceSystemId: payload.sourceSystemId,
           email: payload.agent.email,
           creationMode: context.creationMode,
           message: responseBody?.message,
+          durationMs: Date.now() - startedAt,
         });
-        return { ok: false, skipped: false, status: response.status, responseBody };
+        return { ok: false, skipped: false, status: response.status, responseBody, traceId };
       }
 
       logger.info('[MainCrmReplication] Replication completed', {
+        traceId,
         sourceSystemId: payload.sourceSystemId,
         email: payload.agent.email,
         creationMode: context.creationMode,
         status: responseBody?.data?.status || 'created',
+        durationMs: Date.now() - startedAt,
       });
-        return { ok: true, skipped: false, responseBody };
+        return { ok: true, skipped: false, responseBody, traceId };
     } finally {
       clearTimeout(timeout);
     }
   } catch (error) {
     logger.error('[MainCrmReplication] Replication request failed', {
+      traceId,
       error: error.message,
       email: agent?.email,
       creationMode: context.creationMode,
+      durationMs: Date.now() - startedAt,
     });
-    return { ok: false, skipped: false, reason: 'request_failed', error: error.message };
+    return { ok: false, skipped: false, reason: 'request_failed', error: error.message, traceId };
   }
 }
 
