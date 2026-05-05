@@ -5,6 +5,7 @@ const AuditService = require('../services/auditService');
 const emailService = require('../services/emailService');
 const { addBulkAgentJob } = require('../services/bulkUploadQueue');
 const { addAuthLetterReissueJob } = require('../services/authLetterQueue');
+const { replicateAgentCreateToMain } = require('../services/mainCrmAgentReplicationService');
 const { isRedisAvailable } = require('../services/redisClient');
 const logger = require('../utils/logger');
 const { AGENT_APPROVAL_STATUS } = require('../utils/constants');
@@ -59,6 +60,17 @@ const getAuthorizationLetterFromDocuments = (documents) => {
   }
 
   return '';
+};
+
+const sanitizeCoordinate = (value) => {
+  if (value === null || value === undefined || value === '') return undefined;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+
+  const normalized = String(value).trim();
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return undefined;
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 class AgentController {
@@ -502,11 +514,26 @@ class AgentController {
       } = req.body;
 
       const finalCompanyName = company_name || companyName;
+      const latitude = sanitizeCoordinate(req.body.latitude);
+      const longitude = sanitizeCoordinate(req.body.longitude);
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+
+      if (!normalizedEmail) {
+        return ResponseHandler.badRequest(res, 'Email is required');
+      }
 
       // 2. Check if email exists
-      const existingAgent = await Agent.findOne({ email });
+      const existingAgent = await Agent.findOne({ email: normalizedEmail })
+        .select('_id email uniqueId isDeleted deletedAt')
+        .lean();
       if (existingAgent) {
-        return ResponseHandler.badRequest(res, 'Email already exists');
+        const duplicateMessage = existingAgent.isDeleted || existingAgent.deletedAt
+          ? 'Email already exists in trash. Restore that agent or use a different email.'
+          : 'Email already exists';
+        return ResponseHandler.badRequest(res, duplicateMessage, {
+          existingAgentId: existingAgent._id,
+          existingAgentUniqueId: existingAgent.uniqueId || null,
+        });
       }
 
       // 3. Generate password setup token
@@ -514,16 +541,12 @@ class AgentController {
       const hashedToken = crypto.createHash('sha256').update(setupToken).digest('hex');
       const setupTokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-      // 4. Generate unique uniqueId
-      const uniqueId = await generateAgentCode();
-
-      // 5. Create agent
-      const agentData = {
+      // 4. Build base payload (uniqueId may be regenerated on collision)
+      const baseAgentData = {
         ...req.body,
-        uniqueId,
         firstName,
         lastName,
-        email,
+        email: normalizedEmail,
         phone,
         countryCode,
         alternatePhone,
@@ -537,10 +560,34 @@ class AgentController {
         approvalStatus: 'approved',
         approvedAt: new Date(),
         approvedBy: req.userId,
+        latitude,
+        longitude,
         source
       };
 
-      const agent = await Agent.create(agentData);
+      // 5. Create agent with safe retry for rare uniqueId collisions
+      let agent;
+      let nextUniqueId = await generateAgentCode();
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          agent = await Agent.create({ ...baseAgentData, uniqueId: nextUniqueId });
+          break;
+        } catch (createError) {
+          if (createError?.code === 11000 && createError?.keyPattern?.uniqueId) {
+            nextUniqueId = await generateAgentCode();
+            continue;
+          }
+          throw createError;
+        }
+      }
+
+      if (!agent) {
+        return ResponseHandler.serverError(res, 'Failed to generate a unique Agent ID. Please retry.');
+      }
+
+      await replicateAgentCreateToMain(agent, {
+        creationMode: 'admin_create'
+      });
 
       // 6. Send Password Setup Email
       if (req.body.sendEmail !== false) {
@@ -572,8 +619,15 @@ class AgentController {
 
       return ResponseHandler.created(res, message, { agent });
     } catch (error) {
-      if (error.code === 11000) {
-        return ResponseHandler.badRequest(res, 'Email already exists');
+      if (error?.code === 11000) {
+        const duplicateField = Object.keys(error.keyPattern || {})[0] || 'field';
+        if (duplicateField === 'email') {
+          return ResponseHandler.badRequest(res, 'Email already exists');
+        }
+        if (duplicateField === 'uniqueId') {
+          return ResponseHandler.badRequest(res, 'Agent ID collision detected. Please retry.');
+        }
+        return ResponseHandler.badRequest(res, `Duplicate value for ${duplicateField}`);
       }
       logger.error('Create agent error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to register agent', error);

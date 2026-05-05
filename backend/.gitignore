@@ -9,3 +9,6 @@ coverage/
 *.sql
 *.bak
 uploads/
+scripts/agents_export.json
+scripts/agents_export.xlsx
+scripts/export_agents.js

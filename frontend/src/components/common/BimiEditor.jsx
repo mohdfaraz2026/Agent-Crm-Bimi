@@ -90,10 +90,10 @@ const BimiEditor = ({
     const [showHistorySlider, setShowHistorySlider] = useState(false);
     const [isUndoingRedoing, setIsUndoingRedoing] = useState(false);
 
-    // Popup visibility states
     const [showColorPicker, setShowColorPicker] = useState(false);
     const [showFontPicker, setShowFontPicker] = useState(false);
     const [showFontSizePicker, setShowFontSizePicker] = useState(false);
+    const [showHeadingPicker, setShowHeadingPicker] = useState(false);
     const [showSpecialChars, setShowSpecialChars] = useState(false);
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [showAlignMenu, setShowAlignMenu] = useState(false);
@@ -107,6 +107,7 @@ const BimiEditor = ({
         setShowColorPicker(false);
         setShowFontPicker(false);
         setShowFontSizePicker(false);
+        setShowHeadingPicker(false);
         setShowSpecialChars(false);
         setShowEmojiPicker(false);
         setShowAlignMenu(false);
@@ -435,6 +436,42 @@ const BimiEditor = ({
         handleInput();
         if (editorRef.current) editorRef.current.focus();
     };
+
+    const applyHeadingAction = (tag) => {
+        restoreSelection();
+        const selection = window.getSelection();
+        if (!selection || !selection.rangeCount) return;
+        const range = selection.getRangeAt(0);
+
+        if (!range.collapsed && range.toString().trim() !== '') {
+            const text = range.toString();
+            const block = getCurrentBlock() || editorRef.current;
+            const blockText = block.innerText || '';
+
+            if (text.trim().length < blockText.trim().length) {
+                // partial selection -> Wrap in heading style span
+                let styles = '';
+                if (tag === '<h1>') styles = 'font-size: 1.875rem; font-weight: 800; color: #111827; display: inline-block; margin: 0.5rem 0;';
+                else if (tag === '<h2>') styles = 'font-size: 1.5rem; font-weight: 700; color: #1f2937; display: inline-block; margin: 0.4rem 0;';
+                else if (tag === '<h3>') styles = 'font-size: 1.25rem; font-weight: 600; color: #374151; display: inline-block; margin: 0.3rem 0;';
+                else if (tag === '<h4>') styles = 'font-size: 1.125rem; font-weight: 600; color: #4b5563; display: inline-block; margin: 0.2rem 0;';
+                else if (tag === '<p>') styles = 'font-size: 1rem; font-weight: 400; color: inherit; display: inline;';
+
+                const span = document.createElement('span');
+                span.style.cssText = styles;
+                span.appendChild(range.extractContents());
+                range.insertNode(span);
+            } else {
+                document.execCommand('formatBlock', false, tag);
+            }
+        } else {
+            document.execCommand('formatBlock', false, tag);
+        }
+        saveSelection();
+        handleInput();
+        if (editorRef.current) editorRef.current.focus();
+    };
+
 
     const toggleBold = () => {
         restoreSelection();
@@ -1139,7 +1176,62 @@ const BimiEditor = ({
                         )}
                     </div>
 
+                    <div className="relative">
+                        <ToolbarButton
+                            darkMode={darkMode}
+                            onClick={() => {
+                                const next = !showHeadingPicker;
+                                closeAllPopups();
+                                setShowHeadingPicker(next);
+                            }}
+                            title="Headings"
+                        >
+                            <Heading1 size={16} />
+                            <span className="ml-1 text-xs font-medium min-w-[20px] text-center leading-none">
+                                Headings
+                            </span>
+                            <ChevronDown size={13} className="ml-1 opacity-70" />
+                        </ToolbarButton>
+                        {showHeadingPicker && (
+                            <div className="absolute bottom-full left-0 max-md:left-1/2 max-md:-translate-x-1/2 mb-2 p-2 bg-white border border-gray-200 shadow-xl rounded-2xl z-[35] min-w-[180px] max-w-[calc(100vw-1rem)]">
+                                <div className="space-y-1">
+                                    <button
+                                        onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h1>'); setShowHeadingPicker(false); }}
+                                        className="block w-full text-left px-3 py-2 text-sm rounded-xl font-bold hover:bg-gray-50 text-gray-900"
+                                    >
+                                        <h1 className="text-xl">Heading 1</h1>
+                                    </button>
+                                    <button
+                                        onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h2>'); setShowHeadingPicker(false); }}
+                                        className="block w-full text-left px-3 py-2 text-sm rounded-xl font-bold hover:bg-gray-50 text-gray-800"
+                                    >
+                                        <h2 className="text-lg">Heading 2</h2>
+                                    </button>
+                                    <button
+                                        onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h3>'); setShowHeadingPicker(false); }}
+                                        className="block w-full text-left px-3 py-2 text-sm rounded-xl font-bold hover:bg-gray-50 text-gray-700"
+                                    >
+                                        <h3 className="text-base">Heading 3</h3>
+                                    </button>
+                                    <button
+                                        onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h4>'); setShowHeadingPicker(false); }}
+                                        className="block w-full text-left px-3 py-2 text-sm rounded-xl font-bold hover:bg-gray-50 text-gray-600"
+                                    >
+                                        <h4 className="text-sm">Heading 4</h4>
+                                    </button>
+                                    <button
+                                        onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<p>'); setShowHeadingPicker(false); }}
+                                        className="block w-full text-left px-3 py-2 text-sm rounded-xl hover:bg-gray-50 text-gray-500"
+                                    >
+                                        Normal Text
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
                     <div className={`hidden sm:block w-px h-6 mx-1 ${darkMode ? 'bg-gray-600' : 'bg-gray-300'}`}></div>
+
 
                     <ToolbarButton darkMode={darkMode} active={activeStyles.bold} onClick={toggleBold} title="Bold"><Bold size={17} /></ToolbarButton>
                     <ToolbarButton darkMode={darkMode} active={activeStyles.italic} onClick={() => execAction('italic')} title="Italic"><Italic size={17} /></ToolbarButton>
@@ -1245,8 +1337,11 @@ const BimiEditor = ({
                                 <button onMouseDown={(e) => { e.preventDefault(); insertBlockquote(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Blockquote</button>
                                 <button onMouseDown={(e) => { e.preventDefault(); insertCodeBlock(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Code Block</button>
                                 <button onMouseDown={(e) => { e.preventDefault(); insertHR(); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Horizontal Line</button>
-                                <button onMouseDown={(e) => { e.preventDefault(); execAction('formatBlock', '<h2>'); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Heading</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h2>'); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Heading 2</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h1>'); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Heading 1</button>
+                                <button onMouseDown={(e) => { e.preventDefault(); applyHeadingAction('<h3>'); setShowMoreMenu(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100">Heading 3</button>
                             </div>
+
                         )}
                     </div>
                 </div>
