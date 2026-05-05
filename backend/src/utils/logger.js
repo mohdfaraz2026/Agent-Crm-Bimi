@@ -40,10 +40,12 @@ const logger = winston.createLogger({
   ],
 });
 
-// Add console logging in development
-if (process.env.NODE_ENV !== 'production') {
+// Keep console transport enabled by default so PM2 logs include important runtime events.
+const shouldLogToConsole = process.env.LOG_TO_CONSOLE !== 'false';
+if (shouldLogToConsole) {
   logger.add(
     new winston.transports.Console({
+      level: process.env.LOG_CONSOLE_LEVEL || process.env.LOG_LEVEL || 'info',
       format: consoleFormat,
     })
   );
