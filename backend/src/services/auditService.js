@@ -32,6 +32,7 @@ class AuditService {
         studentId: data.studentId,
         action: data.action,
         entityType: data.entityType,
+        entityId: data.entityId,
       });
 
       return auditLog;
