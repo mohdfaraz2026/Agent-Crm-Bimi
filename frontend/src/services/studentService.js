@@ -192,6 +192,51 @@ export const studentService = {
     return response.data;
   },
 
+  getFeePayments: async (id) => {
+    const response = await apiClient.get(`/students/${id}/fee-payments`);
+    return response.data;
+  },
+
+  createFeePayment: async (id, formData) => {
+    const response = await apiClient.post(`/students/${id}/fee-payments`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
+  deleteFeePayment: async (id, paymentId) => {
+    const response = await apiClient.delete(`/students/${id}/fee-payments/${paymentId}`);
+    return response.data;
+  },
+
+  getAgentPayouts: async (id) => {
+    const response = await apiClient.get(`/students/${id}/agent-payouts`);
+    return response.data;
+  },
+
+  createAgentPayout: async (id, formData) => {
+    const response = await apiClient.post(`/students/${id}/agent-payouts`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  updateAgentPayout: async (id, payoutId, formData) => {
+    const response = await apiClient.put(`/students/${id}/agent-payouts/${payoutId}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  deleteAgentPayout: async (id, payoutId) => {
+    const response = await apiClient.delete(`/students/${id}/agent-payouts/${payoutId}`);
+    return response.data;
+  },
+
   getRecruitmentPartnerHistory: async () => {
     const response = await apiClient.get('/students/bulk/recruitment-partner-history');
     return response.data;

@@ -434,6 +434,7 @@ class ApplicationController {
         state,
         city,
         visaLetterStatus,
+        offerLetterStatus,
         admissionLetterStatus
       } = req.query;
       const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -561,53 +562,27 @@ class ApplicationController {
       // Add letter status filters to pipeline
       if (visaLetterStatus && visaLetterStatus !== 'All') {
         if (visaLetterStatus === 'Issued') {
-          pipeline.push({ 
-            $match: { 
-              $or: [
-                { 'applications': { $elemMatch: { 'visaLetter.0': { $exists: true } } } },
-                { 'documents.visa_letter': { $exists: true } },
-                { 'documents.visaLetter': { $exists: true } }
-              ] 
-            } 
-          });
+          pipeline.push({ $match: { 'applications.visaLetter.0': { $exists: true } } });
         } else if (visaLetterStatus === 'Not Issued') {
-          pipeline.push({ 
-            $match: { 
-              $and: [
-                { 'applications': { $elemMatch: { 'visaLetter.0': { $exists: false } } } },
-                { 'documents.visa_letter': { $exists: false } },
-                { 'documents.visaLetter': { $exists: false } }
-              ] 
-            } 
-          });
+          pipeline.push({ $match: { 'applications.visaLetter.0': { $exists: false } } });
+        }
+      }
+
+      if (offerLetterStatus && offerLetterStatus !== 'All') {
+        if (offerLetterStatus === 'Issued') {
+          pipeline.push({ $match: { 'applications.offerLetter.0': { $exists: true } } });
+        } else if (offerLetterStatus === 'Not Issued') {
+          pipeline.push({ $match: { 'applications.offerLetter.0': { $exists: false } } });
         }
       }
 
       if (admissionLetterStatus && admissionLetterStatus !== 'All') {
         if (admissionLetterStatus === 'Issued') {
-          pipeline.push({ 
-            $match: { 
-              $or: [
-                { 'applications': { $elemMatch: { 'admissionLetter.0': { $exists: true } } } },
-                { 'documents.admission_letter': { $exists: true } },
-                { 'documents.admissionLetter': { $exists: true } }
-              ] 
-            } 
-          });
+          pipeline.push({ $match: { 'documents.admission_letter': { $exists: true, $ne: null } } });
         } else if (admissionLetterStatus === 'Not Issued') {
-          pipeline.push({ 
-            $match: { 
-              $and: [
-                { 'applications': { $elemMatch: { 'admissionLetter.0': { $exists: false } } } },
-                { 'documents.admission_letter': { $exists: false } },
-                { 'documents.admissionLetter': { $exists: false } }
-              ] 
-            } 
-          });
+          pipeline.push({ $match: { 'documents.admission_letter': { $exists: false } } });
         }
       }
-
-
 
       // Pagination and projected results
       const resultsPipeline = [
@@ -2126,6 +2101,10 @@ class ApplicationController {
    * Upload Offer Letter
    * PUT /api/applications/:id/offer-letter
    */
+  static async uploadOfferLetter(req, res) {
+    return ApplicationController._uploadLetterDocument(req, res, 'offerLetter', 'offer-letters', 'Offer Letter');
+  }
+
   static async uploadAdmissionLetter(req, res) {
     return ApplicationController._uploadLetterDocument(req, res, 'admissionLetter', 'admission-letters', 'Admission Letter');
   }
@@ -2143,10 +2122,10 @@ class ApplicationController {
       }
 
       // Record old value for audit/history
-      const oldValue = [...application.admissionLetter];
+      const oldValue = [...(application.admissionLetter || [])];
 
       // Remove files from storage
-      for (const file of application.admissionLetter) {
+      for (const file of (application.admissionLetter || [])) {
         const fullPath = path.join(process.cwd(), file.path);
         if (fs.existsSync(fullPath)) {
           fs.unlinkSync(fullPath);
@@ -2181,7 +2160,7 @@ class ApplicationController {
         { admissionLetter: oldValue },
         { admissionLetter: [] },
         req,
-        `Admission Letter removed for application ${application.applicationNo}`
+        `Admission Letter removed for application ${application.applicationNo} by ${req.user.name || req.user.email}`
       );
 
       return ResponseHandler.success(res, 'Admission Letter removed successfully');
@@ -2224,7 +2203,7 @@ class ApplicationController {
         for (const file of req.files) {
           const ext = path.extname(file.originalname);
           // Rename based on user request (visa_letter, offer_letter)
-          const prefix = fieldName === 'visaLetter' ? 'visa_letter' : (fieldName === 'admissionLetter' ? 'admission_letter' : fieldName);
+          const prefix = fieldName === 'visaLetter' ? 'visa_letter' : (fieldName === 'offerLetter' ? 'offer_letter' : fieldName);
           const safeName = req.files.length > 1 ? `${prefix}_${fileCount++}${ext}` : `${prefix}${ext}`;
           const targetPath = path.join(destDir, safeName);
 
@@ -2490,6 +2469,14 @@ class ApplicationController {
         return ResponseHandler.notFound(res, 'Counsellor not found or not approved');
       }
 
+      const allowedDepartmentIds = (counsellor.assignedDepartments || []).map((id) => id.toString());
+      if (!allowedDepartmentIds.length) {
+        return ResponseHandler.badRequest(
+          res,
+          'Selected counsellor has no assigned departments. Please assign department(s) first.'
+        );
+      }
+
       const applications = await Application.find({
         _id: { $in: uniqueApplicationIds },
         ...ACTIVE_APPLICATION_MATCH
@@ -2499,8 +2486,35 @@ class ApplicationController {
         return ResponseHandler.notFound(res, 'No applications found for the provided IDs');
       }
 
-      const assignable = applications.map((app) => app._id);
+      const assignable = [];
       const skipped = [];
+
+      for (const app of applications) {
+        const appDepartmentId = app.departmentRef ? app.departmentRef.toString() : null;
+        if (!appDepartmentId) {
+          skipped.push({
+            applicationId: app._id,
+            applicationNo: app.applicationNo,
+            reason: 'Application has no mapped department'
+          });
+          continue;
+        }
+
+        if (!allowedDepartmentIds.includes(appDepartmentId)) {
+          skipped.push({
+            applicationId: app._id,
+            applicationNo: app.applicationNo,
+            reason: 'Counsellor is not assigned to this application department'
+          });
+          continue;
+        }
+
+        assignable.push(app._id);
+      }
+
+      if (!assignable.length) {
+        return ResponseHandler.badRequest(res, 'No selected applications can be assigned to this counsellor', { skipped });
+      }
 
       await Application.updateMany(
         { _id: { $in: assignable }, ...ACTIVE_APPLICATION_MATCH },
@@ -2616,6 +2630,39 @@ class ApplicationController {
     } catch (error) {
       logger.error('Unassign Counsellor From Application Error', { error: error.message });
       return ResponseHandler.serverError(res, 'Failed to unassign counsellor', error);
+    }
+  }
+
+  /**
+   * Update Application Program Details (Snapshot overrides)
+   * PUT /api/applications/:id/program-details
+   */
+  static async updateProgramDetails(req, res) {
+    try {
+      const { id } = req.params;
+      const { programSnapshot } = req.body;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid application ID');
+      }
+
+      const application = await Application.findById(id);
+      if (!application) {
+        return ResponseHandler.notFound(res, 'Application not found');
+      }
+
+      // Merge new snapshot details into existing one
+      application.programSnapshot = {
+        ...(application.programSnapshot || {}),
+        ...programSnapshot
+      };
+
+      await application.save();
+
+      return ResponseHandler.success(res, 'Program details updated successfully', application.programSnapshot);
+    } catch (error) {
+      logger.error('Update Program Details Error', { error: error.message });
+      return ResponseHandler.serverError(res, 'Failed to update program details', error);
     }
   }
 }

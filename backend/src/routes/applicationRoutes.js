@@ -27,6 +27,7 @@ const documentFileFilter = (req, file, cb) => {
 };
 const paymentUpload = multer({ storage: createDiskStorage('pay'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
 const visaLetterUpload = multer({ storage: createDiskStorage('visa'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
+const offerLetterUpload = multer({ storage: createDiskStorage('offer'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
 const admissionLetterUpload = multer({ storage: createDiskStorage('admission'), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: documentFileFilter });
 
 const validateRequest = (req, res, next) => {
@@ -198,6 +199,17 @@ router.put(
   validateRequest,
   ApplicationController.updateApplicationStatus
 );
+/**
+ * @route   PUT /api/applications/:id/program-details
+ * @desc    Update program details snapshot for application
+ * @access  Private (Admin, SuperAdmin, Counsellor)
+ */
+router.put(
+  '/:id/program-details',
+  authMiddleware,
+  roleMiddleware(['SUPER_ADMIN', 'ADMIN', 'COUNSELLOR']),
+  ApplicationController.updateProgramDetails
+);
 
 /**
  * @route   PUT /api/applications/:id/stage
@@ -252,6 +264,18 @@ router.put(
   authMiddleware,
   visaLetterUpload.array('visaLetter', 5),
   ApplicationController.uploadVisaLetter
+);
+
+/**
+ * @route   PUT /api/applications/:id/offer-letter
+ * @desc    Upload offer letter documents for application
+ * @access  Private
+ */
+router.put(
+  '/:id/offer-letter',
+  authMiddleware,
+  offerLetterUpload.array('offerLetter', 5),
+  ApplicationController.uploadOfferLetter
 );
 
 /**

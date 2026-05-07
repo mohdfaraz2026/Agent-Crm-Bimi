@@ -92,6 +92,7 @@ import StudentDetails from "./pages/students/StudentDetails";
 import StudentMyEvents from "./pages/students/MyEvents";
 import StudentDataUpdate from "./pages/students/StudentDataUpdate";
 import StudentRecruitmentChange from "./pages/students/StudentRecruitmentChange";
+import StudentPaymentManage from "./pages/students/StudentPaymentManage";
 // Public Pages
 import StudentTestForm from "./pages/students/StudentTestForm";
 import PublicStudentRegistration from "./pages/public/PublicStudentRegistration";
@@ -770,6 +771,14 @@ function AppContent() {
           element={
             <ProtectedRoute>
               <StudentDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="students/:studentId/payments"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+              <StudentPaymentManage />
             </ProtectedRoute>
           }
         />

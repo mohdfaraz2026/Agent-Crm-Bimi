@@ -150,41 +150,6 @@ class StudentController {
   }
 
   /**
-   * Helper to check if a counsellor is authorized for a student
-   */
-  static async isCounsellorAuthorizedForStudent(student, counsellorId) {
-    if (!student || !counsellorId) return false;
-
-    const counsellorDoc = await Counsellor.findById(counsellorId).select('uniqueId assignedAgents').lean();
-    if (!counsellorDoc) return false;
-
-    const counsellorUniqueId = counsellorDoc.uniqueId;
-
-    // Base authorization: Directly assigned or referred
-    if (student.counsellorId?.toString() === counsellorId ||
-      student.referredBy?.toString() === counsellorId ||
-      (counsellorUniqueId && student.referredBy === counsellorUniqueId)) {
-      return true;
-    }
-
-    // Extended authorization: Student belongs to one of the counsellor's assigned agents
-    if (counsellorDoc.assignedAgents?.length > 0) {
-      const assignedAgentIds = counsellorDoc.assignedAgents.map(id => id.toString());
-      const assignedAgentDocs = await Agent.find({ _id: { $in: assignedAgentIds } }).select('uniqueId').lean();
-      const assignedAgentUniqueIds = assignedAgentDocs.map(a => a.uniqueId).filter(Boolean);
-
-      if (
-        (student.agentId && assignedAgentIds.includes(student.agentId.toString())) ||
-        (student.referredBy && [...assignedAgentIds, ...assignedAgentUniqueIds].includes(student.referredBy.toString()))
-      ) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /**
    * Get all students
    * GET /api/students
    */
@@ -207,7 +172,6 @@ class StudentController {
         onlyDeleted = 'false',
         visaLetterStatus,
         admissionLetterStatus,
-        assignedAgentsOnly = 'false',
       } = req.query;
       const skip = (page - 1) * limit;
       const isMultipleUniversityEnabled =
@@ -273,8 +237,29 @@ class StudentController {
             query.$or.push({ referredBy: agentDoc.uniqueId }); // Matches if created via Public Link
           }
         }
-      }
+      } else if (req.userRole === 'COUNSELLOR') {
+        const counsellorIdString = req.userId.toString();
 
+        query.$or = [
+          { referredBy: counsellorIdString }
+        ];
+
+        try {
+          if (mongoose.isValidObjectId(counsellorIdString)) {
+            const counsellorObjectId = new mongoose.Types.ObjectId(counsellorIdString);
+            query.$or.push({ counsellorId: counsellorObjectId });
+            query.$or.push({ addedBy: counsellorObjectId });
+          }
+        } catch (e) {
+          console.warn('Invalid counsellorId for ObjectId conversion:', counsellorIdString);
+        }
+
+        const counsellorDoc = await Counsellor.findById(mongoose.isValidObjectId(counsellorIdString) ? counsellorIdString : null).select('uniqueId').lean();
+
+        if (counsellorDoc && counsellorDoc.uniqueId) {
+          query.$or.push({ referredBy: counsellorDoc.uniqueId });
+        }
+      }
 
       // Additional filters for location and recruitment partner
       if (country) query.country = { $regex: new RegExp(`^${country}$`, 'i') };
@@ -412,27 +397,40 @@ class StudentController {
         }
       }
 
-      // Admission Letter Filter (Renamed from Offer Letter and moved to Application level)
+
+      // Admission Letter Filter (Stored in student.documents map)
       if (admissionLetterStatus && admissionLetterStatus !== 'All') {
-        const matchingAppStudentIds = await Application.distinct('studentId', {
-          admissionLetter: { $exists: true, $not: { $size: 0 } }
-        });
+        const isIssued = admissionLetterStatus === 'Issued';
         
-        const condition = admissionLetterStatus === 'Issued' 
-          ? { _id: { $in: matchingAppStudentIds } }
-          : { _id: { $nin: matchingAppStudentIds } };
-          
+        let condition;
+        if (isIssued) {
+          condition = {
+            $or: [
+              { 'documents.admission_letter': { $exists: true, $ne: null } },
+              { 'documents.admissionLetter': { $exists: true, $ne: null } },
+              { 'documents.Admission Letter': { $exists: true, $ne: null } }
+            ]
+          };
+        } else {
+          condition = {
+            $and: [
+              { 'documents.admission_letter': { $not: { $exists: true, $ne: null } } },
+              { 'documents.admissionLetter': { $not: { $exists: true, $ne: null } } },
+              { 'documents.Admission Letter': { $not: { $exists: true, $ne: null } } }
+            ]
+          };
+        }
+
         if (query.$and) {
           query.$and.push(condition);
-        } else if (query._id) {
-          const oldIdFilter = { _id: query._id };
-          delete query._id;
-          query.$and = [oldIdFilter, condition];
         } else {
-          query._id = condition._id;
+          // If we had $or or other things, it gets complex, but mostly query is flat or uses $and now
+          const existingQuery = { ...query };
+          // If query had keys like firstName, etc, we want to keep them.
+          // Admission letter check is just another field.
+          Object.assign(query, condition);
         }
       }
-
 
       // Get students
       const students = await Student.find(query)
@@ -483,24 +481,6 @@ class StudentController {
                   null
                 ]
               }
-            },
-            hasAdmissionLetter: { 
-              $max: { 
-                $cond: [
-                  { $and: [{ $isArray: '$admissionLetter' }, { $gt: [{ $size: '$admissionLetter' }, 0] }] }, 
-                  true, 
-                  false 
-                ] 
-              } 
-            },
-            admissionLetterPath: {
-              $max: {
-                $cond: [
-                  { $and: [{ $isArray: '$admissionLetter' }, { $gt: [{ $size: '$admissionLetter' }, 0] }] },
-                  { $arrayElemAt: ['$admissionLetter.path', 0] },
-                  null
-                ]
-              }
             }
           } 
         }
@@ -511,9 +491,7 @@ class StudentController {
         appDataMap[app._id.toString()] = {
           count: app.count,
           hasVisaLetter: app.hasVisaLetter,
-          visaLetterPath: app.visaLetterPath,
-          hasAdmissionLetter: app.hasAdmissionLetter,
-          admissionLetterPath: app.admissionLetterPath
+          visaLetterPath: app.visaLetterPath
         };
       });
 
@@ -550,8 +528,7 @@ class StudentController {
           addedBy: student.addedBy,
           hasVisaLetter: studentAppData.hasVisaLetter,
           visaLetterPath: studentAppData.visaLetterPath,
-          hasAdmissionLetter: studentAppData.hasAdmissionLetter,
-          admissionLetterPath: studentAppData.admissionLetterPath,
+
           // Refined Added By Logic for Agent Panel
           addedByDetails: (() => {
             const addedById = student.addedBy?.toString();
@@ -699,7 +676,13 @@ class StudentController {
           });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
+        const checkCounsellorId = req.userId.toString();
+        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
+        const counsellorUniqueId = counsellorDoc?.uniqueId;
+
+        const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
+          student.referredBy?.toString() === checkCounsellorId ||
+          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
 
         if (!isAuthorized) {
           return res.status(403).json({
@@ -752,14 +735,6 @@ class StudentController {
                                : (resolveMap[referredByVal] && resolveMap[referredByVal].role === 'Agent Staff' ? resolveMap[referredByVal] : null);
               return staffInfo ? `${staffInfo.uniqueId} - ${staffInfo.name}` : 'Self';
             })(),
-            admissionLetterPath: (() => {
-              const appWithLetter = applications.find(app => app.admissionLetter && app.admissionLetter.length > 0);
-              if (appWithLetter && appWithLetter.admissionLetter[0]) {
-                return appWithLetter.admissionLetter[0].path || appWithLetter.admissionLetter[0].documentUrl;
-              }
-              return null;
-            })(),
-            hasAdmissionLetter: applications.some(app => app.admissionLetter && app.admissionLetter.length > 0),
             addedByDetails: (() => {
               if (req.userRole !== 'AGENT') return addedByInfo ? {
                   uniqueId: addedByInfo.uniqueId,
@@ -962,12 +937,18 @@ class StudentController {
           });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
+        const counsellorIdCheck = req.userId.toString();
+        const counsellorDoc = await Counsellor.findById(counsellorIdCheck).select('uniqueId').lean();
+        const counsellorUniqueId = counsellorDoc?.uniqueId;
 
-        if (!isAuthorized) {
+        const isOwner = student.referredBy?.toString() === counsellorIdCheck ||
+          student.counsellorId?.toString() === counsellorIdCheck ||
+          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
+
+        if (!isOwner) {
           return res.status(403).json({
             success: false,
-            message: 'Unauthorized: You can only manage students assigned to you or your agents'
+            message: 'Unauthorized: You can only delete students assigned to you'
           });
         }
       }
@@ -1217,14 +1198,12 @@ class StudentController {
        */
 
       // Check if email exists
-      if (email && email.trim()) {
-        const existingStudent = await Student.findOne({ email: email.trim().toLowerCase() });
-        if (existingStudent) {
-          return res.status(400).json({
-            success: false,
-            message: 'Email already exists'
-          });
-        }
+      const existingStudent = await Student.findOne({ email: email.toLowerCase() });
+      if (existingStudent) {
+        return res.status(400).json({
+          success: false,
+          message: 'Email already exists'
+        });
       }
 
       // Import generateStudentCode
@@ -1260,18 +1239,18 @@ class StudentController {
         uniqueId: studentUniqueId,
         firstName: firstName || name?.split(' ')[0],
         lastName: lastName || name?.split(' ').slice(1).join(' ') || '',
-        email: (email && typeof email === 'string' && email.trim()) ? email.trim().toLowerCase() : undefined,
+        email: email.toLowerCase(),
         phone,
         // System generated students don't have password yet, they set it via link
         isPasswordSet: false,
         passwordSetupToken: hashedToken,
         passwordSetupExpires: tokenExpires,
-        dateOfBirth: dateOfBirth || undefined,
-        gender: (gender && ['Male', 'Female', 'Other'].includes(gender)) ? gender : undefined,
+        dateOfBirth,
+        gender,
         nationality,
         passportNumber,
-        passportExpiry: passportExpiry || undefined,
-        maritalStatus: (maritalStatus && ['Single', 'Married'].includes(maritalStatus)) ? maritalStatus : 'Single',
+        passportExpiry,
+        maritalStatus,
         address,
         city,
         state,
@@ -1377,8 +1356,7 @@ class StudentController {
       return res.status(500).json({
         success: false,
         message: 'Failed to create student',
-        error: error.message,
-        stack: error.stack
+        error: error.message
       });
     }
   }
@@ -1423,12 +1401,18 @@ class StudentController {
           });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
+        const checkCounsellorId = req.userId.toString();
+        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
+        const counsellorUniqueId = counsellorDoc?.uniqueId;
 
-        if (!isAuthorized) {
+        const isOwner = student.counsellorId?.toString() === checkCounsellorId ||
+          student.referredBy?.toString() === checkCounsellorId ||
+          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
+
+        if (!isOwner) {
           return res.status(403).json({
             success: false,
-            message: 'Unauthorized: You can only update students assigned to you or your agents'
+            message: 'Unauthorized: You can only update students assigned to you'
           });
         }
       }
@@ -1502,7 +1486,13 @@ class StudentController {
           return res.status(403).json({ success: false, message: 'Unauthorized' });
         }
       } else if (req.userRole === 'COUNSELLOR') {
-        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
+        const checkCounsellorId = req.userId.toString();
+        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
+        const counsellorUniqueId = counsellorDoc?.uniqueId;
+
+        const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
+          student.referredBy?.toString() === checkCounsellorId ||
+          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
 
         if (!isAuthorized) {
           if (file && fs.existsSync(file.path)) fs.unlinkSync(file.path);
@@ -1656,12 +1646,6 @@ class StudentController {
           (agentUniqueId && student.referredBy === agentUniqueId);
 
         if (!isOwner) {
-          return res.status(403).json({ success: false, message: 'Unauthorized' });
-        }
-      } else if (req.userRole === 'COUNSELLOR') {
-        const isAuthorized = await StudentController.isCounsellorAuthorizedForStudent(student, req.userId.toString());
-
-        if (!isAuthorized) {
           return res.status(403).json({ success: false, message: 'Unauthorized' });
         }
       }
@@ -2108,13 +2092,13 @@ class StudentController {
         sendNotification,
       } = req.body;
 
-      // 1. Mandatory Validation - Relaxed for Agent Quick Registration
-      if (!agentId) {
-        return ResponseHandler.badRequest(res, 'agentId is required');
+      // 1. Mandatory Validation
+      if (!firstName || !agentId) {
+        return ResponseHandler.badRequest(res, 'First name and agentId are required');
       }
 
-      // 2. Check if email exists (only if provided)
-      if (email && email.trim()) {
+      // 2. Check if email exists
+      if (email && email.trim() !== '') {
         const existingStudent = await Student.findOne({ email: email.trim().toLowerCase() });
         if (existingStudent) {
           return ResponseHandler.badRequest(res, 'Email already exists');
@@ -2122,17 +2106,14 @@ class StudentController {
       }
 
       // 3. Resolve Agent and optional Staff
-      if (!mongoose.isValidObjectId(agentId)) {
-        return ResponseHandler.badRequest(res, 'Invalid agentId format');
-      }
-      
       const targetAgent = await Agent.findById(agentId).select('uniqueId').lean();
       if (!targetAgent) {
         return ResponseHandler.notFound(res, 'Selected agent not found');
       }
 
       let referralId = targetAgent.uniqueId;
-      if (staffId && mongoose.isValidObjectId(staffId)) {
+      if (staffId) {
+        const { AgentStaff } = require('../models');
         const targetStaff = await AgentStaff.findOne({ _id: staffId, agent_id: agentId, deletedAt: null }).select('uniqueId').lean();
         if (targetStaff) {
           referralId = targetStaff.uniqueId;
@@ -2140,6 +2121,7 @@ class StudentController {
       }
 
       // 4. Generate Student IDs and Tokens
+      const { generateStudentCode } = require('../utils/studentCodeGenerator');
       const studentUniqueId = await generateStudentCode();
       const crypto = require('crypto');
       const setupToken = crypto.randomBytes(32).toString('hex');
@@ -2150,29 +2132,28 @@ class StudentController {
       const studentData = {
         studentId: studentUniqueId,
         uniqueId: studentUniqueId,
-        firstName: (firstName && firstName.trim()) || 'Unnamed Student',
-        lastName: (lastName && lastName.trim()) || '',
-        email: (email && email.trim()) ? email.trim().toLowerCase() : undefined,
-        phone: phone || undefined,
-        countryCode: countryCode || undefined,
+        firstName,
+        lastName: lastName || '',
+        phone,
+        countryCode,
         isPasswordSet: false,
         passwordSetupToken: hashedToken,
         passwordSetupExpires: tokenExpires,
-        dateOfBirth: dateOfBirth || undefined,
-        gender: (gender && ['Male', 'Female', 'Other'].includes(gender)) ? gender : undefined,
-        nationality: nationality || undefined,
-        passportNumber: passportNumber || undefined,
-        passportExpiry: passportExpiry || undefined,
-        maritalStatus: (maritalStatus && ['Single', 'Married', 'Divorced'].includes(maritalStatus)) ? maritalStatus : 'Single',
-        address: address || undefined,
-        city: city || undefined,
-        state: state || undefined,
-        country: country || undefined,
-        postalCode: postalCode || undefined,
-        fatherName: fatherName || undefined,
-        motherName: motherName || undefined,
-        referredBy: referralId,
-        agentId: targetAgent._id,
+        dateOfBirth,
+        gender,
+        nationality,
+        passportNumber,
+        passportExpiry,
+        maritalStatus,
+        address,
+        city,
+        state,
+        country,
+        postalCode,
+        fatherName,
+        motherName,
+        referredBy: referralId,   // Student is referred by either Agent or Agent Staff
+        agentId: targetAgent._id, // Student always belongs to the parent agent
         addedBy: req.userId,
         addedByRole: req.userRole,
         addedByModel: 'User',
@@ -2181,30 +2162,35 @@ class StudentController {
         isEmailVerified: true,
         emailVerifiedAt: new Date(),
         // Academic & Background
-        educationCountry: educationCountry || undefined,
-        highestLevel: highestLevel || undefined,
-        gradingScheme: gradingScheme || undefined,
-        gradeAverage: gradeAverage || undefined,
-        examType: examType || undefined,
-        examDate: examDate || undefined,
-        listeningScore: listeningScore || undefined,
-        readingScore: readingScore || undefined,
-        writingScore: writingScore || undefined,
-        speakingScore: speakingScore || undefined,
-        overallScore: overallScore || undefined,
-        visaRefusal: visaRefusal || undefined,
-        backgroundDetails: backgroundDetails || undefined,
-        qualifications: Array.isArray(qualifications) ? qualifications : [],
-        neetYear: neetYear || undefined,
-        neetMarks: neetMarks || undefined,
-        neetRank: neetRank || undefined,
-        transferProgram: transferProgram || undefined,
-        transferYear: transferYear || undefined,
-        transferGrade: transferGrade || undefined,
-        transferCountry: transferCountry || undefined,
+        educationCountry,
+        highestLevel,
+        gradingScheme,
+        gradeAverage,
+        examType,
+        examDate,
+        listeningScore,
+        readingScore,
+        writingScore,
+        speakingScore,
+        overallScore,
+        visaRefusal,
+        backgroundDetails,
+        qualifications: qualifications || [],
+        neetYear,
+        neetMarks,
+        neetRank,
+        transferProgram,
+        transferYear,
+        transferGrade,
+        transferCountry,
       };
 
+      if (email && email.trim() !== '') {
+        studentData.email = email.trim().toLowerCase();
+      }
+
       const student = new Student(studentData);
+
       await student.save();
 
       // 6. Background tasks (Audit & Email)
@@ -2242,15 +2228,7 @@ class StudentController {
 
     } catch (error) {
       console.error('Create student for agent error:', error);
-      if (error.name === 'ValidationError') {
-        console.error('Validation Error Details:', error.errors);
-      }
-      return res.status(500).json({ 
-        success: false, 
-        message: 'Failed to register student for agent', 
-        error: error.message || 'Internal server error',
-        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
-      });
+      return ResponseHandler.serverError(res, 'Failed to register student for agent', error);
     }
   }
 
@@ -2428,8 +2406,314 @@ class StudentController {
       return res.status(500).json({ success: false, message: 'Failed to fetch history', error: error.message });
     }
   }
+
+  /**
+   * Update student-specific payment overrides (eVisa, OTC, etc.)
+   * PUT /api/students/:id/payment-overrides
+   */
+  static async updatePaymentOverrides(req, res) {
+    try {
+      const { id } = req.params;
+      const { paymentOverrides, customFees } = req.body;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid student ID');
+      }
+
+      const student = await Student.findById(id);
+      if (!student) {
+        return ResponseHandler.notFound(res, 'Student not found');
+      }
+
+      // Merge new overrides into existing ones
+      if (paymentOverrides) {
+        student.paymentOverrides = {
+          ...(student.paymentOverrides || {}),
+          ...paymentOverrides
+        };
+      }
+
+      // Update custom fees if provided
+      if (customFees) {
+        student.customFees = customFees;
+      }
+
+      await student.save();
+
+      return ResponseHandler.success(res, 'Payment details updated successfully', {
+        paymentOverrides: student.paymentOverrides,
+        customFees: student.customFees
+      });
+    } catch (error) {
+      console.error('Update Payment Overrides Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to update payment overrides', error);
+    }
+  }
+
+  /**
+   * Get student fee payments
+   * GET /api/students/:id/fee-payments
+   */
+  static async getFeePayments(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid student ID');
+      }
+      const student = await Student.findById(id).select('feePayments');
+      if (!student) return ResponseHandler.notFound(res, 'Student not found');
+      return ResponseHandler.success(res, 'Fee payments retrieved successfully', student.feePayments || []);
+    } catch (error) {
+      console.error('Get Fee Payments Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to fetch fee payments', error);
+    }
+  }
+
+  /**
+   * Create student fee payment
+   * POST /api/students/:id/fee-payments
+   */
+  static async createFeePayment(req, res) {
+    try {
+      const { id } = req.params;
+      const { feeType, semester, frequency, amount, date, mode, note, applicationId } = req.body;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid student ID');
+      }
+      const student = await Student.findById(id);
+      if (!student) return ResponseHandler.notFound(res, 'Student not found');
+
+      const parsedAmount = parseFloat(amount);
+      if (!parsedAmount || parsedAmount <= 0) {
+        return ResponseHandler.badRequest(res, 'Valid payment amount is required');
+      }
+      if (!feeType) {
+        return ResponseHandler.badRequest(res, 'Fee type is required');
+      }
+
+      let receiptUrl = '';
+      let receiptName = '';
+      if (req.file) {
+        receiptUrl = moveFileToEntityFolder(req.file, student, `fee_payment_${Date.now()}`, 'students');
+        receiptName = req.file.originalname || '';
+      }
+
+      student.feePayments = student.feePayments || [];
+      student.feePayments.push({
+        feeType,
+        semester: semester || '',
+        frequency: frequency || 'Semester',
+        amount: parsedAmount,
+        date: date || '',
+        mode: mode || 'bank_transfer',
+        note: note || '',
+        receiptName,
+        receiptUrl,
+        applicationId: applicationId || ''
+      });
+
+      await student.save();
+      const created = student.feePayments[student.feePayments.length - 1];
+      return ResponseHandler.created(res, 'Fee payment recorded successfully', created);
+    } catch (error) {
+      console.error('Create Fee Payment Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to record fee payment', error);
+    }
+  }
+
+  /**
+   * Delete student fee payment
+   * DELETE /api/students/:id/fee-payments/:paymentId
+   */
+  static async deleteFeePayment(req, res) {
+    try {
+      const { id, paymentId } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(paymentId)) {
+        return ResponseHandler.badRequest(res, 'Invalid ID provided');
+      }
+      const student = await Student.findById(id);
+      if (!student) return ResponseHandler.notFound(res, 'Student not found');
+
+      const payment = (student.feePayments || []).id(paymentId);
+      if (!payment) return ResponseHandler.notFound(res, 'Fee payment not found');
+
+      if (payment.receiptUrl) {
+        const filePath = payment.receiptUrl.startsWith('/') ? payment.receiptUrl.slice(1) : payment.receiptUrl;
+        const fullPath = path.join(process.cwd(), filePath);
+        if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
+      }
+
+      payment.deleteOne();
+      await student.save();
+      return ResponseHandler.success(res, 'Fee payment deleted successfully');
+    } catch (error) {
+      console.error('Delete Fee Payment Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to delete fee payment', error);
+    }
+  }
+
+  /**
+   * Get student agent payout history
+   * GET /api/students/:id/agent-payouts
+   */
+  static async getAgentPayouts(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid student ID');
+      }
+
+      const student = await Student.findById(id).select('agentPayouts');
+      if (!student) {
+        return ResponseHandler.notFound(res, 'Student not found');
+      }
+
+      return ResponseHandler.success(res, 'Agent payouts retrieved successfully', student.agentPayouts || []);
+    } catch (error) {
+      console.error('Get Agent Payouts Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to fetch agent payouts', error);
+    }
+  }
+
+  /**
+   * Create student agent payout
+   * POST /api/students/:id/agent-payouts
+   */
+  static async createAgentPayout(req, res) {
+    try {
+      const { id } = req.params;
+      const { amount, date, mode, note } = req.body;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHandler.badRequest(res, 'Invalid student ID');
+      }
+
+      const student = await Student.findById(id);
+      if (!student) {
+        return ResponseHandler.notFound(res, 'Student not found');
+      }
+
+      const parsedAmount = parseFloat(amount);
+      if (!parsedAmount || parsedAmount <= 0) {
+        return ResponseHandler.badRequest(res, 'Valid payout amount is required');
+      }
+
+      let receiptUrl = '';
+      let receiptName = '';
+      if (req.file) {
+        receiptUrl = moveFileToEntityFolder(req.file, student, `agent_payout_${Date.now()}`, 'students');
+        receiptName = req.file.originalname || '';
+      }
+
+      student.agentPayouts = student.agentPayouts || [];
+      student.agentPayouts.push({
+        amount: parsedAmount,
+        date: date || '',
+        mode: mode || 'bank_transfer',
+        note: note || '',
+        receiptName,
+        receiptUrl
+      });
+
+      await student.save();
+      const createdPayout = student.agentPayouts[student.agentPayouts.length - 1];
+
+      return ResponseHandler.created(res, 'Agent payout created successfully', createdPayout);
+    } catch (error) {
+      console.error('Create Agent Payout Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to create agent payout', error);
+    }
+  }
+
+  /**
+   * Update student agent payout
+   * PUT /api/students/:id/agent-payouts/:payoutId
+   */
+  static async updateAgentPayout(req, res) {
+    try {
+      const { id, payoutId } = req.params;
+      const { amount, date, mode, note } = req.body;
+
+      if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(payoutId)) {
+        return ResponseHandler.badRequest(res, 'Invalid ID provided');
+      }
+
+      const student = await Student.findById(id);
+      if (!student) {
+        return ResponseHandler.notFound(res, 'Student not found');
+      }
+
+      const payout = (student.agentPayouts || []).id(payoutId);
+      if (!payout) {
+        return ResponseHandler.notFound(res, 'Payout entry not found');
+      }
+
+      if (amount !== undefined) {
+        const parsedAmount = parseFloat(amount);
+        if (!parsedAmount || parsedAmount <= 0) {
+          return ResponseHandler.badRequest(res, 'Valid payout amount is required');
+        }
+        payout.amount = parsedAmount;
+      }
+      if (date !== undefined) payout.date = date;
+      if (mode !== undefined) payout.mode = mode;
+      if (note !== undefined) payout.note = note;
+
+      if (req.file) {
+        if (payout.receiptUrl) {
+          const oldPath = payout.receiptUrl.startsWith('/') ? payout.receiptUrl.slice(1) : payout.receiptUrl;
+          const fullOldPath = path.join(process.cwd(), oldPath);
+          if (fs.existsSync(fullOldPath)) fs.unlinkSync(fullOldPath);
+        }
+        payout.receiptUrl = moveFileToEntityFolder(req.file, student, `agent_payout_${Date.now()}`, 'students');
+        payout.receiptName = req.file.originalname || '';
+      }
+
+      await student.save();
+      return ResponseHandler.success(res, 'Agent payout updated successfully', payout);
+    } catch (error) {
+      console.error('Update Agent Payout Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to update agent payout', error);
+    }
+  }
+
+  /**
+   * Delete student agent payout
+   * DELETE /api/students/:id/agent-payouts/:payoutId
+   */
+  static async deleteAgentPayout(req, res) {
+    try {
+      const { id, payoutId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(payoutId)) {
+        return ResponseHandler.badRequest(res, 'Invalid ID provided');
+      }
+
+      const student = await Student.findById(id);
+      if (!student) {
+        return ResponseHandler.notFound(res, 'Student not found');
+      }
+
+      const payout = (student.agentPayouts || []).id(payoutId);
+      if (!payout) {
+        return ResponseHandler.notFound(res, 'Payout entry not found');
+      }
+
+      if (payout.receiptUrl) {
+        const filePath = payout.receiptUrl.startsWith('/') ? payout.receiptUrl.slice(1) : payout.receiptUrl;
+        const fullPath = path.join(process.cwd(), filePath);
+        if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
+      }
+
+      payout.deleteOne();
+      await student.save();
+      return ResponseHandler.success(res, 'Agent payout deleted successfully');
+    } catch (error) {
+      console.error('Delete Agent Payout Error:', error);
+      return ResponseHandler.serverError(res, 'Failed to delete agent payout', error);
+    }
+  }
 }
 
 module.exports = StudentController;
-
-

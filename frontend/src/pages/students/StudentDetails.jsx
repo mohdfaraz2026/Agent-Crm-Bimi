@@ -24,7 +24,8 @@ import StudentDocumentUpload from '../../components/students/StudentDocumentUplo
 import IssueAdmissionModal from '../../components/students/IssueAdmissionModal';
 import ProgramDetailsModal from '../../components/students/ProgramDetailsModal';
 import PageHeader from '../../components/layout/PageHeader';
-import { AlertCircle, Shield, ExternalLink, Download, Trash2, Loader2, Save, PlusCircle, Clock, CheckCircle2 as CheckCircle } from 'lucide-react';
+import { AlertCircle, Shield, ExternalLink, Download, Trash2, Loader2, Save, PlusCircle, Clock, CheckCircle2 as CheckCircle, Users } from 'lucide-react';
+import { FiDollarSign } from 'react-icons/fi';
 import { useToast } from '../../components/ui/toast';
 import { validateStudentEdit } from '../../utils/validation/student/studentValidation';
 
@@ -240,6 +241,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     isCompleted: false,
     isDraft: true,
     lastSavedStep: 0,
+    hasApplication: false
   });
 
   const isAdmin = [ROLES.ADMIN, ROLES.SUPER_ADMIN].includes(user?.role);
@@ -441,7 +443,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     try {
       setLoading(true);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('admissionLetter', file);
       
       const res = await applicationService.uploadAdmissionLetter(uploadingAppId, formData);
       if (res.success) {
@@ -461,22 +463,21 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
     if (!deleteLetterConfirm) return;
     try {
       setDeletingLetter(true);
-      
-      // 1. If it's a template-generated letter (has record ID)
-      if (deleteLetterConfirm.letterRecordId) {
-        await documentService.deleteIssuedAdmissionLetter(deleteLetterConfirm.letterRecordId);
-        toast.success("Admission letter deleted successfully");
-        await fetchStudentData();
-      } 
-      // 2. If it's a manual upload (no record ID, but we have app ID)
-      else if (deleteLetterConfirm.appId) {
-        await applicationService.removeAdmissionLetter(deleteLetterConfirm.appId);
-        toast.success("Manual admission letter removed successfully");
-        await fetchStudentData();
+      const { appId, letterRecordId } = deleteLetterConfirm;
+
+      // 1. If it's a template-generated letter, delete from vault
+      if (letterRecordId) {
+        await documentService.deleteAdmissionLetter(letterRecordId);
       }
-      else {
-        toast.error("Could not find document reference for deletion");
+
+      // 2. ALWAYS ensure it is removed from the application array as well
+      // This solves the bug where issued letters remained visible on the profile after vault deletion
+      if (appId) {
+        await applicationService.removeAdmissionLetter(appId);
       }
+
+      toast.success("Admission letter deleted successfully");
+      await fetchStudentData();
     } catch (err) {
       toast.error(err.message || "Deletion failed");
     } finally {
@@ -605,7 +606,8 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
           studyPermit: studentInfo.studyPermit || "",
           backgroundDetails: studentInfo.backgroundDetails || "",
           documents: studentInfo.documents || {},
-          applications: studentInfo.applications || [] // Map applications from API response
+          applications: studentInfo.applications || [], // Map applications from API response
+          hasApplication: studentInfo.applications && studentInfo.applications.length > 0
         });
 
         // Set Referrer Info from backend data
@@ -1007,9 +1009,7 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     {studentData.firstName} {studentData.lastName}
                   </h2>
                   <p className="text-gray-500 text-sm break-all">{studentData.email}</p>
-                  <div className="mt-4 inline-flex items-center px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">
-                    {explicitId ? 'My Student Profile' : 'Portal Student'}
-                  </div>
+
                 </div>
 
                 <div className="mt-8 space-y-4">
@@ -1059,24 +1059,47 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                     </div>
                   ) : (
                     <div>
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-[13px] text-gray-400 font-bold uppercase tracking-wider">Referrer Name</span>
-                        <span className="text-sm text-gray-900 font-bold flex items-center gap-2">
-                          <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
-                          {referrerName}
-                          {referrerRole && (
-                            <span className="text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-100 ml-1">
-                              {referrerRole}
+                      {isAdmin && studentData.hasApplication && (
+                        <div className="mb-6">
+                          <button
+                            onClick={() => navigate(`/students/${id}/payments`)}
+                            className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all font-semibold shadow-lg shadow-indigo-200 group"
+                          >
+                            <FiDollarSign className="w-4 h-4" /> Manage Payments
+                          </button>
+                        </div>
+                      )}
+                      <div className="space-y-3">
+                        <div className="text-gray-900 font-bold text-[13px] border-b border-gray-100 pb-2 uppercase tracking-wide">
+                          Referral Details
+                        </div>
+                        
+                        <div className="space-y-1.5 px-0.5">
+                          <div className="flex items-center gap-1.5 text-[13px]">
+                            <span className="text-gray-400 font-bold">ID:</span>
+                            <span className="text-blue-600 font-bold font-mono">
+                              {studentData.referrerUniqueId || studentData.referredBy || "DIRECT_ENTRY"}
                             </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[13px]">
+                            <span className="text-gray-400 font-bold">Name:</span>
+                            <span className="text-gray-900 font-extrabold">
+                              {referrerName}
+                            </span>
+                          </div>
+
+                          {referrerRole && (
+                            <div className="flex items-center gap-1.5 text-[13px]">
+                              <span className="text-gray-400 font-bold">Role:</span>
+                              <span className="text-gray-500 font-semibold italic">
+                                {referrerRole}
+                              </span>
+                            </div>
                           )}
-                        </span>
+                        </div>
                       </div>
-                      <div className="mt-4 pt-4 border-t border-gray-50 flex flex-col gap-2">
-                        <span className="text-[13px] text-gray-400 font-bold uppercase tracking-wider">Referral ID</span>
-                        <span className="text-[13px] text-blue-600 font-mono break-all bg-blue-50/50 p-2.5 rounded-xl border border-blue-100/50 block">
-                          {studentData.referrerUniqueId || studentData.referredBy || "DIRECT_ENTRY"}
-                        </span>
-                      </div>
+
                     </div>
                   )}
                 </div>
@@ -1164,13 +1187,13 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       options={["Single", "Married", "Divorced", "Widowed"]}
                     />
                     <EditableField
-                      label="Nationality"
-                      value={isEditing ? editData.nationality : studentData.nationality}
-                      onChange={(val) => setEditData({ ...editData, nationality: val })}
+                      label="Gender"
+                      value={isEditing ? editData.gender : studentData.gender}
+                      onChange={(val) => setEditData({ ...editData, gender: val })}
                       isEditing={isEditing}
                       type="select"
-                      options={countries.map(c => c.name)}
-                      icon={Globe}
+                      options={["Male", "Female", "Other"]}
+                      icon={User}
                     />
                     <EditableField
                       label="First Language"
@@ -1255,6 +1278,15 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                         label="Country"
                         value={isEditing ? editData.country : studentData.country}
                         onChange={(val) => setEditData({ ...editData, country: val })}
+                        isEditing={isEditing}
+                        type="select"
+                        options={countries.map(c => c.name)}
+                        icon={Globe}
+                      />
+                      <EditableField
+                        label="Nationality"
+                        value={isEditing ? editData.nationality : studentData.nationality}
+                        onChange={(val) => setEditData({ ...editData, nationality: val })}
                         isEditing={isEditing}
                         type="select"
                         options={countries.map(c => c.name)}
@@ -1672,21 +1704,21 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                       <Shield className="text-blue-600 w-5 h-5" /> Official Documents Status
                     </h4>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {/* Admission Letter Index */}
-                      <div className="space-y-3 col-span-1 md:col-span-2 border-b border-gray-100 pb-8 mb-4">
+                    <div className="flex flex-col gap-8">
+                      {/* 1. Admission Letter Index */}
+                      <div className="space-y-4">
                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1 flex items-center gap-2">
                           <Shield className="w-3 h-3 text-blue-500" /> Admission Letters Index
                         </label>
                         
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-4">
                           {studentData.applications && studentData.applications.length > 0 ? (
                             studentData.applications.map((app, idx) => {
                               const hasLetter = app.admissionLetter && app.admissionLetter.length > 0;
                               const letterPath = hasLetter ? app.admissionLetter[0].path : null;
                               
                               return (
-                                <div key={app._id || idx} className="bg-gray-50 border border-gray-100 rounded-xl p-4 hover:border-blue-200 transition-all group">
+                                <div key={app._id || idx} className="bg-gray-50 border border-gray-100 rounded-xl p-4 hover:border-blue-200 transition-all group max-w-xl">
                                   <div className="flex justify-between items-start mb-3">
                                     <div className="space-y-0.5">
                                       <div className="flex items-center gap-2">
@@ -1755,48 +1787,49 @@ const StudentDetails = ({ studentId: explicitId, forceReadOnly = false }) => {
                               );
                             })
                           ) : (
-                            <div className="col-span-full py-6 bg-gray-50/50 border border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center text-center">
+                            <div className="py-6 bg-gray-50/50 border border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center text-center">
                               <Shield className="w-8 h-8 text-gray-200 mb-2" />
                               <p className="text-xs font-bold text-gray-400 uppercase tracking-tighter">No Applications Found</p>
-                              <p className="text-[10px] text-gray-400">Applications must be created to issue letters.</p>
                             </div>
                           )}
                         </div>
                       </div>
 
-
-
-                      {/* 3. Visa Letter (Display Only - for future modal) */}
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
-                          Visa Letter
-                        </label>
-                        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full flex items-center justify-between gap-3 min-h-[46px]">
-                          {studentData.documents?.visa_letter ? (
-                            <>
-                              <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
-                                Uploaded
+                      <div className="border-t border-gray-100 pt-8">
+                        <div className="space-y-6">
+                        {/* 3. Visa Letter (Display Only) */}
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                            Visa Letter
+                          </label>
+                          <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 w-full max-w-xl flex items-center justify-between gap-3 min-h-[46px]">
+                            {studentData.documents?.visa_letter ? (
+                              <>
+                                <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-blue-50 text-blue-700 border-blue-100">
+                                  Uploaded
+                                </span>
+                                <a
+                                  href={getFullUrl(typeof studentData.documents.visa_letter === 'object' ? studentData.documents.visa_letter.documentUrl : studentData.documents.visa_letter)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                                >
+                                  View <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              </>
+                            ) : (
+                              <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
+                                Pending
                               </span>
-                              <a
-                                href={getFullUrl(typeof studentData.documents.visa_letter === 'object' ? studentData.documents.visa_letter.documentUrl : studentData.documents.visa_letter)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                              >
-                                View <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            </>
-                          ) : (
-                            <span className="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-500 border-gray-100 italic">
-                              Pending
-                            </span>
-                          )}
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <StudentDocumentUpload
+                <StudentDocumentUpload
                     student={{ ...studentData, id, _id: id }}
                     onUploadSuccess={fetchStudentData}
                     isAdmin={isAdmin && !forceReadOnly}
