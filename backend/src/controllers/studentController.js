@@ -675,23 +675,9 @@ class StudentController {
             message: 'Unauthorized access to student details'
           });
         }
-      } else if (req.userRole === 'COUNSELLOR') {
-        const checkCounsellorId = req.userId.toString();
-        const counsellorDoc = await Counsellor.findById(checkCounsellorId).select('uniqueId').lean();
-        const counsellorUniqueId = counsellorDoc?.uniqueId;
-
-        const isAuthorized = student.counsellorId?.toString() === checkCounsellorId ||
-          student.referredBy?.toString() === checkCounsellorId ||
-          (counsellorUniqueId && student.referredBy === counsellorUniqueId);
-
-        if (!isAuthorized) {
-          return res.status(403).json({
-            success: false,
-            message: 'Unauthorized access to student details'
-          });
-        }
-      }
-
+      } 
+      // Note: COUNSELLOR is considered part of ALL_ADMINS in BIMI, so they bypass specific restrictions above.
+      
       // Resolve referrer and addedBy names for single student
       const resolveIds = [student.referredBy, student.addedBy].filter(id => id);
       const resolveMap = await StudentController.resolveReferrerNames(resolveIds);
