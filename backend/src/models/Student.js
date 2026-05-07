@@ -10,12 +10,8 @@ const studentSchema = new mongoose.Schema({
     type: String,
     required: false,
     lowercase: true,
-    trim: true,
-    sparse: true,
-    set: function(v) {
-      if (!v || (typeof v === 'string' && v.trim() === '')) return undefined;
-      return v.trim().toLowerCase();
-    }
+    trim: true
+    // unique constraint removed - handled by compound index with isCompleted
   },
   password: {
     type: String,
@@ -52,7 +48,7 @@ const studentSchema = new mongoose.Schema({
   // Personal details
   firstName: {
     type: String,
-    required: false,
+    required: true,
     trim: true
   },
   lastName: {
@@ -277,12 +273,44 @@ const studentSchema = new mongoose.Schema({
     type: String,
     default: null
   },
-  lastLogin: Date
+  lastLogin: Date,
+  
+  // Student-specific Payment Overrides (Shared across applications)
+  paymentOverrides: {
+    eVisa: { type: Number, default: 0 },
+    visaExtension: { type: Number, default: 0 },
+    otc: { type: Number, default: 0 },
+    commission: { type: Number, default: 0 }
+  },
+  customFees: [{
+    label: { type: String, required: true },
+    amount: { type: Number, required: true, default: 0 },
+    scope: { type: String, default: 'all' }
+  }],
+  agentPayouts: [{
+    amount: { type: Number, required: true, min: 0 },
+    date: { type: String, default: '' },
+    mode: { type: String, default: 'bank_transfer' },
+    note: { type: String, default: '' },
+    receiptName: { type: String, default: '' },
+    receiptUrl: { type: String, default: '' }
+  }],
+  feePayments: [{
+    feeType: { type: String, required: true },
+    semester: { type: String, default: '' },
+    frequency: { type: String, default: 'Semester' },
+    amount: { type: Number, required: true, min: 0 },
+    date: { type: String, default: '' },
+    mode: { type: String, default: 'bank_transfer' },
+    note: { type: String, default: '' },
+    receiptName: { type: String, default: '' },
+    receiptUrl: { type: String, default: '' },
+    applicationId: { type: String, default: '' }
+  }]
 }, {
   timestamps: true,
   toJSON: { flattenMaps: true, getters: true, virtuals: true },
-  toObject: { flattenMaps: true, getters: true, virtuals: true },
-  runSettersOnQuery: true
+  toObject: { flattenMaps: true, getters: true, virtuals: true }
 });
 
 // Ensure empty emails are completely unset so they are ignored by the index
@@ -314,13 +342,12 @@ studentSchema.pre('findOneAndUpdate', function() {
   }
 });
 
-
 // Compound index for email uniqueness (only for completed students AND only if email exists)
 studentSchema.index(
   { email: 1, isCompleted: 1 }, 
   { 
-    name: "idx_student_email_completed_v2",
     unique: true, 
+    name: "idx_student_email_completed_v2",
     partialFilterExpression: { email: { $type: "string" } } 
   }
 );

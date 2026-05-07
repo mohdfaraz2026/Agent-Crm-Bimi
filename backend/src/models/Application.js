@@ -104,6 +104,7 @@ const applicationSchema = new mongoose.Schema({
     tuitionFee: String,
     totalFee: String,
     totalTuitionFee: String,
+    foodAndAccommodation: { type: Number, default: 0 },
     applicationDeadline: String,
     commission: String,
     intake: String
@@ -177,6 +178,14 @@ const applicationSchema = new mongoose.Schema({
     uploadedAt: { type: Date, default: Date.now }
   }],
 
+  // Offer Letter Upload
+  offerLetter: [{
+    fileName: String,
+    path: String,
+    mimeType: String,
+    size: Number,
+    uploadedAt: { type: Date, default: Date.now }
+  }],
 
   // Transmission
   isSent: {

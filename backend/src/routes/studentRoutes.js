@@ -101,6 +101,14 @@ router.post(
 );
 
 router.put('/:id', authMiddleware, StudentController.updateStudent);
+router.put('/:id/payment-overrides', authMiddleware, StudentController.updatePaymentOverrides);
+router.get('/:id/fee-payments', authMiddleware, StudentController.getFeePayments);
+router.post('/:id/fee-payments', authMiddleware, documentUpload.single('receipt'), StudentController.createFeePayment);
+router.delete('/:id/fee-payments/:paymentId', authMiddleware, StudentController.deleteFeePayment);
+router.get('/:id/agent-payouts', authMiddleware, StudentController.getAgentPayouts);
+router.post('/:id/agent-payouts', authMiddleware, documentUpload.single('receipt'), StudentController.createAgentPayout);
+router.put('/:id/agent-payouts/:payoutId', authMiddleware, documentUpload.single('receipt'), StudentController.updateAgentPayout);
+router.delete('/:id/agent-payouts/:payoutId', authMiddleware, StudentController.deleteAgentPayout);
 
 router.delete(
   '/:id',
